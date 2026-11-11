@@ -210,8 +210,9 @@ def section_imitation(metrics, kp, dev_series, teacher_dev):
     end = hold + anneal if hold is not None and anneal is not None else None
     out["kick_end_update"] = end
     if kp.get("coef") is not None and hold is not None and anneal is not None:
-        out["schedule_planned"] = (f"coefficient {kp['coef']:g} (value {kp.get('value_coef') if kp.get('value_coef') is not None else 'n/a'}) "
-                                   f"for updates 1-{hold}, linear to 0 over the next {anneal} updates (0 from update {end})")
+        out["schedule_planned"] = (f"第 1-{hold} 次更新模仿权重 {kp['coef']:g}（价值模仿权重 "
+                                   f"{kp.get('value_coef') if kp.get('value_coef') is not None else 'n/a'}），之后 {anneal} 次更新内"
+                                   f"线性降到 0，从第 {end} 次更新起为 0（不再用老师）")
     else:
         out["schedule_planned"] = NA
     krows = [r for r in metrics if r.get("kick_kl") is not None or r.get("kick_agree") is not None
@@ -228,7 +229,7 @@ def section_imitation(metrics, kp, dev_series, teacher_dev):
                 continue
             seen.add(r.get("update"))
             pts.append({"update": r.get("update"), "kick_coef": r.get("kick_coef"), "kick_value_coef": r.get("kick_value_coef"),
-                        "kick_kl": r.get("kick_kl"), "kick_agree": r.get("kick_agree")})
+                        "kick_kl": r.get("kick_kl"), "kick_v": r.get("kick_v"), "kick_agree": r.get("kick_agree")})
         out["kick_points"] = pts
         coef_rows = [r for r in krows if num(r.get("kick_coef")) is not None]
         if coef_rows:
@@ -419,6 +420,22 @@ def ci_s(c, sign=False):
     return f"[{f3(c[0], sign)}, {f3(c[1], sign)}]"
 
 
+def f4(x):
+    x = num(x)
+    return "n/a" if x is None else f"{x:.4f}"
+
+
+def reason_zh(r):
+    r = str(r)
+    m = re.match(r"no final (student|teacher) (\S+) evaluation$", r)
+    if m:
+        return f"缺少{'学生' if m.group(1) == 'student' else '老师'}在 {m.group(2)} 上的最终评测"
+    m = re.match(r"training stopped ([0-9.]+) h before the deadline$", r)
+    if m:
+        return f"训练比计划截止时间早停了 {m.group(1)} 小时"
+    return {"no metrics.jsonl rows": "没有训练指标（metrics.jsonl）", "no status.json": "没有状态文件（status.json）"}.get(r, r)
+
+
 def acts(a):
     if not isinstance(a, dict) or not a:
         return "n/a"
@@ -431,11 +448,36 @@ def render(S):
     L.append(f"# 老师引导起步（kickstart）训练结果：{S['run']}")
     L.append("")
     L.append(f"生成时间 {S['generated_at']}。状态：**{'完整' if st['status'] == 'complete' else '不完整'}**"
-             f"（{st['status']}）" + ("" if not st["reasons"] else "：" + "；".join(st["reasons"])) + "。")
+             f"（{st['status']}）" + ("" if not st["reasons"] else "：" + "；".join(reason_zh(r) for r in st["reasons"])) + "。")
     L.append("")
     L.append("## 结论")
     L.append("")
     L.append(S["verdict"])
+    L.append("")
+    end = S["imitation"].get("kick_end_update")
+    if end:
+        done_u = num((S.get("totals") or {}).get("updates"))
+        L.append(f"老师什么时候退出：老师的作用按更新次数的固定时间表退出，与成绩高低（例如是否超过 0.3）无关。"
+                 f"计划从第 {end} 次更新起老师项系数为 0，之后的训练完全不依赖老师（之后的会话也不再加载老师模型）"
+                 + ("。" if done_u is None else
+                    f"；本次训练共 {int(done_u)} 次更新，" + (f"其中 {int(done_u) - end} 次是无老师训练。" if done_u > end
+                                                        else "还没有到达无老师阶段。")))
+        L.append("")
+    L.append("## 名词说明")
+    L.append("")
+    tp = (S["imitation"].get("params") or {}).get("teacher")
+    L.append("- 学生：这次训练出来的模型；老师：用来引导起步的、之前训练好的模型"
+             + (f"（`{os.path.basename(str(tp))}`）" if tp else "") + "。")
+    L.append("- 进度（progress）：一局打到多远，0 到 1，1 表示通关；胜场 = 通关局数。")
+    L.append("- ab-512 / dev-128：两套固定的评测种子（分别 512 局和 128 局，每局一个固定的游戏开局）；学生和老师打同样的开局，"
+             "所以可以逐局成对比较。ab-512 是主评测，dev-128 是训练中定期评测用的开发集。")
+    L.append("- 贪心（greedy）：评测时每步选模型认为最好的动作；breaker off：不加防死循环干预；macros all：开启全部宏动作。")
+    L.append("- 95% 区间：统计上的不确定范围；成对差的区间不包含 0 才算确实有差别。")
+    L.append("- 更新：一次 PPO（强化学习算法）参数更新；u1000 = 第 1000 次更新。A1 / A2 / A3：最远到达第 1 / 2 / 3 幕。")
+    L.append("- 老师引导（kickstart）：训练损失里加一项“学生要模仿老师”。kick_coef 是这项的权重（1 = 全力模仿，0 = 关闭）；"
+             "kick_kl 是学生和老师动作分布的差距（KL 散度，越小越像）；kick_agree 是学生首选动作与老师相同的比例；"
+             "kick_v 是学生和老师对局面价值估计的差距（越小越像）。")
+    L.append("- 斜率 / 1000 次更新：进度随训练上升的速度，例如 +0.010 表示每 1000 次更新进度多 0.01。")
     L.append("")
     L.append("## 最终评测：学生 vs 老师（贪心，breaker off，macros all）")
     L.append("")
@@ -450,6 +492,12 @@ def render(S):
             else:
                 L.append(f"| {label} | {arm} | {f3(a['progress_mean'])} | {ci_s(a['progress_ci95'])} | "
                          f"{acts(a['act_reached'])} | {a['wins']} / {a['games']} |")
+    L.append("")
+    for arm, zh in (("student", "学生"), ("teacher", "老师")):
+        cks = sorted({str(S["final"][k][arm].get("checkpoint_file") or S["final"][k][arm].get("checkpoint") or "n/a")
+                      for k, _ in SETS if isinstance(S["final"][k][arm], dict)})
+        if cks:
+            L.append(f"- {zh}评测用的检查点：" + "，".join(f"`{c}`" for c in cks))
     L.append("")
     for key, label in SETS:
         p = S["final"][key]["paired_student_minus_teacher"]
@@ -481,16 +529,17 @@ def render(S):
     L.append(f"- 计划的系数表：{I['schedule_planned']}")
     sar = I["schedule_as_run"]
     L.append("- 实际运行：" + (NA if sar == NA else
-             f"首行 u{sar['first_update']}，最大系数 {sar['max_coef']:g}，最后一次系数 > 0 在 u{sar['last_update_with_coef_above_0']}"))
+             f"首行 u{sar['first_update']}，最大系数 {sar['max_coef']:g}，最后一次系数 > 0 在 u{sar['last_update_with_coef_above_0']}"
+             "（训练日志里实际记录的值）"))
     if I["kick_points"] == NA:
         L.append(f"- kick_kl / kick_agree：{NA}")
     else:
         L.append("")
-        L.append("| 更新 | kick_coef | kick_kl | kick_agree |")
-        L.append("| --- | --- | --- | --- |")
+        L.append("| 更新 | kick_coef | kick_kl | kick_agree | kick_v |")
+        L.append("| --- | --- | --- | --- | --- |")
         for p in I["kick_points"]:
-            L.append(f"| {p['update']} | {p['kick_coef'] if p['kick_coef'] is not None else 'n/a'} | "
-                     f"{f3(p['kick_kl'])} | {f3(p['kick_agree'])} |")
+            L.append(f"| {p['update']} | {f3(p['kick_coef'])} | "
+                     f"{f3(p['kick_kl'])} | {f3(p['kick_agree'])} | {f4(p.get('kick_v'))} |")
         L.append("")
     h = I["first_update_dev128_within_0.01_of_teacher"]
     L.append(f"- dev-128 周期评测第一次达到“老师 dev-128 - 0.01”"
@@ -500,7 +549,10 @@ def render(S):
     L.append("## 模仿结束后的趋势")
     L.append("")
     tr = S["trend"]
-    for key, label in (("dev128", "dev-128 周期评测"), ("training", "训练中的 fresh_progress_mean（50 次更新一档）")):
+    tm = tr["training"].get("metric") if isinstance(tr["training"], dict) else None
+    tlabel = {"fresh_progress_mean": "训练中新开局的平均进度（fresh_progress_mean）",
+              "progress_mean": "训练对局的平均进度（progress_mean）"}.get(tm, "训练对局的平均进度")
+    for key, label in (("dev128", "dev-128 周期评测"), ("training", f"{tlabel}，50 次更新一档")):
         x = tr[key]
         L.append(f"- {label}：" + (NA if x == NA else
                  f"斜率 {f3(x['slope_per_1000'], True)} / 1000 次更新，95% 区间 {ci_s(x['ci95_per_1000'], True)}，"
@@ -514,6 +566,9 @@ def render(S):
         L.append("| 更新 | 进度 | 到达幕数 | 胜场 |")
         L.append("| --- | --- | --- | --- |")
         for p in S["dev128_series"]:
+            if p["progress"] is None:
+                L.append(f"| {p['update']} | 评测出错，无结果 | | |")
+                continue
             L.append(f"| {p['update']} | {f3(p['progress'])} | {acts(p['act_reached'])} | {p['wins'] if p['wins'] is not None else 'n/a'} |")
     L.append("")
     L.append("## 学生 ab-512 主要死因")
@@ -541,6 +596,15 @@ def build(run):
     config = config if isinstance(config, dict) else None
     env = read_env(os.path.join(run, "line.env"))
     final, reps = section_final(run)
+    for arm in ARMS:   # which checkpoint the final evals used (written by kick_chain.sh next to the reports)
+        try:
+            with open(os.path.join(run, "evals", "final", f"{arm}-checkpoint.txt")) as f:
+                ck = f.read().strip() or None
+        except OSError:
+            ck = None
+        for key, _ in SETS:
+            if isinstance(final[key][arm], dict):
+                final[key][arm]["checkpoint_file"] = ck
     dev = dev_series_of(evals)
     td = final["dev128"]["teacher"]
     teacher_dev = td.get("progress_mean") if isinstance(td, dict) else None
