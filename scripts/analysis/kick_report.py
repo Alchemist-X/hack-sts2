@@ -256,9 +256,11 @@ def dev_series_of(evals):
         ss = str(r.get("seedset") or "")
         if not r.get("eval_at") or r.get("mode") not in (None, "greedy-off") or "dev" not in ss:
             continue
-        if r.get("update") is None:
+        u = num(r.get("update"))
+        if u is None:
             continue
-        pts[int(r["update"])] = {"update": int(r["update"]), "progress": num(r.get("progress_mean")),
+        u = int(u)
+        pts[u] = {"update": u, "progress": num(r.get("progress_mean")),
                                  "ci95": r.get("progress_ci95"), "act_reached": r.get("act_reached"),
                                  "wins": r.get("wins"), "games": r.get("games")}
     return [pts[u] for u in sorted(pts)]
@@ -267,7 +269,8 @@ def dev_series_of(evals):
 def arm_stats(rep):
     if not isinstance(rep, dict):
         return None
-    h = rep.get("headline") or {}
+    h = rep.get("headline")
+    h = h if isinstance(h, dict) else {}
     games = [g for g in (rep.get("games") or []) if isinstance(g, dict)]
     prog = [num(g.get("progress")) for g in games]
     ci = mean_ci(prog)
@@ -526,6 +529,10 @@ def render(S):
 
 def build(run):
     metrics = read_jsonl(os.path.join(run, "metrics.jsonl"))
+    metrics = [r for r in metrics if isinstance(r, dict)]
+    for r in metrics:   # one numeric type for "update" (a string or garbage update would break the sorts and filters)
+        u = num(r.get("update"))
+        r["update"] = int(u) if u is not None else None
     metrics.sort(key=lambda r: (r.get("update") or 0))
     evals = read_jsonl(os.path.join(run, "evals.jsonl"))
     status = read_json(os.path.join(run, "status.json"))
@@ -554,11 +561,19 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("run"); ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    S = build(a.run)
     os.makedirs(a.out, exist_ok=True)
+    try:
+        S = build(a.run)
+        md = render(S)
+    except Exception as e:  # malformed input the sections did not anticipate: still leave a summary behind
+        err = f"{type(e).__name__}: {e}"
+        S = {"run": os.path.basename(os.path.abspath(a.run).rstrip("/")),
+             "generated_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
+             "status": {"status": "partial", "reason": f"kick_report.py failed: {err}"}, "error": err}
+        md = (f"# {S['run']}：结果报告（生成失败）\n\nkick_report.py 在构建报告时出错：`{err}`。\n"
+              f"原始文件在运行目录里（metrics.jsonl、evals.jsonl、evals/final/*/report.json）。\n")
     with open(os.path.join(a.out, "summary.json"), "w") as f:
         json.dump(S, f, indent=1, ensure_ascii=False)
-    md = render(S)
     with open(os.path.join(a.out, "summary.md"), "w") as f:
         f.write(md)
     print(f"kick_report: {S['status']['status']} -> {os.path.join(a.out, 'summary.md')}")
