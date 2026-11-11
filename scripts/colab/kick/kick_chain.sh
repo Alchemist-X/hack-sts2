@@ -391,8 +391,8 @@ run_eval() {   # OUT CHECKPOINT SEEDSET BUDGET_S: skip a finished eval, redo an 
   local out=$1 ck=$2 set=$3 b=$4 rc
   if [ -f "$out/report.json" ]; then log "eval $out: report exists"; return 0; fi
   local avail=$(( $(final_left) - FINAL_RESERVE_S ))
+  if [ "$avail" -lt 60 ]; then log "eval $out: only $avail s left in the final budget: skipped"; return 1; fi
   [ "$avail" -lt "$b" ] && b=$avail
-  if [ "$b" -lt 60 ]; then log "eval $out: only $b s left in the final budget: skipped"; return 1; fi
   rm -rf "$out"; log "eval $out ($set, ${ck##*/}, at most $b s)"
   echo "=== $(date -u '+%F %T') eval: $EV eval --out $out --seedset $set --checkpoint $ck (timeout $b s)" >> "$FLOG"
   # shellcheck disable=SC2086
