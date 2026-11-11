@@ -300,7 +300,7 @@ if command -v timeout > /dev/null 2>&1; then
   check "report still written" [ -s "$T/runs/k20-kick/final/summary.md" ]
   check "ends with 'kick-t: done', once" only_last_done "$T/log10"
   check "no stub evaluator left" not sh -c 'pgrep -f "[s]tub_ev.sh" > /dev/null'
-  [ $FAIL -gt $f0 ] && { echo "  --- log10 (tail)"; tail -n 12 "$T/log10"; tail -n 5 "$T/runs/k20-kick.final.log"; }
+  [ $FAIL -gt $f0 ] && { echo "  --- log10 (tail)"; { tail -n 12 "$T/log10"; tail -n 5 "$T/runs/k20-kick.final.log"; } | sed "s/^/    | /"; }
 else
   echo "  skip (no timeout command here; runs on Linux)"
 fi
