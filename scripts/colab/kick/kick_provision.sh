@@ -148,7 +148,10 @@ smoke)
   case "$COMP" in off|default) ;; *) die "--compile takes off or default" ;; esac
   SLOG=$VM/runs/$RUN_NAME-smoke.chain.log
   guard
-  R 120 "cd $VM && test -f line.env || { echo no line.env: stage first; exit 3; }; if pgrep -f 'bash kick_go[.]sh' > /dev/null || pgrep -f 'kick_chain[.]sh' > /dev/null; then echo CHAIN-OR-SMOKE-RUNNING; exit 3; fi; (setsid nohup bash kick/kick_chain.sh line.env --smoke $COMP > $SLOG 2>&1 < /dev/null &); echo smoke started, log $SLOG" \
+  # two ssh calls: the check's command line must not contain the literal launch command (pgrep -f would match itself)
+  R 120 "cd $VM && test -f line.env || { echo no line.env: stage first; exit 3; }; if pgrep -f 'bash kick_go[.]sh' > /dev/null || pgrep -f 'kick_chain[.]sh' > /dev/null; then echo CHAIN-OR-SMOKE-RUNNING; exit 3; fi; echo clear" \
+    || die "smoke not started (a chain or smoke is running, or no line.env)"
+  R 120 "cd $VM && (setsid nohup bash kick/kick_chain.sh line.env --smoke $COMP > $SLOG 2>&1 < /dev/null &); echo smoke started, log $SLOG" \
     || die "smoke not started"
   t0=$(date +%s); W=$(( ${SMOKE_WAIT_MIN:-80} * 60 ))
   while :; do
