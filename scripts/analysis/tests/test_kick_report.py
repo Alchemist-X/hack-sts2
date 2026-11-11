@@ -173,6 +173,25 @@ class TestReport(unittest.TestCase):
             write(os.path.join(run2, "evals", "final", "student-ab512", "report.json"), {"headline": {}})
             write(os.path.join(run2, "line.env"), "# comment\nKICK_HOLD=abc\n")
             self.assertEqual(KR.main([run2, "--out", os.path.join(d, "o2")]), 0)
+            # review findings: a list as headline, a string update in evals, mixed str / int updates in metrics
+            run3 = os.path.join(d, "bad3")
+            write(os.path.join(run3, "metrics.jsonl"), '{"update": "7"}\n{"update": 3}\n{"update": "x"}\n')
+            write(os.path.join(run3, "evals.jsonl"), '{"update": "u100", "seedset": "silent-a10-dev-v1", "eval_at": true}\n'
+                  '{"update": "200", "seedset": "silent-a10-dev-v1", "eval_at": true, "progress_mean": 0.4}\n')
+            write(os.path.join(run3, "evals", "final", "student-ab512", "report.json"), {"headline": [1, 2], "games": []})
+            out3 = os.path.join(d, "o3")
+            self.assertEqual(KR.main([run3, "--out", out3]), 0)
+            self.assertEqual([p["update"] for p in load(os.path.join(out3, "summary.json"))["dev128_series"]], [200])
+            # a failure inside build() still leaves both summary files
+            orig = KR.build
+            try:
+                KR.build = lambda run: (_ for _ in ()).throw(RuntimeError("boom"))
+                out4 = os.path.join(d, "o4")
+                self.assertEqual(KR.main([run3, "--out", out4]), 0)
+                self.assertIn("boom", load(os.path.join(out4, "summary.md"), js=False))
+                self.assertEqual(load(os.path.join(out4, "summary.json"))["status"]["status"], "partial")
+            finally:
+                KR.build = orig
 
 
 if __name__ == "__main__":
