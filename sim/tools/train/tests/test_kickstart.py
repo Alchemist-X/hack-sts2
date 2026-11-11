@@ -301,7 +301,7 @@ def test_teacher_refusals(teacher_ckpt, tmp_path):
     ck["spec"] = sp
     bad = tmp_path / "bad.pt"
     torch.save(ck, bad)
-    with pytest.raises(SpecMismatch, match=r"--teacher .*buffer hand: columns"):
+    with pytest.raises(SpecMismatch, match=r"(?s)--teacher .*buffer hand: columns"):
         load_teacher(str(bad), lib, resolve_config({}))
 
 
