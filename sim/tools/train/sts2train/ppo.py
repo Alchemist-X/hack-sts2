@@ -1759,7 +1759,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
     teacher = teacher_rec = None        # wave 22: the frozen teacher (CPU until the student moves to the device)
     if kick_on(cfg):                    # raises SpecMismatch before any env exists
         teacher, teacher_rec = load_teacher(cfg.teacher, ModelSpec.from_schema(schema_of(load())), cfg)
-    env =(VecEnv if cfg.overlap == "off" else VecPair)(cfg.envs, **env_kwargs(cfg, seed_text))
+    env = (VecEnv if cfg.overlap == "off" else VecPair)(cfg.envs, **env_kwargs(cfg, seed_text))
     old_handlers: dict = {}
     ov = None                           # --overlap double: the lane rollout (sts2train.overlap)
     try:
