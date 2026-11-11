@@ -293,12 +293,14 @@ echo "10 hanging final eval"
 if command -v timeout > /dev/null 2>&1; then
   reset; mkspec "$T/s10.env" -60 EV_AB_S=3
   mkdir -p "$T/runs/k20-kick/checkpoints"; echo x > "$T/runs/k20-kick/checkpoints/ckpt-0000050.pt"
+  f0=$FAIL
   STUB_EVHANG="student-ab512" bash "$CHAIN" "$T/s10.env" > "$T/log10" 2>&1
   check "student ab-512 timed out" grep -q "eval .*student-ab512 timed out after 3 s" "$T/log10"
   check "the other evals ran" [ -f "$T/runs/k20-kick/evals/final/student-dev128/report.json" ]
   check "report still written" [ -s "$T/runs/k20-kick/final/summary.md" ]
   check "ends with 'kick-t: done', once" only_last_done "$T/log10"
-  check "no stub evaluator left" not pgrep -f "[s]tub_ev.sh"
+  check "no stub evaluator left" not sh -c 'pgrep -f "[s]tub_ev.sh" > /dev/null'
+  [ $FAIL -gt $f0 ] && { echo "  --- log10 (tail)"; tail -n 12 "$T/log10"; tail -n 5 "$T/runs/k20-kick.final.log"; }
 else
   echo "  skip (no timeout command here; runs on Linux)"
 fi
@@ -373,8 +375,8 @@ check "first launch: started (no self-match)" has "$o1" "smoke started"
 sleep 0.5
 o2=$(bash -c "$cmd" 2>&1)
 check "second launch while one runs: refused" has "$o2" "CHAIN-OR-SMOKE-RUNNING"
-for _ in 1 2 3 4 5 6 7 8; do pgrep -f "[k]ick/kick_chain[.]sh line.env --smoke" > /dev/null || break; sleep 1; done
-check "the stand-in smoke ended" not pgrep -f "[k]ick/kick_chain[.]sh line.env --smoke"
+for _ in 1 2 3 4 5 6 7 8; do pgrep -f "[k]ick/kick_chain[.]sh line.env --smoke" > /dev/null 2>&1 || break; sleep 1; done
+check "the stand-in smoke ended" not sh -c 'pgrep -f "[k]ick/kick_chain[.]sh line.env --smoke" > /dev/null'
 fi
 
 echo
