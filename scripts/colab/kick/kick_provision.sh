@@ -1,6 +1,12 @@
 #!/bin/bash
 # kick_provision.sh SUBCOMMAND SESSION [ARGS]   (runs on the Mac; README.md in this directory)
 #
+# Order: new -> keepalive -> stage -> smoke -> start (-> status, kick_wait.sh). keepalive comes right after new: a GPU
+# runtime is reclaimed ~20 min after the last KERNEL activity and ssh / scp do not count, so the Tokyo pinger must be
+# registered before the long stage / smoke steps (its row points at the chain log, which does not exist yet: the
+# pinger then sees an empty last line and never stops the runtime early). stage, smoke and start refuse to run while
+# the Tokyo row is missing (NO_KEEPALIVE_CHECK=1 skips that check); smoke also pings the kernel itself every 5 min.
+#
 #   new SESSION                    create the Colab A100 runtime SESSION (refused when the name exists; `colab new`
 #                                  retried every 60 s, up to 30 tries), record its creation time in the state file,
 #                                  add the `Host colab-SESSION` block to the kick ssh config
@@ -9,7 +15,8 @@
 #                                  extract under /content/sts2, unpack the bundle, fetch the teacher checkpoint from the
 #                                  bucket (sha256 + size printed); line.env gets DEADLINE_EPOCH = creation + TRAIN_HOURS h
 #   smoke SESSION [--compile off|default]   the 12-update smoke run <RUN_NAME>-smoke (kick on), detached on the VM,
-#                                  polled every 60 s from here; prints the timing / memory / kick / compile summary
+#                                  polled every 60 s from here (kernel ping every 5 min); prints the timing / memory /
+#                                  kick / compile summary
 #   start SESSION                  start the chain through start_line.sh (log /content/sts2/runs/<RUN_NAME>.chain.log)
 #   keepalive SESSION              copy ~/.config/colab-cli/sessions.json to the Tokyo VM and register
 #                                  "SESSION /content/sts2/runs/<RUN_NAME>.chain.log" in ~/sts2keep/sessions.txt there
@@ -19,7 +26,10 @@
 # / gcloud call runs under `perl -e 'alarm N; exec @ARGV'`; no sleep inside an ssh (local sleeps between short ssh
 # calls instead); daemons start with setsid nohup ... < /dev/null > log 2>&1 &; no `pkill -f` pattern that could match
 # the ssh's own command line (bracketed patterns only); and NEVER an ssh / scp to SESSION before `colab sessions`
-# lists it (an ssh to a missing name makes the proxy create a billing CPU ghost session under that name).
+# lists it (an ssh to a missing name makes the proxy create a billing CPU ghost session under that name). A remote
+# command that checks for a running chain with pgrep must not contain the literal script name itself: Linux pgrep -f
+# matches the ssh's own `bash -c` (the start_line.sh lesson of 2026-11-06); the smoke launch names it through $C.
+# (`print-remote smoke [off|default]` prints the smoke launch command for the stub test; KICK_VM overrides /content/sts2.)
 #
 # Env: RUN_NAME (k20-kick), TRAIN_HOURS (23.0: training stops at creation + TRAIN_HOURS; the runtime dies at 24 h),
 # COLAB (~/.local/bin/colab), KICK_OPS_DIR (~/.config/sts2train/kick: state files + ssh_config), KEY (bucket key,
@@ -40,7 +50,7 @@ KEY=${KEY:-$HOME/.config/sts2train/gcs-sts2-ckpt.json}
 BUCKET=${BUCKET:-gomoku-zero-20260816-ai-sts2train}
 TEACHER_BLOB=${TEACHER_BLOB:-runs/w11-w20a/checkpoints/pinned-0013164.pt}
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../../.." && pwd)"
-VM=/content/sts2; H=colab-$S; RUN=$VM/runs/$RUN_NAME; LOG=$VM/runs/$RUN_NAME.chain.log
+VM=${KICK_VM:-/content/sts2}; H=colab-$S; RUN=$VM/runs/$RUN_NAME; LOG=$VM/runs/$RUN_NAME.chain.log
 TEACHER=$VM/teacher/${TEACHER_BLOB##*/}
 TVM=instance-tokyo-0701-predict-raven; TPROJ=(--project project-a1c77ca6-822b-4f49-916 --zone asia-northeast1-b)
 
@@ -56,8 +66,25 @@ guard() {   # SESSION must be listed (and not a CPU session) before any ssh / sc
 }
 R() { A "$1" ssh -F "$CFG" "$H" "$2" < /dev/null; }   # TIMEOUT_S COMMAND: one guarded-by-caller ssh
 created() { [ -f "$STATE" ] && sed -n 's/^CREATED=//p' "$STATE" | tail -1; }
+tokyo_check() {   # the Tokyo keepalive must ping SESSION before the long steps (README: new -> keepalive -> stage ...)
+  [ "${NO_KEEPALIVE_CHECK:-0}" = 1 ] && { say "NO_KEEPALIVE_CHECK=1: not checking the Tokyo keepalive row"; return 0; }
+  local o
+  o=$(A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "grep '^$S ' ~/sts2keep/sessions.txt && test -f ~/sts2keep/RUN && pgrep -f '[c]olab_keepalive' > /dev/null && echo KEEPALIVE-OK" < /dev/null 2>/dev/null)
+  echo "$o" | grep -q KEEPALIVE-OK \
+    || die "the Tokyo keepalive does not ping $S (no row in ~/sts2keep/sessions.txt, or the loop is not running): run '$0 keepalive $S' first (or NO_KEEPALIVE_CHECK=1)"
+  say "Tokyo keepalive pings $S: $(echo "$o" | grep "^$S " | head -1)"
+}
+kping() {   # one kernel activity (colab exec) from here; SESSION must be guarded first
+  printf 'print("ping-ok")\n' | A 120 "$COLAB" --auth=adc exec -s "$S" --timeout 60 2>&1 | grep -q ping-ok
+}
+smoke_remote() {   # COMPILE: the remote smoke check-and-launch (the script name only through $C: see the header)
+  echo "cd $VM && test -f line.env || { echo no line.env: stage first; exit 3; }; C=kick_chain.sh; if pgrep -f 'bash kick_go[.]sh' > /dev/null || pgrep -f 'kick/kick_chain[.]sh' > /dev/null; then echo CHAIN-OR-SMOKE-RUNNING; exit 3; fi; (setsid nohup bash kick/\$C line.env --smoke $1 > $VM/runs/$RUN_NAME-smoke.chain.log 2>&1 < /dev/null &); echo smoke started, log $VM/runs/$RUN_NAME-smoke.chain.log"
+}
 
 case "$CMD" in
+print-remote)   # S is the remote command's name here
+  [ "$S" = smoke ] || die "print-remote knows only: smoke"
+  smoke_remote "${1:-default}"; exit 0 ;;
 # -------------------------------------------------------------------------------------------------------- new
 new)
   if l=$(line_of); then die "$S already exists ($l): refusing (pick another name, or stage the existing one)"; fi
@@ -99,6 +126,7 @@ stage)
   BN=$(basename "$BT"); BD=${BN%.tar.gz}
   DL=$(awk -v c="$C" -v h="$TRAIN_HOURS" 'BEGIN { printf "%d", c + h * 3600 }')
   guard
+  tokyo_check
   T=$(mktemp -d "${TMPDIR:-/tmp}/kick-stage.XXXXXX"); trap 'rm -rf "$T"' EXIT
   mkdir -p "$T/s/kick"
   cp "$HERE"/*.sh "$HERE"/*.py "$HERE/README.md" "$T/s/kick/"
@@ -130,7 +158,7 @@ EOF
   sed 's/^/    /' "$T/s/line.env"
   tar czf "$T/kick-stage.tgz" -C "$T/s" .
   say "stage tarball $(du -h "$T/kick-stage.tgz" | cut -f1)"
-  R 300 "if pgrep -f 'bash kick_go[.]sh' > /dev/null || pgrep -f 'kick_chain[.]sh' > /dev/null; then echo CHAIN-RUNNING; exit 3; fi; mkdir -p $VM/runs $VM/teacher" \
+  R 300 "if pgrep -f 'bash kick_go[.]sh' > /dev/null || pgrep -f 'kick/kick_chain[.]sh' > /dev/null; then echo CHAIN-RUNNING; exit 3; fi; mkdir -p $VM/runs $VM/teacher" \
     || die "the chain is running on $S (or the ssh failed): not overwriting its scripts"
   A 900 scp -q -F "$CFG" "$T/kick-stage.tgz" "$KEY" "$H:$VM/" < /dev/null || die "scp failed"
   say "extract, unpack the bundle, fetch the teacher"
@@ -148,15 +176,18 @@ smoke)
   case "$COMP" in off|default) ;; *) die "--compile takes off or default" ;; esac
   SLOG=$VM/runs/$RUN_NAME-smoke.chain.log
   guard
-  R 120 "cd $VM && test -f line.env || { echo no line.env: stage first; exit 3; }; if pgrep -f 'bash kick_go[.]sh' > /dev/null || pgrep -f 'kick_chain[.]sh' > /dev/null; then echo CHAIN-OR-SMOKE-RUNNING; exit 3; fi; (setsid nohup bash kick/kick_chain.sh line.env --smoke $COMP > $SLOG 2>&1 < /dev/null &); echo smoke started, log $SLOG" \
-    || die "smoke not started"
-  t0=$(date +%s); W=$(( ${SMOKE_WAIT_MIN:-80} * 60 ))
+  tokyo_check
+  R 120 "$(smoke_remote "$COMP")" || die "smoke not started"
+  t0=$(date +%s); W=$(( ${SMOKE_WAIT_MIN:-80} * 60 )); tp=$t0
   while :; do
     sleep 60
     guard
+    if [ $(( $(date +%s) - tp )) -ge 300 ]; then   # belt and braces next to the Tokyo pinger
+      if kping; then tp=$(date +%s); else say "kernel ping failed (retried next minute)"; fi
+    fi
     last=$(R 90 "tail -n 1 $SLOG" 2>/dev/null)
     say "$(( ($(date +%s) - t0) / 60 )) min: ${last:0:160}"
-    echo "$last" | grep -q "smoke finished (rc [0-9]*): done$" && break
+    echo "$last" | grep -q ": done$" && break
     if [ $(( $(date +%s) - t0 )) -gt "$W" ]; then
       say "no end after ${SMOKE_WAIT_MIN:-80} min: stopping the smoke"
       R 120 "pkill -f 'kick_chain[.]sh line.env --smoke'; pkill -f '[r]uns/$RUN_NAME-smoke '; echo stopped" ; break
@@ -168,6 +199,7 @@ smoke)
 # -------------------------------------------------------------------------------------------------------- start
 start)
   guard
+  tokyo_check
   R 120 "cd $VM && test -f line.env && test -f kick_go.sh || { echo not staged; exit 3; }; if pgrep -f 'kick_chain[.]sh line.env --smoke' > /dev/null; then echo SMOKE-RUNNING; exit 3; fi; bash $VM/start_line.sh kick_go.sh $LOG" \
     || die "start failed"
   sleep 20; guard
