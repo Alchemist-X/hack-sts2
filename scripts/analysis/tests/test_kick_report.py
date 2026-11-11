@@ -194,5 +194,56 @@ class TestReport(unittest.TestCase):
                 KR.build = orig
 
 
+ORIG = os.environ.get("KICK_REPORT_ORIG", os.path.join(os.path.dirname(HERE), "orig", "kick_report.py"))
+# run a copy of the script with time.gmtime frozen, so generated_at is the same in two runs
+FROZEN = ("import sys, time, runpy; t = time.gmtime(0); time.gmtime = lambda *a: t; sys.argv = sys.argv[1:]; "
+          "runpy.run_path(sys.argv[0], run_name='__main__')")
+
+
+def run_frozen(tool, run, out):
+    p = subprocess.run([sys.executable, "-I", "-c", FROZEN, tool, run, "--out", out], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    with open(os.path.join(out, "summary.md"), "rb") as f, open(os.path.join(out, "summary.json"), "rb") as g:
+        return f.read(), g.read()
+
+
+class TestOperatorNote(unittest.TestCase):
+    NOTE = "第 900 次更新处回退并降低学习率：\n- 回退到 u900 的检查点\n- 学习率减半"
+
+    def test_note_present(self):
+        with tempfile.TemporaryDirectory() as d:
+            run, _, _ = synth_run(d)
+            write(os.path.join(run, "operator-note.md"), "\n\n" + self.NOTE + "\n\n  \n")
+            out = os.path.join(d, "o")
+            self.assertEqual(KR.main([run, "--out", out]), 0)
+            S = load(os.path.join(out, "summary.json"))
+            md = load(os.path.join(out, "summary.md"), js=False)
+        self.assertEqual(S["operator_note"], self.NOTE)
+        self.assertIn("## 运行中的调整\n\n" + self.NOTE + "\n\n## 名词说明", md)
+        self.assertLess(md.index("## 结论"), md.index("## 运行中的调整"))
+
+    def test_unreadable_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            run, _, _ = synth_run(d)
+            with open(os.path.join(run, "operator-note.md"), "wb") as f:
+                f.write(b"\xff\xfe bad utf-8 \xc3")
+            out = os.path.join(d, "o")
+            self.assertEqual(KR.main([run, "--out", out]), 0)
+            S = load(os.path.join(out, "summary.json"))
+            md = load(os.path.join(out, "summary.md"), js=False)
+        self.assertNotIn("operator_note", S)
+        self.assertNotIn("## 运行中的调整", md)
+        self.assertIn("（operator-note.md 无法读取）\n\n## 名词说明", md)
+
+    @unittest.skipUnless(os.path.exists(ORIG), "original kick_report.py not found")
+    def test_note_absent_or_blank_is_byte_identical(self):
+        with tempfile.TemporaryDirectory() as d:
+            run, _, _ = synth_run(d)
+            ref = run_frozen(ORIG, run, os.path.join(d, "ref"))
+            self.assertEqual(run_frozen(TOOL, run, os.path.join(d, "new")), ref)
+            write(os.path.join(run, "operator-note.md"), " \n\n\t\n")
+            self.assertEqual(run_frozen(TOOL, run, os.path.join(d, "blank")), ref)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -87,6 +87,23 @@ def read_env(path):
     return out
 
 
+def read_note(run):
+    """RUN/operator-note.md (written by the operator): its text without leading / trailing blank lines; None when
+    absent or blank, False when it exists but cannot be read or decoded."""
+    try:
+        with open(os.path.join(run, "operator-note.md"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return None
+    except Exception:
+        return False
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines) or None
+
+
 def num(x):
     try:
         v = float(x)
@@ -442,7 +459,7 @@ def acts(a):
     return " ".join(f"A{k}:{v}" for k, v in sorted(a.items(), key=lambda kv: str(kv[0])))
 
 
-def render(S):
+def render(S, note=None):
     L = []
     st = S["status"]
     L.append(f"# 老师引导起步（kickstart）训练结果：{S['run']}")
@@ -463,6 +480,10 @@ def render(S):
                     f"；本次训练共 {int(done_u)} 次更新，" + (f"其中 {int(done_u) - end} 次是无老师训练。" if done_u > end
                                                         else "还没有到达无老师阶段。")))
         L.append("")
+    if note:
+        L += ["## 运行中的调整", "", note, ""]
+    elif note is False:
+        L += ["（operator-note.md 无法读取）", ""]
     L.append("## 名词说明")
     L.append("")
     tp = (S["imitation"].get("params") or {}).get("teacher")
@@ -628,7 +649,10 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)
     try:
         S = build(a.run)
-        md = render(S)
+        note = read_note(a.run)
+        if note:
+            S["operator_note"] = note
+        md = render(S, note)
     except Exception as e:  # malformed input the sections did not anticipate: still leave a summary behind
         err = f"{type(e).__name__}: {e}"
         S = {"run": os.path.basename(os.path.abspath(a.run).rstrip("/")),
