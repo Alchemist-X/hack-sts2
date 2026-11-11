@@ -1180,6 +1180,53 @@ uv run --project sim/tools/train sts2train train --resume auto --out RUN_DIR --m
     --explore-push 1 --explore-push-step 0.5
 ```
 
+## Teacher-guided start (wave 22)
+
+Kickstarting a fresh (larger) student from a frozen teacher checkpoint of any architecture. The student trains with
+PPO on its own rollouts; at update time the teacher runs on every minibatch (the very batch the student's loss gets,
+under `torch.no_grad()` and the student's autocast setting, never compiled, never in the optimizer, never saved in the
+student's checkpoints) and the loss gains
+
+    loss += kick_coef(u) x kick_kl + kick_value_coef(u) x kick_v
+    kick_kl = mean_B sum_rows p_T (log p_T - log p_S)      # forward KL teacher -> student, fp32
+    kick_v  = 0.5 mean_B (v_S - v_T)^2
+
+Masked candidate rows have p_T = 0 exactly and contribute 0 (both log terms clamped at -1e4, no nan / inf). The rollout
+loop, `InferenceRunner` and `RolloutStore` are untouched.
+
+| flag | default | meaning |
+| --- | --- | --- |
+| `--teacher CKPT` | none | teacher checkpoint (made absolute; `none` / `off` = no teacher) |
+| `--kick-coef B0` | 0 | policy coefficient |
+| `--kick-value-coef BV0` | 0 | value coefficient |
+| `--kick-hold-updates H` | 0 | B0 / BV0 for absolute updates u <= H |
+| `--kick-anneal-updates N` | 0 | then linear `B0 x (H + N - u) / N`, exactly 0 at u = H + N and after |
+
+On iff a teacher is set and B0 > 0 or BV0 > 0 (`ppo.kick_on`; schedule `ppo.kick_coef_at`, u = the update being
+computed, as `ent_coef_at`). The coefficients are 0-d device tensors set in place before each update (no recompile).
+Refused at config time: a coefficient > 0 without `--teacher`; H + N = 0; `--overlap double`; `--explore-push`;
+`--dual-clip`. Refused when the teacher is loaded (`ppo.load_teacher`, before any env exists; `SpecMismatch`): model
+inputs incompatible with the library (`check_spec_compat`), a different training `--max-rows`, different `--macros`.
+The teacher runs with the student's `--mask-drop-potion` setting, so both mask the same rows. Works with `--aux-heads`
+and `--deck-counts` (the campaign's flags).
+
+Statistics (after the aux heads' in `stat_names`): `kick_kl`, `kick_v`, `kick_agree` (share of samples whose student
+argmax row is the teacher's); every metrics row also has `kick_coef` / `kick_value_coef` (this update's values).
+config.json `sessions[]` and summary.json carry `teacher` (path, weights hash, arch, params, model inputs). The
+compiled-vs-eager gate adds `kick_coef x kick_kl + kick_value_coef x kick_v` to its scale. After the anneal the teacher
+still runs (and `kick_*` keep measuring the drift) until a resumed session turns it off. With the flags off nothing of
+this runs: same weights as before, no new metrics keys, only the five config fields at their defaults.
+
+```bash
+# fresh 19.7M student (d 384 / s 768 / depth 8 / heads 8) from the current best as teacher
+uv run --project sim/tools/train sts2train train --out RUN_DIR --start-mode stream --macros all --aux-heads \
+    --deck-counts --d-model 384 --state-dim 768 --depth 8 --heads 8 --teacher TEACHER.pt --kick-coef 1 --kick-value-coef 0.5 \
+    --kick-hold-updates 500 --kick-anneal-updates 1500
+# a resume inherits teacher + schedule (the teacher path must still exist); plain PPO from here (no teacher loaded):
+uv run --project sim/tools/train sts2train train --resume auto --out RUN_DIR --kick-coef 0 --kick-value-coef 0 \
+    --teacher none
+```
+
 ## Model card and weights bundle (`report-card`, `pack`, `probe`)
 
 ```bash

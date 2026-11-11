@@ -27,7 +27,11 @@ how PPO's ratio accounts for the mixture behaviour policy b (GAE / values stay b
 PPO surrogate and gives them a bounded push term instead (``ppo_loss``; ``push_*`` metrics); ``explore_push_step``
 (``--explore-push-step ETA``, wave 14) applies that push as its own row-scaled plain step after the Adam step instead of
 inside the shared loss, budgeted per push group to DELTA nats of its own movement per epoch (wave 14b;
-``MinibatchUpdater.push_step``; ``push_step_*`` / ``push_budget_*`` metrics). With these flags off the trainer computes exactly what it computed before. The periodic
+``MinibatchUpdater.push_step``; ``push_step_*`` / ``push_budget_*`` metrics). ``teacher`` / ``kick_coef`` /
+``kick_value_coef`` / ``kick_hold_updates`` / ``kick_anneal_updates`` (``--teacher CKPT --kick-coef B0 ...``, wave 22,
+teacher-guided start / kickstarting): a frozen teacher checkpoint of any architecture runs on every update minibatch
+and the loss adds the annealed forward KL teacher -> student and a value regression to the teacher (``kick_on``,
+``kick_coef_at``, ``load_teacher``, ``ppo_loss``; ``kick_*`` metrics). With these flags off the trainer computes exactly what it computed before. The periodic
 eval's greedy policy runs with the loop breaker unless ``loop_breaker`` is off (``--loop-breaker off``).
 
 Starts and seeds (README "Start modes, seeds and isolation"): ``start_mode`` ``pool`` (default; the fixed
@@ -136,6 +140,7 @@ DUAL_STAT_NAMES = ("dual_clipped",)  # after grad_norm (before AUX_STAT_NAMES) w
 PUSH_STAT_NAMES = ("push_share", "push_clamped", "push_dlogp", "push_loss")  # after DUAL when explore_push > 0
 PUSH_STEP_STAT_NAMES = ("push_step_n", "push_step_dlogp", "push_step_hnorm",   # after PUSH when explore_push_step > 0
                         "push_budget_used", "push_budget_hit")
+KICK_STAT_NAMES = ("kick_kl", "kick_v", "kick_agree")   # last (after AUX_STAT_NAMES) with the teacher-guided start
 PUSH_STEP_H2_MIN = 1.0              # floor of ||grad mean log pi||^2 in the push step's lr ETA / ||h||^2 (push_step)
 PUSH_STEP_RARE_LOGP = -3.0          # push_groups: explored samples with stored log pi_old below this (p < ~5%) are "rare"
 LOG_RATIO_MAX = 20.0                # ppo_surrogate clamps log(pi_new / pi_old) here before exp (exp(20) ~ 4.9e8)
@@ -209,6 +214,15 @@ class TrainConfig:
     ent_coef_final: float | None = None
     ent_anneal_updates: int = 0
     ent_anneal_start: int | None = None
+    # teacher-guided start (wave 22, kickstarting): a frozen teacher checkpoint (any architecture, same model inputs /
+    # macros / max_rows) adds kick_coef x KL(teacher || student) + kick_value_coef x 0.5 (v_S - v_T)^2 to the loss,
+    # both coefficients held for kick_hold_updates updates, then linear to 0 at update hold + anneal (kick_coef_at).
+    # On iff teacher is set and a coefficient is > 0 (kick_on); "" = off (bit-identical to the trainer without it)
+    teacher: str = ""
+    kick_coef: float = 0.0
+    kick_value_coef: float = 0.0
+    kick_hold_updates: int = 0
+    kick_anneal_updates: int = 0
     max_grad_norm: float = 0.5
     max_rows: int = 64              # training candidate / prompt-option rows (actions restricted to j < min(cand_n, 64))
     # model (sts2train.model.PRESETS)
@@ -448,7 +462,113 @@ def resolve_config(given: dict, base: dict | None = None) -> TrainConfig:
     if out.eval_at_every and not out.eval_at_modes:
         raise ValueError("eval_at_every is set but eval_at_modes is empty")
     resolve_ent_schedule(out, given)
+    resolve_kick(out)
     return out
+
+
+def kick_on(cfg) -> bool:
+    """Teacher-guided start (wave 22) on: a teacher path and kick_coef > 0 or kick_value_coef > 0."""
+    return bool(getattr(cfg, "teacher", "") or "") and (float(getattr(cfg, "kick_coef", 0.0) or 0.0) > 0.0
+                                                        or float(getattr(cfg, "kick_value_coef", 0.0) or 0.0) > 0.0)
+
+
+def resolve_kick(out: TrainConfig) -> None:
+    """Validate the teacher-guided start (in place). ``teacher`` "" / "none" / "off" = no teacher; a coefficient > 0
+    needs one. Kick on is refused together with --overlap double, --explore-push and --dual-clip (the supported matrix
+    stays small: each of them changes the loss / the minibatch arguments), and with a schedule of length 0 (hold +
+    anneal = 0: the coefficients would be 0 at every update). A resume inherits all five fields from the checkpoint;
+    ``--kick-coef 0 --kick-value-coef 0 --teacher none`` turns it off (no teacher loaded, the pre-wave-22 path)."""
+    t = out.teacher
+    out.teacher = "" if t is None or str(t).strip().lower() in ("", "none", "off") else str(t)
+    for k in ("kick_coef", "kick_value_coef"):
+        v = float(getattr(out, k))
+        if not (v >= 0.0 and np.isfinite(v)):
+            raise ValueError(f"{k} {getattr(out, k)} must be a finite number >= 0 (0 = off)")
+        setattr(out, k, v)
+    for k in ("kick_hold_updates", "kick_anneal_updates"):
+        if int(getattr(out, k)) < 0:
+            raise ValueError(f"{k} {getattr(out, k)} must be >= 0")
+        setattr(out, k, int(getattr(out, k)))
+    if (out.kick_coef > 0 or out.kick_value_coef > 0) and not out.teacher:
+        raise ValueError(f"--kick-coef {out.kick_coef:g} / --kick-value-coef {out.kick_value_coef:g}: a kick "
+                         "coefficient > 0 needs --teacher CHECKPOINT (pass --kick-coef 0 --kick-value-coef 0 with "
+                         "--teacher none to turn the teacher-guided start off)")
+    if not kick_on(out):
+        return
+    if out.kick_hold_updates + out.kick_anneal_updates == 0:
+        raise ValueError("the teacher-guided start needs --kick-hold-updates H and / or --kick-anneal-updates N > 0 "
+                         "(the coefficients are B0 for updates <= H, then linear to 0 at update H + N)")
+    if out.overlap != "off":
+        raise ValueError(f"--teacher with --overlap {out.overlap} is not supported (run the teacher-guided start with "
+                         "--overlap off)")
+    if float(out.explore_push) > 0:
+        raise ValueError("--teacher with --explore-push is not supported (the push changes the minibatch arguments "
+                         "and the loss; drop one of the two)")
+    if float(out.dual_clip) > 0:
+        raise ValueError("--teacher with --dual-clip is not supported (drop one of the two)")
+
+
+def kick_coef_at(cfg, update: int) -> tuple[float, float]:
+    """(kick_coef, kick_value_coef) of (1-based, absolute) update `update` (the convention of `ent_coef_at`): the given
+    values B0 / BV0 for update <= H (kick_hold_updates), then linear B0 x (H + N - update) / N down to exactly 0 at
+    update H + N (N = kick_anneal_updates), 0 afterwards. (0.0, 0.0) when the kick is off."""
+    if not kick_on(cfg):
+        return 0.0, 0.0
+    h, n, u = int(cfg.kick_hold_updates), int(cfg.kick_anneal_updates), int(update)
+    if u <= h:
+        frac = 1.0
+    elif n > 0 and u < h + n:
+        frac = (h + n - u) / n
+    else:
+        frac = 0.0
+    return float(cfg.kick_coef) * frac, float(cfg.kick_value_coef) * frac
+
+
+def load_teacher(path: str, library: ModelSpec, cfg: TrainConfig) -> tuple[Policy, dict]:
+    """The frozen teacher of the teacher-guided start (on the CPU) and its record for config.json.
+
+    Built with its own architecture from its checkpoint (`load_checkpoint` with `library`: the model inputs must pass
+    `features.check_spec_compat`, a widened checkpoint is widened as for evaluation), with the student's DiscardPotion
+    mask (``cfg.mask_drop_potion``) so both mask the same rows, in eval mode with requires_grad False. Refused
+    (`SpecMismatch`) when its model inputs are incompatible with the library, its training max_rows differs from the
+    student's or its macros differ from the student's (the rows it was trained to rank)."""
+    from sts2vec.pool import parse_macros
+
+    p = Path(path)
+    if not p.is_file():
+        raise SpecMismatch(f"--teacher {path}: no such checkpoint file")
+    try:
+        teacher, tspec, ck = load_checkpoint(p, "cpu", library=library, mask_drop_potion=bool(cfg.mask_drop_potion))
+    except SpecMismatch as e:
+        raise SpecMismatch(f"--teacher {path}: {e}") from e
+    tcfg = ck.get("config") or {}
+    t_rows = int(tcfg.get("max_rows", TrainConfig.max_rows))
+    if t_rows != int(cfg.max_rows):
+        raise SpecMismatch(f"--teacher {path}: the teacher was trained with max_rows {t_rows}, this run uses "
+                           f"{cfg.max_rows} (the candidate rows both distributions range over must be the same)")
+    t_mac, s_mac = parse_macros(tcfg.get("macros") or ""), parse_macros(cfg.macros or "")
+    if t_mac != s_mac:
+        raise SpecMismatch(f"--teacher {path}: the teacher was trained with macros {','.join(t_mac) or 'off'}, this "
+                           f"run uses {','.join(s_mac) or 'off'} (pass the teacher's --macros)")
+    teacher.eval()
+    for q in teacher.parameters():
+        q.requires_grad_(False)
+    rec = {"path": str(p), "weights_hash": weights_hash(teacher), "checkpoint_weights_hash": ck.get("weights_hash"),
+           "arch": teacher.arch, "params": param_count(teacher), "updates": ck.get("updates"),
+           "encoder_version": tspec.encoder_version, "model_inputs": ck["spec_compat"]["model_inputs"],
+           "widened_enums": ck["spec_compat"]["widened_enums"], "max_rows": t_rows, "macros": ",".join(t_mac),
+           "mask_drop_potion": bool(cfg.mask_drop_potion),
+           "checkpoint_mask_drop_potion": checkpoint_mask_drop_potion(ck)}
+    return teacher, rec
+
+
+def teacher_targets(teacher: Policy, xb: dict[str, torch.Tensor], amp: bool) -> tuple[torch.Tensor, torch.Tensor]:
+    """The teacher's minibatch targets on `xb` (the very batch the student's loss receives): (log-probabilities over
+    the candidate rows = log_softmax of its masked logits [B, R], value [B]), float32, no graph (torch.no_grad, the
+    student's autocast setting). Masked rows have log-probability ~ -1e9 (probability exactly 0)."""
+    with torch.no_grad(), _autocast(amp):
+        logits, v = teacher(xb)
+    return F.log_softmax(logits.float(), -1), v.float()
 
 
 def ent_schedule_on(cfg) -> bool:
@@ -586,11 +706,12 @@ def parse_eval_at(v) -> tuple[int, ...]:
 def stat_names(cfg: TrainConfig) -> tuple[str, ...]:
     """Names of the per-minibatch statistics `MinibatchUpdater` returns: STAT_NAMES, then DUAL_STAT_NAMES with
     dual_clip > 0, then PUSH_STAT_NAMES with explore_push > 0, then PUSH_STEP_STAT_NAMES with explore_push_step > 0,
-    then AUX_STAT_NAMES with aux_heads."""
+    then AUX_STAT_NAMES with aux_heads, then KICK_STAT_NAMES with the teacher-guided start (kick_on)."""
     return (STAT_NAMES + (DUAL_STAT_NAMES if float(getattr(cfg, "dual_clip", 0.0)) > 0 else ())
             + (PUSH_STAT_NAMES if float(getattr(cfg, "explore_push", 0.0)) > 0 else ())
             + (PUSH_STEP_STAT_NAMES if float(getattr(cfg, "explore_push_step", 0.0)) > 0 else ())
-            + (AUX_STAT_NAMES if cfg.aux_heads else ()))
+            + (AUX_STAT_NAMES if cfg.aux_heads else ())
+            + (KICK_STAT_NAMES if kick_on(cfg) else ()))
 
 
 def use_static_rows(cfg: TrainConfig) -> bool:
@@ -1013,7 +1134,8 @@ def ppo_loss(model: Policy, xb: dict[str, torch.Tensor], act: torch.Tensor, oldl
              madv: torch.Tensor, vret: torch.Tensor, vold: torch.Tensor, *, clip: float, vf_coef: float,
              ent_coef: float, amp: bool = False, aux: tuple | None = None,
              aux_coef: float = 0.0, dual_clip: float = 0.0, explored: torch.Tensor | None = None,
-             push: float = 0.0, push_coef: float = 1.0) -> tuple[torch.Tensor, torch.Tensor]:
+             push: float = 0.0, push_coef: float = 1.0, kick: tuple | None = None, kick_coef=0.0,
+             kick_value_coef=0.0) -> tuple[torch.Tensor, torch.Tensor]:
     """PPO minibatch loss (clipped policy + clipped value - entropy bonus; the forward under bf16 autocast when `amp`)
     and its detached statistics [entropy, value_loss, policy_loss, approx_kl, clipfrac, loss] as one float32 tensor.
     The policy term is `ppo_surrogate` (log-ratio clamp; dual clip when `dual_clip` > 0, which appends the share of
@@ -1023,7 +1145,14 @@ def ppo_loss(model: Policy, xb: dict[str, torch.Tensor], act: torch.Tensor, oldl
     entropy and the aux heads; approx_kl / clipfrac are then over the non-explored samples only; the four push
     statistics follow dual_clipped. `push` = 0 (or `explored` None): the wave-11 loss, no extra ops.
     `aux` = (win_y, win_m, combat_y, combat_m) minibatch targets / masks of the aux heads: adds `aux_coef` x their
-    losses (`heads.aux_losses`) and appends [win loss, combat loss, win target share, combat target share]."""
+    losses (`heads.aux_losses`) and appends [win loss, combat loss, win target share, combat target share].
+    `kick` = (t_logp [B, R], t_v [B]) float32 teacher targets on this minibatch (`teacher_targets`; the teacher-guided
+    start, wave 22): adds `kick_coef` x kick_kl + `kick_value_coef` x kick_v with
+        kick_kl = mean_B sum_rows p_T (log p_T - log p_S)     (forward KL, teacher -> student, fp32)
+        kick_v  = 0.5 mean_B (v_S - v_T)^2
+    (both log terms clamped at -1e4 like the entropy: a masked row has p_T = 0 exactly and contributes 0, never nan /
+    inf) and appends [kick_kl, kick_v, kick_agree] (kick_agree = share of samples whose student argmax row is the
+    teacher's) last. The coefficients may be 0-d tensors (updated in place: no recompile). None = no extra ops."""
     heads = None
     with _autocast(amp):
         if aux is None:
@@ -1045,6 +1174,11 @@ def ppo_loss(model: Policy, xb: dict[str, torch.Tensor], act: torch.Tensor, oldl
     if heads is not None:
         wl, cl, wf, cf_ = aux_losses(heads, *aux)
         loss = loss + aux_coef * (wl + cl)
+    if kick is not None:
+        t_logp, t_v = kick
+        kkl = (t_logp.exp() * (t_logp.clamp_min(-1e4) - logp_all.float().clamp_min(-1e4))).sum(-1).mean()
+        kv = 0.5 * ((v.float() - t_v) ** 2).mean()
+        loss = loss + kick_coef * kkl + kick_value_coef * kv
     with torch.no_grad():
         if on:                  # the ratio path only: explored samples are not on it
             keep = ~explored
@@ -1061,6 +1195,10 @@ def ppo_loss(model: Policy, xb: dict[str, torch.Tensor], act: torch.Tensor, oldl
         st += list(pst.unbind())
     if heads is not None:
         st += [wl.detach(), cl.detach(), wf, cf_]
+    if kick is not None:
+        with torch.no_grad():
+            agree = (logits.argmax(-1) == t_logp.argmax(-1)).float().mean()
+        st += [kkl.detach(), kv.detach(), agree]
     return loss, torch.stack(st)
 
 
@@ -1112,7 +1250,11 @@ class MinibatchUpdater:
     step per explore item (`explored_item` keyword of the call: [B] int, -1 = not explored) and PUSH_STEP_STAT_NAMES
     follow the push statistics. The push step runs eager and is not part of `loss` (nor of `check_compiled`).
     (The `explored_item` keyword carries push group ids: `push_groups`.) The push step's per-group budget (wave 14b)
-    persists across calls: the trainer calls `reset_push_budget` at the start of every epoch of every update."""
+    persists across calls: the trainer calls `reset_push_budget` at the start of every epoch of every update.
+
+    With the teacher-guided start (`kick_on`, wave 22) the teacher's minibatch targets (t_logp [B, R], t_v [B];
+    `teacher_targets`, computed eagerly by the caller) follow the last tensor above (vold, or the aux targets) and
+    KICK_STAT_NAMES follow the aux statistics; the two coefficients are 0-d device tensors (`set_kick_coef`)."""
 
     def __init__(self, model: Policy, opt: torch.optim.Optimizer, cfg: TrainConfig, amp: bool,
                  device: torch.device | str):
@@ -1139,10 +1281,27 @@ class MinibatchUpdater:
         self.push_budget_thr = push - min(eta_, push) / 2 if eta_ > 0 else 0.0
         self.push_budget_cap = math.ceil(push / eta_ - 1e-9) + 1 if eta_ > 0 else 0
         self._budget: dict[int, list[torch.Tensor]] = {}     # group id -> [used nats, steps] (0-d device float32)
-        self.split = self.split or self.aux or push > 0
+        self.kick = kick_on(cfg)        # wave 22: two 0-d device tensors updated in place (set_kick_coef)
+        self.kick_t = None
+        self.kick_coefs = (0.0, 0.0)
+        if self.kick:
+            self.kick_coefs = (float(cfg.kick_coef), float(cfg.kick_value_coef))
+            self.kick_t = tuple(torch.tensor(v, dtype=torch.float32, device=device) for v in self.kick_coefs)
+            kick_c, kick_vc = self.kick_t
+        self.split = self.split or self.aux or push > 0 or self.kick
         aux_coef = float(getattr(cfg, "aux_coef", 0.0))
 
-        if push > 0 and self.aux:
+        if self.kick and self.aux:      # (kick excludes push / dual clip: resolve_kick)
+            def loss_fn(xb, act, oldlogp, madv, vret, vold, win_y, win_m, combat_y, combat_m, t_logp, t_v):
+                return ppo_loss(model, xb, act, oldlogp, madv, vret, vold, clip=clip, vf_coef=vf_coef,
+                                ent_coef=ent_coef, amp=amp, aux=(win_y, win_m, combat_y, combat_m), aux_coef=aux_coef,
+                                dual_clip=dual_clip, kick=(t_logp, t_v), kick_coef=kick_c, kick_value_coef=kick_vc)
+        elif self.kick:
+            def loss_fn(xb, act, oldlogp, madv, vret, vold, t_logp, t_v):
+                return ppo_loss(model, xb, act, oldlogp, madv, vret, vold, clip=clip, vf_coef=vf_coef,
+                                ent_coef=ent_coef, amp=amp, dual_clip=dual_clip, kick=(t_logp, t_v), kick_coef=kick_c,
+                                kick_value_coef=kick_vc)
+        elif push > 0 and self.aux:
             def loss_fn(xb, act, oldlogp, madv, vret, vold, explored, win_y, win_m, combat_y, combat_m):
                 return ppo_loss(model, xb, act, oldlogp, madv, vret, vold, clip=clip, vf_coef=vf_coef,
                                 ent_coef=ent_coef, amp=amp, aux=(win_y, win_m, combat_y, combat_m), aux_coef=aux_coef,
@@ -1173,8 +1332,17 @@ class MinibatchUpdater:
         self.ent_t.fill_(float(v))
         self.coefs = (self.coefs[0], float(v))
 
+    def set_kick_coef(self, coef: float, value_coef: float) -> None:
+        """The teacher-guided start's coefficients for the next minibatches (`kick_coef_at`; only with kick_on)."""
+        if self.kick_t is None:
+            raise RuntimeError("set_kick_coef needs the teacher-guided start (--teacher with a kick coefficient > 0)")
+        self.kick_t[0].fill_(float(coef))
+        self.kick_t[1].fill_(float(value_coef))
+        self.kick_coefs = (float(coef), float(value_coef))
+
     def loss(self, *args, compiled: bool = True):
-        """`args` = (xb, act, oldlogp, madv, vret, vold[, explored][, win_y, win_m, combat_y, combat_m])."""
+        """`args` = (xb, act, oldlogp, madv, vret, vold[, explored][, win_y, win_m, combat_y, combat_m][, t_logp,
+        t_v])."""
         if compiled and self.compiled is not None:
             if self.cudagraphs:
                 torch.compiler.cudagraph_mark_step_begin()
@@ -1325,15 +1493,21 @@ def push_groups(item: np.ndarray, oldlogp: np.ndarray) -> np.ndarray:
 
 
 def loss_scale(*, loss: float, policy_loss: float, value_loss: float, entropy: float, adv_abs_mean: float,
-               vf_coef: float, ent_coef: float) -> dict:
+               vf_coef: float, ent_coef: float, kick_kl: float = 0.0, kick_v: float = 0.0, kick_coef: float = 0.0,
+               kick_value_coef: float = 0.0) -> dict:
     """The magnitude `check_compiled` measures the compiled-vs-eager loss difference against (python floats in and
     out, eager-side statistics). The minibatch means can cancel to ~0 late in training while the per-sample terms stay
     O(1), so besides |loss| and the mean terms (|policy| + vf * |value| + ent * |entropy|) the scale takes the
     per-sample term magnitudes: mean |advantage| for the policy term (|ratio * A| with ratio ~1; advantages are
     normalised), vf * the value loss (already the mean of the non-negative per-sample 0.5 * max(unclipped, clipped)
-    squared errors, so its mean is its per-sample magnitude) and ent * |entropy|. Returns the parts and `scale`."""
+    squared errors, so its mean is its per-sample magnitude) and ent * |entropy|. Returns the parts and `scale`.
+    The teacher-guided start's terms (wave 22: kick_coef * kick_kl + kick_value_coef * kick_v, both means of
+    non-negative per-sample terms) join both sums; with their defaults 0 the scale is exactly the one without them."""
     terms = abs(policy_loss) + vf_coef * abs(value_loss) + ent_coef * abs(entropy)
     per_sample = abs(adv_abs_mean) + vf_coef * abs(value_loss) + ent_coef * abs(entropy)
+    if kick_coef or kick_value_coef:
+        kick = kick_coef * abs(kick_kl) + kick_value_coef * abs(kick_v)
+        terms, per_sample = terms + kick, per_sample + kick
     return {"scale_loss": abs(loss), "scale_terms": terms, "scale_per_sample": per_sample, "adv_abs_mean": adv_abs_mean,
             "scale": max(abs(loss), terms, per_sample, 1e-6)}
 
@@ -1374,10 +1548,14 @@ def check_compiled(updater: MinibatchUpdater, args: tuple, *, amp: bool, tf32: b
     (se, ge), (sc, gc) = res["eager"], res["compiled"]
     i = {k: STAT_NAMES.index(k) for k in ("entropy", "value_loss", "policy_loss", "loss")}
     vf_coef, ent_coef = updater.coefs
+    kick = {}
+    if getattr(updater, "kick", False):     # wave 22: kick_kl / kick_v are the last three statistics' first two
+        kick = dict(kick_kl=float(se[-3]), kick_v=float(se[-2]), kick_coef=updater.kick_coefs[0],
+                    kick_value_coef=updater.kick_coefs[1])
     sc_ = loss_scale(loss=float(se[i["loss"]]), policy_loss=float(se[i["policy_loss"]]),
                      value_loss=float(se[i["value_loss"]]), entropy=float(se[i["entropy"]]),
                      adv_abs_mean=float(args[3].detach().float().abs().mean().cpu()),   # madv (MinibatchUpdater.loss)
-                     vf_coef=vf_coef, ent_coef=ent_coef)
+                     vf_coef=vf_coef, ent_coef=ent_coef, **kick)
     lg = loss_gate(float(se[i["loss"]]), float(sc[i["loss"]]), sc_["scale"], amp=amp, tf32=tf32)
     loss_rel, tol_loss = lg["loss_rel"], lg["tol_loss"]
     g_e, g_c = float(np.sqrt((ge ** 2).sum())), float(np.sqrt((gc ** 2).sum()))
@@ -1578,7 +1756,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         start_seed = seed_of(cfg, "start_seed")
         seed_text = f"PPO{start_seed}" if resume is None else f"PPO{start_seed}R{upd0}"
     compat = resume_compat(resume, log) if resume is not None else None   # raises SpecMismatch
-    env = (VecEnv if cfg.overlap == "off" else VecPair)(cfg.envs, **env_kwargs(cfg, seed_text))
+    teacher = teacher_rec = None        # wave 22: the frozen teacher (CPU until the student moves to the device)
+    if kick_on(cfg):                    # raises SpecMismatch before any env exists
+        teacher, teacher_rec = load_teacher(cfg.teacher, ModelSpec.from_schema(schema_of(load())), cfg)
+    env =(VecEnv if cfg.overlap == "off" else VecPair)(cfg.envs, **env_kwargs(cfg, seed_text))
     old_handlers: dict = {}
     ov = None                           # --overlap double: the lane rollout (sts2train.overlap)
     try:
@@ -1741,6 +1922,15 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 f"session starts at {ent_coef_at(cfg, upd0 + 1):.6g}")
         if cfg.no_best:
             log("--no-best: no evaluation selects best.pt")
+        if teacher is not None:
+            h_, n_ = cfg.kick_hold_updates, cfg.kick_anneal_updates
+            k0 = kick_coef_at(cfg, upd0 + 1)
+            log(f"teacher-guided start: teacher {teacher_rec['path']} ({teacher_rec['params']:,} parameters, "
+                f"{', '.join(f'{k}={v}' for k, v in teacher_rec['arch'].items())}; weights {teacher_rec['weights_hash']}, "
+                f"model inputs {teacher_rec['model_inputs']}), frozen, at update time on every minibatch; loss + "
+                f"kick_coef x KL(teacher || student) + kick_value_coef x 0.5 (v_S - v_T)^2 with ({cfg.kick_coef:g}, "
+                f"{cfg.kick_value_coef:g}) for updates <= {h_}, linear to 0 at update {h_ + n_}; this session starts "
+                f"at ({k0[0]:.6g}, {k0[1]:.6g})")
         # ---
 
         baseline = None
@@ -1753,6 +1943,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             log(f"random baseline ({cfg.baseline_steps} steps x {cfg.envs}): {baseline}")
 
         model = model.to(device)
+        if teacher is not None:             # never compiled, never in the optimizer, never in a checkpoint
+            teacher = teacher.to(device)
         opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
         rng_restored = None
         best_src = None
@@ -1840,7 +2032,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                          "seeds": seeds_record(cfg), "rng_restored": rng_restored, "adam_step": adam_step,
                          "init_weights_hash": init_hash, "start_mode": cfg.start_mode,
                          "seed_stream_next": env.stream.state.next if cfg.start_mode == "stream" else None,
-                         "dropped_at_start": dropped_now, "best_eval_source": best_src})
+                         "dropped_at_start": dropped_now, "best_eval_source": best_src,
+                         **({"teacher": teacher_rec} if teacher_rec is not None else {})})
         from sts2vec.evaluate import repo_sha
 
         atomic_write_json(run / "config.json", {
@@ -2215,6 +2408,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             if ent_sched:
                 ent_now = ent_coef_at(cfg, upd + 1)
                 updater.set_ent_coef(ent_now)
+            if teacher is not None:             # wave 22: this update's kick coefficients (in place, no recompile)
+                kick_now = kick_coef_at(cfg, upd + 1)
+                updater.set_kick_coef(*kick_now)
             model.train()
             idx_all = np.flatnonzero(store.valid.reshape(-1))
             f_adv = adv.reshape(-1)
@@ -2233,9 +2429,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             d_exp = (to(ex_mask.reshape(-1)),) if ex_mask is not None else ()      # --explore-push: mixture draws
 
             def mb_args(mb_h, mb):
-                return (store.batch(mb, rows=None if static else store.rows(mb_h), static=static), d_act[mb],
-                        d_logp[mb], d_adv[mb], d_ret[mb], d_val[mb], *(a_[mb] for a_ in d_exp),
-                        *(a_[mb] for a_ in d_aux))
+                xb = store.batch(mb, rows=None if static else store.rows(mb_h), static=static)
+                return (xb, d_act[mb], d_logp[mb], d_adv[mb], d_ret[mb], d_val[mb], *(a_[mb] for a_ in d_exp),
+                        *(a_[mb] for a_ in d_aux),
+                        *(teacher_targets(teacher, xb, amp) if teacher is not None else ()))   # wave 22 (eager)
 
             if updater.compiled is not None and "update" not in compile_check and mbs \
                     and len(mbs[0]) == cfg.minibatch:
@@ -2346,6 +2543,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                    "reward_mean": float((store.rewards if r_obj is None else r_obj).reshape(-1)[idx_all].mean())
                    if len(idx_all) else None,
                    **sm, **({} if "dual_clipped" in sm else {"dual_clipped": 0.0}), "explained_variance": ev,
+                   **({"kick_coef": kick_now[0], "kick_value_coef": kick_now[1]} if teacher is not None else {}),
                    "t_env_s": round(env_s, 3), "t_infer_s": round(infer_s, 3), "t_update_s": round(update_s, 3),
                    "t_ckpt_s": round(ckpt_s, 3), "t_eval_s": round(eval_s, 3),
                    **({"t_eval_at_s": round(eval_at_s, 3)} if eval_at or cfg.eval_at_every else {}),
@@ -2385,6 +2583,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     f"ent={fmt(sm.get('entropy'), '.3f')} kl={fmt(sm.get('approx_kl'), '.4f')}"
                     + (f" ent_coef={ent_now:.5f}" if ent_sched else "")
                     + (f" dual_clipped={fmt(sm.get('dual_clipped'), '.4f')}" if cfg.dual_clip > 0 else "")
+                    + (f" | kick coef={kick_now[0]:.4g},{kick_now[1]:.4g} kl={fmt(sm.get('kick_kl'), '.4f')} "
+                       f"v={fmt(sm.get('kick_v'), '.4f')} agree={fmt(sm.get('kick_agree'), '.3f')}"
+                       if teacher is not None else "")
                     + (f" push_share={fmt(sm.get('push_share'), '.5f')} push_clamped="
                        f"{fmt(sm.get('push_clamped'), '.4f')} push_dlogp={fmt(sm.get('push_dlogp'), '.4f')} "
                        f"push_loss={fmt(sm.get('push_loss'), '.5f')}" if cfg.explore_push > 0 else "")
@@ -2460,6 +2661,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             "episodes_log_rows": episodes_log.rows,
             "cycles": {**cycles.totals_dict(), "cost": cyc_cost, "run_total": c["cycles"]},
         }
+        if teacher_rec is not None:
+            summary["teacher"] = teacher_rec
         if harvester is not None:
             summary["harvest"] = harvester.totals()
         if explorer is not None:

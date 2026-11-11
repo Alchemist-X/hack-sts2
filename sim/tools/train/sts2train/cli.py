@@ -421,6 +421,21 @@ def _train_parser(sub) -> argparse.ArgumentParser:
     g.add_argument("--ent-anneal-start", dest="ent_anneal_start", type=int, metavar="U",
                    help="the schedule starts after absolute update U (default: this session's first update; a resume "
                         "keeps the checkpoint's start)")
+    g = tr.add_argument_group("teacher-guided start (wave 22, kickstarting)")
+    g.add_argument("--teacher", dest="teacher", metavar="CKPT",
+                   help="frozen teacher checkpoint (any architecture; same model inputs, --macros and --max-rows as "
+                        "this run): on every update minibatch the loss adds --kick-coef x KL(teacher || student) + "
+                        "--kick-value-coef x 0.5 (v_S - v_T)^2; 'none' = no teacher (on --resume with --kick-coef 0 "
+                        "--kick-value-coef 0: plain PPO, no teacher loaded). Default none")
+    g.add_argument("--kick-coef", dest="kick_coef", type=float, metavar="B0",
+                   help=f"policy distillation coefficient B0 (default {D.kick_coef} = off)")
+    g.add_argument("--kick-value-coef", dest="kick_value_coef", type=float, metavar="BV0",
+                   help=f"value regression coefficient BV0 (default {D.kick_value_coef} = off)")
+    g.add_argument("--kick-hold-updates", dest="kick_hold_updates", type=int, metavar="H",
+                   help=f"the coefficients stay B0 / BV0 for absolute updates <= H (default {D.kick_hold_updates})")
+    g.add_argument("--kick-anneal-updates", dest="kick_anneal_updates", type=int, metavar="N",
+                   help="then linear to exactly 0 at update H + N, 0 afterwards (default "
+                        f"{D.kick_anneal_updates}; H + N must be > 0 with a coefficient > 0)")
     return tr
 
 
@@ -683,6 +698,9 @@ def main(argv=None) -> int:
         if "start_saves" in given:      # absolute, so a resume from another working directory finds it
             v = given["start_saves"]
             given["start_saves"] = None if v.lower() in ("", "none") else os.path.abspath(os.path.expanduser(v))
+        if "teacher" in given:          # absolute (a resume from another directory finds it); "none" / "off" = off
+            v = str(given["teacher"]).strip()
+            given["teacher"] = "" if v.lower() in ("", "none", "off") else os.path.abspath(os.path.expanduser(v))
         if "explore_kinds" in given:    # "off" / "none" turn it off (on --resume)
             v = str(given["explore_kinds"]).strip()
             given["explore_kinds"] = "" if v.lower() in ("", "off", "none") else v
