@@ -409,7 +409,8 @@ def verdict(final, trend):
             f"（95% 区间 {lo:+.3f} 到 {hi:+.3f}，{ab['n_pairs']} 局）。") if isinstance(s, dict) and isinstance(t, dict) \
         and s.get("progress_mean") is not None and t.get("progress_mean") is not None else ""
     if lo > 0:
-        v = "学生模型明显超过老师（区间整体在 0 以上）。"
+        v = ("这个学生检查点在这些固定开局上高于老师（区间不含 0）。这个区间只反映评测开局的抽样，"
+             "不含两次训练之间的差别，所以不能据此说方法更好。")
     elif hi < 0:
         v = "学生模型仍不如老师（区间整体在 0 以下）。"
     else:
@@ -419,7 +420,8 @@ def verdict(final, trend):
         lo2, hi2 = tr["ci95_per_1000"]
         v += (f" 模仿阶段结束后 dev-128 的斜率 {tr['slope_per_1000']:+.3f}/1000 次更新"
               f"（95% 区间 {lo2:+.3f} 到 {hi2:+.3f}）"
-              + ("，结束时仍在上升。" if lo2 > 0 else "，没有可确认的上升。" if hi2 >= 0 else "，在下降。"))
+              + ("，整体趋势为正（这是跨整个无老师阶段的斜率；中途改过学习率时，它不代表固定设置下仍在上升）。" if lo2 > 0
+                 else "，没有可确认的上升。" if hi2 >= 0 else "，在下降。"))
     return head + v + caveat
 
 
