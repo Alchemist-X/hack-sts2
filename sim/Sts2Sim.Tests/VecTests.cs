@@ -25,6 +25,8 @@ public static unsafe partial class VecTests
         "reward_choices",
         // appended with the map-routing features (2026-11-04)
         "map_routes",
+        // appended with the Fool observation fields (v0.113.0, 2026-11-14)
+        "arrows", "enemy_arrows", "hand_calc",
     };
 
     public static void Test_Vec_SchemaJsonRoundTrips()
@@ -45,7 +47,7 @@ public static unsafe partial class VecTests
 
         var buffers = root.GetProperty("buffers").EnumerateArray().ToList();
         Assert.Equal(Buf.Count, buffers.Count);
-        Assert.Equal(BufferOrder.Length, buffers.Count, "buffer count (34 numbered rows of D3.1 + card_reward_alts + 6 + 2 appended)");
+        Assert.Equal(BufferOrder.Length, buffers.Count, "buffer count (34 numbered rows of D3.1 + card_reward_alts + 6 + 2 + 3 appended)");
         int vCards = root.GetProperty("vocab").GetProperty("cards").GetArrayLength();
         for (int k = 0; k < buffers.Count; k++)
         {
@@ -320,10 +322,17 @@ public static unsafe partial class VecTests
         Assert.Equal(7, LastEpCol.LastEncounterId);
         Assert.Equal(9, AuxCol.IsCombat);
         Assert.Equal(13, AuxCol.ActRooms);
-        Assert.Equal(Buf.Count - 8, Buf.GlobalX);
-        Assert.Equal(Buf.Count - 3, Buf.EventOptionValues);
-        Assert.Equal(Buf.Count - 2, Buf.RewardChoices);
-        Assert.Equal(Buf.Count - 1, Buf.MapRoutes);
+        Assert.Equal(Buf.Count - 11, Buf.GlobalX);
+        Assert.Equal(Buf.Count - 6, Buf.EventOptionValues);
+        Assert.Equal(Buf.Count - 5, Buf.RewardChoices);
+        Assert.Equal(Buf.Count - 4, Buf.MapRoutes);
+        Assert.Equal(43, Buf.Arrows);
+        Assert.Equal(44, Buf.EnemyArrows);
+        Assert.Equal(45, Buf.HandCalc);
+        Assert.Equal(46, Buf.Count);
+        Assert.Equal(Caps.Enemies, Schema.Buffers[Buf.EnemyArrows].Shape[0], "enemy_arrows rows = enemies rows");
+        Assert.Equal(Caps.Hand, Schema.Buffers[Buf.HandCalc].Shape[0], "hand_calc rows = hand rows");
+        Assert.Equal(7, ArrowCol.MelodyN);
         Assert.SequenceEqual(Schema.Buffers[Buf.MapNodes].Shape[..2], Schema.Buffers[Buf.MapRoutes].Shape[..2], "map_routes cells = map_nodes cells");
         Assert.Equal(3 + Schema.HC, Schema.Buffers[Buf.RewardChoices].Shape[1]);
         Assert.Equal(Caps.RewardChoices, Schema.Buffers[Buf.RewardChoices].Shape[0]);
@@ -333,7 +342,7 @@ public static unsafe partial class VecTests
         Assert.Equal(Caps.EventOptions, Schema.Buffers[Buf.EventOptionValues].Shape[0]);
         Assert.Equal(EvValCol.Value0 + Caps.EventValues, EvValCol.ItemN);
         Assert.Equal(Schema.EventOptionValueFields.Length, EvValCol.ItemKind0 + Caps.EventItems * EvValCol.ItemStride);
-        foreach (int k in new[] { Buf.GlobalX, Buf.HandX, Buf.DrawMarked, Buf.DiscardOrder, Buf.ExhaustOrder, Buf.EventOptionValues, Buf.RewardChoices, Buf.MapRoutes })
+        foreach (int k in new[] { Buf.GlobalX, Buf.HandX, Buf.DrawMarked, Buf.DiscardOrder, Buf.ExhaustOrder, Buf.EventOptionValues, Buf.RewardChoices, Buf.MapRoutes, Buf.Arrows, Buf.EnemyArrows, Buf.HandCalc })
         {
             Assert.True(Buf.Observation.Contains(k), $"{Schema.Buffers[k].Name} is an observation buffer");
         }

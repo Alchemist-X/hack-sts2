@@ -16,6 +16,7 @@ public sealed class DynamicVarSet : ICanonical
     public const string ForgeName = ForgeVar.DefaultName;
     public const string GoldName = GoldVar.DefaultName;
     public const string HealName = HealVar.DefaultName;
+    public const string HitCountName = HitCountVar.DefaultName;
     public const string HpLossName = HpLossVar.DefaultName;
     public const string MaxHpName = MaxHpVar.DefaultName;
     public const string OstyDamageName = OstyDamageVar.DefaultName;
@@ -89,6 +90,8 @@ public sealed class DynamicVarSet : ICanonical
     public GoldVar Gold => (GoldVar)this[GoldName];
 
     public HealVar Heal => (HealVar)this[HealName];
+
+    public HitCountVar HitCount => (HitCountVar)this[HitCountName];
 
     public HpLossVar HpLoss => (HpLossVar)this[HpLossName];
 

@@ -8,7 +8,9 @@ namespace Sts2Sim.Tests;
 // Recordings are never committed: STS2SIM_V0113_RECORDINGS names a directory holding recorder session folders (the
 // first part of each session; `-partN` siblings are joined). Without it the recording tests print SKIP and pass.
 // First data (2026-11-14, Fool A0 62HT28MSUWTR win, 7 parts; Fool A1 E7CN98EFUTH6 at Neow): every item on the v0.113.0
-// rules IDENTICAL or NOT_COMPARABLE, and the same seeds on the v0.111.0 rules give other maps / rooms / bags.
+// rules IDENTICAL or NOT_COMPARABLE, and the same seeds on the v0.111.0 rules give other maps / rooms / bags. Since fool/int
+// the Fool runs as itself (no Ironclad proxy on v0.113.0): starting kit, player grab bag, Neow, card rewards (ids and
+// upgrades, in order), shop cards and prices and each fight's first turn are compared too.
 public static class RecordingParityTests
 {
     public const string EnvVar = "STS2SIM_V0113_RECORDINGS";
@@ -44,6 +46,7 @@ public static class RecordingParityTests
             Assert.True(different.Count == 0, $"{Path.GetFileName(dir)}: {different.Count} DIFFERENT, first: {different.FirstOrDefault()}");
             Assert.True(items.Any(i => i.Section == "map" && i.Verdict == RecordingParity.Identical), $"{Path.GetFileName(dir)}: no act map compared");
             Assert.True(items.Any(i => i.Section == "relic_bags" && i.Verdict == RecordingParity.Identical), $"{Path.GetFileName(dir)}: no grab bag compared");
+            Assert.True(items.Any(i => i.Section == "run_start" && i.What.EndsWith(" deck", StringComparison.Ordinal) && i.Verdict == RecordingParity.Identical), $"{Path.GetFileName(dir)}: no starting deck compared");
             Console.WriteLine($"  RecordingParity {Path.GetFileName(dir)}: {items.Count(i => i.Verdict == RecordingParity.Identical)} identical, "
                 + $"{items.Count(i => i.Verdict == RecordingParity.NotComparable)} not comparable");
         }
@@ -74,21 +77,20 @@ public static class RecordingParityTests
         Assert.Equal("Debuff", RecordingParity.RenderRecordedIntent(JsonNode.Parse("{\"type\":\"Debuff\",\"label\":\"\"}")));
     }
 
-    public static void Test_RecordingParity_ProxySaveLocksTheProxyPotionPoolWithTheCharacters()
+    public static void Test_RecordingParity_ProxySaveKeepsTheFoolAndDropsOnlyUnportedModels()
     {
+        // Since fool/int the Fool is simulated as itself: the save keeps its character, its epochs and every ported model;
+        // only unregistered ids and the deck-driven WHISPERING_EARRING (turn 1 auto-played) are dropped.
         string save = """
-            {"players":[{"character_id":"CHARACTER.FOOL","deck":[{"id":"CARD.FOOLISH_SHOT"},{"id":"CARD.STRIKE_IRONCLAD"}],
+            {"players":[{"character_id":"CHARACTER.FOOL","deck":[{"id":"CARD.FOOLISH_SHOT"},{"id":"CARD.NOT_A_PORTED_CARD"},{"id":"CARD.STRIKE_FOOL"}],
              "relics":[{"id":"RELIC.SONG_BOW"},{"id":"RELIC.WHISPERING_EARRING"},{"id":"RELIC.ANCHOR"}],"potions":[],
              "unlock_state":{"unlocked_epochs":["FOOL1_EPOCH","IRONCLAD4_EPOCH"]}}]}
             """;
-        var proxied = JsonNode.Parse(RecordingParity.ProxySave(save, out var dropped))!["players"]![0]!;
-        Assert.Equal("CHARACTER." + RecordingParity.ProxyCharacter, proxied["character_id"]!.GetValue<string>());
-        Assert.SequenceEqual(new[] { "CARD.STRIKE_IRONCLAD" }, proxied["deck"]!.AsArray().Select(c => c!["id"]!.GetValue<string>()));
-        Assert.SequenceEqual(new[] { "RELIC.ANCHOR" }, proxied["relics"]!.AsArray().Select(c => c!["id"]!.GetValue<string>()));
-        Assert.SequenceEqual(new[] { "FOOL1_EPOCH" }, proxied["unlock_state"]!["unlocked_epochs"]!.AsArray().Select(c => c!.GetValue<string>()));
-        Assert.True(dropped.Contains("character FOOL"), string.Join(",", dropped));
-        // With the Fool potion epoch revealed the proxy keeps its own (the potion rows are then reported NOT_COMPARABLE).
-        var kept = JsonNode.Parse(RecordingParity.ProxySave(save.Replace("\"FOOL1_EPOCH\"", "\"FOOL4_EPOCH\""), out _))!["players"]![0]!;
-        Assert.True(kept["unlock_state"]!["unlocked_epochs"]!.AsArray().Any(e => e!.GetValue<string>() == "IRONCLAD4_EPOCH"));
+        var kept = JsonNode.Parse(RecordingParity.ProxySave(save, out var dropped))!["players"]![0]!;
+        Assert.Equal("CHARACTER.FOOL", kept["character_id"]!.GetValue<string>());
+        Assert.SequenceEqual(new[] { "CARD.FOOLISH_SHOT", "CARD.STRIKE_FOOL" }, kept["deck"]!.AsArray().Select(c => c!["id"]!.GetValue<string>()));
+        Assert.SequenceEqual(new[] { "RELIC.SONG_BOW", "RELIC.ANCHOR" }, kept["relics"]!.AsArray().Select(c => c!["id"]!.GetValue<string>()));
+        Assert.SequenceEqual(new[] { "FOOL1_EPOCH", "IRONCLAD4_EPOCH" }, kept["unlock_state"]!["unlocked_epochs"]!.AsArray().Select(c => c!.GetValue<string>()));
+        Assert.SequenceEqual(new[] { "card NOT_A_PORTED_CARD", "relic WHISPERING_EARRING" }, dropped.OrderBy(x => x, StringComparer.Ordinal));
     }
 }

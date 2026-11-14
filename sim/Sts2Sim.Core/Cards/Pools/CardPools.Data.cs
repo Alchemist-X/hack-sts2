@@ -101,6 +101,27 @@ public static partial class CardPools
         "ZAP",
     };
 
+    // v0.113.0 Models.CardPools/FoolCardPool.cs:25-120 GenerateAllCards, in that order (90 cards; the 6 MultiplayerOnly
+    // cards stay in so the order is the game's; GetUnlockedCards drops them in single player).
+    private static readonly string[] FoolIds =
+    {
+        "ALL_IS_WELL", "ANGUISH", "ARCHERY", "ARROW_STAB", "BLOSSOM_SHOT", "BLOT_OUT_THE_SKY",
+        "BOUNCE", "BOW_SMACK", "BRACE", "BRIGHTEN_UP", "CHO_BARBS", "CHO_CHORUS",
+        "CHO_FIRM", "CHO_KI", "CHO_LIMBS", "CHO_READY", "CODA", "COMPOST",
+        "COVERING_FIRE", "DEEP_STRETCH", "DEFEND_FOOL", "DISLIKE_YOU", "DIVINE_SHOT", "ECSTASY",
+        "ENCORE", "ENNUI", "ENRAPTURE", "ENSEMBLE", "EPIC_RETRIEVAL", "EXPLOSIVE_ARROWS",
+        "FLORESCENCE", "GROWTH", "HARMONIC_SHIELD", "HEAVY_SHOT", "HIDDEN_ROOTS", "HOBBLING_SHOT",
+        "HONING", "JEST", "KI_CHANT", "KI_HOP", "KI_REST", "KI_VERSE",
+        "KI_WHIP", "LOCKED_IN", "FOOLISH_SHOT", "LOST_LUTE", "LULLABY", "MELODIC_SHOT",
+        "MOTIF", "MOURNING_BLOW", "MYTHIC_FORM", "NAIL", "NOCK", "PUNCH_OF_JOY",
+        "QUICK_SHOT", "QUIETUS", "QUIVER", "RAIN_SHOT", "RAPID_SHOT", "RECALL",
+        "REPEAT_SHOT", "RHYTHM_STRIKE", "RUMMAGE", "SELF_DEPRECATE", "SERRATED_ARROWS", "SHOW_OFF",
+        "SIMPLETON", "SKY_SHOT", "SONG_PATH", "SORROWFUL_STRIKE", "STEADY_CADENCE", "STRIKE_FOOL",
+        "TIMBER", "TRICK_SHOT", "TUNE", "UPROOT", "VIOLENT_CHORD", "VITRIOL",
+        "WAH_BLAST", "WAH_CHO", "WAH_CHO_KI", "WAH_HAMMER", "WAH_KI", "WAH_SYMPHONY",
+        "WAH_SWEEP", "WAH_TOUCH", "WHISTLING_ARROWS", "WREST", "YAH", "YOGA",
+    };
+
     private static readonly string[] ColorlessIds =
     {
         "ALCHEMIZE", "ANOINTED", "AUTOMATION", "BEACON_OF_HOPE", "BEAT_DOWN", "BELIEVE_IN_YOU",

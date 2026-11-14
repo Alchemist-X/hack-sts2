@@ -76,9 +76,20 @@ public static class RunLoop
         _ => null
     };
 
+    /// <summary>Fidelity site recorded when a character's starting relic has no ported model (the Fool's SONG_BOW until its
+    /// content batch lands): the relic is left out of the starting inventory instead of failing the run start.</summary>
+    public const string UnportedStartingRelicSite = "RunLoop.CreateForNewRun: starting relic is not ported; left out of the starting relics";
+
     public static RunState CreateForNewRun(RunConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
+        // A run as the Fool has FOOL1_EPOCH revealed (UnlockProfile.ForRunAs; v0.113.0 Unlocks/UnlockState.cs:52-55); a run as
+        // any other character keeps its profile (and its RunConfig) unchanged.
+        var unlocks = config.Unlocks.ForRunAs(config.CharacterId, config.GameVersion);
+        if (!ReferenceEquals(unlocks, config.Unlocks))
+        {
+            config = config with { Unlocks = unlocks };
+        }
         var acts = SelectActs(config);
         var start = GetCharacterStart(config.CharacterId);
         var player = new PlayerState(CombatLoop.PlayerCombatId, start.CharacterId, start.StartingHp, start.StartingHp, start.MaxEnergy)
@@ -89,8 +100,6 @@ public static class RunLoop
         var rng = new RunRngSet(config.SeedText);
         var rs = RunState.CreateStandalone(player, rng, config.Ascension, config.Unlocks);
         rs.Config = config;
-        // MODEL-01: a v0.113.0 run with the Fool unlocked needs the unported Fool content: refuse it loudly.
-        rs.Unlocks.EnsureSupported(rs.GameVersion);
         var deck = StartingDecks.ApplyAscensionEffectsToDeck(start.StartingDeck, config.Ascension);
         for (int i = 0; i < deck.Count; i++)
         {
@@ -103,6 +112,11 @@ public static class RunLoop
         for (int i = 0; i < start.StartingRelics.Count; i++)
         {
             // Entities.Players/Player.cs:1140-1152 PopulateStartingRelics: FloorAddedToDeck = 1.
+            if (!RelicRegistry.Models.Contains(start.StartingRelics[i]))
+            {
+                rs.Fidelity.Record(FidelityFlag.ApproximatedRule, UnportedStartingRelicSite + " (" + start.StartingRelics[i] + ")");
+                continue;
+            }
             var relic = RelicRegistry.Create(start.StartingRelics[i]);
             relic.FloorAddedToDeck = 1;
             player.AddRelicInternal(relic);

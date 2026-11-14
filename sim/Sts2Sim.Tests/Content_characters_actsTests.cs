@@ -7,7 +7,7 @@ namespace Sts2Sim.Tests;
 
 public static class Content_characters_actsTests
 {
-    private static readonly string[] CharacterIds = { "DEFECT", "IRONCLAD", "NECROBINDER", "REGENT", "SILENT" };
+    private static readonly string[] CharacterIds = { "DEFECT", "FOOL", "IRONCLAD", "NECROBINDER", "REGENT", "SILENT" };
 
     private static readonly string[] ActIds = { "GLORY", "HIVE", "OVERGROWTH", "UNDERDOCKS" };
 

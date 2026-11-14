@@ -297,6 +297,9 @@ public static partial class CombatLoop
         {
             player.OrbQueue.AddCapacity(player.BaseOrbSlotCount);
         }
+        // v0.113.0 Entities.Players/Player.cs:804-806 + PlayerCombatState.cs:149-153 (decompiled-d009478a): a fresh arrow list with
+        // Character.BaseArrowSlotCount slots. 0 for every character but the Fool, so other states keep an empty list.
+        player.ResetArrows(ArrowCmd.BaseArrowSlotCount(player));
     }
 
     private static void PopulateCombatState(CombatState cs, PlayerState player)

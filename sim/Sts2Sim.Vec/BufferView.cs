@@ -107,6 +107,12 @@ public readonly unsafe struct SlotBuffers
     public Span<int> RewardChoices => Get<int>(Buf.RewardChoices);
     /// <summary>[CAP_MAP_ROWS * CAP_MAP_COLS * 5], cell [row][col] = <c>map_nodes</c> cell (appended 2026-11-04).</summary>
     public Span<int> MapRoutes => Get<int>(Buf.MapRoutes);
+    /// <summary>[8] the player's arrow bar and melody symbols (appended 2026-11-14).</summary>
+    public Span<int> Arrows => Get<int>(Buf.Arrows);
+    /// <summary>[CAP_ENEMIES * 2], row j = <c>enemies</c> row j (appended 2026-11-14).</summary>
+    public Span<int> EnemyArrows => Get<int>(Buf.EnemyArrows);
+    /// <summary>[CAP_HAND * 3], row i = <c>hand</c> row i (appended 2026-11-14).</summary>
+    public Span<int> HandCalc => Get<int>(Buf.HandCalc);
 
     public ref int CandN => ref Get<int>(Buf.CandN)[0];
     public ref float Reward => ref Get<float>(Buf.Reward)[0];

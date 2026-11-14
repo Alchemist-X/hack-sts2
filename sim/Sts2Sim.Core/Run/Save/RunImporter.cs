@@ -166,8 +166,6 @@ public static class RunImporter
             GameVersion = SavedRun.GameVersionForSchema(save.SchemaVersion)
         };
         rs.ApplyGameVersionToRngs();
-        // MODEL-01: a v0.113.0 save whose profile unlocked the Fool cannot be simulated until the Fool content is ported.
-        rs.Unlocks.EnsureSupported(rs.GameVersion);
         rs.CurrentActIndex = save.CurrentActIndex;
         rs.VisitedMapCoords.AddRange(save.VisitedMapCoords);
         rs.VisitedEventIds.UnionWith(save.EventsSeen.Select(RunSaveReader.StripCategory));
@@ -275,6 +273,12 @@ public static class RunImporter
         if (saved.Props != null)
         {
             FillProperties(card.Extra ?? throw new NotSupportedException($"Card {saved.Id} has saved properties but no extra state."), saved.Props);
+            if (def is ShowOff)
+            {
+                // v0.113.0 Models.Cards/ShowOff.cs:133-140: the CurrentAim setter also writes DynamicVars["AimPower"]; the
+                // reflection fill above set only the stored value.
+                ShowOff.SetCurrentAim(card, ShowOff.GetCurrentAim(card));
+            }
         }
         if (saved.Enchantment != null)
         {
@@ -450,7 +454,8 @@ public static class RunImporter
 
     private static void CheckPlayer(SavedPlayer player, Action<string> add)
     {
-        if (!CardPools.AllCharacterIds.Contains(player.CharacterId, StringComparer.Ordinal))
+        // the six v0.113.0 characters (ModelDb.AllCharacters, Models/ModelDb.cs:130-138), the Fool included
+        if (!CharacterRegistry.TryGet(player.CharacterId, out _) || !CardPools.IsCharacterPoolPorted(player.CharacterId))
         {
             add($"character {player.CharacterId} is not supported");
         }

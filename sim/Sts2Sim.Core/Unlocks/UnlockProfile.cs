@@ -19,6 +19,99 @@ public sealed class UnlockProfile
     /// <summary>v0.113.0 Timeline.Epochs/Fool1Epoch.cs:10. Revealing it unlocks the Fool (Unlocks/UnlockState.cs:52-55).</summary>
     public const string Fool1EpochId = "FOOL1_EPOCH";
 
+    /// <summary>v0.113.0 Timeline.Epochs/Fool2Epoch.cs:4. Unlocks ARROW_STAB, QUIVER, BLOSSOM_SHOT (FoolCardPool.cs:125-128).</summary>
+    public const string Fool2EpochId = "FOOL2_EPOCH";
+
+    /// <summary>v0.113.0 Timeline.Epochs/Fool3Epoch.cs:4. Unlocks EXERCISE_MAT, FERTILIZER, OCARINA (FoolRelicPool.cs GetUnlockedRelics).</summary>
+    public const string Fool3EpochId = "FOOL3_EPOCH";
+
+    /// <summary>v0.113.0 Timeline.Epochs/Fool4Epoch.cs:4. Unlocks the whole Fool potion pool: PRECISION_POTION, BOTTLED_SONG,
+    /// CRYSTALLINE_EUPHORIA (FoolPotionPool.cs GetUnlockedPotions is empty until it is revealed).</summary>
+    public const string Fool4EpochId = "FOOL4_EPOCH";
+
+    /// <summary>v0.113.0 Timeline.Epochs/Fool5Epoch.cs:4. Unlocks WAH_TOUCH, KI_VERSE, CHO_LIMBS (FoolCardPool.cs:129-132).</summary>
+    public const string Fool5EpochId = "FOOL5_EPOCH";
+
+    /// <summary>v0.113.0 Timeline.Epochs/Fool6Epoch.cs:4. Unlocks WHITTLING_KNIFE, CONDUCTORS_BATON, TWINE (FoolRelicPool.cs).</summary>
+    public const string Fool6EpochId = "FOOL6_EPOCH";
+
+    /// <summary>v0.113.0 Timeline.Epochs/Fool7Epoch.cs:4. Unlocks SORROWFUL_STRIKE, ENNUI, GROWTH (FoolCardPool.cs:133-136).</summary>
+    public const string Fool7EpochId = "FOOL7_EPOCH";
+
+    /// <summary>The seven Fool epochs in order (FOOL1 unlocks the character, FOOL2..FOOL7 gate the Fool's own pools).</summary>
+    public static readonly IReadOnlyList<string> FoolEpochIds = Array.AsReadOnly(new[]
+    {
+        Fool1EpochId, Fool2EpochId, Fool3EpochId, Fool4EpochId, Fool5EpochId, Fool6EpochId, Fool7EpochId
+    });
+
+    /// <summary>
+    /// The Fool content switch, set by the final Fool integrator (fool/int, 2026-11-14) once every Fool model was merged.
+    /// True: <see cref="DefaultFor"/> gives <see cref="AllIncludingFool"/> (the game's UnlockState.all on v0.113.0, 66 epochs,
+    /// the profile the user's real game has) to every v0.113.0 run that names no profile. That changes Neow (Kaleidoscope
+    /// needs six unlocked pools), Orobas, Prismatic Gem, Splash, The Lovers, Colorful Philosophers, Ocarina, Bottled Song and
+    /// every recorded hash of a default-profile v0.113.0 run. v0.111.0 runs keep <see cref="All"/> (the game had no Fool),
+    /// and <see cref="FoolLockedEnvVar"/> (or <see cref="UseFoolLocked"/>) selects the old Fool-locked default on v0.113.0
+    /// for regression checks. The recordings parity tool runs the Fool itself on this switch (RecordingParity.CharacterPorted).
+    /// </summary>
+    public const bool FoolContentComplete = true;
+
+    /// <summary>
+    /// Environment variable that selects the Fool-LOCKED default profile (<see cref="All"/>) for v0.113.0 runs that name no
+    /// profile: "1" / "true" / "yes" = locked, "0" / "false" / "no" / unset = the normal default (<see cref="AllIncludingFool"/>);
+    /// any other value fails loudly. Read once per process (vec workers, the play server, sts2train eval all follow it), in the
+    /// style of <see cref="GameVersions.ProcessVersionEnvVar"/>. Use it to check that the Fool content does not leak into a
+    /// profile without the Fool: STS2_FOOL_LOCKED=1 reproduces every pre-Fool v0.113.0 reference run exactly.
+    /// </summary>
+    public const string FoolLockedEnvVar = "STS2_FOOL_LOCKED";
+
+    /// <summary>The process-wide value of <see cref="FoolLockedEnvVar"/> (false when unset).</summary>
+    public static readonly bool ProcessFoolLocked = ParseFoolLocked(Environment.GetEnvironmentVariable(FoolLockedEnvVar));
+
+    private static readonly AsyncLocal<bool?> FoolLockedOverride = new();
+
+    /// <summary>True when v0.113.0 runs that name no profile get the Fool-locked <see cref="All"/>: a <see cref="UseFoolLocked"/>
+    /// scope on this async flow, else <see cref="ProcessFoolLocked"/>.</summary>
+    public static bool DefaultFoolLocked => FoolLockedOverride.Value ?? ProcessFoolLocked;
+
+    /// <summary>Parses a <see cref="FoolLockedEnvVar"/> value (null / blank = false).</summary>
+    public static bool ParseFoolLocked(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "1":
+            case "true":
+            case "yes":
+                return true;
+            case "0":
+            case "false":
+            case "no":
+                return false;
+            default:
+                throw new ArgumentException($"{FoolLockedEnvVar}={value} is not a boolean (use 1 / 0)");
+        }
+    }
+
+    /// <summary>Runs the rest of this async flow (until disposed) with <see cref="DefaultFoolLocked"/> = <paramref name="locked"/>.</summary>
+    public static IDisposable UseFoolLocked(bool locked = true)
+    {
+        var previous = FoolLockedOverride.Value;
+        FoolLockedOverride.Value = locked;
+        return new RestoreFoolLocked(previous);
+    }
+
+    private sealed class RestoreFoolLocked : IDisposable
+    {
+        private readonly bool? _previous;
+
+        public RestoreFoolLocked(bool? previous) => _previous = previous;
+
+        public void Dispose() => FoolLockedOverride.Value = _previous;
+    }
+
     private static readonly ReadOnlyCollection<string> EpochIds = Array.AsReadOnly(new[]
     {
         "ACT2_B_EPOCH", "ACT3_B_EPOCH", "COLORLESS1_EPOCH", "COLORLESS2_EPOCH", "COLORLESS3_EPOCH", "COLORLESS4_EPOCH",
@@ -59,7 +152,7 @@ public sealed class UnlockProfile
 
     // v0.113.0 adds nine epochs (Timeline.Epochs/BlitzEpoch.cs, DreadEpoch.cs, Fool1Epoch.cs .. Fool7Epoch.cs). They are valid
     // ids (a v0.113.0 save may carry them) but are NOT part of All / AllEpochIds: All is "everything unlocked except the
-    // Fool", the profile the simulator models on both versions. The other eight are rule-neutral for a non-Fool run:
+    // Fool", the default profile of v0.111.0 runs and of Fool-locked v0.113.0 runs (DefaultFor). The other eight are rule-neutral for a non-Fool run:
     // BLITZ / DREAD only enable menu modes (Nodes.Screens.MainMenu/NSingleplayerSubmenu.cs:158-163), FOOL2..FOOL7 only
     // gate Fool pool content (Models.CardPools/FoolCardPool.cs, Models.RelicPools/FoolRelicPool.cs,
     // Models.PotionPools/FoolPotionPool.cs), which a run sees only when FOOL1_EPOCH unlocks the Fool.
@@ -74,12 +167,31 @@ public sealed class UnlockProfile
     public static readonly UnlockProfile None = new(Array.Empty<string>(), Array.Empty<string>(), 0);
 
     /// <summary>Every v0.111.0 epoch revealed. On v0.113.0 this is "everything unlocked except the Fool" (FOOL1_EPOCH not
-    /// revealed), the default profile of every run; the real game must use the same profile to match the simulator.</summary>
+    /// revealed); it is the default of v0.111.0 runs and of Fool-locked v0.113.0 runs (<see cref="DefaultFor"/>), and the real
+    /// game must use the same profile to match a run made with it.</summary>
     public static readonly UnlockProfile All = new(EpochIds, EncounterIds, AllNumberOfRuns);
 
-    /// <summary>The game's UnlockState.all on v0.113.0 (Unlocks/UnlockState.cs:17: every epoch, the Fool included). A v0.113.0
-    /// run with this profile is refused until the Fool content is ported (see <see cref="EnsureSupported"/>).</summary>
+    /// <summary>The game's UnlockState.all on v0.113.0 (Unlocks/UnlockState.cs:17: every epoch, the Fool included).</summary>
     public static readonly UnlockProfile AllIncludingFool = new(EpochIds.Concat(EpochIdsV0113Only), EncounterIds, AllNumberOfRuns);
+
+    /// <summary>The profile of a run that names none on the current rules (<see cref="GameVersions.Current"/>); see
+    /// <see cref="DefaultFor"/>.</summary>
+    public static UnlockProfile Default => DefaultFor(GameVersions.Current);
+
+    /// <summary>
+    /// The profile of a run on <paramref name="gameVersion"/> rules that names none (<see cref="RunConfig.Unlocks"/>,
+    /// <see cref="RunState"/> factories): v0.111.0 = <see cref="All"/> (unchanged since before the Fool); v0.113.0 =
+    /// <see cref="AllIncludingFool"/> (the game's UnlockState.all, the user's profile), or <see cref="All"/> when
+    /// <see cref="DefaultFoolLocked"/> (<see cref="FoolLockedEnvVar"/>).
+    /// </summary>
+    public static UnlockProfile DefaultFor(string gameVersion)
+    {
+        if (!FoolContentComplete || !GameVersions.IsV0113(gameVersion) || DefaultFoolLocked)
+        {
+            return All;
+        }
+        return AllIncludingFool;
+    }
 
     private readonly IdNode? _unlockedEpochIds;
     private readonly int _unlockedEpochCount;
@@ -145,19 +257,25 @@ public sealed class UnlockProfile
         return new UnlockProfile(epochs, EncountersSeen(), NumberOfRuns);
     }
 
-    /// <summary>Fails loudly when a run on <paramref name="gameVersion"/> would need content the simulator does not have:
-    /// on v0.113.0 a profile with the Fool unlocked puts the Fool into UnlockState.Characters / CharacterCardPools
-    /// (Unlocks/UnlockState.cs:52-55), so Orobas, PrismaticGem, Splash, Kaleidoscope, ColorfulPhilosophers ... would draw
-    /// from the Fool card pool, which is not ported. v0.111.0 has no Fool epoch and ignores the flag.</summary>
-    public void EnsureSupported(string gameVersion)
+    /// <summary>
+    /// The profile a run as <paramref name="characterId"/> on <paramref name="gameVersion"/> rules plays under. The game offers
+    /// only the characters of UnlockState.Characters (Unlocks/UnlockState.cs:31-58), and the Fool is among them only when
+    /// FOOL1_EPOCH is revealed (:52-55); a Fool run therefore always has FOOL1_EPOCH revealed, and this returns the profile
+    /// with it revealed (FOOL2..FOOL7 stay as given: they gate the Fool's own card, relic and potion pools). Every other
+    /// character gets the profile unchanged. The Fool exists only under v0.113.0 rules: a Fool run on older rules throws.
+    /// </summary>
+    public UnlockProfile ForRunAs(string characterId, string gameVersion)
     {
-        if (FoolUnlocked && GameVersions.IsV0113(gameVersion))
+        ArgumentNullException.ThrowIfNull(characterId);
+        if (!string.Equals(characterId, CardPoolTable.FoolCharacterId, StringComparison.Ordinal))
         {
-            throw new NotSupportedException(
-                "UnlockProfile has the Fool unlocked (FOOL1_EPOCH revealed), but the Fool's card pool, cards, relics, potions "
-                + "and powers are not ported to the simulator yet. Use a profile with the Fool locked (UnlockProfile.All, "
-                + "or WithFoolUnlocked(false)) for v0.113.0 runs; see docs/version-migration-playbook.md (unlock profile on v0.113.0).");
+            return this;
         }
+        if (!GameVersions.IsV0113(gameVersion))
+        {
+            throw new NotSupportedException($"The Fool exists only under v0.113.0 rules (ModelDb.AllCharacters); a run on {gameVersion} cannot be the Fool.");
+        }
+        return WithFoolUnlocked(true);
     }
 
     public int NumberOfRuns { get; }
@@ -209,8 +327,8 @@ public sealed class UnlockProfile
     /// <summary>v0.111.0 UnlockState.CharacterCardPools (no Fool); see <see cref="CharacterCardPoolsFor"/>.</summary>
     public IReadOnlyList<CardPool> CharacterCardPools => CharacterCardPoolsFor(false);
 
-    /// <summary>UnlockState.CharacterCardPools (Unlocks/UnlockState.cs:79): the unlocked characters' pools, in order. With the
-    /// Fool unlocked on v0.113.0 this throws (the Fool pool is not ported); runs refuse that profile up front.</summary>
+    /// <summary>UnlockState.CharacterCardPools (Unlocks/UnlockState.cs:77): the unlocked characters' pools, in order (the Fool
+    /// pool last when FOOL1_EPOCH is revealed on v0.113.0).</summary>
     public IReadOnlyList<CardPool> CharacterCardPoolsFor(bool isV0113)
     {
         var characters = CharactersFor(isV0113);
@@ -225,7 +343,7 @@ public sealed class UnlockProfile
     /// <summary>v0.111.0 UnlockState.CardPools; see <see cref="CardPoolsFor"/>.</summary>
     public IReadOnlyList<CardPool> CardPools => CardPoolsFor(false);
 
-    /// <summary>UnlockState.CardPools (Unlocks/UnlockState.cs:83): character pools then the shared pools, distinct.</summary>
+    /// <summary>UnlockState.CardPools (Unlocks/UnlockState.cs): character pools then the shared pools, distinct.</summary>
     public IReadOnlyList<CardPool> CardPoolsFor(bool isV0113)
     {
         var pools = new List<CardPool>(CharacterCardPoolsFor(isV0113));

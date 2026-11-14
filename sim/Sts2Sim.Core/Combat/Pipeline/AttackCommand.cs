@@ -183,6 +183,15 @@ public sealed class AttackCommand
         return this;
     }
 
+    // v0.113.0 Commands.Builders/AttackCommand.cs:851-855 (Fool arrows). The flag is the only arrow-specific part of the damage
+    // path: the game reads ValueProp.FromArrow only in AIM_POWER, QUIETUS_POWER, HONING_POWER and DISLIKE_YOU_POWER
+    // (Models.Powers/*.cs), never in CreatureCmd.Damage or Hook.ModifyDamage.
+    public AttackCommand FromArrow()
+    {
+        DamageProps |= ValueProp.FromArrow;
+        return this;
+    }
+
     public AttackCommand WithHitCount(int hitCount)
     {
         HitCount = hitCount;

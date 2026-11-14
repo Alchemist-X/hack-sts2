@@ -20,7 +20,23 @@ public sealed record RunConfig(string SeedText, string CharacterId, int Ascensio
 
     public string Act1 { get; init; } = RandomAct1;
 
-    public UnlockProfile Unlocks { get; init; } = UnlockProfile.All;
+    private readonly UnlockProfile _unlocks = UnlockProfile.DefaultFor(GameVersions.Current);
+
+    private readonly bool _unlocksSet;
+
+    /// <summary>The run's unlock profile. Unless set, <see cref="UnlockProfile.DefaultFor"/> of this run's
+    /// <see cref="GameVersion"/> (v0.111.0: the Fool-less All; v0.113.0: the Fool unlocked, or All under STS2_FOOL_LOCKED),
+    /// fixed when the config is built. A run as the Fool plays with FOOL1_EPOCH revealed whatever this says
+    /// (<see cref="UnlockProfile.ForRunAs"/>, applied by RunLoop.CreateForNewRun).</summary>
+    public UnlockProfile Unlocks
+    {
+        get => _unlocks;
+        init
+        {
+            _unlocks = value;
+            _unlocksSet = true;
+        }
+    }
 
     public RunProfileProgress Progress { get; init; } = RunProfileProgress.Veteran;
 
@@ -43,6 +59,10 @@ public sealed record RunConfig(string SeedText, string CharacterId, int Ascensio
                 throw new ArgumentException($"Unknown game version '{value}' (known: {string.Join(", ", GameVersions.Known)})", nameof(GameVersion));
             }
             _gameVersion = value;
+            if (!_unlocksSet)
+            {
+                _unlocks = UnlockProfile.DefaultFor(value);
+            }
         }
     }
 

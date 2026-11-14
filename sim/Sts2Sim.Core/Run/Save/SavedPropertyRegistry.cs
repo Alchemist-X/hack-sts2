@@ -94,6 +94,10 @@ public static class SavedPropertyRegistry
             new SavedPropertySpec("TinkerTimeType", SavedPropertyCondition.AlwaysSave, -1),
             new SavedPropertySpec("TinkerTimeRider", SavedPropertyCondition.SaveIfNotTypeDefault)
         },
+        // v0.113.0 Models.Cards/ShowOff.cs:128-157 ([SavedProperty] CurrentAim, IncreasedAim); held by the card's extra state
+        // (ShowOff.ShowOffState, fool/c3). The game's CurrentAim setter also writes DynamicVars["AimPower"] (ShowOff.cs:133-140):
+        // SavedProperties.Apply re-syncs it through ShowOff.SetCurrentAim after an import.
+        ["SHOW_OFF"] = Specs("CurrentAim", "IncreasedAim"),
         ["SPOILS_MAP"] = Specs("SpoilsActIndex"),
         ["THE_SCYTHE"] = Specs("CurrentDamage", "IncreasedDamage")
     };

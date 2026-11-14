@@ -23,6 +23,10 @@ public sealed record RunSoakOptions
     public int ClosureCheckEvery { get; init; } = 499;
 
     public int MaxListedFailures { get; init; } = 30;
+
+    /// <summary>Harness device (not a rule): at a point without a pending choice, a living player below half HP is healed
+    /// to full with max HP raised to at least 200 (as the vec playouts do), so random runs reach Acts 2 and 3.</summary>
+    public bool Heal { get; init; }
 }
 
 public sealed record RunSoakResult(int Runs, int Victories, int Defeats, int Capped, long Steps, int FailureCount, IReadOnlyList<string> Failures)
@@ -30,6 +34,9 @@ public sealed record RunSoakResult(int Runs, int Victories, int Defeats, int Cap
     public IReadOnlyDictionary<string, int> FailureSignatures { get; init; } = new Dictionary<string, int>();
 
     public int ContentGapCount { get; init; }
+
+    /// <summary>Where each capped run stopped: seed / character / phase, act, floor, combat round and live enemies.</summary>
+    public IReadOnlyList<string> CappedDetails { get; init; } = Array.Empty<string>();
 
     public IReadOnlyDictionary<string, int> ContentGaps { get; init; } = new Dictionary<string, int>();
 }
@@ -53,6 +60,7 @@ public static class RunSoak
         var failures = new List<string>();
         var signatures = new Dictionary<string, int>(StringComparer.Ordinal);
         var gaps = new Dictionary<string, int>(StringComparer.Ordinal);
+        var cappedDetails = new List<string>();
         var characters = options.CharacterIds is { Count: > 0 } ids ? ids : new[] { options.CharacterId };
         int failureCount = 0;
         int gapCount = 0;
@@ -75,6 +83,11 @@ public static class RunSoak
                 while (!sim.IsTerminal && n < options.StepCap)
                 {
                     phase = sim.Phase;
+                    if (options.Heal && !sim.HasPendingChoice && sim.State.Players[0] is { } hp && hp.CurrentHp > 0 && hp.CurrentHp * 2 < hp.MaxHp + 1)
+                    {
+                        hp.MaxHp = Math.Max(hp.MaxHp, 200);
+                        hp.CurrentHp = hp.MaxHp;
+                    }
                     sim.LegalActions(buffer);
                     if (buffer.Count == 0)
                     {
@@ -103,6 +116,14 @@ public static class RunSoak
                 if (!sim.IsTerminal)
                 {
                     capped++;
+                    var rs = sim.State;
+                    string combat = rs.Combat is { } cs
+                        ? $", combat round {cs.RoundNumber}, enemies [{string.Join(",", cs.Monsters.Where(m => m.IsEnemy && m.IsAlive).Select(m => $"{m.MonsterId} {m.CurrentHp}/{m.MaxHp}"))}]"
+                        : string.Empty;
+                    if (cappedDetails.Count < options.MaxListedFailures)
+                    {
+                        cappedDetails.Add($"{config.SeedText}/{config.CharacterId}/{sim.Phase}: act {rs.CurrentActIndex + 1}, floor {rs.TotalFloor}{combat}");
+                    }
                 }
                 else if (sim.Phase == RunPhase.Victory)
                 {
@@ -138,6 +159,7 @@ public static class RunSoak
         {
             FailureSignatures = signatures,
             ContentGapCount = gapCount,
+            CappedDetails = cappedDetails,
             ContentGaps = gaps
         };
     }

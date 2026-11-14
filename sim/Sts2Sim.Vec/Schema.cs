@@ -117,7 +117,11 @@ public static class Buf
     public const int RewardChoices = 41;
     // Appended with the map-routing features (2026-11-04).
     public const int MapRoutes = 42;
-    public const int Count = 43;
+    // Appended with the Fool observation fields (v0.113.0, 2026-11-14).
+    public const int Arrows = 43;
+    public const int EnemyArrows = 44;
+    public const int HandCalc = 45;
+    public const int Count = 46;
 
     /// <summary>Buffers the observation encoder owns (zero-filled + written per encode). The rest are env signals.</summary>
     public static readonly int[] Observation =
@@ -126,6 +130,7 @@ public static class Buf
         PowersPlayer, Orbs, Enemies, EnemyIntents, EnemyPowers, Allies, AllyPowers, MapNodes, Rewards, CardReward,
         CardRewardAlts, Shop, Rest, EventOptions, PromptOptions, Aux,
         GlobalX, HandX, DrawMarked, DiscardOrder, ExhaustOrder, EventOptionValues, RewardChoices, MapRoutes,
+        Arrows, EnemyArrows, HandCalc,
     };
 }
 
@@ -207,6 +212,38 @@ public static class Schema
     /// distinct rest sites / shops reachable (node included), moves to the boss (-1 = unreachable).
     /// </summary>
     public static readonly string[] MapRouteFields = { "elites_min", "elites_max", "rests", "shops", "boss_dist" };
+
+    // ---- appended with the Fool observation fields (v0.113.0, 2026-11-14; sim/VEC.md "Fool fields") ----
+
+    /// <summary>
+    /// <c>arrows</c>: the player's arrow bar and melody symbols as the Fool combat bar shows them (game
+    /// Nodes.Combat/NFoolCombatUi.cs, NFoolArrowUi.cs): arrow slots (all, Destroyed included), Retrieved (ready, white
+    /// icon), Away (impaled in an enemy, faded icon), Destroyed (icon hidden), then the Wah / Cho / Ki symbols lit this
+    /// turn (MelodyCmd.PlayedThisTurn) and how many are lit. Combat only; all zero for a player without arrows or
+    /// melodies (every non-Fool state without a Shoot card). Appended by fool/int (2026-11-14): <c>encore_plays_left</c>,
+    /// the number on the player's ENCORE_POWER icon (EncorePower.cs:104 DisplayAmount = PlaysRemaining; 0 without the power)
+    /// and <c>mythic_form_upgraded</c>, MYTHIC_FORM_POWER's "Upgraded" var shown in its tooltip (MythicFormPower.cs:144;
+    /// how many of each turn's tarots come upgraded; 0 without the power).
+    /// </summary>
+    public static readonly string[] ArrowFields =
+        { "slots", "retrieved", "away", "destroyed", "melody_wah", "melody_cho", "melody_ki", "melody_n",
+          "encore_plays_left", "mythic_form_upgraded" };
+
+    /// <summary>
+    /// <c>enemy_arrows</c> (row j = <c>enemies</c> row j): the player's IMPALED_POWER on that enemy: the arrows it holds
+    /// (one sprite each, NImpaledArrowVfx) and its HitCounter (the number on the power's icon: the player's powered hits
+    /// left before an arrow is dislodged). Zero for an enemy that is not impaled.
+    /// </summary>
+    public static readonly string[] EnemyArrowFields = { "impaled_arrows", "hit_counter" };
+
+    /// <summary>
+    /// <c>hand_calc</c> (row i = <c>hand</c> row i): numbers the card text shows in combat that the <c>hand</c> columns
+    /// lack: the hit count with the global hooks (CardPreview.Hits: the HitCountVar / CalculatedHitCountVar preview, e.g.
+    /// RAPID_SHOT, MELODIC_SHOT's "(Hits N times)"; else the <c>hits</c> column) and the first plain CalculatedVar's
+    /// card_vars id and previewed value (e.g. STEADY_CADENCE's CalculatedCards; calculated damage / block / hits are
+    /// already in hand_f / hand_dmg / here).
+    /// </summary>
+    public static readonly string[] HandCalcFields = { "hits_preview", "calc_var_id", "calc_value" };
 
     public static int GI => GlobalIFields.Length;
     public static int GF => GlobalFFields.Length;
@@ -315,6 +352,9 @@ public static class Schema
             new BufferSpec("event_option_values", "int32", new[] { Caps.EventOptions, EventOptionValueFields.Length }, EventOptionValueFields),
             new BufferSpec("reward_choices", "int32", new[] { Caps.RewardChoices, RewardChoiceFields.Length }, RewardChoiceFields),
             new BufferSpec("map_routes", "int32", new[] { Caps.MapRows, Caps.MapCols, MapRouteFields.Length }, MapRouteFields),
+            new BufferSpec("arrows", "int32", new[] { ArrowFields.Length }, ArrowFields),
+            new BufferSpec("enemy_arrows", "int32", new[] { Caps.Enemies, EnemyArrowFields.Length }, EnemyArrowFields),
+            new BufferSpec("hand_calc", "int32", new[] { Caps.Hand, HandCalcFields.Length }, HandCalcFields),
         };
         if (list.Length != Buf.Count)
         {
@@ -432,6 +472,22 @@ public static class Schema
             }
             w.WriteEndObject();
             w.WriteEndObject();
+            w.WriteEndArray();
+            w.WriteEndObject();
+
+            // appended 2026-11-14 (Fool observation fields): the card tags, one row per cards vocab id (CardTags)
+            w.WriteStartObject("card_tags");
+            WriteStrings(w, "fields", CardTags.Fields);
+            w.WriteStartArray("rows");
+            foreach (var row in CardTags.Rows)
+            {
+                w.WriteStartArray();
+                foreach (int v in row)
+                {
+                    w.WriteNumberValue(v);
+                }
+                w.WriteEndArray();
+            }
             w.WriteEndArray();
             w.WriteEndObject();
             w.WriteEndObject();
@@ -592,4 +648,27 @@ public static class MrCol
     private static int C(string n) => Schema.Col(Schema.MapRouteFields, n);
     public static readonly int ElitesMin = C("elites_min"), ElitesMax = C("elites_max"), Rests = C("rests"), Shops = C("shops"),
         BossDist = C("boss_dist");
+}
+
+/// <summary>arrows columns (appended 2026-11-14).</summary>
+public static class ArrowCol
+{
+    private static int C(string n) => Schema.Col(Schema.ArrowFields, n);
+    public static readonly int Slots = C("slots"), Retrieved = C("retrieved"), Away = C("away"), Destroyed = C("destroyed"),
+        MelodyWah = C("melody_wah"), MelodyCho = C("melody_cho"), MelodyKi = C("melody_ki"), MelodyN = C("melody_n"),
+        EncorePlaysLeft = C("encore_plays_left"), MythicFormUpgraded = C("mythic_form_upgraded");
+}
+
+/// <summary>enemy_arrows columns (appended 2026-11-14; row j = <c>enemies</c> row j).</summary>
+public static class EaCol
+{
+    private static int C(string n) => Schema.Col(Schema.EnemyArrowFields, n);
+    public static readonly int ImpaledArrows = C("impaled_arrows"), HitCounter = C("hit_counter");
+}
+
+/// <summary>hand_calc columns (appended 2026-11-14; row i = <c>hand</c> row i).</summary>
+public static class HcCol
+{
+    private static int C(string n) => Schema.Col(Schema.HandCalcFields, n);
+    public static readonly int HitsPreview = C("hits_preview"), CalcVarId = C("calc_var_id"), CalcValue = C("calc_value");
 }
