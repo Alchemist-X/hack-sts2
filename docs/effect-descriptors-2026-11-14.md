@@ -45,7 +45,7 @@ does not support is dropped (counted in the report), except when an item has no 
    Debilitate, Fan of Knives, Confused, Thievery, Escape Artist, Minion, Lord's Parasol) and the three relics that
    do nothing. Each entry carries a `why`.
 
-## Layout (one int32 row per vocab id; 349 columns in v2 = the 303 v1 columns unchanged + 46 appended; rows 0 and 1 are zero)
+## Layout (one int32 row per vocab id; 394 columns in v3 = the 349 v2 columns unchanged + 45 appended (section "Descriptor v3"); v2 = the 303 v1 columns + 46; rows 0 and 1 are zero)
 
 Item block (5): `has_def`, `has_text`, `parse_status` (0 empty, 1 unparsed, 2 partial, 3 full), `n_clauses`,
 `n_dropped` (clauses beyond 6; one card).
@@ -123,7 +123,7 @@ of the whole vocabulary (all four kinds, 1,200 ids) found with the same pattern:
 | 7 | durations (new column) from the sentence without its count, condition and trigger phrases; "this turn" inside a condition is no frequency, inside a trigger phrase it stays the trigger's frequency; "unique Orb" is a count (`unique_orbs`), not a condition | 94 clauses carry a duration (this_turn 62, n_turns 15, this_combat 15, until_played 2, permanent 2, until_other 1); spurious orb conditions removed on 4 (Synchronize, Compile Driver, Coolant card / power) |
 | 8 | "take N damage" (to yourself) is `self_damage` (new effect: Block absorbs it); "lose N HP" stays `lose_hp`; the code view reads CreatureCmd.Damage to self as lose_hp only with Unblockable props or an HpLoss var | 8: Burn, Decay, Infection, Toxic, Wither, Disintegration (card, power), Constrict |
 
-Schema additions (append-only; columns 349-391; `fields[:349]` and every v2 enum list are a prefix of v3, pinned by
+Schema additions (append-only; columns 349-393, 45 = 6 x 6 per-clause + 9 summary; `fields[:349]` and every v2 enum list are a prefix of v3, pinned by
 `tests/fixtures/manifest_v2_layout.json`): per clause `obj_mask` (bits over `CARD_FILTERS`, new members `random`,
 `uncommon`), `repeat_upg`, `orb` (index in the binding's orbs vocabulary, schema-v0111 order), `enchant` (index in the
 binding's enchantments vocabulary), `duration` (`DURATIONS`) and `duration_n`; then the summary columns of the members

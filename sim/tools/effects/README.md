@@ -24,7 +24,7 @@ Outputs in `out/<version>/`:
 | file | content |
 |---|---|
 | `manifest.json` | descriptor version, column names, every enum list, source bits |
-| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 392]` (descriptor v3: the 349 v2 columns unchanged, 43 appended; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
+| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 394]` (descriptor v3: the 349 v2 columns unchanged, 45 appended: 36 per-clause + 9 summary; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
 | `<kind>.bin` | the same rows, little-endian int32 (not committed; regenerate) |
 | `<kind>_text.json` | 64-d text vector per id (hashed uni+bigrams, fixed per-term random projection) |
 | `<kind>_decoded.txt` | every item: text, decoded clauses, parser notes (review aid) |

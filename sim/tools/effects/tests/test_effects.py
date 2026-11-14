@@ -488,6 +488,7 @@ class V3Rules(unittest.TestCase):
         fields = row_fields()
         self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v2 column keeps its place
         self.assertEqual(fields[349], 'c0.obj_mask')
+        self.assertEqual((len(fields), fields[-1]), (394, 'freq:every_n_in_turn'))
         import descriptor as d
         cur = {'trigger': d.TRIGGERS, 'trig_filter': d.CARD_FILTERS, 'freq': d.FREQS, 'cond': d.CONDITIONS,
                'effect': d.EFFECTS, 'scope': d.SCOPES, 'family': d.FAMILIES, 'pile': d.PILES,
