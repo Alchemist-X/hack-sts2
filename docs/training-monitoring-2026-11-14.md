@@ -73,8 +73,8 @@ All fields are added to the metrics row of the update; a field is absent when it
 over those decisions), `.cand_n` (mean legal rows), `.p_old` (mean probability of the chosen action under the
 rollout policy = exp of the stored log-probability).
 
-**A, probe part (every `--diag-probe-every` updates, default 1):** a sample stratified over the types (default
-2,048 decisions, each type gets an equal share, rare types all their decisions) is run through the policy *after*
+**A, probe part (every `--diag-probe-every` updates, default 10):** a sample stratified over the types (default
+1,024 decisions, each type gets an equal share, rare types all their decisions) is run through the policy *after*
 the update: `by_type.<t>.entropy`, `.approx_kl` (k3 estimator of the chosen action's log-ratio new / rollout,
 clamped like the PPO loss), `.clipfrac` (|ratio − 1| > clip), `.p_new` (probability of the chosen action after the
 update), `.probe_n`. Overall: `probe.entropy`, `probe.approx_kl`, `probe.clipfrac`, `probe.p_new`, `probe.n`, the
@@ -98,10 +98,10 @@ group's gradient norm, measured before the global clip). Groups: `encoders` (emb
 `in.<outlet>` per zero-initialised input path, `in.v2_inner` (the other v2 encoder layers). A zero-initialised path
 has `ratio` null until its weights are non-zero (its `delta_norm` is the signal).
 
-**E:** every update `inputs.<o>.w_norm`; every `--diag-every` updates (default 10) on the probe sample:
+**E:** every update `inputs.<o>.w_norm`; every `--diag-every` updates (default 50) on the probe sample:
 `inputs.<o>.out_ratio` (mean row norm of the path's output over rows whose input is non-zero / mean row norm of the
 tensor it is added to), `.active_frac`, `.ablate_kl` (share-weighted mean over the types of KL(policy ‖ policy with
-the path zeroed), on `--diag-ablate-states` = 1,024 stratified decisions), `.ablate_kl_top` / `.ablate_kl_top_type`
+the path zeroed), on `--diag-ablate-states` = 512 stratified decisions), `.ablate_kl_top` / `.ablate_kl_top_type`
 (the type where switching it off matters most), `.ablate_dv` (mean |value change|). Paths: `V2_OUTLETS` of an
 inputs-v2 model, names a model lists in `zero_outlets` (for the effect path: add the outlet names there), and any
 top-level Linear whose weight is all zero at start. Bases: `v2_route` → node encoder pre-activation,
@@ -110,7 +110,7 @@ token, `v2_static` → the card embedding table; proxies (the real summand is no
 the global table token, `v2_rc_cand` / `v2_deck_cand` vs the state's term `c_state(state)` of the candidate
 pre-activation. The ablation KL is the decisive number; the ratios are for scale.
 
-**F (`--diag-plasticity`, every `--diag-every` updates):** `plast.dormant.<layer>` for `global_mlp.l1/l2`, `c_l2`
+**F (`--diag-plasticity`, on by default, every `--diag-every` updates):** `plast.dormant.<layer>` for `global_mlp.l1/l2`, `c_l2`
 (legal candidate rows only), the ReLUs of `state_mlp`, `value_head` and the aux heads, and `blocks.<i>.ff1` (GELU);
 `plast.dormant_frac` (unit-weighted); `plast.srank` / `plast.srank_frac` (stable rank, δ = 0.01, of the trunk
 features `state_mlp` output). The probe batch (1,024 stratified decisions) is drawn at the first monitored update
@@ -131,12 +131,12 @@ reference, the outlets found), `alerts.jsonl`, `diag_probe.pt`, `wandb_run_id` (
 | --- | --- | --- |
 | `--diag-off` / `--diag-all` | | every group off / every diagnostics group A-G on |
 | `--[no-]diag-by-type` | on | A |
-| `--diag-probe-every N`, `--diag-probe-states S` | 1, 2048 | A's forward part (0 = never) |
+| `--diag-probe-every N`, `--diag-probe-states S` | 10, 1024 | A's forward part (0 = never) |
 | `--[no-]diag-adv` | on | B |
 | `--[no-]diag-ref`, `--ref-checkpoint CKPT`, `--ref-every N`, `--ref-states S` | on with a teacher, 10, 4096 | C |
 | `--[no-]diag-update` | on | D |
-| `--[no-]diag-inputs`, `--diag-every N` | on, 10 | E (and F's period) |
-| `--[no-]diag-plasticity` | off | F |
+| `--[no-]diag-inputs`, `--diag-every N`, `--diag-ablate-states S` | on, 50, 512 | E (and F's period) |
+| `--[no-]diag-plasticity`, `--diag-plast-states S` | on, 1024 | F |
 | `--[no-]diag-sys` | on | G |
 | `--[no-]alerts`, `--alert-rules JSON`, `--alert-cmd CMD`, `--alert-stop-on-nan`, `--alert-baseline-eval DIR` | on | H |
 | `--[no-]wandb`, `--wandb-project`, `--wandb-entity`, `--wandb-name`, `--wandb-group`, `--wandb-mode` | off | I |
@@ -153,7 +153,7 @@ Defaults (`alerts.DEFAULT_RULES`):
 | --- | --- | --- |
 | `loss_not_finite` | nonfinite | loss / policy_loss / value_loss / entropy / grad_norm / approx_kl is NaN or inf (also reported just before the trainer's existing stop at a non-finite PPO loss) |
 | `approx_kl_high` | above | approx_kl > 0.05 on 5 consecutive updates |
-| `entropy_floor` | type_below | a decision type's probe entropy < 0.02 on 5 consecutive measurements (only with ≥ 32 probe decisions) |
+| `entropy_floor` | type_below | a decision type's probe entropy < 0.02 on 5 consecutive probe measurements (50 updates at the default period) (only with ≥ 32 probe decisions) |
 | `sps_drop` | below_median | env_steps_per_s < 0.5 × the session median (after 20 rows) on 5 consecutive updates |
 | `update_size_jump` | above_median | upd.ratio > 3 × the session median (after 20 rows) on 5 consecutive updates |
 | `eval_regression` | eval_regression | an eval series' progress_mean is below its best by more than 0.03 on 2 evaluations in a row **and** the paired per-seed difference against the pinned baseline (`--alert-baseline-eval DIR`, else the series' first evaluation) has a 95 % t interval entirely below 0 (≥ 8 games) |
@@ -219,7 +219,43 @@ Colab setup:
 
 ## Cost (task J)
 
-COST_TABLE
+Setup: CPU, 4 threads, Silent A10, inputs-v2 smoke-size model (aux heads, deck counts), 32 envs x 64 steps = 2,048
+decisions per update, minibatch 512, 4 epochs: about 5 s per update, almost all of it the PPO update. The Mac was
+shared with other jobs, so the update time itself varied by up to 2x between runs with identical work; the costs
+below are therefore the monitor's own measured time (`t_diag_s`, plus the group-D gradient probe timed inside the
+update) divided by the same run's `t_total_s`, not differences of update times. Every run produced the same final
+weights hash as the run without the monitor (read-only check at this scale too).
+
+Per group, measured alone (12 updates, the first 2 dropped; periodic parts forced to every update and then divided
+by their default period):
+
+| group | cost per measurement | default period | cost at the default |
+| --- | --- | --- | --- |
+| A free part (shares, \|adv\|, ev, cand_n, p_old) | 1.6 ms | every update | 0.02 % |
+| A probe (forward of the stratified sample, 2,048 states measured) | 0.41 s (8.4 % of an update) | 10 updates, 1,024 states | ~0.4 % |
+| B advantage / return stats | 0.35 ms | every update | < 0.01 % |
+| C reference (forward of 4,096 states with student and reference) | 0.91 s (17 %) | 10 updates | ~1.7 % (only with a teacher / --ref-checkpoint) |
+| D update size (snapshot + norms 4.6 ms, gradient probe 8.7 ms) | 13 ms | every update | 0.27 % |
+| E weight norms | 0.8 ms | every update | 0.02 % |
+| E ratios + ablation (9 outlets, 1,024 states measured) | 1.2 s (41 %) | 50 updates, 512 states | ~0.5 % |
+| F plasticity (1,024-state fixed batch) | 0.13 s (4.9 %) | 50 updates | ~0.1 % |
+| G system (macOS without psutil: `ps` / `vm_stat` every 10 updates, ~0.11 s) | 10 ms average | every update | 0.37 % |
+| H alerts | < 0.1 ms | every update | 0 % |
+
+The default set, measured together over 52 updates (50 counted): `t_diag_s` 6.28 s + gradient probe 0.54 s out of
+478.7 s of update time = **1.42 %** (1.31 % without the gradient probe), under the 2 % budget. It is not spread
+evenly: the updates with a probe (every 10th) take 0.33-0.55 s more, the update after a probe on macOS 0.1 s more
+(the slow system sample), and every 50th update about 3.7 s more (probe + ablations + plasticity). With a
+reference policy (`default_plus_ref`, ref every 10) the same run measured 2.37 %; that is the price of group C on a
+CPU run, on top of a kick that already runs the teacher on every minibatch.
+
+The first defaults (probe every update, E every 10 with 1,024 ablation states) measured 13.7 % on this run and were
+cut to the values above. On a GPU run with a 19.7 M model and ~100k decisions per update the forward passes of the
+monitor are a much smaller share of the update (an update runs epochs x batch forward + backward passes, the probe
+1,024-4,096 no-grad forwards), so `--diag-probe-every 1 --diag-every 10` should be affordable there; this was not
+measured (no GPU used). Raw numbers: `scratchpad/night/diag/cost-groups.json` (groups) and
+`scratchpad/night/diag/costrun3/cost.json` (default set), script `scratchpad/night/diag/cost.py`.
+
 
 ## What to look at first in the next run (inputs v2)
 

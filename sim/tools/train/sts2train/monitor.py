@@ -8,8 +8,9 @@ updates are still bit-identical (tests/test_monitor.py): the monitor never write
 rollout array or a random generator the trainer uses. Its own sampling uses a private numpy Generator; loading the
 reference checkpoint runs under ``torch.random.fork_rng`` (building a model draws from torch's global generator).
 
-Groups and switches (CLI flags in brackets; DEFAULT_ON = the groups on by default, measured < 2 % of the update
-time on the CPU smoke run: docs/training-monitoring-2026-11-14.md, "Cost"):
+Groups and switches (CLI flags in brackets; DEFAULT_ON = the groups on by default; with the default periods (probe
+every 10 updates, E / F every 50) they cost < 2 % of the update time on the CPU cost run:
+docs/training-monitoring-2026-11-14.md, "Cost"):
 
     A  by_type    [--diag-by-type]   per decision type: share, |adv|, explained variance, candidates, p(chosen) at the
                                      rollout (free, every update); entropy, approx_kl, clipfrac, p(chosen) after the
@@ -41,7 +42,7 @@ import torch
 from . import diagnostics as D
 
 GROUPS = ("by_type", "adv", "ref", "update", "inputs", "plasticity", "sys", "alerts", "wandb")
-DEFAULT_ON = ("by_type", "adv", "update", "inputs", "sys", "alerts")   # ref: on when a teacher / --ref-checkpoint
+DEFAULT_ON = ("by_type", "adv", "update", "inputs", "plasticity", "sys", "alerts")   # ref: on when a teacher / --ref-checkpoint
 
 
 @dataclass
@@ -51,17 +52,17 @@ class MonitorConfig:
     ref: bool | None = None             # None = on when --ref-checkpoint is given or the run has a teacher
     update: bool = True
     inputs: bool = True
-    plasticity: bool = False
+    plasticity: bool = True
     sys: bool = True
     alerts: bool = True
     wandb: bool = False
-    probe_every: int = 1                # A's forward-based statistics (0 = never)
-    probe_states: int = 2048            # stratified over the decision types
+    probe_every: int = 10               # A's forward-based statistics (0 = never)
+    probe_states: int = 1024            # stratified over the decision types
     ref_checkpoint: str = ""
     ref_every: int = 10
     ref_states: int = 4096
-    diag_every: int = 10                # E's ratios / ablations and F
-    ablate_states: int = 1024
+    diag_every: int = 50                # E's ratios / ablations and F
+    ablate_states: int = 512
     plast_states: int = 1024
     sys_slow_every: int = 10
     seed: int = 0

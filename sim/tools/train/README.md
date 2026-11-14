@@ -1234,6 +1234,16 @@ uv run --project sim/tools/train sts2train train --resume auto --out RUN_DIR --k
     --teacher none
 ```
 
+## Monitoring (`--diag-*`, `--alerts`, `--wandb`)
+
+Read-only diagnostics written into every metrics.jsonl row (`sts2train.monitor`): per decision type statistics
+(`by_type.<type>.*`), advantage / return distribution (`adv.*`, `ret.*`), reference-policy drift (`ref.*`, on with
+a teacher or `--ref-checkpoint`), update size per module group (`upd.*`), use of the zero-initialised input paths
+(`inputs.*`), plasticity (`plast.*`), system readings (`sys.*`); in-process alerts to `alerts.jsonl`
+(`--alert-rules`, `--alert-cmd`); an optional Weights & Biases mirror (`--wandb`, key from `WANDB_API_KEY` only).
+Default set < 2 % of the update time; `--diag-off` turns it all off. Updates are bit-identical with it on or off.
+Full reference: docs/training-monitoring-2026-11-14.md.
+
 ## Model card and weights bundle (`report-card`, `pack`, `probe`)
 
 ```bash
