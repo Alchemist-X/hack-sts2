@@ -306,6 +306,13 @@ public static class EventTap
                 case SummonedEntry e:
                     data["amount"] = e.Amount;
                     break;
+                case ArrowShotEntry e:
+                    // v0.113.0 (recorder 0.4.2): the generic fields stay as 0.4.1 wrote them;
+                    // `slot` (index in the owner's arrow list) is appended.
+                    data["entry_type"] = entry.GetType().Name;
+                    data["description"] = JsonDescribe.Try(() => entry.Description);
+                    data["slot"] = JsonDescribe.Try<int?>(() => FoolTap.SlotIndex(e.Slot));
+                    break;
                 default:
                     data["entry_type"] = entry.GetType().Name;
                     data["description"] = JsonDescribe.Try(() => entry.Description);

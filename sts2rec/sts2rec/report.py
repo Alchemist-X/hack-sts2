@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .fool import count_arrow_events
 from .errors import JsonlError, RecordError
 from .session import (
     ActionRecord,
@@ -263,6 +264,7 @@ class _Combat:
     damage_taken: int
     enemies: list[str]
     end_seq: int
+    arrow_events: dict[str, int] = field(default_factory=dict)
 
 
 def _combat_for_floor(floor: _Floor) -> _Combat | None:
@@ -314,6 +316,7 @@ def _combat_for_floor(floor: _Floor) -> _Combat | None:
         damage_taken=taken,
         enemies=enemies,
         end_seq=last_seq,
+        arrow_events=count_arrow_events(e.entry for e in floor.events),
     )
 
 
@@ -493,6 +496,12 @@ def build_report(session_dir: Path | str) -> str:
             lines.append(
                 f"- Damage dealt/taken: {combat.damage_dealt}/{combat.damage_taken}"
             )
+            if combat.arrow_events:
+                lines.append(
+                    "- Arrows: "
+                    + ", ".join(f"{name.removeprefix('arrow_')} {count}"
+                                for name, count in combat.arrow_events.items())
+                )
             lines.append(f"- After combat: {_hp_gold_after(data.states, combat.end_seq)}")
             lines.append("")
     else:

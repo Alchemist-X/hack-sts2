@@ -134,10 +134,13 @@ seconds (float). One session = one run (menu time between runs is not recorded).
   issues. See docs/recorder-decision-capture-2026-10-16.md.
 - `events.jsonl`: `{seq, t, type:"event", entry:"card_drawn"|"damage_received"|…,
   data:{…}}` — privileged channel (true draw order lives here, never in states).
-- `manifest.json`: `{schema_version, recorder_version, game:{version, commit,
+- `manifest.json`: `{schema_version, schema_minor, recorder_version, game:{version, commit,
   build_id, untested}, platform, profile, run:{seed, character, ascension,
   game_mode, start_time}, result:{win, abandoned, end_time}|null, counts,
-  incomplete, part, compression, perf, degraded_hooks, mods}` — `part`
+  incomplete, part, compression, perf, degraded_hooks, mods}` — `schema_minor`
+  (recorder ≥ 0.4.2, absent = 0): additive revisions of schema_version 1 that
+  old readers may ignore (`1` = the Fool state below); `schema_version` stays
+  `1`, because `sts2rec` refuses any other value. `part`
   (optional, default 1): resumed runs recorded across game restarts open a new
   session directory with a `-part2`/`-part3`… suffix on the run_id and carry
   the part number here. `compression` (recorder ≥ 0.2): `"gz"` when the
@@ -168,6 +171,77 @@ Rationale: append-only JSONL per stream (NLE/MineRL/BASALT consensus + STS2MCP
 issue #91's proposed shape), raw-fidelity capture with derived views generated
 offline. Live streams stay uncompressed for appendability and crash salvage;
 finished sessions are gzip-packed (next section).
+
+## Fool state (recorder 0.4.2, schema_minor 1, game ≥ v0.113.0)
+
+Additive only. Everything below is what the player sees on screen for the
+local player (the Fool combat bar `NFoolCombatUi` / `NFoolArrowUi`, the
+IMPALED_POWER icon and the arrow sprites on enemies); nothing hidden (no RNG,
+no draw order, no per-arrow `DestroyAfterImpaled` flag, which the UI does not
+draw). The fields are written only in combat and only when the game shows the
+Fool bar for the local player: the character is the Fool, or has at least one
+arrow slot (a non-Fool character gains one when a Shoot card enters its
+combat piles), or has a lit melody symbol (`NFoolCombatUi.RefreshVisibility`).
+Otherwise they are **absent** (never null-filled), so snapshots of every other
+character are byte-identical to recorder 0.4.1 and their dedup hashes do not
+move. Readers must treat every field as optional.
+
+States (`state.player`, `state.battle.enemies[]`):
+
+- `player.arrows = {slots, retrieved, away, destroyed, list:[{index, status,
+  in_combat_id?}]}` — one row per arrow slot in the game's own order
+  (`PlayerCombatState.Arrows`; a shot takes the **last** `Retrieved` slot).
+  `status` is the game's `ArrowStatus` name: `Retrieved` (available, white
+  icon), `Away` (impaled in a creature, faded icon), `Destroyed` (gone for the
+  combat, icon hidden). `in_combat_id` (only on an `Away` row) is the
+  `combat_id` of the enemy whose IMPALED_POWER holds that arrow; it is missing
+  if no living or dead enemy holds it. `slots` counts all rows, `Destroyed`
+  included.
+- `player.melody = {wah, cho, ki, count}` — the three melody symbols, each
+  true while `MelodyCmd.PlayedThisTurn(player, tag)` is (a finished play of a
+  card with that tag this turn, by this player); `count` = lit symbols
+  (`MelodyCmd.MelodiesThisTurn`).
+- `enemy.impaled = {arrows, slots, hit_counter}` — only on enemies carrying
+  the local player's IMPALED_POWER: `arrows` = how many of the player's arrows
+  it holds (one sprite each), `slots` = their indexes into
+  `player.arrows.list` in impale order (the first is dislodged next),
+  `hit_counter` = the number on the IMPALED_POWER icon (powered hits by the
+  player left before an arrow is dislodged; it is also that power's `amount`
+  in `enemy.status`).
+- `tags` on every card of `player.hand[]` and of `player.draw_pile[]` /
+  `discard_pile[]` / `exhaust_pile[]`: the card's `CardTag` names in enum
+  order without `None` (`Strike`, `Defend`, `Minion`, `OstyAttack`, `Shiv`,
+  `Wah`, `Cho`, `Ki`, `Shoot`), `[]` for a card without tags. Written under
+  the same condition as the blocks above. (Shoot / Wah / Cho / Ki are also
+  keywords in the card text.)
+
+Events (`events.jsonl`, local player's arrows only; `slot` is the index into
+`player.arrows.list`, `-1` if unknown):
+
+- `arrow_shot` (combat history `ArrowShotEntry`, recorded by every recorder on
+  v0.113.0 with `entry_type` / `description`): 0.4.2 appends `slot`. Written
+  only when an arrow was actually shot (none when no arrow was available).
+- `arrow_impaled {slot, target_combat_id, target, arrows_in_target,
+  hit_counter, card_source}` — prefix on `Hook.AfterArrowImpaled`, after the
+  arrow was added to the target's IMPALED_POWER. `card_source` is null on the
+  game's AttackCommand path (a game quirk, see the Fool port plan A3.5).
+- `arrow_dislodged {slot, target_combat_id, target, arrows_in_target,
+  hit_counter, card_source}` — prefix on `Hook.AfterArrowDislodged`, after the
+  arrow left the power and before it is retrieved.
+- `arrow_retrieved {slot, from:"Away", to:"Retrieved"}` and
+  `arrow_destroyed {slot, from, to:"Destroyed"}` — from the slot's
+  `ArrowStatusUpdated` event (the one the arrow icon listens to). A
+  destroy-after-impale arrow produces `arrow_impaled` then `arrow_destroyed`
+  with no `arrow_dislodged`, exactly as the game skips that hook.
+- `arrow_slot_gained {slot, slots, status}` — `PlayerCombatState.ArrowsChanged`
+  during combat (QUIVER, the non-Fool Shoot rule). The combat's starting
+  slots are in the first combat snapshot, not in events.
+
+`sts2rec` passes all of this through unchanged (`validate` checks the block
+shapes and warns, never errors; `canonical` keeps the full state and adds
+`meta.session_schema_minor` and, when the pre-action state has the Fool bar,
+`info.fool` = `{arrows, melody, impaled}`; `report` counts the arrow events per
+combat).
 
 ## Compression (gzip-at-complete)
 

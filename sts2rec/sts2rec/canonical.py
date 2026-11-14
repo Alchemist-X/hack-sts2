@@ -41,6 +41,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from .fool import fool_view
 from .errors import CanonicalError, JsonlError, RecordError
 from .decision_coverage import audit_decision
 from .legal_actions import audit_action_space, derive_legal_actions
@@ -104,6 +105,7 @@ def _build_meta(manifest: Manifest, session_dir: Path) -> dict[str, Any]:
     return {
         "source": "sts2-real-client",
         "session_schema_version": manifest.schema_version,
+        "session_schema_minor": manifest.schema_minor,
         "run_id": session_dir.name,
         "seed": manifest.run.seed,
         "character": manifest.run.character,
@@ -208,6 +210,10 @@ def _resolved_step(step_idx: int, action: ActionRecord,
     if state_before is not None:
         info["legal_actions"] = derive_legal_actions(state_before.state)
         info["action_space_audit"] = audit_action_space(state_before.state, actions=info["legal_actions"])
+        fool = fool_view(state_before.state)
+        if fool is not None:
+            # Recorder >= 0.4.2: the Fool bar as the player saw it before the action.
+            info["fool"] = fool
     if state_before_estimated:
         info["state_before_estimated"] = True
     info["decision_audit"] = audit_decision(

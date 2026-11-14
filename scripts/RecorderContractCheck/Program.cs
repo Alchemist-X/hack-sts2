@@ -126,5 +126,73 @@ foreach (var (shortName, fields) in new[]
         else fieldCount++;
     }
 }
+// Recorder 0.4.2 Fool state (v0.113.0): Hook.* dispatch prefixes bind by parameter name, and
+// every member the state builder / FoolTap read must exist with the expected kind.
+var foolTap = mod.GetType("Sts2Recorder.Game.FoolTap", throwOnError: true)!;
+var foolPlan = (IEnumerable)foolTap.GetMethod("GetPatchPlan", Flags)!.Invoke(null, null)!;
+int foolTargets = 0;
+foreach (object entry in foolPlan)
+{
+    var row = entry.GetType();
+    var type = (Type)row.GetProperty("Type")!.GetValue(entry)!;
+    var name = (string)row.GetProperty("Method")!.GetValue(entry)!;
+    var prefixName = (string)row.GetProperty("Prefix")!.GetValue(entry)!;
+    var originals = type.GetMethods(Flags).Where(m => m.Name == name && !m.IsAbstract).ToArray();
+    if (originals.Length != 1)
+    {
+        failures.Add($"{type.Name}.{name}: expected one concrete target, found {originals.Length}");
+        continue;
+    }
+    var patch = foolTap.GetMethod(prefixName, Flags) ?? throw new Exception("missing patch: " + prefixName);
+    foreach (var parameter in patch.GetParameters())
+    {
+        var supplied = originals[0].GetParameters().FirstOrDefault(p => p.Name == parameter.Name)?.ParameterType;
+        if (supplied == null || !parameter.ParameterType.IsAssignableFrom(supplied))
+            failures.Add($"{type.Name}.{name} -> {prefixName}: incompatible injected parameter {parameter.Name}");
+    }
+    foolTargets++;
+}
+int foolMembers = 0;
+foreach (var (typeName, member, kind) in new[]
+{
+    ("MegaCrit.Sts2.Core.Entities.FoolArrows.ArrowSlot", "ArrowStatusUpdated", "event"),
+    ("MegaCrit.Sts2.Core.Entities.FoolArrows.ArrowSlot", "Status", "property"),
+    ("MegaCrit.Sts2.Core.Entities.FoolArrows.ArrowSlot", "owner", "field"),
+    ("MegaCrit.Sts2.Core.Entities.Players.PlayerCombatState", "ArrowsChanged", "event"),
+    ("MegaCrit.Sts2.Core.Entities.Players.PlayerCombatState", "Arrows", "property"),
+    ("MegaCrit.Sts2.Core.Models.Powers.ImpaledPower", "Arrows", "property"),
+    ("MegaCrit.Sts2.Core.Models.Powers.ImpaledPower", "HitCounter", "property"),
+    ("MegaCrit.Sts2.Core.Combat.History.Entries.ArrowShotEntry", "Slot", "property"),
+    ("MegaCrit.Sts2.Core.Models.CardModel", "Tags", "property"),
+    ("MegaCrit.Sts2.Core.Commands.MelodyCmd", "PlayedThisTurn", "method"),
+})
+{
+    var type = game.GetType(typeName, throwOnError: true)!;
+    bool found = kind switch
+    {
+        "event" => type.GetEvent(member, Flags) != null,
+        "property" => type.GetProperty(member, Flags) != null,
+        "field" => type.GetField(member, Flags) != null,
+        _ => type.GetMethods(Flags).Count(m => m.Name == member) == 1,
+    };
+    if (!found) failures.Add($"missing {kind} {type.Name}.{member}");
+    else foolMembers++;
+}
+foreach (var (enumName, names) in new[]
+{
+    ("MegaCrit.Sts2.Core.Entities.FoolArrows.ArrowStatus", new[] { "Retrieved", "Away", "Destroyed" }),
+    ("MegaCrit.Sts2.Core.Entities.Cards.CardTag", new[] { "Wah", "Cho", "Ki", "Shoot" }),
+})
+{
+    var values = Enum.GetNames(game.GetType(enumName, throwOnError: true)!);
+    foreach (var name in names)
+    {
+        if (!values.Contains(name)) failures.Add($"missing enum value {enumName}.{name}");
+        else foolMembers++;
+    }
+}
+if (game.GetType("MegaCrit.Sts2.Core.Models.Characters.Fool") == null) failures.Add("missing character type Fool");
+else foolMembers++;
 if (failures.Count > 0) throw new Exception(string.Join(Environment.NewLine, failures));
 Console.WriteLine($"PASS: {targetCount} decision-hook targets/signatures and {fieldCount} candidate fields resolve. No game runtime invoked.");
+Console.WriteLine($"PASS: {foolTargets} Fool hook targets/signatures and {foolMembers} Fool members resolve.");
