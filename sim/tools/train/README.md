@@ -361,6 +361,20 @@ after all others, so a model with a flag on starts every other parameter from th
 `--acq-shaping`, `--hp-shaping-coef` and the coefficients are objective settings and may change on resume. `bench-update --deck-counts
 --aux-heads` times the flagged model / loss.
 
+**`--inputs-v2`** (architecture, model inputs version 2, 2026-11-14; off by default): the model also reads
+`reward_choices` (the rewards screen's offered cards through the hand's card encoder), the schema's `card_static` table
+(a residual on every card-id embedding), `map_routes`, the deck row of rest / shop macro rows and
+`event_option_values`; every new path enters through a zero-initialised outlet. A version-1 checkpoint moves to it with
+`sts2train transplant-inputs CKPT --out NEW.pt` (same logits and values; Adam state kept for the old parameters) and
+`train --resume NEW.pt --out RUN`. Details, evidence and costs: `docs/model-inputs-v2-2026-11-14.md`.
+
+**`--inputs-effects`** (architecture, effect descriptors, 2026-11-14; off by default; composable with `--inputs-v2`):
+every card / relic / potion / power id embedding gets a residual from its effect descriptor
+(`sim/tools/effects/out/v0.113.0`, one shared encoder, zero-initialised outlets). The tables are stored in the
+checkpoint; loading reports when they differ from the library's (`sts2train refresh-effects CKPT --out NEW.pt`
+replaces them). Convert an existing checkpoint with `sts2train transplant-effects CKPT --out NEW.pt` (same logits and
+values; +120,008 parameters). Details and evidence: `docs/model-effects-2026-11-14.md`.
+
 ## Start modes, seeds and isolation (`--start-mode`, `--init-seed` / `--sample-seed` / `--env-seed`, blind sets)
 
 **`--start-mode stream`** (`sts2train.seedstream`; the 2026-11-04 mainline): every episode of every slot starts from a

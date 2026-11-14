@@ -80,9 +80,9 @@ def greedy_policy(model, device: str = "cpu", heads: "HeadLog | None" = None, br
     def act(obs: dict, ctx) -> np.ndarray:
         with torch.no_grad():
             if heads is None:
-                logits, _ = model(obs_to_torch(obs, device))
+                logits, _ = model(obs_to_torch(obs, device, buffers=model.input_buffers))
             else:
-                logits, _, h = model(obs_to_torch(obs, device), aux=True)
+                logits, _, h = model(obs_to_torch(obs, device, buffers=model.input_buffers), aux=True)
                 heads.record(obs, ctx, h)
         if force is not None:
             logits = force.apply(obs, logits, ctx.live, ctx.keys)
@@ -109,9 +109,9 @@ def sample_policy(model, device: str = "cpu", heads: "HeadLog | None" = None, br
             rngs.extend(sample_rng(seed, k, repeat) for k in ctx.keys)
         with torch.no_grad():
             if heads is None:
-                logits, _ = model(obs_to_torch(obs, device))
+                logits, _ = model(obs_to_torch(obs, device, buffers=model.input_buffers))
             else:
-                logits, _, h = model(obs_to_torch(obs, device), aux=True)
+                logits, _, h = model(obs_to_torch(obs, device, buffers=model.input_buffers), aux=True)
                 heads.record(obs, ctx, h)
         if force is not None:       # a forced decision keeps one live row: the draw takes it
             logits = force.apply(obs, logits, ctx.live, ctx.keys)
@@ -356,7 +356,7 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
 
     schema = schema_of(load())
     library = ModelSpec.from_schema(schema)
-    compat = check_spec_compat(spec, library, what="evaluate")
+    compat = check_spec_compat(spec, library, what="evaluate", inputs_v2=getattr(model, "inputs_v2", False))
     if spec_compat is not None:
         compat = spec_compat
     if compat["other_differences"] or compat.get("widened_enums"):

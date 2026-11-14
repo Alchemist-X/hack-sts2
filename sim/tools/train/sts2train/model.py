@@ -24,6 +24,27 @@ Runtime switch (not architecture: no parameters, the state_dict and weights hash
 (logit NEG, like the rows past cand_n) unless the belt is full and a potion is on offer (``drop_potion_masked``).
 Every logit consumer goes through ``forward``, so rollout sampling, the PPO update's log-probs / ratio / entropy and
 every evaluation see the same masked distribution. Off = the forward above, op for op.
+
+Model inputs version 2 (``inputs_v2``, 2026-11-14, train ``--inputs-v2``; off by default and then op for op the model
+above): the network also reads `reward_choices` (the offered cards of the rewards screen through the hand's card
+encoder, pooled into the card-reward token and gathered by the TakeRewardCard / TakeRewardAlternative candidates),
+the schema's static card table (a residual on every card-id embedding: hand, piles, deck, card rewards, prompt cards,
+candidates, shop cards, event items), `map_routes` (per map node into the node encoder, so Travel candidates see their
+destination's routes; the current node's routes on the map token), the deck row a rest / shop macro row points at
+(B), and `event_option_values` (into the event option encoder). Every new path ends in a zero-initialised linear
+outlet (the `V2_OUTLETS`), so a version-1 checkpoint transplanted into it (`transplant_state_dict`,
+`sts2train transplant-inputs`) computes exactly the old logits and values until training moves those outlets.
+docs/model-inputs-v2-2026-11-14.md.
+
+Effect descriptors (``inputs_effects``, 2026-11-14, train ``--inputs-effects``; off by default and then op for op the
+model above; composable with ``inputs_v2``): every card, relic, potion and power id embedding becomes
+embedding(id) + P_kind(enc(descriptor[id])) (`sts2train.effects`: one shared encoder over the descriptor tables, which
+are persistent buffers and so travel in the checkpoint). The residual tables are computed once per forward
+(`id_tables`) and every id read goes through `_emb` / `_table` / `_item` (tests/test_effects_model.py fails on a raw
+lookup elsewhere): hand, deck, piles, card rewards, reward choices, candidates, prompt items, shop and reward items
+(item_emb by kind), relic rows, the treasure relic, event relics and items, potion rows, player and enemy powers. The
+P_kind (`EFFECT_OUTLETS`) are bias-free and zero-initialised, so a transplanted checkpoint (`transplant_effects_state_dict`,
+`sts2train transplant-effects`) computes exactly the old logits and values. docs/model-effects-2026-11-14.md.
 """
 
 from __future__ import annotations
@@ -35,7 +56,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
-from .features import ROW_TRUNCATED, USED_BUFFERS, ModelSpec
+from .effects import D_E, EFFECT_KINDS, EffectEncoder, fit, load_tables, same_layout, table_hash, vocab_hash
+from .features import ROW_TRUNCATED, USED_BUFFERS, V2_BUFFERS, ModelSpec, input_buffers
 
 NEG = -1e9
 HASH_BUCKETS = 1021
@@ -59,7 +81,7 @@ ARCH_DEFAULTS = PRESETS["smoke"]
 # Optional parts of the architecture (bool, off = the model above): `aux_heads` = win-probability and combat-hp heads
 # on the state (sts2train.heads); `deck_counts` = count-aware deck / pile pooling (Policy._deck_bag). A checkpoint's
 # "arch" lists the ones that are on; `arch_of` defaults the rest to off.
-MODEL_FLAGS = ("aux_heads", "deck_counts")
+MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects")
 # --mask-drop-potion (wave 20; `Policy.drop_potion_masked`): the RunActionKind of a potion drop row, the RewardType of a
 # potion reward and the ShopCategory of a shop potion. Specs written before 2026-11-04 record no ShopCategory names:
 # its members are then Vocab.cs ShopCategoryIds behind the vocabulary convention ("" at 0, "?" at 1), checked by size.
@@ -68,6 +90,29 @@ POTION_REWARD = "Potion"
 POTION_SHOP_CATEGORY = "potion"
 SHOP_CATEGORY_NAMES = ("", "?", "card", "colorless_card", "relic", "potion", "card_removal")
 DECK_STATS = 7      # deck_counts: size / distinct / upgraded / enchanted / afflicted counts of the deck (_deck_stats)
+# Model inputs version 2: the zero-initialised outlets of the new input paths (the only parameters through which the
+# new inputs reach the logits and the value; `transplant_state_dict` leaves them zero).
+V2_OUTLETS = ("v2_static", "v2_rc_cand", "v2_rc_pool", "v2_route", "v2_route_cur", "v2_deck_cand", "v2_event",
+              "v2_shop_card")
+CS_NUM = ("ported", "cost", "cost_upgraded", "star_cost", "star_cost_upgraded", "max_upgrade", "upgrade_known",
+          "damage", "damage_upgraded", "block", "block_upgraded", "hits", "hits_upgraded",
+          "var_val_0", "var_val_1", "var_val_2", "var_val_3",
+          "var_val_upgraded_0", "var_val_upgraded_1", "var_val_upgraded_2", "var_val_upgraded_3")
+CS_KW_BITS = 16     # keyword_mask / keyword_mask_upgraded bits of card_static
+ROUTE_COLS = ("elites_min", "elites_max", "rests", "shops", "boss_dist")
+N_ROUTE = len(ROUTE_COLS) + 1       # symlog of the five columns + "the boss is reachable" (boss_dist >= 0)
+EV_NUM = ("value_n", "value_0", "value_1", "value_2", "item_n")
+ITEM_KINDS = ("card", "relic", "potion", "enchantment", "affliction")
+DECK_ROW = 48 + 8 + 8 + 2   # a deck row: card embedding, enchantment, affliction, symlog upgrade / enchant amount
+# Effect descriptors: the id embedding module of each descriptor kind, and the zero-initialised bias-free outlets (the
+# only parameters through which the descriptors reach the logits and the value): one residual per kind on its own
+# table, and one per item kind on the aliased item_emb (32 wide; a separate table, so a separate outlet).
+ID_EMBEDDINGS = {"cards": "card_emb", "relics": "relic_emb", "potions": "potion_emb", "powers": "power_emb"}
+ITEM_KINDS_EFF = ("cards", "relics", "potions")
+EFFECT_OUTLETS = tuple(f"eff_out_{k}" for k in EFFECT_KINDS) + tuple(f"eff_out_item_{k}" for k in ITEM_KINDS_EFF)
+EFFECT_BUFFERS = tuple(f"eff_{t}_{k}" for k in EFFECT_KINDS for t in ("rows", "text"))
+REWARD_ITEM_KINDS = {"SpecialCard": "cards", "Relic": "relics", "Potion": "potions"}   # RewardType -> item_id kind
+SHOP_ITEM_KINDS = {"card": "cards", "colorless_card": "cards", "relic": "relics", "potion": "potions"}
 PILE_STATS = 6      # deck_counts: distinct ids and upgraded copies of each combat pile (_piles)
 # Embedding tables sized by an enum the model embeds (features.ENUMS) -> their modules in `Policy`. A checkpoint whose
 # enum gained members appended at its end ("widened", features.check_spec_compat) keeps its rows in these tables and
@@ -167,7 +212,8 @@ class Block(nn.Module):
 
 class Policy(nn.Module):
     def __init__(self, spec: ModelSpec, d: int = 96, s: int = 256, depth: int = 0, heads: int = 4, ff_mult: int = 4,
-                 aux_heads: bool = False, deck_counts: bool = False):
+                 aux_heads: bool = False, deck_counts: bool = False, inputs_v2: bool = False,
+                 inputs_effects: bool = False):
         super().__init__()
         self.spec = spec
         self.d, self.s = d, s
@@ -316,6 +362,251 @@ class Policy(nn.Module):
             ha = max(s // 4, 16)
             self.win_head = nn.Sequential(nn.Linear(s, ha), nn.ReLU(), nn.Linear(ha, 1))
             self.combat_head = nn.Sequential(nn.Linear(s, ha), nn.ReLU(), nn.Linear(ha, 1))
+        # model inputs version 2: last of all, so every earlier parameter keeps its init draws
+        self.inputs_v2 = bool(inputs_v2)
+        self.input_buffers = input_buffers(self.inputs_v2)     # the observation buffers forward reads
+        if self.inputs_v2:
+            self._init_inputs_v2(spec, d)
+        # effect descriptors: after version 2, so every earlier parameter keeps its init draws
+        self.inputs_effects = bool(inputs_effects)
+        if self.inputs_effects:
+            self._init_effects(spec)
+
+    # ------------------------------------------------------------------------------------------------ effects
+
+    def _init_effects(self, spec: ModelSpec) -> None:
+        rec = spec.effects
+        if not rec:
+            raise ValueError("the effect-descriptor model needs a spec with an effects record (a fresh run sets it from "
+                             "the library's tables; convert a checkpoint with `sts2train transplant-effects`)")
+        V = {k: getattr(self, ID_EMBEDDINGS[k]).num_embeddings for k in EFFECT_KINDS}
+        F_, T_ = len(rec["fields"]), int(rec["text_dim"])
+        # buffers start from the library's current tables when they fit (a fresh model; the new rows of a widened
+        # checkpoint come from here); a loaded checkpoint replaces them with its own (load_state_dict)
+        lib = None
+        try:
+            tl = load_tables()
+            if same_layout(rec, tl.layout) and all(tl.rows[k].shape[0] >= V[k] for k in EFFECT_KINDS):
+                lib = tl
+        except (OSError, ValueError, KeyError):
+            lib = None
+        self._eff_lib_vocab = {}
+        for k in EFFECT_KINDS:
+            if lib is not None:
+                r, t = fit(lib, k, V[k])
+                self._eff_lib_vocab[k] = vocab_hash(lib.vocab[k][: V[k]])
+                r, t = torch.as_tensor(r.copy(), dtype=torch.int32), torch.as_tensor(t.copy(), dtype=torch.float32)
+            else:
+                r, t = torch.zeros(V[k], F_, dtype=torch.int32), torch.zeros(V[k], T_, dtype=torch.float32)
+            self.register_buffer(f"eff_rows_{k}", r)
+            self.register_buffer(f"eff_text_{k}", t)
+        self.eff_enc = EffectEncoder(rec, {"cards": self.card_emb.embedding_dim, "powers": self.power_emb.embedding_dim})
+        for k in EFFECT_KINDS:
+            setattr(self, f"eff_out_{k}", nn.Linear(D_E, getattr(self, ID_EMBEDDINGS[k]).embedding_dim, bias=False))
+        for k in ITEM_KINDS_EFF:
+            setattr(self, f"eff_out_item_{k}", nn.Linear(D_E, self.item_emb.embedding_dim, bias=False))
+        for name in EFFECT_OUTLETS:
+            nn.init.zeros_(getattr(self, name).weight)
+        names = spec.enum_names or {}
+        rtypes = names.get("RewardType") or []
+        self._eff_reward = {k: rtypes.index(n) for n, k in REWARD_ITEM_KINDS.items() if n in rtypes}
+        shop = names.get("ShopCategory")
+        if shop is None and spec.enums.get("ShopCategory") == len(SHOP_CATEGORY_NAMES):
+            shop = list(SHOP_CATEGORY_NAMES)
+        self._eff_shop = [(shop.index(n), k) for n, k in SHOP_ITEM_KINDS.items() if n in (shop or [])]
+        self.sync_effects_spec()
+        self.register_load_state_dict_post_hook(lambda m, _keys: m.sync_effects_spec())
+
+    def effects_record(self) -> dict:
+        """The spec record of the tables this model holds (its buffers): the layout, and per kind rows and hash."""
+        rec = {k: v for k, v in (self.spec.effects or {}).items() if k != "kinds"}
+        old = (self.spec.effects or {}).get("kinds", {})
+        rec["kinds"] = {}
+        for k in EFFECT_KINDS:
+            r, t = getattr(self, f"eff_rows_{k}"), getattr(self, f"eff_text_{k}")
+            vh = old.get(k, {}).get("vocab_hash") if old.get(k, {}).get("rows") == r.shape[0] else None
+            rec["kinds"][k] = {"rows": int(r.shape[0]), "hash": table_hash(r.cpu().numpy(), t.cpu().numpy()),
+                               "vocab_hash": vh or self._eff_lib_vocab.get(k)}
+        return rec
+
+    def sync_effects_spec(self) -> None:
+        """Make the spec's effects record describe the tables this model holds (after a load or a refresh)."""
+        if self.inputs_effects:
+            self.spec.effects = self.effects_record()
+
+    def set_effect_tables(self, tables) -> None:
+        """Replace the model's descriptor tables by `tables` (`effects.EffectTables` of the same layout; the first rows
+        of each, as many as the vocabulary): `sts2train refresh-effects`."""
+        if not same_layout(self.spec.effects or {}, tables.layout):
+            raise ValueError(f"the tables of {tables.source} have another column layout than the model's (descriptor "
+                             f"version {tables.layout['descriptor_version']} vs {(self.spec.effects or {}).get('descriptor_version')})")
+        for k in EFFECT_KINDS:
+            b = getattr(self, f"eff_rows_{k}")
+            r, t = fit(tables, k, b.shape[0])
+            b.copy_(torch.as_tensor(r.copy(), dtype=torch.int32))
+            getattr(self, f"eff_text_{k}").copy_(torch.as_tensor(t.copy(), dtype=torch.float32))
+            self._eff_lib_vocab[k] = vocab_hash(tables.vocab[k][: b.shape[0]])
+        self.spec.effects = dict(tables.layout, source=tables.source, kinds={})     # vocab hashes: the new tables'
+        self.sync_effects_spec()
+
+    def id_tables(self) -> dict:
+        """The id embedding tables every card / relic / potion / power read uses, computed once per forward:
+        {kind: table or None (= the plain embedding module), "item_<kind>": residual on item_emb or absent}. Cards:
+        card_emb, + the static card features (inputs_v2); with inputs_effects every kind's table + P_kind(enc(rows)).
+        The residual of the padding row 0 is kept at zero (it means "no item")."""
+        T = {"cards": self.card_table() if self.inputs_v2 else None, "relics": None, "potions": None, "powers": None}
+        if not self.inputs_effects:
+            return T
+        refs = {"cards": self.card_emb.weight, "powers": self.power_emb.weight}
+        for i, k in enumerate(EFFECT_KINDS):
+            enc = self.eff_enc(getattr(self, f"eff_rows_{k}"), getattr(self, f"eff_text_{k}"), i, refs)
+            base = getattr(self, ID_EMBEDDINGS[k]).weight if T[k] is None else T[k]
+            T[k] = base + self._no_pad(getattr(self, f"eff_out_{k}")(enc))
+            if k in ITEM_KINDS_EFF:
+                T[f"item_{k}"] = self._no_pad(getattr(self, f"eff_out_item_{k}")(enc))
+        return T
+
+    @staticmethod
+    def _no_pad(res: torch.Tensor) -> torch.Tensor:
+        return torch.cat([res.new_zeros(1, res.shape[1]), res[1:]], 0)
+
+    def _emb(self, kind: str, ids: torch.Tensor, T: dict) -> torch.Tensor:
+        """Embedding of `kind` ids (cards / relics / potions / powers) through the forward's tables `T` (`id_tables`);
+        the plain embedding module (the old op) when the kind has no residual."""
+        t = T.get(kind)
+        if t is None:
+            return getattr(self, ID_EMBEDDINGS[kind])(ids)
+        return F.embedding(ids.long(), t, padding_idx=0)
+
+    def _table(self, kind: str, T: dict) -> torch.Tensor:
+        """The whole embedding table of `kind` (bag / projection reads)."""
+        t = T.get(kind)
+        return getattr(self, ID_EMBEDDINGS[kind]).weight if t is None else t
+
+    def _item(self, ids: torch.Tensor, kinds: dict, T: dict) -> torch.Tensor:
+        """item_emb(ids) (ids already clamped), + for each {kind: bool mask [..]} the kind's residual on the rows of
+        that kind (effect descriptors; nothing without them)."""
+        out = self.item_emb(ids)
+        for k, m in kinds.items():
+            r = T.get(f"item_{k}")
+            if r is not None:
+                out = out + F.embedding(ids.clamp(0, r.shape[0] - 1).long(), r) * m.unsqueeze(-1).to(r.dtype)
+        return out
+
+    # ------------------------------------------------------------------------------------------------ inputs v2
+
+    def _init_inputs_v2(self, spec: ModelSpec, d: int) -> None:
+        missing = [b for b in V2_BUFFERS + ("card_static",) if b not in spec.cols or b not in spec.shapes]
+        if missing or spec.card_static is None:
+            raise ValueError(f"model inputs version 2 needs a spec with {missing or ['the card_static rows']} (a "
+                             "library from 2026-11-04 on; a version-1 checkpoint's spec is extended by "
+                             "`sts2train transplant-inputs`)")
+        C, E, names = spec.cols, spec.enums, spec.enum_names
+        rc, hc = C["reward_choices"], C["hand"]
+        off = rc["reward_index"]
+        if [rc["option"], rc["alt_id"]] != [off + 1, off + 2] or any(rc.get(f) != off + 3 + i for f, i in hc.items()):
+            raise ValueError("reward_choices columns are not reward_index, option, alt_id + the hand columns")
+        self._rc_card0 = off + 3
+        kinds = names["RunActionKind"]
+        self._k_take = [kinds.index(k) for k in ("TakeRewardCard", "TakeRewardAlternative")]
+        self._k_deckrow = [kinds.index(k) for k in ("ChooseRestOption", "BuyEntry")]
+        shop = names.get("ShopCategory")
+        if shop is None and E.get("ShopCategory") == len(SHOP_CATEGORY_NAMES):
+            shop = list(SHOP_CATEGORY_NAMES)
+        if shop is None:
+            raise ValueError("model inputs version 2 needs the ShopCategory member names in the spec")
+        self._shop_card_cats = [shop.index(k) for k in ("card", "colorless_card") if k in shop]
+        ik = names.get("ItemKind")
+        if ik is None:
+            raise ValueError("model inputs version 2 needs the ItemKind member names in the spec")
+        self._n_item_kind = len(ik)
+        self._ik = {k: ik.index(k) for k in ITEM_KINDS}
+        self._n_ctype, self._n_rarity, self._n_target = E["CardType"], E["CardRarity"], E["TargetType"]
+        f_static = len(CS_NUM) + self._n_ctype + self._n_rarity + self._n_target + 2 * CS_KW_BITS + 4 * 8
+        self.set_card_static(spec.card_static, C["card_static"])
+        f_ev = len(EV_NUM) + 2 * (self._n_item_kind + 48 + 32 + 32 + 8 + 8)
+        # inner encoder (reached only through the outlets below)
+        self.v2_rc_alt = nn.Linear(16 + 2, d)               # reward_choices row: alternative id, reward index, option
+        # outlets (zero-initialised)
+        self.v2_static = nn.Linear(f_static, 48, bias=False)       # card_static -> residual on the card table
+        self.v2_rc_cand = nn.Linear(d, d, bias=False)              # TakeReward* candidate <- its reward_choices row
+        self.v2_rc_pool = nn.Linear(d, d, bias=False)              # offered cards (pooled) -> card-reward token
+        self.v2_route = nn.Linear(N_ROUTE, 32, bias=False)         # map_routes -> node encoder pre-activation
+        self.v2_route_cur = nn.Linear(N_ROUTE + 1, d, bias=False)  # current node's routes -> map token
+        self.v2_deck_cand = nn.Linear(DECK_ROW, d, bias=False)     # rest / shop macro row <- deck row B
+        self.v2_event = nn.Linear(f_ev, d, bias=False)             # event_option_values -> event encoder pre-act.
+        self.v2_shop_card = nn.Linear(48, d, bias=False)           # shop card item -> shop encoder pre-activation
+        for name in V2_OUTLETS:
+            nn.init.zeros_(getattr(self, name).weight)
+
+    def set_card_static(self, rows, cols: dict[str, int] | None = None) -> None:
+        """(Re)load the static card table (rows = cards vocab ids, `cols` = its column map; default the spec's): not
+        part of the state_dict, the model reads the table of the library it runs on (`ppo.load_checkpoint`)."""
+        cols = cols or self.spec.cols["card_static"]
+        t = torch.as_tensor(rows, dtype=torch.long)
+        if t.dim() != 2 or t.shape[0] != self.card_emb.num_embeddings:
+            raise ValueError(f"card_static {tuple(t.shape)}: expected {self.card_emb.num_embeddings} rows")
+        dev = self.card_emb.weight.device
+        g = lambda k: t[:, cols[k]]  # noqa: E731
+        bufs = {"_cs_num": symlog(torch.stack([g(k) for k in CS_NUM], -1).float()),
+                "_cs_cat": torch.stack([g("type").clamp(0, self._n_ctype - 1), g("rarity").clamp(0, self._n_rarity - 1),
+                                        g("target").clamp(0, self._n_target - 1)], -1),
+                "_cs_kw": torch.stack([g("keyword_mask"), g("keyword_mask_upgraded")], -1),
+                "_cs_var": torch.stack([g(f"var_id_{k}") for k in range(4)], -1).clamp(0, self.spec.card_vars - 1)}
+        for k, v in bufs.items():
+            self.register_buffer(k, v.to(dev), persistent=False)
+
+    def card_table(self) -> torch.Tensor:
+        """The card embedding table every card-id read uses: card_emb (version 1); + the zero-initialised projection of
+        the static card features (version 2)."""
+        W = self.card_emb.weight
+        if not self.inputs_v2:
+            return W
+        cat = self._cs_cat
+        st = torch.cat([self._cs_num, F.one_hot(cat[:, 0], self._n_ctype).float(),
+                        F.one_hot(cat[:, 1], self._n_rarity).float(), F.one_hot(cat[:, 2], self._n_target).float(),
+                        bits(self._cs_kw[:, 0], CS_KW_BITS), bits(self._cs_kw[:, 1], CS_KW_BITS),
+                        self.var_emb(self._cs_var).flatten(-2)], -1)
+        return W + self.v2_static(st.to(W.dtype))
+
+    @staticmethod
+    def _mlp_plus(mlp: RowMLP, x: torch.Tensor, extra: torch.Tensor) -> torch.Tensor:
+        """RowMLP with `extra` added to its first pre-activation (exactly the RowMLP when `extra` is zero)."""
+        return F.relu(mlp.l2(F.relu(mlp.l1(x) + extra)))
+
+    def _event_extra(self, x, T: dict, ev_m: torch.Tensor) -> torch.Tensor:
+        """event_option_values rows -> the event encoder's extra pre-activation [B, 8, d] (zero outlet)."""
+        E = self._table("cards", T)
+        ev, c = x["event_option_values"], self.spec.cols["event_option_values"]
+        parts = [symlog(torch.stack([ev[..., c[k]] for k in EV_NUM], -1).float())]
+        for k in range(2):
+            kind, iid = ev[..., c[f"item_kind_{k}"]], ev[..., c[f"item_id_{k}"]]
+            onk = lambda name: (kind == self._ik[name]).unsqueeze(-1).to(E.dtype)  # noqa: E731
+            cl = lambda n: iid.clamp(0, n - 1).long()  # noqa: E731
+            parts += [F.one_hot(kind.clamp(0, self._n_item_kind - 1).long(), self._n_item_kind).to(E.dtype),
+                      self._emb("cards", cl(E.shape[0]), T) * onk("card"),
+                      self._emb("relics", cl(self.relic_emb.num_embeddings), T) * onk("relic"),
+                      self._emb("potions", cl(self.potion_emb.num_embeddings), T) * onk("potion"),
+                      self.enchant_emb(cl(self.enchant_emb.num_embeddings)) * onk("enchantment"),
+                      self.affliction_emb(cl(self.affliction_emb.num_embeddings)) * onk("affliction")]
+        return self.v2_event(torch.cat(parts, -1) * ev_m.unsqueeze(-1).to(E.dtype))
+
+    def _v2_cand(self, cand: torch.Tensor, kind: torch.Tensor, tables: dict) -> torch.Tensor:
+        """Version-2 candidate features [B, C, d]: a TakeRewardCard / TakeRewardAlternative row gathers its
+        reward_choices row (option_index), a rest / shop macro row (B >= 0) its deck row (zero outlets)."""
+        cc = self.spec.cols["cand"]
+        rc = self.v2_rc_cand(tables["rc"])                              # [B, 16, d]
+        oi = cand[..., cc["option_index"]].long()
+        take = (kind == self._k_take[0]) | (kind == self._k_take[1])
+        ok = take & (oi >= 0) & (oi < rc.shape[1])
+        out = gather_rows(rc, torch.where(ok, oi, torch.zeros_like(oi))) * ok.unsqueeze(-1).to(rc.dtype)
+        dk = self.v2_deck_cand(tables["drow"])                          # [B, 96, d]
+        b = cand[..., cc["B"]].long()
+        row = (kind == self._k_deckrow[0]) | (kind == self._k_deckrow[1])
+        ok = row & (b >= 0) & (b < dk.shape[1])
+        bi = torch.where(ok, b, torch.zeros_like(b))
+        ok = ok & torch.gather(tables["deck_m"], 1, bi)
+        return out + gather_rows(dk, bi) * ok.unsqueeze(-1).to(dk.dtype)
 
     # ------------------------------------------------------------------------------------------------ drop mask
 
@@ -382,8 +673,9 @@ class Policy(nn.Module):
         """table[..., [the COL_GROUPS columns of `key`]] through a device index (no host->device copy)."""
         return table.index_select(-1, getattr(self, f"_ix_{key}"))
 
-    def _cards(self, rows: torch.Tensor, extra_f: torch.Tensor | None) -> torch.Tensor:
-        """hand / card_reward rows [B, R, 22] (+ hand_f/hand_dmg [B, R, 8]) -> [B, R, d]."""
+    def _cards(self, rows: torch.Tensor, extra_f: torch.Tensor | None, T: dict | None = None) -> torch.Tensor:
+        """hand / card_reward rows [B, R, 22] (+ hand_f/hand_dmg [B, R, 8]) -> [B, R, d]. `T`: the forward's id tables
+        (`id_tables`; None = card_emb)."""
         c = self.spec.cols["hand"]
         g = lambda k: rows[..., c[k]]  # noqa: E731
         nvar = 4
@@ -391,7 +683,8 @@ class Policy(nn.Module):
         var_vals = torch.stack([g(f"var_val_{k}") for k in range(nvar)], -1).float()
         num = torch.stack([g("upgrade"), g("cost_current"), g("cost_base"), g("enchant_amount"), g("playable"),
                            g("hits")], -1).float()
-        parts = [self.card_emb(g("card_id")), self.ctype_emb(g("type").clamp_min(0)),
+        cemb = self._emb("cards", g("card_id"), T or {})
+        parts = [cemb, self.ctype_emb(g("type").clamp_min(0)),
                  self.target_emb(g("target").clamp_min(0)), self.rarity_emb(g("rarity").clamp_min(0)),
                  self.enchant_emb(g("enchant_id")), self.affliction_emb(g("affliction_id")),
                  self.var_emb(var_ids).flatten(-2), symlog(var_vals), symlog(num),
@@ -402,11 +695,12 @@ class Policy(nn.Module):
         parts.append(symlog(extra_f))
         return self.card_mlp(torch.cat(parts, -1))
 
-    def _piles(self, x) -> torch.Tensor:
+    def _piles(self, x, T: dict | None = None) -> torch.Tensor:
         """Draw / discard / exhaust piles (card id x {base, upgraded} counts): per pile a bag of card embeddings, its
         size and upgraded share. Default: the bag is the mean embedding; deck_counts: the count-aware bag
-        sum_id log(1 + copies) x embedding, plus log(1 + distinct ids) and log(1 + upgraded copies) per pile."""
-        W = self.card_emb.weight
+        sum_id log(1 + copies) x embedding, plus log(1 + distinct ids) and log(1 + upgraded copies) per pile. `T`: the
+        forward's id tables (`id_tables`; None = card_emb)."""
+        W = self._table("cards", T or {})
         out, extra = [], []
         for name in ("draw_counts", "discard_counts", "exhaust_counts"):
             cnt = x[name].float().view(x[name].shape[0], -1, 2)
@@ -452,6 +746,7 @@ class Policy(nn.Module):
     def encode(self, x: dict[str, torch.Tensor]):
         """-> state [B, s], value [B], candidate logits [B, C] (masked), entity tables for pointer gathers."""
         C = self.spec.cols
+        T = self.id_tables()            # card / relic / potion / power tables, once per forward
         gi = x["global_i"]
         B = gi.shape[0]
         gc = self._gi_id_cols
@@ -461,18 +756,20 @@ class Policy(nn.Module):
             self.char_emb(gi[:, gc["character"]]), self.act_emb(gi[:, gc["act_id"]]),
             self.encounter_emb(gi[:, gc["boss_id"]]), self.encounter_emb(gi[:, gc["second_boss_id"]]),
             self.prompt_kind_emb(gi[:, gc["prompt_kind"]].clamp_min(0)), self.event_emb(gi[:, gc["event_id"]]),
-            self.pile_emb(gi[:, gc["prompt_pile"]].clamp_min(0)), self.relic_emb(gi[:, gc["treasure_relic_id"]]),
+            self.pile_emb(gi[:, gc["prompt_pile"]].clamp_min(0)), self._emb("relics", gi[:, gc["treasure_relic_id"]], T),
         ], -1))
 
         # hand (+ effective numbers)
+        v2 = self.inputs_v2
         hand = x["hand"]
-        hand_e = self._cards(hand, torch.cat([x["hand_f"], x["hand_dmg"]], -1))
+        hand_e = self._cards(hand, torch.cat([x["hand_f"], x["hand_dmg"]], -1), T)
         hand_m = hand[..., C["hand"]["card_id"]] != 0
 
         # deck: bag of card embeddings (deck_counts: count-aware bag + count features)
         dk, dc = x["deck"], C["deck"]
         dm = dk[..., dc["card_id"]] != 0
-        drow = torch.cat([self.card_emb(dk[..., dc["card_id"]]), self.enchant_emb(dk[..., dc["enchant_id"]]),
+        drow = torch.cat([self._emb("cards", dk[..., dc["card_id"]], T),
+                          self.enchant_emb(dk[..., dc["enchant_id"]]),
                           self.affliction_emb(dk[..., dc["affliction_id"]]),
                           symlog(dk[..., dc["upgrade"]].float()).unsqueeze(-1),
                           symlog(dk[..., dc["enchant_amount"]].float()).unsqueeze(-1)], -1)
@@ -484,23 +781,23 @@ class Policy(nn.Module):
                           + self.deck_count_proj(self._deck_stats(dk, dm, deck_cnt)))
         else:
             deck = F.relu(self.deck_proj(masked_mean(drow, dm)))
-        piles = F.relu(self._piles(x))
+        piles = F.relu(self._piles(x, T))
 
         rl, rc = x["relics"], C["relics"]
         rel_m = rl[..., rc["relic_id"]] != 0
         rel = masked_mean(self.relic_mlp(torch.cat([
-            self.relic_emb(rl[..., rc["relic_id"]]), self.relic_status_emb(rl[..., rc["status"]].clamp(0, self.spec.enums["RelicStatus"] - 1)),
+            self._emb("relics", rl[..., rc["relic_id"]], T), self.relic_status_emb(rl[..., rc["status"]].clamp(0, self.spec.enums["RelicStatus"] - 1)),
             symlog(self._cols("relic_num", rl).float())], -1)), rel_m)
 
         pt, pc = x["potions"], C["potions"]
         pot_m = pt[..., pc["potion_id"]] != 0
-        pot_e = self.potion_mlp(torch.cat([self.potion_emb(pt[..., pc["potion_id"]]),
+        pot_e = self.potion_mlp(torch.cat([self._emb("potions", pt[..., pc["potion_id"]], T),
                                            self.target_emb(pt[..., pc["target_type"]].clamp_min(0)),
                                            pt[..., pc["usable_now"]].float().unsqueeze(-1)], -1))
         pot = masked_mean(pot_e, pot_m)
 
         pw, wc = x["powers_player"], C["powers_player"]
-        pow_ = masked_mean(self.power_mlp(torch.cat([self.power_emb(pw[..., wc["power_id"]]),
+        pow_ = masked_mean(self.power_mlp(torch.cat([self._emb("powers", pw[..., wc["power_id"]], T),
                                                      symlog(pw[..., wc["amount"]].float()).unsqueeze(-1),
                                                      pw[..., wc["is_debuff"]].float().unsqueeze(-1)], -1)),
                            pw[..., wc["power_id"]] != 0)
@@ -519,7 +816,7 @@ class Policy(nn.Module):
                              symlog(self._cols("intent_num", it).float())], -1)
         intents = (intents * imask.unsqueeze(-1)).flatten(-2)
         ep, epc = x["enemy_powers"], C["enemy_powers"]
-        epw = F.relu(self.epower_proj(torch.cat([self.power_emb(ep[..., epc["power_id"]]),
+        epw = F.relu(self.epower_proj(torch.cat([self._emb("powers", ep[..., epc["power_id"]], T),
                                                  symlog(ep[..., epc["amount"]].float()).unsqueeze(-1)], -1)))
         epm = (ep[..., epc["power_id"]] != 0).unsqueeze(-1).float()
         epw = (epw * epm).sum(2) / epm.sum(2).clamp_min(1.0)
@@ -539,13 +836,24 @@ class Policy(nn.Module):
         R, Cc = mp.shape[1], mp.shape[2]
         rows = self.row_emb.weight.view(1, R, 1, -1).expand(B, R, Cc, -1)
         cols = self.col_emb.weight.view(1, 1, Cc, -1).expand(B, R, Cc, -1)
-        node_e = self.node_mlp(torch.cat([
+        node_x = torch.cat([
             self.point_emb(mp[..., mc["point_type"]].clamp_min(0)),
             self._cols("map_flags", mp).float(),
             symlog(mp[..., mc["quest"]].float()).unsqueeze(-1),
-            bits(mp[..., mc["child_mask"]], 7), rows, cols], -1))           # [B, R, Cc, d]
+            bits(mp[..., mc["child_mask"]], 7), rows, cols], -1)
+        if v2:                          # map_routes per node into the node encoder (zero outlet v2_route)
+            rt, rtc = x["map_routes"], self.spec.cols["map_routes"]
+            rt = torch.stack([rt[..., rtc[k]] for k in ROUTE_COLS], -1).float()
+            route_x = torch.cat([symlog(rt), (rt[..., -1:] >= 0).float()], -1)          # [B, R, Cc, N_ROUTE]
+            node_e = F.relu(self.node_mlp.l1(node_x) + self.v2_route(route_x.to(node_x.dtype)))
+        else:
+            node_e = self.node_mlp(node_x)                                  # [B, R, Cc, d]
         node_m = mp[..., mc["point_type"]] != 0
         map_e = F.relu(self.map_proj(masked_mean(node_e.flatten(1, 2), node_m.flatten(1, 2))))
+        if v2:                          # the current node's routes (zero outlet v2_route_cur)
+            cur = (mp[..., mc["current"]] != 0).unsqueeze(-1).float()       # [B, R, Cc, 1]
+            cur_x = torch.cat([(route_x * cur).sum((1, 2)), cur.sum((1, 2)).clamp_max(1.0)], -1)
+            map_e = map_e + self.v2_route_cur(cur_x.to(map_e.dtype))
         # Travel A = rank of the destination among legal points sorted by (col, row): column-major order.
         legal_cm = (mp[..., mc["legal_next"]] != 0).transpose(1, 2).reshape(B, R * Cc)
         node_cm = node_e.transpose(1, 2).reshape(B, R * Cc, -1)
@@ -557,15 +865,29 @@ class Policy(nn.Module):
         rw, wcol = x["rewards"], C["rewards"]
         rw_m = rw[..., wcol["reward_type"]] != 0
         item_max = self.item_emb.num_embeddings - 1
-        rw_e = self.reward_mlp(torch.cat([self.reward_type_emb(rw[..., wcol["reward_type"]].clamp_min(0)),
-                                          self.item_emb(rw[..., wcol["item_id"]].clamp(0, item_max)),
+        rtype = rw[..., wcol["reward_type"]]
+        rw_e = self.reward_mlp(torch.cat([self.reward_type_emb(rtype.clamp_min(0)),
+                                          self._item(rw[..., wcol["item_id"]].clamp(0, item_max),
+                                                     {k: rtype == v for k, v in getattr(self, "_eff_reward", {}).items()},
+                                                     T),
                                           symlog(self._cols("reward_num", rw).float())], -1))
         rewards = masked_mean(rw_e, rw_m)
 
         cr = x["card_reward"]
-        cr_e = self._cards(cr, None)
+        cr_e = self._cards(cr, None, T)
         cr_m = cr[..., C["hand"]["card_id"]] != 0
         card_reward = masked_mean(cr_e, cr_m)
+        rc_e = None
+        if v2:                          # the rewards screen's offered cards (reward_choices) through the card encoder
+            rc = x["reward_choices"]
+            rcc = self.spec.cols["reward_choices"]
+            alt_id = rc[..., rcc["alt_id"]]
+            rc_e = self._cards(rc[..., self._rc_card0:], None, T) + self.v2_rc_alt(torch.cat([
+                self.alt_emb(alt_id.clamp(0, self.spec.enums["CardRewardAlt"] - 1)),
+                symlog(rc[..., rcc["reward_index"]].float()).unsqueeze(-1),
+                symlog(rc[..., rcc["option"]].float()).unsqueeze(-1)], -1))
+            rc_m = (rc[..., self._rc_card0 + C["hand"]["card_id"]] != 0) | (alt_id != 0)
+            card_reward = card_reward + self.v2_rc_pool(masked_mean(rc_e, rc_m))
 
         alts = x["card_reward_alts"]
         alt_e = F.relu(self.alt_proj(self.alt_emb(alts.clamp(0, self.spec.enums["CardRewardAlt"] - 1))))
@@ -573,9 +895,22 @@ class Policy(nn.Module):
 
         sh, sc = x["shop"], C["shop"]
         sh_m = sh[..., sc["category"]] != 0
-        sh_e = self.shop_mlp(torch.cat([self.shop_cat_emb(sh[..., sc["category"]].clamp(0, self.spec.enums["ShopCategory"] - 1)),
-                                        self.item_emb(sh[..., sc["item_id"]].clamp(0, item_max)),
-                                        symlog(self._cols("shop_num", sh).float())], -1))
+        shc = sh[..., sc["category"]]
+        sh_kinds: dict = {}
+        for v, k in getattr(self, "_eff_shop", ()):
+            sh_kinds[k] = (sh_kinds[k] | (shc == v)) if k in sh_kinds else (shc == v)
+        sh_x = torch.cat([self.shop_cat_emb(shc.clamp(0, self.spec.enums["ShopCategory"] - 1)),
+                          self._item(sh[..., sc["item_id"]].clamp(0, item_max), sh_kinds, T),
+                          symlog(self._cols("shop_num", sh).float())], -1)
+        if v2:                          # shop cards read the card table too (zero outlet v2_shop_card)
+            cat = sh[..., sc["category"]]
+            is_card = torch.zeros_like(sh_m)
+            for k in self._shop_card_cats:
+                is_card = is_card | (cat == k)
+            ccard = self._emb("cards", sh[..., sc["item_id"]].clamp(0, self.card_emb.num_embeddings - 1), T)
+            sh_e = self._mlp_plus(self.shop_mlp, sh_x, self.v2_shop_card(ccard * is_card.unsqueeze(-1).to(ccard.dtype)))
+        else:
+            sh_e = self.shop_mlp(sh_x)
         shop = masked_mean(sh_e, sh_m)
 
         rs, rsc = x["rest"], C["rest"]
@@ -587,11 +922,15 @@ class Policy(nn.Module):
         ev, evc = x["event_options"], C["event_options"]
         n_ev = gi[:, C["global_i"]["event_option_n"]]
         ev_m = torch.arange(ev.shape[1], device=ev.device).view(1, -1) < n_ev.unsqueeze(-1)
-        ev_e = self.event_mlp(torch.cat([self.hash_emb(torch.remainder(ev[..., evc["key_hash"]], HASH_BUCKETS)),
-                                         self.relic_emb(ev[..., evc["relic_id"]].clamp(0, self.relic_emb.num_embeddings - 1)),
-                                         self._cols("event_flags", ev).float(),
-                                         symlog(ev[..., evc["ordinal"]].float()).unsqueeze(-1),
-                                         ev_m.float().unsqueeze(-1)], -1))
+        ev_x = torch.cat([self.hash_emb(torch.remainder(ev[..., evc["key_hash"]], HASH_BUCKETS)),
+                          self._emb("relics", ev[..., evc["relic_id"]].clamp(0, self.relic_emb.num_embeddings - 1), T),
+                          self._cols("event_flags", ev).float(),
+                          symlog(ev[..., evc["ordinal"]].float()).unsqueeze(-1),
+                          ev_m.float().unsqueeze(-1)], -1)
+        if v2:                          # the numbers and items on the option's button (zero outlet v2_event)
+            ev_e = self._mlp_plus(self.event_mlp, ev_x, self._event_extra(x, T, ev_m))
+        else:
+            ev_e = self.event_mlp(ev_x)
         events = masked_mean(ev_e, ev_m)
 
         po, poc = x["prompt_options"], C["prompt_options"]
@@ -601,9 +940,10 @@ class Policy(nn.Module):
         iid = po[..., poc["item_id"]]
         is_card, is_relic, is_potion = kind == self._pik_card, kind == self._pik_relic, kind == self._pik_potion
         other = ~(is_card | is_relic | is_potion)
-        card32 = self.card32(self.card_emb.weight)                      # [V_cards, 32]
+        card32 = self.card32(self._table("cards", T))                   # [V_cards, 32]
         item = torch.where(other.unsqueeze(-1), self.hash_emb(torch.remainder(iid, HASH_BUCKETS)),
-                           self.item_emb(iid.clamp(0, self.item_emb.num_embeddings - 1)))
+                           self._item(iid.clamp(0, self.item_emb.num_embeddings - 1),
+                                      {"relics": is_relic, "potions": is_potion}, T))
         # F.embedding, not card32[...]: the gradient of an advanced-indexing read is an index_put_ with accumulate,
         # which CUDA runs as a sort + one serial pass per run of equal indices (indexing_backward_kernel): with
         # most rows at id 0 (no prompt / not a card) that pass was ~half of the A100 update. The embedding backward
@@ -625,6 +965,9 @@ class Policy(nn.Module):
                                      alt_e, sh_e, rs_e, ev_e, po_e], 1)}
         if deck_cnt is not None:
             tables["deck_counts"] = deck_cnt
+        tables["card_table"] = self._table("cards", T)
+        if v2:
+            tables.update(rc=rc_e, drow=drow, deck_m=dm)
         return state, tables
 
     def _trunk(self, pooled, hand_e, hand_m, en_e, en_m, pot_e, pot_m):
@@ -678,13 +1021,16 @@ class Policy(nn.Module):
         opt_ok = (off > 0) & (oi >= 0) & (oi < size)
         opt_p = gather_rows(bank, torch.where(opt_ok, off + oi, torch.zeros_like(oi))) * opt_ok.unsqueeze(-1).to(bank.dtype)
         cid = cand[..., cc["card_id"]].clamp(0, self.card_emb.num_embeddings - 1).long()
-        card_t = self.c_card(self.card_emb.weight)                       # [V_cards, d] (F.embedding read: see card32)
+        card_t = self.c_card(tables["card_table"])                      # [V_cards, d]
+        # (F.embedding read: see card32)
         num = torch.stack([symlog(cand[..., cc["A"]].float()), symlog(cand[..., cc["B"]].float()),
                            hand_ok.float(), tgt_ok.float(), pot_ok.float(), opt_ok.float()], -1)
         pre = self.c_kind(kind) + self.c_num(num) + hand_p + tgt_p + pot_p + opt_p + F.embedding(cid, card_t) \
             + self.c_state(state).unsqueeze(1)
         if self.deck_counts:        # copies of the candidate's card (picked / bought / selected / played) in the deck
             pre = pre + self.c_copies(torch.log1p(tables["deck_counts"].gather(1, cid)).unsqueeze(-1))
+        if self.inputs_v2:          # reward_choices / deck-row pointers (zero outlets)
+            pre = pre + self._v2_cand(cand, kind, tables)
         h1 = F.relu(pre)
         h2 = F.relu(self.c_l2(h1))
         logits = (h2 * self.q_state(state).unsqueeze(1)).sum(-1) / math.sqrt(self.d) + self.c_bias(h2).squeeze(-1)
@@ -745,16 +1091,30 @@ def widen_state_dict(state: dict, model: nn.Module, widened) -> dict:
         w = old.new_zeros(new.shape)
         w[: old.shape[0]] = old
         out[key] = w
+    # effect descriptor tables (buffers, rows = vocabulary ids): the checkpoint's rows kept, the new ids' rows taken from
+    # `model` as built (the library's current tables)
+    for k in sorted(set(widened) & set(EFFECT_KINDS)):
+        for key in (f"eff_rows_{k}", f"eff_text_{k}"):
+            if key not in state:
+                continue
+            old, new = state[key], want[key]
+            if old.dim() != 2 or old.shape[1] != new.shape[1] or old.shape[0] > new.shape[0]:
+                raise ValueError(f"{key}: the checkpoint's {tuple(old.shape)} table cannot widen to {tuple(new.shape)}")
+            w = new.detach().clone().cpu().to(old.dtype)
+            w[: old.shape[0]] = old
+            out[key] = w
     return out
 
 
 FLOAT_BUFFERS = ("global_f", "hand_f", "hand_dmg")
 
 
-def synthetic_batch(spec: ModelSpec, batch: int, rows: int = 64) -> dict[str, torch.Tensor]:
-    """Zero-filled model inputs of the worst-case width (`rows` candidate and prompt-option rows), CPU."""
+def synthetic_batch(spec: ModelSpec, batch: int, rows: int = 64,
+                    buffers: tuple[str, ...] = USED_BUFFERS) -> dict[str, torch.Tensor]:
+    """Zero-filled model inputs of the worst-case width (`rows` candidate and prompt-option rows), CPU. `buffers`: the
+    buffers to make (a model's `input_buffers`)."""
     x = {}
-    for name in USED_BUFFERS:
+    for name in buffers:
         shape = list(spec.shapes[name])
         if name in ROW_TRUNCATED:
             shape[0] = min(shape[0], rows)
@@ -768,7 +1128,7 @@ def activation_bytes_per_sample(model: nn.Module, spec: ModelSpec, rows: int = 6
     """Bytes autograd saves for backward per training sample (float32, worst-case candidate / prompt widths),
     measured with saved-tensor hooks on a tiny synthetic batch on the CPU (each storage counted once, parameters
     excluded). One minibatch needs about `minibatch x this`; the backward pass peaks somewhat higher."""
-    x = synthetic_batch(spec, batch, rows)
+    x = synthetic_batch(spec, batch, rows, getattr(model, "input_buffers", USED_BUFFERS))
     params = {p.untyped_storage().data_ptr() for p in model.parameters()}
     seen: set[int] = set()
     total = 0
@@ -803,3 +1163,92 @@ def model_arch(cfg) -> dict:
     a = {k: getattr(cfg, k) for k in ARCH_KEYS}
     a.update({k: True for k in MODEL_FLAGS if getattr(cfg, k, False)})
     return a
+
+
+# ------------------------------------------------------------------------------------------------ transplant (v1 -> v2)
+
+
+def v2_parameter_names(model: Policy) -> list[str]:
+    """state_dict keys of the parameters model inputs version 2 adds (the `v2_*` modules)."""
+    return [k for k in model.state_dict() if k.startswith("v2_")]
+
+
+def transplant_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict]:
+    """A version-1 model state (a checkpoint's "model") for `model` (inputs_v2 on, same size knobs and other flags):
+    every old tensor copied unchanged, every new tensor (`v2_parameter_names`) taken from `model` as built, i.e. the
+    zero outlets (`V2_OUTLETS`) and the inner encoder's init. Refused (ValueError) when the old state is not exactly
+    `model`'s version-1 part (a missing or extra key, a shape difference) or `model`'s outlets are not zero.
+    -> (state for `model.load_state_dict(strict=True)`, record {"copied", "new", "new_params", "outlets"})."""
+    if not getattr(model, "inputs_v2", False):
+        raise ValueError("transplant_state_dict: the target model is not built with inputs_v2")
+    if any(k.startswith("v2_") for k in old_state):
+        raise ValueError("transplant_state_dict: the checkpoint already has model inputs version 2")
+    want = model.state_dict()
+    new = v2_parameter_names(model)
+    extra = sorted(set(old_state) - set(want))
+    lacking = sorted(set(want) - set(old_state) - set(new))
+    shape = [k for k in old_state if k in want and tuple(old_state[k].shape) != tuple(want[k].shape)]
+    if extra or lacking or shape:
+        raise ValueError(f"transplant_state_dict: the checkpoint is not this model's version-1 part (extra {extra[:6]}, "
+                         f"missing {lacking[:6]}, shape differs {shape[:6]}); build the target with the checkpoint's "
+                         "size knobs and flags")
+    for name in V2_OUTLETS:
+        if bool(want[f"{name}.weight"].abs().max() != 0):
+            raise ValueError(f"transplant_state_dict: outlet {name} is not zero")
+    out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
+    rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new)),
+           "outlets": list(V2_OUTLETS)}
+    return out, rec
+
+
+def transplant_optimizer_state(opt_state: dict, old_names: list[str], new_names: list[str]) -> dict:
+    """An Adam state_dict over `old_names` (the version-1 model's named_parameters order, one parameter group, as
+    `ppo.train` builds it) re-indexed for `new_names` (the version-2 model's): every old parameter keeps its moments
+    and step; the new parameters get no state (Adam starts them fresh: zero moments, step 0, at their first update)."""
+    groups = opt_state.get("param_groups") or []
+    if len(groups) != 1 or list(groups[0]["params"]) != list(range(len(old_names))):
+        raise ValueError("transplant_optimizer_state: expected one parameter group over all model parameters")
+    if [n for n in new_names if n in old_names] != list(old_names):
+        raise ValueError("transplant_optimizer_state: the old parameters are not in the same order in the new model")
+    pos = {n: i for i, n in enumerate(new_names)}
+    state = {pos[old_names[i]]: v for i, v in opt_state.get("state", {}).items()}
+    g = dict(groups[0])
+    g["params"] = list(range(len(new_names)))
+    return {"state": state, "param_groups": [g]}
+
+
+# ------------------------------------------------------------------------------------------------ transplant (+ effects)
+
+
+def effects_state_names(model: Policy) -> list[str]:
+    """state_dict keys the effect descriptors add (encoder, outlets, table buffers)."""
+    return [k for k in model.state_dict() if k.startswith("eff_")]
+
+
+def transplant_effects_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict]:
+    """A model state without effect descriptors (a checkpoint's "model") for `model` (inputs_effects on, otherwise the
+    same size knobs and flags): every old tensor copied unchanged, every new one (`effects_state_names`) taken from
+    `model` as built: the zero outlets (`EFFECT_OUTLETS`), the encoder's init and the descriptor tables. Refused
+    (ValueError) when the old state is not exactly `model` without its effects part, or an outlet is not zero.
+    -> (state for `model.load_state_dict(strict=True)`, record {"copied", "new", "new_params", "outlets", "tables"})."""
+    if not getattr(model, "inputs_effects", False):
+        raise ValueError("transplant_effects_state_dict: the target model is not built with inputs_effects")
+    if any(k.startswith("eff_") for k in old_state):
+        raise ValueError("transplant_effects_state_dict: the checkpoint already reads effect descriptors")
+    want = model.state_dict()
+    new = effects_state_names(model)
+    extra = sorted(set(old_state) - set(want))
+    lacking = sorted(set(want) - set(old_state) - set(new))
+    shape = [k for k in old_state if k in want and tuple(old_state[k].shape) != tuple(want[k].shape)]
+    if extra or lacking or shape:
+        raise ValueError(f"transplant_effects_state_dict: the checkpoint is not this model without effect descriptors "
+                         f"(extra {extra[:6]}, missing {lacking[:6]}, shape differs {shape[:6]}); build the target with "
+                         "the checkpoint's size knobs and flags")
+    for name in EFFECT_OUTLETS:
+        if bool(want[f"{name}.weight"].abs().max() != 0):
+            raise ValueError(f"transplant_effects_state_dict: outlet {name} is not zero")
+    out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
+    params = {n for n, _ in model.named_parameters()}
+    rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new if k in params)),
+           "outlets": list(EFFECT_OUTLETS), "tables": {k: dict(v) for k, v in model.spec.effects["kinds"].items()}}
+    return out, rec

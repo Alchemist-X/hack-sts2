@@ -1,0 +1,286 @@
+{
+ "cards": {
+  "old_ids": 598,
+  "new_ids": 719,
+  "old_ids_are_prefix": true,
+  "same_columns": true,
+  "old_ids_changed": 21,
+  "changed": [
+   {
+    "id": "ASTRAL_PULSE",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "DAGGER_SPRAY",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "DISMANTLE",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "ENLIGHTENMENT",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: Enlightenment.cs"
+    ]
+   },
+   {
+    "id": "EXPECT_A_FIGHT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: ExpectAFight.cs"
+    ]
+   },
+   {
+    "id": "EXPERTISE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Expertise.cs"
+    ]
+   },
+   {
+    "id": "FIGHT_ME",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "FORGOTTEN_RITUAL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: ForgottenRitual.cs"
+    ]
+   },
+   {
+    "id": "JUGGLING",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: JugglingPower.cs"
+    ]
+   },
+   {
+    "id": "KNOCKOUT_BLOW",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "MAUL",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "MEMENTO_MORI",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: MementoMori.cs"
+    ]
+   },
+   {
+    "id": "MINION_DIVE_BOMB",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: MinionDiveBomb.cs"
+    ]
+   },
+   {
+    "id": "PHANTOM_BLADES",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: PhantomBlades.cs",
+     "source changed: PhantomBladesPower.cs"
+    ]
+   },
+   {
+    "id": "REFRACT",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "RIP_AND_TEAR",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "SALVO",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: Salvo.cs"
+    ]
+   },
+   {
+    "id": "SPEEDSTER",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: Speedster.cs"
+    ]
+   },
+   {
+    "id": "THRASH",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "TWIN_STRIKE",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   },
+   {
+    "id": "UPROAR",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Uproar.cs"
+    ]
+   }
+  ]
+ },
+ "relics": {
+  "old_ids": 299,
+  "new_ids": 316,
+  "old_ids_are_prefix": true,
+  "same_columns": true,
+  "old_ids_changed": 2,
+  "changed": [
+   {
+    "id": "BRILLIANT_SCARF",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: BrilliantScarf.cs"
+    ]
+   },
+   {
+    "id": "BYRDPIP",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ]
+   }
+  ]
+ },
+ "potions": {
+  "old_ids": 66,
+  "new_ids": 69,
+  "old_ids_are_prefix": true,
+  "same_columns": true,
+  "old_ids_changed": 0,
+  "changed": []
+ },
+ "powers": {
+  "old_ids": 245,
+  "new_ids": 286,
+  "old_ids_are_prefix": true,
+  "same_columns": true,
+  "old_ids_changed": 3,
+  "changed": [
+   {
+    "id": "AMBERGRIS_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Ambergris.cs"
+    ]
+   },
+   {
+    "id": "JUGGLING_POWER",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: JugglingPower.cs"
+    ]
+   },
+   {
+    "id": "SIC_EM_POWER",
+    "changed": [
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: SicEmPower.cs"
+    ]
+   }
+  ]
+ }
+}

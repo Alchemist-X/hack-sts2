@@ -26,8 +26,8 @@ import numpy as np
 import pytest
 import torch
 
-from sts2train.features import (ENUMS, MODEL_VOCABS, USED_BUFFERS, ModelSpec, SpecMismatch, check_spec_compat,
-                                spec_diff, widen_spec)
+from sts2train.features import (ENUMS, MODEL_VOCABS, USED_BUFFERS, V2_ENUMS, ModelSpec, SpecMismatch,
+                                check_spec_compat, spec_diff, widen_spec)
 from sts2train.model import ENUM_EMBEDDINGS, Policy, param_count, widen_state_dict, widened_tensors
 from sts2train.ppo import (load_checkpoint, make_checkpoint, plan_run, resolve_config, restore_checkpoint, train,
                            weights_hash)
@@ -96,8 +96,9 @@ def test_accepts_differences_outside_the_model_inputs(live):
 
 
 def test_live_spec_records_every_embedded_enums_members(live):
-    """Widening is verified by member names, so a spec records them for every enum the model embeds."""
-    assert set(live.enum_names) == set(ENUMS)
+    """Widening is verified by member names, so a spec records them for every enum the model embeds (and, for model
+    inputs version 2, the V2_ENUMS)."""
+    assert set(live.enum_names) == set(ENUMS) | set(V2_ENUMS)
     assert all(len(live.enum_names[k]) == live.enums[k] for k in ENUMS)
 
 

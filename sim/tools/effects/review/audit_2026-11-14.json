@@ -1,0 +1,577 @@
+{
+ "audit": "independent audit of effect descriptors v2 at 41bee60 (judge only, no parser change)",
+ "date": "2026-11-14",
+ "tables": "sim/tools/effects/out/v0.111.0 (descriptor_version 2)",
+ "rule": "right = every element true and the text's main parts present; incomplete = nothing false, a stated part missing or an explicit unknown; wrong = any false element (trigger, target, amount, condition, or an effect the text does not state)",
+ "procedure": "decoded each sampled row independently from the int rows + manifest enums (audit row decoder, not --explain), read against the official English template and the sim def; judged once, no tuning",
+ "samples": {
+  "silent": {
+   "seed": 9173,
+   "population": "the 658 items of review/review_set.json (sorted kind:id)",
+   "draw": "random.Random(9173).sample(population, 60)",
+   "counts": {
+    "right": 44,
+    "incomplete": 15,
+    "wrong": 1
+   },
+   "engineer_verdicts_on_same_items": {
+    "right": 58,
+    "incomplete": 2,
+    "wrong": 0
+   },
+   "incomplete_that_are_schema_limits": [
+    "card:DISTRACTION",
+    "card:METAMORPHOSIS",
+    "card:SPLASH",
+    "potion:COSMIC_CONCOCTION",
+    "potion:POWER_POTION",
+    "relic:CROSSBOW",
+    "relic:KIFUDA",
+    "relic:STONE_CRACKER",
+    "relic:WAR_PAINT",
+    "relic:WHETSTONE"
+   ]
+  },
+  "other": {
+   "seed": 44017,
+   "population": "532 vocab items outside the review set with official text (all kinds; includes multiplayer-only cards)",
+   "draw": "random.Random(44017).sample(population, 40)",
+   "counts": {
+    "right": 13,
+    "incomplete": 20,
+    "wrong": 7
+   },
+   "counts_without_multiplayer_only": {
+    "right": 13,
+    "incomplete": 11,
+    "wrong": 6
+   },
+   "multiplayer_only_in_sample": [
+    "BEACON_OF_HOPE",
+    "IGNITION",
+    "INTERCEPT",
+    "LARGESSE",
+    "LEGION_OF_BONE",
+    "LIFT",
+    "MIDNIGHT",
+    "ONE_FOR_ALL",
+    "TAG_TEAM",
+    "THE_BALL"
+   ]
+  }
+ },
+ "judgements": {
+  "silent": [
+   {
+    "item": "card:BACKSTAB",
+    "verdict": "right",
+    "reason": "damage 11/15 one enemy; Exhaust+Innate match the def"
+   },
+   {
+    "item": "card:BURN",
+    "verdict": "incomplete",
+    "reason": "'take 2 damage' (blockable, Unpowered damage) encoded as lose_hp, same effect as unblockable HP loss; trigger/amount right"
+   },
+   {
+    "item": "card:CALTROPS",
+    "verdict": "right",
+    "reason": "attacked -> 3/5 damage to attacker, plus the Thorns power it applies"
+   },
+   {
+    "item": "card:CLUMSY",
+    "verdict": "right",
+    "reason": "no text; Ethereal + Unplayable keywords"
+   },
+   {
+    "item": "card:DISTRACTION",
+    "verdict": "incomplete",
+    "reason": "create 1 into hand + free this turn right; that the card is a Skill is not encoded (no column for a created card's type)"
+   },
+   {
+    "item": "card:ECHOING_SLASH",
+    "verdict": "right",
+    "reason": "10/13 to ALL + repeat per enemy killed (count_of enemies_killed)"
+   },
+   {
+    "item": "card:ENTROPY",
+    "verdict": "right",
+    "reason": "turn start transform 1 card in hand; power; upgrade adds Innate (kw_upg)"
+   },
+   {
+    "item": "card:FLASH_OF_STEEL",
+    "verdict": "right",
+    "reason": "damage 5/8, draw 1"
+   },
+   {
+    "item": "card:METAMORPHOSIS",
+    "verdict": "incomplete",
+    "reason": "create 3/5 into draw pile, free; 'Attacks' type not encoded; 'this combat' duration not distinguished"
+   },
+   {
+    "item": "card:NOXIOUS_FUMES",
+    "verdict": "right",
+    "reason": "turn start 2/3 Poison to ALL enemies; power"
+   },
+   {
+    "item": "card:PIERCING_WAIL",
+    "verdict": "right",
+    "reason": "ALL enemies -6/-8 Strength this turn"
+   },
+   {
+    "item": "card:PINPOINT",
+    "verdict": "wrong",
+    "reason": "'Costs 1 less for each Skill played this turn' (a property of this card's cost in hand) encoded as WHEN on_play DO cost_change -1xCount TO cards: false trigger, reads as 'playing it reduces card costs'"
+   },
+   {
+    "item": "card:PURITY",
+    "verdict": "right",
+    "reason": "exhaust up to 3/5 in hand; Retain+Exhaust match the def"
+   },
+   {
+    "item": "card:SPLASH",
+    "verdict": "incomplete",
+    "reason": "choose-1 create + free this turn right; Attack type, 'another character' and the upgraded 'Upgraded' rider not encoded"
+   },
+   {
+    "item": "card:STRIKE_SILENT",
+    "verdict": "right",
+    "reason": "damage 6/9"
+   },
+   {
+    "item": "card:THRUMMING_HATCHET",
+    "verdict": "right",
+    "reason": "damage 11/14; next turn start return this to hand"
+   },
+   {
+    "item": "card:TORIC_TOUGHNESS",
+    "verdict": "right",
+    "reason": "block 5/7 now and at the start of the next 2 turns"
+   },
+   {
+    "item": "card:TRACKING",
+    "verdict": "right",
+    "reason": "passive: Weak enemies take 50% more damage (damage_mod, cond enemy_has_weak); 'from Attacks' implicit"
+   },
+   {
+    "item": "card:WITHER",
+    "verdict": "incomplete",
+    "reason": "'take 3 damage' encoded as lose_hp (as Burn); 3/3 right (MaxUpgradeLevel 0)"
+   },
+   {
+    "item": "card:WRITHE",
+    "verdict": "right",
+    "reason": "no text; Innate + Unplayable keywords"
+   },
+   {
+    "item": "potion:COSMIC_CONCOCTION",
+    "verdict": "incomplete",
+    "reason": "create 3 into hand right; 'Upgraded Colorless' not encoded"
+   },
+   {
+    "item": "potion:DROPLET_OF_PRECOGNITION",
+    "verdict": "right",
+    "reason": "select 1 from draw pile to hand"
+   },
+   {
+    "item": "potion:FIRE_POTION",
+    "verdict": "right",
+    "reason": "20 damage one enemy"
+   },
+   {
+    "item": "potion:MAZALETHS_GIFT",
+    "verdict": "right",
+    "reason": "1 Ritual to self"
+   },
+   {
+    "item": "potion:POWER_POTION",
+    "verdict": "incomplete",
+    "reason": "choose-1 create + free this turn right; Power type not encoded"
+   },
+   {
+    "item": "potion:SNECKO_OIL",
+    "verdict": "right",
+    "reason": "draw 7; randomize hand costs this turn (cost_change without amount)"
+   },
+   {
+    "item": "potion:STABLE_SERUM",
+    "verdict": "right",
+    "reason": "retain whole hand for the next 2 turns"
+   },
+   {
+    "item": "power:AUTOMATION_POWER",
+    "verdict": "right",
+    "reason": "every 10 cards drawn gain stacks energy (BaseCardsLeft 10)"
+   },
+   {
+    "item": "power:CURIOUS_POWER",
+    "verdict": "right",
+    "reason": "passive: Powers cost -stacks (filter power)"
+   },
+   {
+    "item": "power:CURL_UP_POWER",
+    "verdict": "right",
+    "reason": "first hit (once per combat) -> stacks Block"
+   },
+   {
+    "item": "power:ENERGY_NEXT_TURN_POWER",
+    "verdict": "right",
+    "reason": "next turn start +stacks energy"
+   },
+   {
+    "item": "power:FLEX_POTION_POWER",
+    "verdict": "right",
+    "reason": "no own text; +stacks Strength on application, -stacks at turn end (as Flex Potion says)"
+   },
+   {
+    "item": "power:PERSONAL_HIVE_POWER",
+    "verdict": "right",
+    "reason": "hit by an Attack -> stacks Dazed into draw pile"
+   },
+   {
+    "item": "power:PLATING_POWER",
+    "verdict": "right",
+    "reason": "turn end +stacks Block; -1 Plating at turn start"
+   },
+   {
+    "item": "power:RINGING_POWER",
+    "verdict": "right",
+    "reason": "only stacks cards playable this turn"
+   },
+   {
+    "item": "power:SKITTISH_POWER",
+    "verdict": "right",
+    "reason": "first hit each turn -> stacks Block"
+   },
+   {
+    "item": "power:SLOW_POWER",
+    "verdict": "right",
+    "reason": "each card played -> +10% damage taken this turn"
+   },
+   {
+    "item": "power:SOAR_POWER",
+    "verdict": "incomplete",
+    "reason": "-50% attack damage taken right; 'until it lands' (duration) not encoded, reads as permanent"
+   },
+   {
+    "item": "power:SPEEDSTER_POWER",
+    "verdict": "right",
+    "reason": "card drawn during your turn -> stacks damage to ALL"
+   },
+   {
+    "item": "power:TAINTED_POWER",
+    "verdict": "right",
+    "reason": "+stacks damage taken from Attacks this turn"
+   },
+   {
+    "item": "relic:BRILLIANT_SCARF",
+    "verdict": "right",
+    "reason": "5th card played each turn is free"
+   },
+   {
+    "item": "relic:CROSSBOW",
+    "verdict": "incomplete",
+    "reason": "turn start create 1 into hand + free this turn; Attack type not encoded"
+   },
+   {
+    "item": "relic:FISHING_ROD",
+    "verdict": "right",
+    "reason": "every 3 normal combats upgrade 1 random deck card"
+   },
+   {
+    "item": "relic:JUZU_BRACELET",
+    "verdict": "right",
+    "reason": "map_mod (coarse, nothing false)"
+   },
+   {
+    "item": "relic:KIFUDA",
+    "verdict": "incomplete",
+    "reason": "pickup enchant up to 3; which enchantment (Adroit) not encoded"
+   },
+   {
+    "item": "relic:LOST_COFFER",
+    "verdict": "right",
+    "reason": "pickup: 1 card reward + 1 potion"
+   },
+   {
+    "item": "relic:MEAT_ON_THE_BONE",
+    "verdict": "right",
+    "reason": "combat end, HP <= 50% -> heal 12"
+   },
+   {
+    "item": "relic:NINJA_SCROLL",
+    "verdict": "right",
+    "reason": "combat start 3 Shivs into hand"
+   },
+   {
+    "item": "relic:ORNAMENTAL_FAN",
+    "verdict": "right",
+    "reason": "every 3 Attacks in a turn -> 4 Block"
+   },
+   {
+    "item": "relic:PAELS_WING",
+    "verdict": "incomplete",
+    "reason": "sacrifice event missing (passive every_n 2) - known, listed by the engineer"
+   },
+   {
+    "item": "relic:PUMPKIN_CANDLE",
+    "verdict": "right",
+    "reason": "1 energy each turn for the next 5 combats; kindle at rest sites"
+   },
+   {
+    "item": "relic:RADIANT_PEARL",
+    "verdict": "right",
+    "reason": "combat start 1 Luminesce into hand"
+   },
+   {
+    "item": "relic:RIPPLE_BASIN",
+    "verdict": "right",
+    "reason": "turn end, no Attacks played -> 4 Block"
+   },
+   {
+    "item": "relic:STONE_CRACKER",
+    "verdict": "incomplete",
+    "reason": "combat start upgrade 2; that they come from the draw pile and last only this combat is not encoded (same row shape as a permanent upgrade)"
+   },
+   {
+    "item": "relic:SWORD_OF_JADE",
+    "verdict": "right",
+    "reason": "combat start 3 Strength"
+   },
+   {
+    "item": "relic:THE_BOOT",
+    "verdict": "incomplete",
+    "reason": "'4 or less' threshold missing - known, listed by the engineer"
+   },
+   {
+    "item": "relic:TOUGH_BANDAGES",
+    "verdict": "right",
+    "reason": "discard during your turn -> 3 Block"
+   },
+   {
+    "item": "relic:VAMBRACE",
+    "verdict": "right",
+    "reason": "first Block gain each combat doubled ('from a card' not encoded, minor)"
+   },
+   {
+    "item": "relic:WAR_PAINT",
+    "verdict": "incomplete",
+    "reason": "pickup upgrade 2 random cards; 'Skills' not encoded - row identical in shape to Whetstone"
+   },
+   {
+    "item": "relic:WHETSTONE",
+    "verdict": "incomplete",
+    "reason": "pickup upgrade 2 random cards; 'Attacks' not encoded - row identical in shape to War Paint"
+   }
+  ],
+  "other": [
+   {
+    "item": "card:BEACON_OF_HOPE",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; unparsed, no clause"
+   },
+   {
+    "item": "card:CLAW",
+    "verdict": "incomplete",
+    "reason": "damage 3/4 right; +2/3 damage applies to ALL Claw cards this combat - the Claw filter is missing (reads as all cards)"
+   },
+   {
+    "item": "card:COLLISION_COURSE",
+    "verdict": "right",
+    "reason": "damage 10/14; Debris into hand"
+   },
+   {
+    "item": "card:CONFLAGRATION",
+    "verdict": "incomplete",
+    "reason": "2 damage to ALL x4 right; upgraded 5 hits not encoded (repeat has no upgraded value)"
+   },
+   {
+    "item": "card:COOLHEADED",
+    "verdict": "incomplete",
+    "reason": "channel 1 + draw 1/2 right; orb type Frost not encoded"
+   },
+   {
+    "item": "card:DEFEND_IRONCLAD",
+    "verdict": "right",
+    "reason": "block 5/8"
+   },
+   {
+    "item": "card:ECHO_FORM",
+    "verdict": "right",
+    "reason": "first card each turn played an extra time; Ethereal removed on upgrade"
+   },
+   {
+    "item": "card:EVIL_EYE",
+    "verdict": "wrong",
+    "reason": "the unconditional 'Gain 8/11 Block' clause is gone; the only clause is 'IF unknown DO block 8/11', so the base Block reads as conditional"
+   },
+   {
+    "item": "card:FALLING_STAR",
+    "verdict": "right",
+    "reason": "damage 8/12, 1 Weak, 1 Vulnerable"
+   },
+   {
+    "item": "card:FLAME_BARRIER",
+    "verdict": "right",
+    "reason": "block 12/16; attacked this turn -> 4/6 back"
+   },
+   {
+    "item": "card:FTL",
+    "verdict": "incomplete",
+    "reason": "few_cards_played condition without its threshold 3/4"
+   },
+   {
+    "item": "card:GLASSWORK",
+    "verdict": "incomplete",
+    "reason": "block 5/8 + channel 1 right; orb type Glass not encoded"
+   },
+   {
+    "item": "card:HEAVENLY_DRILL",
+    "verdict": "wrong",
+    "reason": "rider 'Double X if 4 or more' turned into 'IF unknown' on the main damage clause: the X-times damage reads as conditional"
+   },
+   {
+    "item": "card:IGNITION",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; explicit unknown"
+   },
+   {
+    "item": "card:INTERCEPT",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; Block placeholder unresolved (unknown); redirect unknown"
+   },
+   {
+    "item": "card:LARGESSE",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; explicit unknown"
+   },
+   {
+    "item": "card:LEGION_OF_BONE",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; Summon amount unresolved though the def has SummonVar(6)+2"
+   },
+   {
+    "item": "card:LIFT",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; Block amount unresolved"
+   },
+   {
+    "item": "card:MACHINE_LEARNING",
+    "verdict": "right",
+    "reason": "turn start draw 1 extra; power; upgrade Innate"
+   },
+   {
+    "item": "card:MIDNIGHT",
+    "verdict": "wrong",
+    "reason": "multiplayer-only; damage unresolved and the self-cost reduction is encoded as on_play cost_change on cards (same false trigger as Pinpoint), count_of empty"
+   },
+   {
+    "item": "card:MIND_ROT",
+    "verdict": "wrong",
+    "reason": "unplayable status whose power is applied when it is chosen (KnowledgeDemon); encoded as WHEN on_play DO draw_mod -1 - false trigger"
+   },
+   {
+    "item": "card:MOLTEN_FIST",
+    "verdict": "wrong",
+    "reason": "'Double the enemy's Vulnerable' encoded as double TO self with no power: wrong target, object missing"
+   },
+   {
+    "item": "card:OBLIVION",
+    "verdict": "right",
+    "reason": "card played this turn -> 3/4 Doom to the enemy"
+   },
+   {
+    "item": "card:OFFERING",
+    "verdict": "right",
+    "reason": "lose 6 HP, 2 energy, draw 3/5; Exhaust"
+   },
+   {
+    "item": "card:ONE_FOR_ALL",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; amount unresolved, 0-cost filter missing"
+   },
+   {
+    "item": "card:QUADCAST",
+    "verdict": "incomplete",
+    "reason": "evoke orb right; the 4 times is not encoded"
+   },
+   {
+    "item": "card:STRIKE_DEFECT",
+    "verdict": "right",
+    "reason": "damage 6/9"
+   },
+   {
+    "item": "card:SWORD_BOOMERANG",
+    "verdict": "incomplete",
+    "reason": "3 damage to random enemy x3 right; upgraded 4 hits not encoded"
+   },
+   {
+    "item": "card:SYNCHRONIZE",
+    "verdict": "wrong",
+    "reason": "Focus 'this turn' encoded with no duration (reads as permanent Focus); spurious cond=orb; count_of (unique orbs) empty"
+   },
+   {
+    "item": "card:TAG_TEAM",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; damage unresolved"
+   },
+   {
+    "item": "card:THE_BALL",
+    "verdict": "incomplete",
+    "reason": "multiplayer-only; amounts unresolved"
+   },
+   {
+    "item": "card:VOID_FORM",
+    "verdict": "incomplete",
+    "reason": "'End your turn.' missing; free-cards count lives only in the power clause"
+   },
+   {
+    "item": "power:ARSENAL_POWER",
+    "verdict": "right",
+    "reason": "card created -> +stacks Strength"
+   },
+   {
+    "item": "power:HATCH_POWER",
+    "verdict": "incomplete",
+    "reason": "'Hatches after N turns' -> passive other"
+   },
+   {
+    "item": "power:ONE_TWO_PUNCH_POWER",
+    "verdict": "right",
+    "reason": "next stacks Attacks played an extra time this turn"
+   },
+   {
+    "item": "power:RAVENOUS_POWER",
+    "verdict": "incomplete",
+    "reason": "stun on enemy death right; the Strength gain is missing (other clause)"
+   },
+   {
+    "item": "power:VOID_FORM_POWER",
+    "verdict": "incomplete",
+    "reason": "free cards each turn right; 'first {Amount} cards' count missing (once_per_turn understates at 2 stacks)"
+   },
+   {
+    "item": "relic:BRIMSTONE",
+    "verdict": "wrong",
+    "reason": "'gain 2 Strength' encoded TO all_enemies (should be self); the code scanner gave both Apply<StrengthPower> calls the enemies' scope"
+   },
+   {
+    "item": "relic:BURNING_BLOOD",
+    "verdict": "right",
+    "reason": "combat end heal 6"
+   },
+   {
+    "item": "relic:FENCING_MANUAL",
+    "verdict": "right",
+    "reason": "combat start Forge 10"
+   }
+  ]
+ },
+ "invariants": {
+  "regenerate": "gen_effects.py --version v0.111.0 on the clean worktree: git status clean afterwards (json/txt/md identical to the commit); .bin == little-endian int32 of the json rows for all 4 kinds",
+  "tests": "python3 -m unittest discover -s sim/tools/effects/tests: 56 tests OK (3.3 s)",
+  "deterministic": "two runs, all 20 output files byte-identical",
+  "row_equals_vocab_id": "committed <kind>.json vocab == vocab in scratchpad night/env-int/data/schema-v0111.json (binding schema dump): cards 598, relics 299, potions 66, powers 245; rows 0/1 all zero",
+  "append_only": "vs the first committed manifest (0eba2f6): fields[0:303] identical, every v1 enum list is a prefix of the v2 list, clause_fields/source_bits/max_clauses/text_dim unchanged; only count_of is new",
+  "information_rule": "10 items with code-only amounts (seed 9173 over 40 such review-set items): AUTOMATION, CALAMITY, ENVENOM, HELLO_WORLD, INFINITE_BLADES, MASTER_PLANNER, NOXIOUS_FUMES, PANACHE, FLEX_POTION_POWER, SHACKLING_POTION_POWER - every amount is printed in the card / potion text or is the power's displayed stack count; no hidden value found"
+ }
+}

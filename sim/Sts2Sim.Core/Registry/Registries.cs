@@ -93,9 +93,23 @@ public static class GameVersions
     /// the play server) follows it. Old-rules content is selected through the frozen copies (<see cref="RulesUntilAttribute"/>)
     /// and the inline version branches, both keyed on <see cref="Current"/>.
     /// </summary>
-    public static readonly string ProcessDefault = ResolveProcessDefault(
+    public static readonly string ProcessDefault = ReportProcessDefault(ResolveProcessDefault(
         Environment.GetEnvironmentVariable(ProcessVersionEnvVar),
-        Environment.GetEnvironmentVariable(ProcessVersionEnvVarAlias));
+        Environment.GetEnvironmentVariable(ProcessVersionEnvVarAlias)));
+
+    /// <summary>
+    /// Prints <c>sts2sim: rules version X ...</c> on stderr when the process runs non-default rules, so a log proves the
+    /// switch took effect (scripts/analysis/effects_e2e.sh refuses an old-rules result without this line). Stderr only.
+    /// </summary>
+    private static string ReportProcessDefault(string v)
+    {
+        if (!string.Equals(v, Default, StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine(
+                $"sts2sim: rules version {v} ({ProcessVersionEnvVar} / {ProcessVersionEnvVarAlias}; registries {Default})");
+        }
+        return v;
+    }
 
     public static string ResolveProcessDefault(string? envValue) => ResolveProcessDefault(envValue, null);
 
