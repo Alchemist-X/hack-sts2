@@ -181,6 +181,12 @@ public static class PlayerView
     // else 1 (X cost: null). Cards that compute the hit count from other state at play time report 1.
     public static int? HitCount(CardInstance card)
     {
+        // v0.113.0 content declares the game's HitCountVar ("HitCount", Localization.DynamicVars/HitCountVar.cs:11); its base
+        // value is the unhooked hit count (CardPreview.Hits gives the hooked preview). No v0.111.0-era card carries one.
+        if (card.Vars.TryGet(DynamicVarSet.HitCountName) is HitCountVar hitCount)
+        {
+            return hitCount.IntValue;
+        }
         if (card.Vars.TryGet(DynamicVarSet.RepeatName) is { } repeat)
         {
             return repeat.IntValue;
