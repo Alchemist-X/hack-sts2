@@ -49,7 +49,7 @@ def _amount(tok, get):
 
 def _of(item, si, single):
     """The clauses of sentence si (a single-sentence text: every text clause)."""
-    return [c for c in item.clauses if c.sent == si or (single and c.sent < 0 and c.source & 2)]
+    return [c for c in item.clauses if c.sent == si or (single and c.sent < 0)]
 
 
 def _set_cond(cls, cond, filters=()):
@@ -109,8 +109,10 @@ def post_rules(item, get, def_text: str = '') -> list:
                 trig, tfilt = 'melody_gained', _melody_filters(mm.group(1) or '')
             elif re.search(r'\bwhen you gain every melody\b', low):
                 trig, tcond = 'melody_gained', 'all_melodies'
+        # a card's own play clauses from the def (sent < 0: "apply X_POWER" of a Power card) keep their trigger
+        tcls = [c for c in cls if c.sent == si or kind != 'card']
         if trig:
-            for c in cls:
+            for c in tcls:
                 # card_played: the older rules read "Whenever you gain a Melody" as a card play (a Melody is gained by
                 # the first play of a tagged card in a turn, but not by every play): replaced
                 if c.trigger in ('unknown', 'none', default_trig, 'passive', 'card_played'):
@@ -123,20 +125,20 @@ def post_rules(item, get, def_text: str = '') -> list:
                         c.freq = 'once_per_turn'
         mm = re.search(r'\bwhenever you create an? (sadness|joy)\b', low)
         if mm:
-            for c in cls:
+            for c in tcls:
                 if c.trigger in ('unknown', 'none', default_trig, 'passive', 'card_created'):
                     c.trigger, c.trig_card = 'card_created', mm.group(1).upper()
         # ---- conditions
         if re.search(r'\bif (?:the enemy|the target|it) is impaled\b', low):
-            _set_cond(cls, 'enemy_impaled')
+            _set_cond(tcls, 'enemy_impaled')
         elif re.search(r'\bif you have an arrow\b', low):
-            _set_cond(cls, 'has_arrow')
+            _set_cond(tcls, 'has_arrow')
         elif re.search(r'\bif this dislodges an arrow\b', low):
-            _set_cond(cls, 'dislodges_arrow')
+            _set_cond(tcls, 'dislodges_arrow')
         else:
             mm = re.search(r'\bif you have an? ((?:wah|cho|ki) melody(?: or (?:an? )?(?:wah|cho|ki) melody)?)', low)
             if mm:
-                _set_cond(cls, 'has_melody', _melody_filters(mm.group(1)))
+                _set_cond(tcls, 'has_melody', _melody_filters(mm.group(1)))
         cond = next((c.cond for c in cls if c.cond != 'none'), 'none')
         # ---- effects
         if kind == 'card' and re.search(r'(?<!you )\bshoot an arrow to deal\b', low) and trig is None:
@@ -180,15 +182,15 @@ def post_rules(item, get, def_text: str = '') -> list:
                     c.count_of = 'sadness_created_this_combat'
         # ---- object filters
         add = ()
-        if re.search(r'\bcards? that can shoot\b', low):
+        if re.search(r'\bcards? that (?:can )?shoot\b', low):
             add += ('shoot',)
-        if re.search(r'\btarot cards?\b', low):
+        if re.search(r'\btarots?\b', low):
             add += ('tarot',)
         q = tuple(t for t in _TAGS if re.search(r'"' + t + r'"', low))
         if q and not re.search(r'cards containing', low):
             add += q
         if add:
-            for c in cls:
+            for c in cls or [c for c in item.clauses if c.sent < 0]:
                 if c.effect in ('create_card', 'select_to_hand', 'exhaust', 'autoplay', 'replay', 'discard', 'retain',
                                 'upgrade', 'transform', 'cost_change'):
                     c.obj = tuple(dict.fromkeys(tuple(c.obj) + add))
@@ -203,6 +205,61 @@ def post_rules(item, get, def_text: str = '') -> list:
             for c in cls:
                 if c.effect == 'damage_mod':
                     c.obj = tuple(dict.fromkeys(tuple(c.obj) + ('shoot',)))
+        # "from Shots" / "your next Shot": the damage modifier is about Arrow shots ("your next Shot": used once)
+        if re.search(r'\bfrom shots\b|\byour next shot\b', low):
+            for c in cls:
+                if c.effect == 'damage_mod':
+                    c.obj = tuple(dict.fromkeys(tuple(c.obj) + ('shoot',)))
+                    if 'your next shot' in low and c.freq in ('none', 'this_turn'):
+                        if c.freq == 'this_turn' and c.duration == 'none':
+                            c.duration = 'this_turn'
+                        c.freq, c.freq_n = 'limited_uses', 1
+        # "Impaled enemies take ..." / "... to Impaled enemies": the modifier holds against Impaled enemies only
+        if re.search(r'\bimpaled enemies take\b|\bto impaled enemies\b', low):
+            for c in cls:
+                if c.effect == 'damage_mod' and c.cond in ('none', 'unknown'):
+                    c.cond = 'enemy_impaled'
+        # "Exhaust ALL Sadness in your Hand": the object card; "for each card Exhausted": the count
+        mm = re.search(r'\bexhaust all (sadness|joy)\b', low)
+        if mm:
+            for c in cls:
+                if c.effect == 'exhaust' and not c.card:
+                    c.card = mm.group(1).upper()
+        if re.search(r'\bfor each card exhausted\b(?! by)', low):
+            for c in cls:
+                if c.amount_kind in ('per_count', 'equal_to') and c.count_of in ('none', 'other'):
+                    c.count_of = 'cards_exhausted'
+        # "The next N "Wah", "Cho", or "Ki" cards you play this turn are played an additional time": the v4 convention
+        # (Echo Form: autoplay on card_played) with the next-N count (limited_uses, the v4 contract) for this turn
+        mm = re.search(r'\bthe next (\{\w+\}|\d+) ((?:"\w+",? ?(?:or )?)+)cards you play this turn are played an additional '
+                       r'time\b', low)
+        if mm:
+            fl = tuple(t for t in _TAGS if '"' + t + '"' in mm.group(2))
+            for c in cls:
+                if c.effect == 'autoplay':
+                    n, nu, kind_n = c.amount, c.amount_upg, c.amount_kind
+                    c.trigger, c.filters, c.obj = 'card_played', fl, ()
+                    c.freq, c.freq_n, c.freq_upg, c.freq_n_upg = 'limited_uses', int(n), 'limited_uses', int(nu)
+                    c.freq_n_kind = 'per_stack' if kind_n == 'per_stack' else 'flat'
+                    c.duration = 'this_turn'
+                    c.amount, c.amount_upg, c.amount_kind = 1, 1, 'flat'
+        # "return this card to your Hand": one card (the card itself), not an amount
+        if re.search(r'\breturn this(?: card)? to your hand\b', low):
+            for c in cls:
+                if c.effect == 'select_to_hand' and c.scope == 'this_card' and c.amount not in (0, 1):
+                    c.amount, c.amount_upg, c.amount_kind = 1, 1, 'flat'
+        # 'Add a random "Wah", "Cho", and "Ki" card': one of each named tag ("or": one card)
+        mm = re.search(r'\badd a random ((?:"\w+", )+(?:and )"\w+") card\b', low)
+        if mm:
+            k = sum(1 for t in _TAGS if '"' + t + '"' in mm.group(1))
+            for c in cls:
+                if c.effect == 'create_card' and c.amount_kind == 'flat' and c.amount == 1:
+                    c.amount = c.amount_upg = k
+        # "additional damage for ALL your cards containing ...": a count the vocabulary has no member for
+        if re.search(r'\badditional damage for all your cards containing\b', low):
+            for c in cls:
+                if c.effect == 'damage' and c.amount_kind == 'flat':
+                    c.amount_kind, c.count_of, c.unknown = 'per_count', 'other', 1
         # IMPALED_POWER
         if kind == 'power' and re.search(r'\bthis arrow is dislodged after you hit this enemy\b', low):
             new = _new('attacked', 'dislodge', si, scope='self', freq='every_n', unknown=1)

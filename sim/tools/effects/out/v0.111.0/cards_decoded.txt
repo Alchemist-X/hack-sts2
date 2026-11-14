@@ -834,7 +834,7 @@ FETCH [full] kw=[] slots=['combat']
 FIEND_FIRE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Exhaust your Hand.\nDeal {Damage} damage for each card Exhausted.'
   - WHEN on_play DO exhaust ALL TO cards  (src 3)
-  - WHEN on_play DO damage 7/10xCount TO one_enemy  (src 3)
+  - WHEN on_play DO damage 7/10xCount(cards_exhausted) TO one_enemy  (src 3)
 FIGHT_ME [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage twice.\nGain {StrengthPower} Strength.\nThe enemy gains {EnemyStrength} Strength.'
   - WHEN on_play DO damage 5/6 x2 TO one_enemy  (src 3)
@@ -858,7 +858,7 @@ FISTICUFFS [full] kw=[] slots=['combat']
 FLAK_CANNON [full] kw=[] slots=['combat']
   TEXT: 'Exhaust ALL your Status cards.\nDeal {Damage} damage to a random enemy for each card Exhausted.'
   - WHEN on_play DO exhaust ALL TO cards OBJ status  (src 3)
-  - WHEN on_play DO damage 8/11xCount TO random_enemy  (src 3)
+  - WHEN on_play DO damage 8/11xCount(cards_exhausted) TO random_enemy  (src 3)
 FLAME_BARRIER [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nWhenever you are attacked this turn, deal {DamageBack} damage back.'
   - WHEN on_play DO block 12/16 TO self  (src 3)
@@ -1562,7 +1562,7 @@ PECK [full] kw=[] slots=['combat']
 PERFECTED_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage.\nDeals {ExtraDamage} additional damage for ALL your cards containing "Strike".'
   - WHEN on_play DO damage 6 TO one_enemy  (src 3)
-  - WHEN on_play DO damage 2/3 TO one_enemy  (src 2)
+  - WHEN on_play DO damage 2/3xCount(other) TO one_enemy [UNKNOWN PART]  (src 2)
 PHANTOM_BLADES [full] kw=[] slots=['combat']
   TEXT: 'Shivs gain Retain.\nThe first Shiv you play each turn deals {PhantomBladesPower} additional damage.'
   - WHEN passive[shiv] DO retain TO cards  (src 2)
@@ -1838,7 +1838,7 @@ SEANCE [full] kw=['ethereal'] slots=['combat']
 SECOND_WIND [full] kw=[] slots=['combat']
   TEXT: 'Exhaust all non-Attack cards in your Hand. Gain {Block} Block for each card Exhausted.'
   - WHEN on_play DO exhaust->hand ALL TO cards OBJ non_attack  (src 3)
-  - WHEN on_play DO block 5/7xCount TO self  (src 3)
+  - WHEN on_play DO block 5/7xCount(cards_exhausted) TO self  (src 3)
 SECRET_TECHNIQUE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Put a Skill from your Draw Pile into your Hand.'
   - WHEN on_play DO select_to_hand->draw=>hand 1 TO cards OBJ skill  (src 3)
@@ -2061,7 +2061,7 @@ STARDUST [full] kw=[] slots=['combat']
 STOKE [full] kw=[] slots=['combat']
   TEXT: 'Exhaust your Hand.\nAdd 1 random card into your Hand for each card Exhausted.'
   - WHEN on_play DO exhaust ALL TO cards  (src 3)
-  - WHEN on_play DO create_card->hand 1xCount TO cards OBJ random UPG{obj=upgraded|random}  (src 3)
+  - WHEN on_play DO create_card->hand 1xCount(cards_exhausted) TO cards OBJ random UPG{obj=upgraded|random}  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 STOMP [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nCosts 1 less energy for each Attack played this turn.'

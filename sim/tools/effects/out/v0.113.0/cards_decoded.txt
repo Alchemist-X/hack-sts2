@@ -834,7 +834,7 @@ FETCH [full] kw=[] slots=['combat']
 FIEND_FIRE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Exhaust your Hand.\nDeal {Damage} damage for each card Exhausted.'
   - WHEN on_play DO exhaust ALL TO cards  (src 3)
-  - WHEN on_play DO damage 7/10xCount TO one_enemy  (src 3)
+  - WHEN on_play DO damage 7/10xCount(cards_exhausted) TO one_enemy  (src 3)
 FIGHT_ME [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage {HitCount:choose(2):twice|{HitCount} times}.\nGain {StrengthPower} Strength.\nThe enemy gains {EnemyStrength} Strength.'
   - WHEN on_play DO damage 5/6 x2 TO one_enemy  (src 3)
@@ -858,7 +858,7 @@ FISTICUFFS [full] kw=[] slots=['combat']
 FLAK_CANNON [full] kw=[] slots=['combat']
   TEXT: 'Exhaust ALL your Status cards.\nDeal {Damage} damage to a random enemy for each card Exhausted.'
   - WHEN on_play DO exhaust ALL TO cards OBJ status  (src 3)
-  - WHEN on_play DO damage 8/11xCount TO random_enemy  (src 3)
+  - WHEN on_play DO damage 8/11xCount(cards_exhausted) TO random_enemy  (src 3)
 FLAME_BARRIER [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nWhenever you are attacked this turn, deal {DamageBack} damage back.'
   - WHEN on_play DO block 12/16 TO self  (src 3)
@@ -1565,7 +1565,7 @@ PECK [full] kw=[] slots=['combat']
 PERFECTED_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage.\nDeals {ExtraDamage} additional damage for ALL your cards containing "Strike".'
   - WHEN on_play DO damage 6 TO one_enemy  (src 3)
-  - WHEN on_play DO damage 2/3 TO one_enemy  (src 2)
+  - WHEN on_play DO damage 2/3xCount(other) TO one_enemy [UNKNOWN PART]  (src 2)
 PHANTOM_BLADES [full] kw=[] slots=['combat']
   TEXT: 'Shivs gain Retain.\nThe first Shiv you play each turn deals {PhantomBladesPower} additional damage.'
   - WHEN passive[shiv] DO retain TO cards  (src 2)
@@ -1840,7 +1840,7 @@ SEANCE [full] kw=['ethereal'] slots=['combat']
 SECOND_WIND [full] kw=[] slots=['combat']
   TEXT: 'Exhaust all non-Attack cards in your Hand. Gain {Block} Block for each card Exhausted.'
   - WHEN on_play DO exhaust->hand ALL TO cards OBJ non_attack  (src 3)
-  - WHEN on_play DO block 5/7xCount TO self  (src 3)
+  - WHEN on_play DO block 5/7xCount(cards_exhausted) TO self  (src 3)
 SECRET_TECHNIQUE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Put a Skill from your Draw Pile into your Hand.'
   - WHEN on_play DO select_to_hand->draw=>hand 1 TO cards OBJ skill  (src 3)
@@ -2063,7 +2063,7 @@ STARDUST [full] kw=[] slots=['combat']
 STOKE [full] kw=[] slots=['combat']
   TEXT: 'Exhaust your Hand.\nAdd 1 random card into your Hand for each card Exhausted.'
   - WHEN on_play DO exhaust ALL TO cards  (src 3)
-  - WHEN on_play DO create_card->hand 1xCount TO cards OBJ random UPG{obj=upgraded|random}  (src 3)
+  - WHEN on_play DO create_card->hand 1xCount(cards_exhausted) TO cards OBJ random UPG{obj=upgraded|random}  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 STOMP [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nCosts 1 less energy for each Attack played this turn.'
@@ -2471,7 +2471,7 @@ CHO_BARBS [full] kw=[] slots=['combat']
 CHO_CHORUS [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nPlay ALL "Wah" and "Ki" cards in your Hand.'
   - WHEN on_play DO block 12/15 TO self  (src 3)
-  - WHEN on_play DO autoplay TO cards  (src 1)
+  - WHEN on_play DO autoplay TO cards OBJ wah|ki  (src 1)
   - WHEN on_play IF first_play_this_turn DO gain_melody 1 TO self OBJ cho  (src 1)
   # text sentences parsed 1/2
 CHO_FIRM [partial] kw=[] slots=['combat']
@@ -2526,7 +2526,7 @@ DINGY_DAGGER [partial] kw=[] slots=['combat']
 DISLIKE_YOU [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe enemy takes {DislikeYouPower}% additional damage from Shots this turn.'
   - WHEN on_play DO damage 8/9 TO one_enemy  (src 3)
-  - WHEN on_play FREQ this_turn DO damage_mod 50/75% TO one_enemy FOR this_turn  (src 2)
+  - WHEN on_play FREQ this_turn DO damage_mod 50/75% TO one_enemy OBJ shoot FOR this_turn  (src 2)
   # code-only dropped: WHEN on_play DO apply_power DISLIKE_YOU_POWER 50/75 TO one_enemy
 DIVINE_SHOT [full] kw=['retain'] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.'
@@ -2566,7 +2566,7 @@ EXPLOSIVE_ARROWS [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power EXPLOSIVE_ARROWS_POWER 6/8 TO self  (src 1)
 FLORESCENCE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Exhaust ALL of your cards that Shoot and create The Shot.'
-  - WHEN on_play DO exhaust ALL TO cards  (src 3)
+  - WHEN on_play DO exhaust ALL TO cards OBJ shoot  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
   # code-only dropped: WHEN on_play DO create_card THE_SHOT->hand 1 TO cards
 FOOLISH_SHOT [full] kw=[] slots=['combat']
@@ -2579,8 +2579,8 @@ GOD_BYRD [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power GOD_BYRD_POWER 30/40 TO self
 GROWTH [full] kw=[] slots=['combat']
   TEXT: 'Exhaust ALL Sadness in your Hand.\nGain {CalculationExtra} Stretch for each card Exhausted.'
-  - WHEN on_play DO exhaust->hand ALL TO cards  (src 3)
-  - WHEN on_play DO apply_power STRETCH_POWER 4/6xCount TO self  (src 3)
+  - WHEN on_play DO exhaust SADNESS->hand ALL TO cards  (src 3)
+  - WHEN on_play DO apply_power STRETCH_POWER 4/6xCount(cards_exhausted) TO self  (src 3)
 HARMONIC_SHIELD [full] kw=[] slots=['combat']
   TEXT: 'Gain {CalculationExtra} Block for each Melody you have.'
   - WHEN on_play DO block 5/7xCount(melodies) TO self  (src 3)
@@ -2641,7 +2641,7 @@ KI_REST [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self
 KI_VERSE [full] kw=[] slots=['combat']
   TEXT: 'The next {KiVersePower} "Wah", "Cho", or "Ki" cards you play this turn are played an additional time.'
-  - WHEN on_play FREQ this_turn DO autoplay 1/2 TO cards OBJ wah|cho|ki  (src 2)
+  - WHEN card_played[wah|cho|ki] FREQ limited_uses(1/2) DO autoplay 1 TO cards FOR this_turn  (src 2)
   - WHEN on_play IF first_play_this_turn DO gain_melody 1 TO self OBJ ki  (src 1)
   # code-only dropped: WHEN on_play DO apply_power KI_VERSE_POWER 1/2 TO self
 KI_WHIP [full] kw=[] slots=['combat']
@@ -2710,7 +2710,7 @@ QUICK_SHOT [full] kw=[] slots=['combat']
   - WHEN on_play DO shoot 1 TO one_enemy  (src 2)
 QUIETUS [full] kw=['exhaust'] slots=['combat']
   TEXT: 'This turn, your next Shot deals double damage but the Arrow is destroyed.'
-  - WHEN on_play FREQ this_turn DO damage_mod x2/3 TO self FOR this_turn  (src 2)
+  - WHEN on_play FREQ limited_uses(1) DO damage_mod x2/3 TO self OBJ shoot FOR this_turn  (src 2)
   # code-only dropped: WHEN on_play DO apply_power QUIETUS_POWER 2/3 TO self
 QUIVER [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Repeat} additional Arrows.'
@@ -2751,7 +2751,7 @@ SELF_DEPRECATE [partial] kw=[] slots=['combat']
   # text sentences parsed 1/2
 SERRATED_ARROWS [full] kw=[] slots=['combat']
   TEXT: 'Impaled enemies take {SerratedArrowsPower}% more damage from your Attacks.'
-  - WHEN passive DO damage_mod 25/50% TO all_enemies  (src 10)
+  - WHEN passive IF enemy_impaled DO damage_mod 25/50% TO all_enemies  (src 10)
   - WHEN on_play DO apply_power SERRATED_ARROWS_POWER 25/50 TO self  (src 1)
 SHOW_OFF [full] kw=['exhaust'] slots=['combat']
   TEXT: "Gain {AimPower} Aim.\nIf a non-minion enemy dies this turn, permanently increase this card's Aim by {ShowOffPower}."
@@ -2795,8 +2795,8 @@ THE_CHARIOT [full] kw=['exhaust'] slots=['combat']
 THE_DEVIL [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Exhaust your Hand.\nPlay the top card of your Draw Pile for each card Exhausted this way.'
   - WHEN on_play DO exhaust ALL TO cards  (src 3)
-  - WHEN on_play DO autoplay->draw 1xCount TO cards  (src 3)
-  - WHEN on_play DO upgrade->draw 0/1xCount TO cards  (src 2)
+  - WHEN on_play DO autoplay->draw 1xCount(cards_exhausted) TO cards  (src 3)
+  - WHEN on_play DO upgrade->draw 0/1xCount(cards_exhausted) TO cards  (src 2)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 THE_EMPEROR [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {Energy} energy.'
@@ -2867,7 +2867,7 @@ TIMBER [full] kw=[] slots=['combat']
 TRICK_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage and return this card to your Hand.'
   - WHEN on_play DO damage 12/15 TO one_enemy  (src 3)
-  - WHEN on_play DO select_to_hand=>hand 12/15 TO this_card  (src 2)
+  - WHEN on_play DO select_to_hand=>hand 1 TO this_card  (src 2)
   - WHEN on_play DO shoot 1 TO one_enemy  (src 2)
 TUNE [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, if you have a Ki Melody, the next card you play costs 0 energy.'
@@ -2906,7 +2906,7 @@ WAH_CHO_KI [full] kw=[] slots=['combat']
 WAH_HAMMER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nDeals double damage to Impaled enemies.'
   - WHEN on_play DO damage 9/12 TO one_enemy  (src 3)
-  - WHEN passive DO damage_mod x2 TO all_enemies  (src 3)
+  - WHEN passive IF enemy_impaled DO damage_mod x2 TO all_enemies  (src 3)
   - WHEN on_play IF first_play_this_turn DO gain_melody 1 TO self OBJ wah  (src 1)
 WAH_KI [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage {HitCount} times.\nNext turn, gain {Energy} energy and draw {Cards} cards.'
@@ -2923,7 +2923,7 @@ WAH_SWEEP [full] kw=[] slots=['combat']
 WAH_SYMPHONY [full] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage to ALL enemies.\nDeals {ExtraDamage} additional damage for ALL your cards containing "Wah", "Cho", or "Ki".'
   - WHEN on_play DO damage 6 TO all_enemies  (src 3)
-  - WHEN on_play DO damage 4/6 TO all_enemies  (src 2)
+  - WHEN on_play DO damage 4/6xCount(other) TO all_enemies [UNKNOWN PART]  (src 2)
   - WHEN on_play IF first_play_this_turn DO gain_melody 1 TO self OBJ wah  (src 1)
 WAH_TOUCH [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nApply {VulnerablePower} Vulnerable.'

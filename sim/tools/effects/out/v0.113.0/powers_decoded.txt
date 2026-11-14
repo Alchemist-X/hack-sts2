@@ -906,7 +906,7 @@ COVERING_FIRE_POWER [full] kw=[] slots=['combat']
   - WHEN passive DO block 1xStacks TO self  (src 2)
 DISLIKE_YOU_POWER [full] kw=[] slots=['combat']
   TEXT: 'This enemy takes {Amount}% additional damage from Shots this turn.'
-  - WHEN passive FREQ this_turn DO damage_mod 1%xStacks TO self FOR this_turn  (src 3)
+  - WHEN passive FREQ this_turn DO damage_mod 1%xStacks TO self OBJ shoot FOR this_turn  (src 3)
 ECSTASY_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, Transform {Amount} random Sadness in your Hand into Joy.'
   - WHEN turn_start DO transform JOY->hand 1xStacks TO cards OBJ random  (src 3)
@@ -954,7 +954,7 @@ INSATIABLE_DOMINION_POWER [partial] kw=[] slots=['combat']
   # unresolved placeholders: damage
 KI_VERSE_POWER [full] kw=[] slots=['combat']
   TEXT: 'The next {Amount} "Wah", "Cho", or "Ki" cards you play this turn are played an additional time.'
-  - WHEN passive FREQ this_turn DO autoplay 1xStacks TO cards OBJ wah|cho|ki  (src 2)
+  - WHEN card_played[wah|cho|ki] FREQ limited_uses(1xStacks) DO autoplay 1 TO cards FOR this_turn  (src 2)
   # code-only dropped: WHEN card_played DO replay TO cards
 LAGAVULIN_MATRIARCH_DOMINION_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the end of this turn, lose {Amount} Strength and Dexterity.'
@@ -962,7 +962,7 @@ LAGAVULIN_MATRIARCH_DOMINION_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end FREQ this_turn DO apply_power DEXTERITY_POWER -1xStacks TO self FOR this_turn  (src 3)
 LOST_LUTE_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Melody, play the next {Amount} top cards of your Draw Pile.'
-  - WHEN card_played DO autoplay TO cards  (src 1)
+  - WHEN melody_gained DO autoplay TO cards  (src 1)
   # text sentences parsed 0/1
 LULLABY_POWER [full] kw=[] slots=['combat']
   TEXT: 'When you gain every Melody, gain {Amount} Block.'
@@ -972,15 +972,15 @@ MOTIF_POWER [full] kw=[] slots=['combat']
   - WHEN melody_gained DO draw 1xStacks TO self  (src 3)
 MYTHIC_FORM_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, add {Amount:choose(1):a random Tarot|{} random Tarots} into your Hand.'
-  - WHEN turn_start DO create_card->hand 1 TO cards OBJ random  (src 3)
+  - WHEN turn_start DO create_card->hand 1 TO cards OBJ random|tarot  (src 3)
   # code-only dropped: WHEN turn_start DO upgrade 0xCount TO cards
 QUIETUS_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Your next Shot this turn deals {Amount} times more damage but the Arrow is destroyed.'
-  - WHEN passive DO damage_mod 1xStacks  (src 1)
+  - WHEN passive FREQ limited_uses(1) DO damage_mod 1xStacks OBJ shoot  (src 1)
   # text sentences parsed 0/1
 SERRATED_ARROWS_POWER [full] kw=[] slots=['combat']
   TEXT: 'Impaled enemies take an additional {Amount}% damage from your Attacks.'
-  - WHEN passive DO damage_mod 1%xStacks TO all_enemies  (src 3)
+  - WHEN passive IF enemy_impaled DO damage_mod 1%xStacks TO all_enemies  (src 3)
 SHOW_OFF_POWER [full] kw=[] slots=['combat']
   TEXT: 'If a non-minion enemy dies this turn, permanently increase the Aim of this Show Off by {Amount}.'
   - WHEN passive IF unknown DO other [UNKNOWN PART]  (src 2)

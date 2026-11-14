@@ -1,0 +1,3483 @@
+{
+ "version": "v0.113.0",
+ "character": "FOOL",
+ "descriptor_version": 5,
+ "rule": "strict (the 2026-11-14 standard): right = every element of the official text that changes what the item does is encoded; incomplete = something is missing but nothing encoded is false (an explicit unknown counts as missing); wrong = anything encoded is false",
+ "judge": "the agent that wrote rules_fool.py judged its own rules (no independent audit)",
+ "procedure": "fresh = every Fool review-set item whose row changed since e171c90 or that has no Silent judgement or whose v0.113.0 row differs from v0.111.0; judged on the decoded descriptors; the wrong ones of the first pass were fixed by rules and re-judged. inherited = every other item: the Silent strict v4 verdict (judgements.json; same row on both versions)",
+ "first_pass_wrong_fixed": {
+  "cards": [
+   "DISLIKE_YOU",
+   "FLORESCENCE",
+   "GROWTH",
+   "KI_VERSE",
+   "QUIETUS",
+   "SERRATED_ARROWS",
+   "TRICK_SHOT",
+   "WAH_HAMMER",
+   "WAH_SYMPHONY"
+  ],
+  "potions": [
+   "BOTTLED_SONG"
+  ],
+  "powers": [
+   "DISLIKE_YOU_POWER",
+   "KI_VERSE_POWER",
+   "QUIETUS_POWER",
+   "SERRATED_ARROWS_POWER",
+   "LOST_LUTE_POWER"
+  ],
+  "relics": []
+ },
+ "items": {
+  "cards": {
+   "ABUNDANCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ALCHEMIZE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ALL_IS_WELL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ANGUISH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ANOINTED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "APOTHEOSIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "APPARITION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ARCHERY": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ARROW_STAB": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ASCENDERS_BANE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "AUTOMATION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BAD_LUCK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BEAT_DOWN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BECKON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLOSSOM_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BLOT_OUT_THE_SKY": {
+    "verdict": "incomplete",
+    "note": "\"It's free to play this turn\" is not tied to the created card (obj random only)",
+    "basis": "fresh v5"
+   },
+   "BOLAS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BOUNCE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BOW_SMACK": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BRACE": {
+    "verdict": "incomplete",
+    "note": "\"X times\" (the Aim gain repeats X times) is not encoded",
+    "basis": "fresh v5"
+   },
+   "BRIGHTEN_UP": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BRIGHTEST_FLAME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BURN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BYRD_SWOOP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CALAMITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CALTROPS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CATASTROPHE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CHO_BARBS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "CHO_CHORUS": {
+    "verdict": "incomplete",
+    "note": "ALL and \"in your Hand\" of the autoplay are not encoded",
+    "basis": "fresh v5"
+   },
+   "CHO_FIRM": {
+    "verdict": "incomplete",
+    "note": "\"gain Block an additional time\" is an unknown effect (its has_arrow condition is encoded)",
+    "basis": "fresh v5"
+   },
+   "CHO_KI": {
+    "verdict": "incomplete",
+    "note": "\"Regain any spent Stretch\": amount not decoded (0 x count)",
+    "basis": "fresh v5"
+   },
+   "CHO_LIMBS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "CHO_READY": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "CLASH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CLUMSY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CODA": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "CURSE_OF_THE_BELL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DARK_SHACKLES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DAZED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DEATH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "DEBRIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DEBT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DECAY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DEEP_STRETCH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "DEFEND_FOOL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "DINGY_DAGGER": {
+    "verdict": "incomplete",
+    "note": "\"Can be upgraded any number of times\" is unknown",
+    "basis": "fresh v5"
+   },
+   "DISCOVERY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DISLIKE_YOU": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "DISTRACTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DIVINE_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "DOUBT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DOWSING": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "DRAMATIC_ENTRANCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DUAL_WIELD": {
+    "verdict": "incomplete",
+    "note": "that the created cards are copies of the chosen card is not encoded (their type attack|power and the count 1/2 are)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ECSTASY": {
+    "verdict": "incomplete",
+    "note": "the transformed card (a Sadness) is not named; only the Joy result",
+    "basis": "fresh v5"
+   },
+   "ENCORE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ENLIGHTENMENT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ENNUI": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ENTHRALLED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ENTRENCH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ENTROPY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "EPIC_RETRIEVAL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "EQUILIBRIUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ETERNAL_ARMOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "EXPLOSIVE_ARROWS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "EXTERMINATE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FASTEN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FEEDING_FRENZY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FINESSE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FISTICUFFS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FLASH_OF_STEEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FLORESCENCE": {
+    "verdict": "incomplete",
+    "note": "\"create The Shot\" is missing",
+    "basis": "fresh v5"
+   },
+   "FOLLY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FOOLISH_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "FRANTIC_ESCAPE": {
+    "verdict": "incomplete",
+    "note": "'Increase Sandpit by 1' names no holder (scope none; the Sandpit is the enemy's); 'Get farther away' not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GOD_BYRD": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "GOLD_AXE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GREED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GROWTH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "GUILTY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HAND_OF_GREED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HARMONIC_SHIELD": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "HEAVY_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "HELLO_WORLD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HIDDEN_GEM": {
+    "verdict": "incomplete",
+    "note": "'a random card without Replay' filters are not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HIDDEN_ROOTS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "HOBBLING_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "HONING": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "IMPATIENCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "INFECTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "INJURY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "JACKPOT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "JACK_OF_ALL_TRADES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "JEST": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "JOY": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "JUDGEMENT": {
+    "verdict": "incomplete",
+    "note": "unparsed (execute at 30/40 HP or less)",
+    "basis": "fresh v5"
+   },
+   "JUSTICE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "KI_CHANT": {
+    "verdict": "incomplete",
+    "note": "\"look at the top N, choose 1\" is unknown",
+    "basis": "fresh v5"
+   },
+   "KI_HOP": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "KI_REST": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "KI_VERSE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "KI_WHIP": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "LOCKED_IN": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "LOST_LUTE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "LULLABY": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "LUMINESCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MAD_SCIENCE": {
+    "verdict": "incomplete",
+    "note": "variant card (a menu of riders): one explicit unknown clause",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MASTER_OF_STRATEGY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MAUL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "MAYHEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MELODIC_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "METAMORPHOSIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MIGHTY_SHIELD": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "MIGHTY_WEAPON": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "MIND_BLAST": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MOTIF": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "MOURNING_BLOW": {
+    "verdict": "incomplete",
+    "note": "transform target (this card) and result (Sadness) are not encoded",
+    "basis": "fresh v5"
+   },
+   "MYTHIC_FORM": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "MY_SHINIES": {
+    "verdict": "incomplete",
+    "note": "damage per 20/10 Gold is encoded as every_n(20); the upgraded 10 is missing",
+    "basis": "fresh v5"
+   },
+   "NAIL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "NEOWS_FURY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NOCK": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "NORMALITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NOSTALGIA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "OMNISLICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "OUTMANEUVER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PANACHE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PANIC_BUTTON": {
+    "verdict": "incomplete",
+    "note": "the restriction's object (gaining Block from cards) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PECK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POOR_SLEEP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PREP_TIME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PRODUCTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PROLONG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PROWESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PUNCH_OF_JOY": {
+    "verdict": "incomplete",
+    "note": "the transformed card (a Sadness) is not named",
+    "basis": "fresh v5"
+   },
+   "PURITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "QUICK_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "QUIETUS": {
+    "verdict": "incomplete",
+    "note": "\"the Arrow is destroyed\" is missing",
+    "basis": "fresh v5"
+   },
+   "QUIVER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "RAIN_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "RAPID_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "REBOUND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RECALL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "REGRET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RELAX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REPEAT_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "RESTLESSNESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RHYTHM_STRIKE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "RIP_AND_TEAR": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ROLLING_BOULDER": {
+    "verdict": "incomplete",
+    "note": "'increase this damage by 5' is a damage_mod on cards; that it is the power's own damage is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RUMMAGE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SADNESS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SALVO": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SCRAWL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SECRET_TECHNIQUE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SECRET_WEAPON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SEEKER_STRIKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SERRATED_ARROWS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SHAME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHIV": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHOCKWAVE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHOW_OFF": {
+    "verdict": "incomplete",
+    "note": "the kill condition and the permanent Aim growth are unknown",
+    "basis": "fresh v5"
+   },
+   "SIMPLETON": {
+    "verdict": "incomplete",
+    "note": "\"the N least expensive cards\" count is not decoded (0 x count)",
+    "basis": "fresh v5"
+   },
+   "SKY_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SLIMED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SONG_PATH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SOOT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SORROWFUL_STRIKE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SOUL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SPLASH": {
+    "verdict": "incomplete",
+    "note": "'from another character' is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SPORE_MIND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SQUASH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STACK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STEADY_CADENCE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "STRATAGEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STRENGTH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "STRIKE_FOOL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "TEMPERANCE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_BOMB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THE_CHARIOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_DEVIL": {
+    "verdict": "incomplete",
+    "note": "the upgraded clause (upgrade the played cards) was not checked against the upgraded text",
+    "basis": "fresh v5"
+   },
+   "THE_EMPEROR": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_EMPRESS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_FOOL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_GAMBIT": {
+    "verdict": "incomplete",
+    "note": "the trigger is any unblocked HP loss: 'attack' damage is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THE_HANGED_MAN": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_HERMIT": {
+    "verdict": "incomplete",
+    "note": "\"Discarded Curses are Exhausted\": the curse filter and the discard link are missing",
+    "basis": "fresh v5"
+   },
+   "THE_HIEROPHANT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_HIGH_PRIESTESS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_LOVERS": {
+    "verdict": "incomplete",
+    "note": "\"from other characters\" and the fill count are not encoded",
+    "basis": "fresh v5"
+   },
+   "THE_MAGICIAN": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_MOON": {
+    "verdict": "incomplete",
+    "note": "the created card (Shiv) is not named",
+    "basis": "fresh v5"
+   },
+   "THE_SHOT": {
+    "verdict": "incomplete",
+    "note": "the count (cards exhausted by Florescence) is not encoded",
+    "basis": "fresh v5"
+   },
+   "THE_STAR": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_SUN": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THE_TOWER": {
+    "verdict": "incomplete",
+    "note": "the count (floors traveled) is not encoded",
+    "basis": "fresh v5"
+   },
+   "THE_WORLD": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "THINKING_AHEAD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THRUMMING_HATCHET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TIMBER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "TORIC_TOUGHNESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TOXIC": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TRICK_SHOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "TUNE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ULTIMATE_DEFEND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ULTIMATE_STRIKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "UPROOT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "VIOLENT_CHORD": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "VITRIOL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "VOID": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VOLLEY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WAH_BLAST": {
+    "verdict": "incomplete",
+    "note": "\"hits twice\" is an unknown effect (its has_melody condition is encoded)",
+    "basis": "fresh v5"
+   },
+   "WAH_CHO": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WAH_CHO_KI": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WAH_HAMMER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WAH_KI": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WAH_SWEEP": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WAH_SYMPHONY": {
+    "verdict": "incomplete",
+    "note": "the count (your cards containing Wah / Cho / Ki) is an unknown count",
+    "basis": "fresh v5"
+   },
+   "WAH_TOUCH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WHEEL_OF_FORTUNE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WHISTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WHISTLING_ARROWS": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WISH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WITHER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WOUND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WREST": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WRITHE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "YAH": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   }
+  },
+  "relics": {
+   "AKABEKO": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ALCHEMICAL_COFFER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "AMETHYST_AUBERGINE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ANCHOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ARCANE_SCROLL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ARCHAIC_TOOTH": {
+    "verdict": "incomplete",
+    "note": "'a starter card' and 'an ancient version' are not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ART_OF_WAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ASTROLABE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BAG_OF_MARBLES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BAG_OF_PREPARATION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BATH_ROBES": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BATH_TOWEL": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BEATING_REMNANT": {
+    "verdict": "incomplete",
+    "note": "a per-turn cap ('cannot lose more than 20 in a single turn') is an hp_loss_mod 20 without cap / per-turn meaning",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BEAUTIFUL_BRACELET": {
+    "verdict": "incomplete",
+    "note": "the enchantment level (Swift 2) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BELLOWS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BELT_BUCKLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BIG_MUSHROOM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BIIIG_HUG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BING_BONG": {
+    "verdict": "incomplete",
+    "note": "'one additional copy' of the added card: the copy relation is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BIZARRE_LAMP": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BLACK_BLOOD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLACK_STAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLESSED_ANTLER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLOOD_SOAKED_ROSE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLOOD_VIAL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BONE_TEA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BOOK_OF_FIVE_RINGS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BOOMING_CONCH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BOWLER_HAT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BREAD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BRILLIANT_SCARF": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BRONZE_SCALES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BURNING_STICKS": {
+    "verdict": "incomplete",
+    "note": "the created card is a copy of the exhausted Skill: not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BYRDINE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "BYRDPIP": {
+    "verdict": "incomplete",
+    "note": "the evolution condition (play Byrd Swoop N times) is not encoded",
+    "basis": "fresh v5"
+   },
+   "CALLING_BELL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CANDELABRA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CAPTAINS_WHEEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CAULDRON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CENTENNIAL_PUZZLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CHANDELIER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CHEMICAL_X": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CHOICES_PARADOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CHOSEN_CHEESE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CIRCLET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CLAWS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CLOAK_CLASP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CONDUCTORS_BATON": {
+    "verdict": "incomplete",
+    "note": "\"until your next turn\" is encoded as freq next_turn + until_other",
+    "basis": "fresh v5"
+   },
+   "CROSSBOW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CURSED_PEARL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DARKSTONE_PERIAPT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DAUGHTER_OF_THE_WIND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DELICATE_FROND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DIAMOND_DIADEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DINGY_RUG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DISTINGUISHED_CAPE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DIVINE_DESTINY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DOLLYS_MIRROR": {
+    "verdict": "incomplete",
+    "note": "the created card is a copy of a chosen deck card: not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DOWSING_ROD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DRAGON_FRUIT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DREAM_CATCHER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DRIFTWOOD": {
+    "verdict": "incomplete",
+    "note": "reroll each card reward once: reward_mod without what changes",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DUSTY_TOME": {
+    "verdict": "incomplete",
+    "note": "'an Ancient card' is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ECTOPLASM": {
+    "verdict": "incomplete",
+    "note": "restriction encoded without what it restricts (gaining Gold)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ELECTRIC_SHRYMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "EMBER_TEA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "EMPTY_CAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ETERNAL_FEATHER": {
+    "verdict": "incomplete",
+    "note": "'for every 5 cards in your Deck' read as every_n(5) without the deck count",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "EXERCISE_MAT": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "FAKE_ANCHOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_BLOOD_VIAL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_HAPPY_FLOWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_LEES_WAFFLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_MANGO": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_MERCHANTS_RUG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_ORICHALCUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_SNECKO_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_STRIKE_DUMMY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAKE_VENERABLE_TEA_SET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FERTILIZER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "FESTIVE_POPPER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FIDDLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FISHING_ROD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FORGOTTEN_SOUL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FRAGRANT_MUSHROOM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FRESNEL_LENS": {
+    "verdict": "incomplete",
+    "note": "the enchantment level (Nimble 2) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FROZEN_EGG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FUR_COAT": {
+    "verdict": "incomplete",
+    "note": "'Enemies in those rooms have 1 HP' is an unknown clause",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GAMBLING_CHIP": {
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GAME_PIECE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GHOST_SEED": {
+    "verdict": "incomplete",
+    "note": "the keyword granted (Ethereal) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GIRYA": {
+    "verdict": "incomplete",
+    "note": "the rest-site action added (gain Strength) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GLASS_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GLITTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GNARLED_HAMMER": {
+    "verdict": "incomplete",
+    "note": "the enchantment level (Sharp 3) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GOLDEN_COMPASS": {
+    "verdict": "incomplete",
+    "note": "the map change (a single special path for Act 2) is map_mod without detail",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GOLDEN_PEARL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GORGET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GREMLIN_HORN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HAND_DRILL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HAPPY_FLOWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HEFTY_TABLET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HISTORY_COURSE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HORN_CLEAT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ICE_CREAM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "INFUSED_CORE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "INTIMIDATING_HELMET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "IRON_CLUB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "JEWELED_MASK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "JEWELRY_BOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "JOSS_PAPER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "JUZU_BRACELET": {
+    "verdict": "incomplete",
+    "note": "what changes in ? rooms (no regular combats) is map_mod without detail",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "KALEIDOSCOPE": {
+    "verdict": "incomplete",
+    "note": "'from other characters' is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "KIFUDA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "KUNAI": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "KUSARIGAMA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LANTERN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LARGE_CAPSULE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LASTING_CANDY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LAVA_LAMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LAVA_ROCK": {
+    "verdict": "incomplete",
+    "note": "'the Act 1 Boss' (act) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LEAD_PAPERWEIGHT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LEAFY_POULTICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LEES_WAFFLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LETTER_OPENER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LIZARD_TAIL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LOOMING_FRUIT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LORDS_PARASOL": {
+    "verdict": "incomplete",
+    "note": "'obtain everything he sells' is price_mod without amount",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LOST_COFFER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LOST_WISP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LUCKY_FYSH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MANGO": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MAW_BANK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MEAL_TICKET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MEAT_CLEAVER": {
+    "verdict": "incomplete",
+    "note": "the rest-site action (Cook) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MEAT_ON_THE_BONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MEMBERSHIP_CARD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MERCURY_HOURGLASS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MIGHTY_WINGS": {
+    "verdict": "incomplete",
+    "note": "the 30-damage single-hit threshold is missing",
+    "basis": "fresh v5"
+   },
+   "MINIATURE_CANNON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MINIATURE_TENT": {
+    "verdict": "incomplete",
+    "note": "'any number of options' is rest_mod without detail",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MOLTEN_EGG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MR_STRUGGLES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MUMMIFIED_HAND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MUSIC_BOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MYSTIC_LIGHTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NEOWS_BONES": {
+    "verdict": "incomplete",
+    "note": "'Neow' relics (which pool) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NEOWS_SACRIFICE": {
+    "verdict": "incomplete",
+    "note": "the potion (Ambergris) has no id column",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NEOWS_TALISMAN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NEOWS_TORMENT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NEW_LEAF": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NUNCHAKU": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NUTRITIOUS_OYSTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NUTRITIOUS_SOUP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "OBSIDIAN_VICE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "OCARINA": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ODDLY_SMOOTH_STONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "OLD_COIN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ORICHALCUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ORNAMENTAL_FAN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ORRERY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_BLOOD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_CLAW": {
+    "verdict": "incomplete",
+    "note": "the enchantment is not encoded (the template's placeholder renders as 0)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_FLESH": {
+    "verdict": "incomplete",
+    "note": "'and every turn after that' missing",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_GROWTH": {
+    "verdict": "incomplete",
+    "note": "the enchantment is not encoded (the template's placeholder renders as 0)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_HORN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_LEGION": {
+    "verdict": "incomplete",
+    "note": "Block filter and sleep 2 turns missing (double without what)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_TEARS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_TOOTH": {
+    "verdict": "incomplete",
+    "note": "'add one of the removed cards back' is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAELS_WING": {
+    "verdict": "incomplete",
+    "note": "'every 2 sacrifices' trigger is passive every_n without the sacrifice event",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PANDORAS_BOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PANTOGRAPH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PARRYING_SHIELD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PEAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PENDULUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PEN_NIB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PERMAFROST": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PETRIFIED_TOAD": {
+    "verdict": "incomplete",
+    "note": "the potion (Potion-Shaped Rock) has no id column",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PHIAL_HOLSTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PHILOSOPHERS_STONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PHYLACTERY_UNBOUND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PLANISPHERE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POCKETWATCH": {
+    "verdict": "incomplete",
+    "note": "trigger / 3-card count imprecise",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POLLINOUS_CORE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POMANDER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POTION_BELT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PRAYER_WHEEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PRECARIOUS_SHEARS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PRECISE_SCISSORS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PRESERVED_FOG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PRISMATIC_GEM": {
+    "verdict": "incomplete",
+    "note": "'cards from other colors' is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PUMPKIN_CANDLE": {
+    "verdict": "incomplete",
+    "note": "Kindle at Rest Sites is rest_mod without detail",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PUNCH_DAGGER": {
+    "verdict": "incomplete",
+    "note": "the enchantment level (Momentum 5) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RADIANT_PEARL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RAINBOW_RING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RAZOR_TOOTH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RED_MASK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REGAL_PILLOW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REPTILE_TRINKET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RINGING_TRIANGLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RING_OF_THE_DRAKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RIPPLE_BASIN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ROYAL_POISON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ROYAL_STAMP": {
+    "verdict": "incomplete",
+    "note": "the enchantment is not encoded (the template's placeholder renders as 0)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RUNIC_PYRAMID": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SAI": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SAND_CASTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SCREAMING_FLAGON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SCROLL_BOXES": {
+    "verdict": "incomplete",
+    "note": "a pack of cards: how many is an explicit unknown",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SEAL_OF_GOLD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SEA_GLASS": {
+    "verdict": "incomplete",
+    "note": "whole text is an unknown clause",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SERE_TALON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHOVEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHURIKEN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SIGNET_RING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SILKEN_TRESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SILVER_CRUCIBLE": {
+    "verdict": "incomplete",
+    "note": "'the first chest is empty' is reward_mod (treasure, once) without its direction",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SLING_OF_COURAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SMALL_CAPSULE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SNECKO_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SONG_BOW": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SOZU": {
+    "verdict": "incomplete",
+    "note": "restriction encoded without what it restricts (obtaining potions)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SPARKLING_ROUGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SPIKED_GAUNTLETS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STONE_CALENDAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STONE_CRACKER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STONE_HUMIDIFIER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STORYBOOK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STORYTELLER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "STRAWBERRY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STRIKE_DUMMY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STURDY_CLAMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SWORD_OF_JADE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SWORD_OF_STONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TANXS_WHISTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TEA_OF_DISCOURTESY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THE_ABACUS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THE_BOOT": {
+    "verdict": "incomplete",
+    "note": "the '4 or less' threshold is missing (the =5 set_to amount is right)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THE_COURIER": {
+    "verdict": "incomplete",
+    "note": "'the merchant no longer runs out' is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THROWING_AXE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THUMBSCREW": {
+    "verdict": "incomplete",
+    "note": "unknown (multi-hit attacks +1 hit)",
+    "basis": "fresh v5"
+   },
+   "TINY_MAILBOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TOASTY_MITTENS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TOOLBOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TORMENTOUS_COLLAR": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "TOUCH_OF_OROBAS": {
+    "verdict": "incomplete",
+    "note": "unknown clause (replace the starter relic)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TOXIC_EGG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TOY_BOX": {
+    "verdict": "incomplete",
+    "note": "'left-most Wax Relic melts away' is an unknown clause",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TRI_BOOMERANG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TUNGSTEN_ROD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TUNING_FORK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TWINE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "UNCEASING_TOP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "UNSETTLING_LAMP": {
+    "verdict": "incomplete",
+    "note": "'double its effect' is a double without what is doubled",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VAJRA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VAMBRACE": {
+    "verdict": "incomplete",
+    "note": "the 'from a card' filter on the Block gain is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VELVET_CHOKER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VENERABLE_TEA_SET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VERY_HOT_COCOA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VEXING_PUZZLEBOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WAR_HAMMER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WAR_PAINT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WHETSTONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WHISPERING_EARRING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WHITE_BEAST_STATUE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WHITE_STAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WHITTLING_KNIFE": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "WINGED_BOOTS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WING_CHARM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WONGOS_MYSTERY_TICKET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WONGO_CUSTOMER_APPRECIATION_BADGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WUPPY": {
+    "verdict": "incomplete",
+    "note": "unknown (Wuppy absorbs attack damage)",
+    "basis": "fresh v5"
+   },
+   "YUMMY_COOKIE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   }
+  },
+  "potions": {
+   "AMBERGRIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ASHWATER": {
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ATTACK_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BEETLE_JUICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLESSING_OF_THE_FORGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLOCK_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLOOD_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BONE_BREW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BOTTLED_POTENTIAL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BOTTLED_SONG": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "CLARITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "COLORLESS_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "COSMIC_CONCOCTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CRYSTALLINE_EUPHORIA": {
+    "verdict": "incomplete",
+    "note": "\"Fill your Hand with Sadness\": the card and the count are not encoded",
+    "basis": "fresh v5"
+   },
+   "CUNNING_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CURE_ALL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DEXTERITY_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DISTILLED_CHAOS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DROPLET_OF_PRECOGNITION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DUPLICATOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ENERGY_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ENTROPIC_BREW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ESSENCE_OF_DARKNESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "EXPLOSIVE_AMPOULE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FAIRY_IN_A_BOTTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FIRE_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FLEX_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FOCUS_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FORTIFIER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FOUL_POTION": {
+    "verdict": "incomplete",
+    "note": "merchant alternative read as gold on use",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FRUIT_JUICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FYSH_OIL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GAMBLERS_BREW": {
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GHOST_IN_A_JAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GIGANTIFICATION_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GLOWWATER_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HEART_OF_IRON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "KINGS_COURAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LIQUID_BRONZE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LIQUID_MEMORIES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "LUCKY_TONIC": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MAZALETHS_GIFT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "OROBIC_ACID": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POISON_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POTION_OF_BINDING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POTION_OF_CAPACITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POTION_OF_DOOM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POTION_SHAPED_ROCK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POT_OF_GHOULS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POWDERED_DEMISE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POWER_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PRECISION_POTION": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "RADIANT_TINCTURE": {
+    "verdict": "incomplete",
+    "note": "the energy on the next 3 turns is given only as the Radiance power it applies",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REGEN_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHACKLING_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHIP_IN_A_BOTTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SKILL_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SNECKO_OIL": {
+    "verdict": "incomplete",
+    "note": "'randomize the cost' is a cost_change without amount",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SOLDIERS_STEW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SPEED_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STABLE_SERUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STAR_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STRENGTH_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SWIFT_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TOUCH_OF_INSANITY": {
+    "verdict": "incomplete",
+    "note": "the count (one chosen card) has no column (pile hand and free this combat are encoded)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VULNERABLE_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WEAK_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   }
+  },
+  "powers": {
+   "ADAPTABLE_POWER": {
+    "verdict": "incomplete",
+    "note": "'revives even stronger': the stronger part is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "AIM_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ALL_IS_WELL_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "AMBERGRIS_POWER": {
+    "verdict": "incomplete",
+    "note": "no text; the code clause (extra turn) was not checked",
+    "basis": "fresh v5"
+   },
+   "ARCHERY_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ARTIFACT_POWER": {
+    "verdict": "incomplete",
+    "note": "'negates debuffs' is a power_mod without the debuff kind",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ASLEEP_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "AUTOMATION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BACK_ATTACK_LEFT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BACK_ATTACK_RIGHT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLOCK_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BLUR_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BUFFER_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "BURROWED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CALAMITY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CHAINS_OF_BINDING_POWER": {
+    "verdict": "incomplete",
+    "note": "the affliction (Bound) is not named (the first-N count per stack is encoded)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CHO_BARBS_POWER": {
+    "verdict": "incomplete",
+    "note": "no text; the code clauses were not checked",
+    "basis": "fresh v5"
+   },
+   "CLARITY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CONDUCTORS_BATON_POWER": {
+    "verdict": "incomplete",
+    "note": "duration as in the relic",
+    "basis": "fresh v5"
+   },
+   "CONFUSED_POWER": {
+    "verdict": "incomplete",
+    "note": "random cost 0..3: an explicit unknown amount",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CRAB_RAGE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CURIOUS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "CURL_UP_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DAMPEN_POWER": {
+    "verdict": "incomplete",
+    "note": "the affliction (Downgraded) is not named",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DARK_SHACKLES_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DEMISE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DEXTERITY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DISLIKE_YOU_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "DOOM_POWER": {
+    "verdict": "incomplete",
+    "note": "the HP threshold equals the stacks: not encoded (cond_n 0)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DRAW_CARDS_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "DUPLICATION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ECSTASY_POWER": {
+    "verdict": "incomplete",
+    "note": "the transformed card (Sadness) is not named",
+    "basis": "fresh v5"
+   },
+   "ENCORE_POWER": {
+    "verdict": "incomplete",
+    "note": "the plays-left count is unknown",
+    "basis": "fresh v5"
+   },
+   "ENERGY_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ENNUI_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "ENRAGE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ENTROPY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ESCAPE_ARTIST_POWER": {
+    "verdict": "incomplete",
+    "note": "'tries to escape after N turns' is other",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "EXPLOSIVE_ARROWS_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "EXTRA_TURN_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "FASTEN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FEEDING_FRENZY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FLEX_POTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FLUTTER_POWER": {
+    "verdict": "incomplete",
+    "note": "'deal attack damage N times to Stun it' count missing",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FOCUS_POWER": {
+    "verdict": "incomplete",
+    "note": "'effectiveness of Orbs' is other",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FRAIL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "FREE_CARD_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "GALVANIC_POWER": {
+    "verdict": "incomplete",
+    "note": "the affliction placeholder is unresolved",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GIGANTIFICATION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "GOD_BYRD_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "HARDENED_SHELL_POWER": {
+    "verdict": "incomplete",
+    "note": "a per-turn cap is an hp_loss_mod per stack without cap meaning",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HARD_TO_KILL_POWER": {
+    "verdict": "incomplete",
+    "note": "'to {Amount}': a per-stack set_to is not expressible",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HELLO_WORLD_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HEX_POWER": {
+    "verdict": "incomplete",
+    "note": "the affliction (Ethereal) is not named",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "HIDDEN_ROOTS_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "HONING_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "IMBALANCED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "IMPALED_POWER": {
+    "verdict": "incomplete",
+    "note": "the hit count before the dislodge (HitCounter) is not encoded",
+    "basis": "fresh v5"
+   },
+   "IMPROVEMENT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "INFESTED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "INTANGIBLE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "KI_VERSE_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "LOST_LUTE_POWER": {
+    "verdict": "incomplete",
+    "note": "\"the next {Amount} top cards\": the count is not encoded",
+    "basis": "fresh v5"
+   },
+   "LULLABY_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "MAYHEM_POWER": {
+    "verdict": "incomplete",
+    "note": "the number of cards played (stacks) is missing",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MINION_POWER": {
+    "verdict": "incomplete",
+    "note": "'minions abandon combat' is other",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "MOTIF_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "MYTHIC_FORM_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "NEMESIS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NOSTALGIA_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "NO_BLOCK_POWER": {
+    "verdict": "incomplete",
+    "note": "the restriction's object (Block from cards) is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAINFUL_STABS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PANACHE_POWER": {
+    "verdict": "incomplete",
+    "note": "'if you play N more cards this turn' read as every_n(5) without the per-turn reset",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PAPER_CUTS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PERSONAL_HIVE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PLATING_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PLOW_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POISON_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POSSESS_SPEED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "POSSESS_STRENGTH_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "PREP_TIME_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "QUIETUS_POWER": {
+    "verdict": "incomplete",
+    "note": "\"the Arrow is destroyed\" and the times-more amount kind are missing",
+    "basis": "fresh v5"
+   },
+   "RADIANCE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RAMPART_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REBOUND_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REGEN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "REPTILE_TRINKET_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RETAIN_HAND_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RINGING_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "RITUAL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "ROLLING_BOULDER_POWER": {
+    "verdict": "incomplete",
+    "note": "'increase this damage' is a damage_mod on cards, not the power's own damage",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SANDPIT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SERRATED_ARROWS_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SHACKLING_POTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHOW_OFF_POWER": {
+    "verdict": "incomplete",
+    "note": "the kill condition and the Aim growth are unknown",
+    "basis": "fresh v5"
+   },
+   "SHRIEK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SHRINK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SIMPLETON_POWER": {
+    "verdict": "incomplete",
+    "note": "the count is not decoded",
+    "basis": "fresh v5"
+   },
+   "SKITTISH_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SLIPPERY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SLOW_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SLUMBER_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SMOGGY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SOAR_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SONG_PATH_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "SPEED_POTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STEAM_ERUPTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STOCK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STRANGLE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STRATAGEM_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STRENGTH_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "STRETCH_POWER": {
+    "verdict": "incomplete",
+    "note": "\"the next time you gain Block from a card\" (trigger, once) is missing",
+    "basis": "fresh v5"
+   },
+   "SUCK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SURROUNDED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "SWIPE_POWER": {
+    "verdict": "incomplete",
+    "note": "'the stolen card is returned' as other",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TAINTED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TANGLED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TENDER_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TERRITORIAL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THE_BOMB_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THE_GAMBIT_POWER": {
+    "verdict": "incomplete",
+    "note": "the trigger is any unblocked HP loss: 'attack' damage is not encoded",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "THORNS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TORIC_TOUGHNESS_POWER": {
+    "verdict": "incomplete",
+    "note": "Block amount is set by the card (placeholder unresolved, marked unknown)",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "TUNE_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "VIGOR_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VIOLENT_CHORD_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   },
+   "VITAL_SPARK_POWER": {
+    "verdict": "incomplete",
+    "note": "the affliction (Tainted) is not named",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "VULNERABLE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WEAK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WITHERING_PRESENCE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "inherited (Silent strict v4)"
+   },
+   "WUPPYS_LOYALTY_POWER": {
+    "verdict": "incomplete",
+    "note": "unknown",
+    "basis": "fresh v5"
+   },
+   "YAH_POWER": {
+    "verdict": "right",
+    "basis": "fresh v5"
+   }
+  }
+ },
+ "counts": {
+  "cards": {
+   "n": 229,
+   "all": {
+    "right": 197,
+    "incomplete": 32
+   },
+   "fresh": {
+    "right": 95,
+    "incomplete": 24
+   },
+   "inherited": {
+    "right": 102,
+    "incomplete": 8
+   }
+  },
+  "relics": {
+   "n": 274,
+   "all": {
+    "right": 222,
+    "incomplete": 52
+   },
+   "fresh": {
+    "right": 14,
+    "incomplete": 5
+   },
+   "inherited": {
+    "right": 208,
+    "incomplete": 47
+   }
+  },
+  "potions": {
+   "n": 67,
+   "all": {
+    "right": 60,
+    "incomplete": 7
+   },
+   "fresh": {
+    "right": 2,
+    "incomplete": 1
+   },
+   "inherited": {
+    "right": 58,
+    "incomplete": 6
+   }
+  },
+  "powers": {
+   "n": 132,
+   "all": {
+    "incomplete": 36,
+    "right": 96
+   },
+   "fresh": {
+    "right": 20,
+    "incomplete": 12
+   },
+   "inherited": {
+    "incomplete": 24,
+    "right": 76
+   }
+  }
+ }
+}
