@@ -181,6 +181,14 @@ recorder）；inventory 重生成；`GameVersions.Default` → 0.111.1；导出 
 
 ## 状态
 
+- 2026-11-14：**v0.111.0 → v0.113.0 迁移**（分支 `env/v0113`，记录 [version-migration-v0113-2026-11-14.md](version-migration-v0113-2026-11-14.md)）。
+  新机制：`GameVersions.Current` / `GameVersions.Use(ver)`（AsyncLocal 作用域，规则默认值跟随它；注册表仍按 `Default`）；
+  测试属性 `[RulesVersion("0.111.0")]` 让 v0.111.0 golden / 录像测试留在旧规则路径；Diff 工具按每个 bundle 的录制版本
+  选规则（`BundleRunner.RulesVersionFor`）；RNG 流的搬家（洗牌、NonCombatGeneration、Transformations、事件自带 rng 抽稀有度
+  等）一律按 run 的版本切换，纯规则/数值改动不切换、记入 taint 表 `sim/specs/inventory/version-deltas-v0113.json`；词表钉死
+  （`scripts/vocab_pins.py` → `sim/Sts2Sim.Vec/VocabPins.g.cs`，旧 id 不动、新 id 追加），`sts2train` 把钉死词表的增长当
+  widening（新行为 0）。教训：porter 把 RNG 流改动写成无条件改动会让旧录像在 G3 里提前分叉——集成时用 g3 二分
+  （`scripts/g3_at_commit.sh <commit> <v2 bundles>`，每个提交本地 nice 构建 + 2 s 重放）逐个找回并加版本开关。
 - 2026-11-02（波次 J）：`version_stubs.py`（工作包 + 可编译骨架）、`hook_drift.py`（录像钩子漂移）、
   `version_synthetic.py`（合成版本对）；`version_update.sh` 改为 dry-run 也跑分析三步、`--execute` 跑到 G0、结尾
   输出清单；Linux 容器门 `scripts/ci_linux.sh`（`docs/gates.md` "Linux CI"）。单元测试 53 个。
