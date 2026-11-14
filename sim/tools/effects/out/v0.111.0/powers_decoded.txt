@@ -203,8 +203,10 @@ DEXTERITY_POWER [full] kw=[] slots=['combat']
   - WHEN passive DO block_mod 1xStacks TO self  (src 3)
 DIE_FOR_YOU_POWER [unparsed] kw=[] slots=[]
   TEXT: 'Osty absorbs all unblocked attack damage.'
+  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   # code-only dropped: WHEN passive DO damage_mod
   # code-only dropped: WHEN passive DO other TO self
+  # v6: no clause decoded: one explicit unknown clause
 DISINTEGRATION_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, take {Amount} damage.'
   - WHEN turn_end DO self_damage 1xStacks TO self  (src 3)
@@ -329,7 +331,7 @@ HAILSTORM_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end IF orb DO damage 1xStacks TO all_enemies ORB FROST_ORB  (src 3)
 HANG_POWER [partial] kw=[] slots=['combat']
   TEXT: 'All Hangs deal {Amount} times more damage to this enemy.'
-  - WHEN passive DO damage_mod 1xStacks  (src 1)
+  - WHEN passive DO damage_mod x1xStacks  (src 1)
   # text sentences parsed 0/1
 HARDENED_SHELL_POWER [full] kw=[] slots=['combat']
   TEXT: 'this creature cannot lose more than {Amount} HP each turn.'
@@ -436,7 +438,7 @@ MASTER_PLANNER_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN card_played[skill] DO other TO self
 MAYHEM_POWER [partial] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, play the next {Amount} top cards of your Draw Pile.'
-  - WHEN turn_start DO autoplay TO cards  (src 1)
+  - WHEN turn_start DO autoplay->draw 1xStacks TO cards  (src 1)
   # text sentences parsed 0/1
 MIND_ROT_POWER [full] kw=[] slots=['combat']
   TEXT: 'Draw {Amount} fewer cards each turn.'

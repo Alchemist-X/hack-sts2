@@ -203,8 +203,10 @@ DEXTERITY_POWER [full] kw=[] slots=['combat']
   - WHEN passive DO block_mod 1xStacks TO self  (src 3)
 DIE_FOR_YOU_POWER [unparsed] kw=[] slots=[]
   TEXT: 'Osty absorbs all unblocked attack damage.'
+  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   # code-only dropped: WHEN passive DO damage_mod
   # code-only dropped: WHEN passive DO other TO self
+  # v6: no clause decoded: one explicit unknown clause
 DISINTEGRATION_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, take {Amount} damage.'
   - WHEN turn_end DO self_damage 1xStacks TO self  (src 3)
@@ -329,7 +331,7 @@ HAILSTORM_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end IF orb DO damage 1xStacks TO all_enemies ORB FROST_ORB  (src 3)
 HANG_POWER [partial] kw=[] slots=['combat']
   TEXT: 'All Hangs deal {Amount} times more damage to this enemy.'
-  - WHEN passive DO damage_mod 1xStacks  (src 1)
+  - WHEN passive DO damage_mod x1xStacks  (src 1)
   # text sentences parsed 0/1
 HARDENED_SHELL_POWER [full] kw=[] slots=['combat']
   TEXT: 'this creature cannot lose more than {Amount} HP each turn.'
@@ -436,7 +438,7 @@ MASTER_PLANNER_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN card_played[skill] DO other TO self
 MAYHEM_POWER [partial] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, play the next {Amount} top cards of your Draw Pile.'
-  - WHEN turn_start DO autoplay TO cards  (src 1)
+  - WHEN turn_start DO autoplay->draw 1xStacks TO cards  (src 1)
   # text sentences parsed 0/1
 MIND_ROT_POWER [full] kw=[] slots=['combat']
   TEXT: 'Draw {Amount} fewer cards each turn.'
@@ -909,7 +911,7 @@ DISLIKE_YOU_POWER [full] kw=[] slots=['combat']
   - WHEN passive FREQ this_turn DO damage_mod 1%xStacks TO self OBJ shoot FOR this_turn  (src 3)
 ECSTASY_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, Transform {Amount} random Sadness in your Hand into Joy.'
-  - WHEN turn_start DO transform JOY->hand 1xStacks TO cards OBJ random  (src 3)
+  - WHEN turn_start DO transform JOY ON SADNESS->hand 1xStacks TO cards OBJ random  (src 3)
 ENCORE_POWER [partial] kw=[] slots=['combat']
   TEXT: 'You can only play {PlaysRemaining} more cards this turn.'
   - WHEN passive FREQ this_turn DO play_restriction 1xStacks TO cards FOR this_turn [UNKNOWN PART]  (src 3)
@@ -962,7 +964,7 @@ LAGAVULIN_MATRIARCH_DOMINION_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end FREQ this_turn DO apply_power DEXTERITY_POWER -1xStacks TO self FOR this_turn  (src 3)
 LOST_LUTE_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Melody, play the next {Amount} top cards of your Draw Pile.'
-  - WHEN melody_gained DO autoplay TO cards  (src 1)
+  - WHEN melody_gained DO autoplay->draw 1xStacks TO cards  (src 1)
   # text sentences parsed 0/1
 LULLABY_POWER [full] kw=[] slots=['combat']
   TEXT: 'When you gain every Melody, gain {Amount} Block.'
@@ -976,7 +978,8 @@ MYTHIC_FORM_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN turn_start DO upgrade 0xCount TO cards
 QUIETUS_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Your next Shot this turn deals {Amount} times more damage but the Arrow is destroyed.'
-  - WHEN passive FREQ limited_uses(1) DO damage_mod 1xStacks OBJ shoot  (src 1)
+  - WHEN passive FREQ limited_uses(1) DO damage_mod x1xStacks OBJ shoot  (src 1)
+  - WHEN passive FREQ limited_uses(1) DO destroy_arrow TO self OBJ shoot  (src 2)
   # text sentences parsed 0/1
 SERRATED_ARROWS_POWER [full] kw=[] slots=['combat']
   TEXT: 'Impaled enemies take an additional {Amount}% damage from your Attacks.'
@@ -984,7 +987,7 @@ SERRATED_ARROWS_POWER [full] kw=[] slots=['combat']
 SHOW_OFF_POWER [full] kw=[] slots=['combat']
   TEXT: 'If a non-minion enemy dies this turn, permanently increase the Aim of this Show Off by {Amount}.'
   - WHEN passive IF unknown DO other [UNKNOWN PART]  (src 2)
-  - WHEN passive IF unknown DO damage_mod 1xStacks TO cards FOR permanent [UNKNOWN PART]  (src 2)
+  - WHEN passive IF unknown DO power_mod AIM_POWER SHOW_OFF 1xStacks TO cards FOR permanent [UNKNOWN PART]  (src 2)
 SIMPLETON_POWER [partial] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, play the {Amount} least expensive cards in your Hand.'
   - WHEN turn_end DO autoplay 0xCount TO cards  (src 1)
@@ -994,8 +997,8 @@ SONG_PATH_POWER [full] kw=[] slots=['combat']
   - WHEN melody_gained[cho] DO block 1xStacks TO self  (src 3)
 STRETCH_POWER [full] kw=[] slots=['combat']
   TEXT: 'The next time you gain Block from a card, gain an additional {Amount} Block.'
-  - WHEN passive DO block 1xStacks TO self  (src 2)
-  # code-only dropped: WHEN passive DO block_mod 1xStacks TO self
+  - WHEN passive FREQ limited_uses(1) DO block_mod 1xStacks TO self  (src 3)
+  # v6: text block (passive) is the code's block_mod: kept the modifier
   # code-only dropped: WHEN card_played DO power_mod TO self
 TEMPORARY_THORNS_POWER [full] kw=[] slots=['combat']
   TEXT: 'Gain {Amount} Thorns this turn.'

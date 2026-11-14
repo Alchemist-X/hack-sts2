@@ -252,7 +252,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: AllIsWell.cs",
+     "source changed: AllIsWellPower.cs"
     ],
     "in_old_game": false
    },
@@ -274,7 +276,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Anguish.cs"
     ],
     "in_old_game": false
    },
@@ -285,7 +288,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Archery.cs",
+     "source changed: ArcheryPower.cs"
     ],
     "in_old_game": false
    },
@@ -296,7 +301,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ArrowStab.cs"
     ],
     "in_old_game": false
    },
@@ -307,7 +313,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: BlossomShot.cs"
     ],
     "in_old_game": false
    },
@@ -318,7 +325,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: BlotOutTheSky.cs"
     ],
     "in_old_game": false
    },
@@ -329,7 +337,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Bounce.cs"
     ],
     "in_old_game": false
    },
@@ -340,7 +349,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: BowSmack.cs"
     ],
     "in_old_game": false
    },
@@ -351,7 +361,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Brace.cs"
     ],
     "in_old_game": false
    },
@@ -362,7 +373,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: BrightenUp.cs"
     ],
     "in_old_game": false
    },
@@ -374,6 +386,7 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: ChoBarbs.cs",
      "source changed: ChoBarbsPower.cs"
     ],
     "in_old_game": false
@@ -385,7 +398,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ChoChorus.cs"
     ],
     "in_old_game": false
    },
@@ -396,7 +410,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ChoFirm.cs"
     ],
     "in_old_game": false
    },
@@ -407,7 +422,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ChoKi.cs"
     ],
     "in_old_game": false
    },
@@ -418,7 +434,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ChoLimbs.cs"
     ],
     "in_old_game": false
    },
@@ -429,7 +446,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ChoReady.cs"
     ],
     "in_old_game": false
    },
@@ -440,7 +458,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Coda.cs"
     ],
     "in_old_game": false
    },
@@ -473,7 +492,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Death.cs"
     ],
     "in_old_game": false
    },
@@ -484,7 +504,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: DeepStretch.cs"
     ],
     "in_old_game": false
    },
@@ -519,7 +540,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: DislikeYou.cs",
+     "source changed: DislikeYouPower.cs"
     ],
     "in_old_game": false
    },
@@ -530,7 +553,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: DivineShot.cs"
     ],
     "in_old_game": false
    },
@@ -541,7 +565,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Ecstasy.cs",
+     "source changed: EcstasyPower.cs"
     ],
     "in_old_game": false
    },
@@ -552,7 +578,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Encore.cs",
+     "source changed: EncorePower.cs"
     ],
     "in_old_game": false
    },
@@ -563,7 +591,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Ennui.cs",
+     "source changed: EnnuiPower.cs"
     ],
     "in_old_game": false
    },
@@ -596,7 +626,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: EpicRetrieval.cs"
     ],
     "in_old_game": false
    },
@@ -607,7 +638,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ExplosiveArrows.cs",
+     "source changed: ExplosiveArrowsPower.cs"
     ],
     "in_old_game": false
    },
@@ -618,7 +651,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Florescence.cs"
     ],
     "in_old_game": false
    },
@@ -629,7 +663,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: FoolishShot.cs"
     ],
     "in_old_game": false
    },
@@ -653,7 +688,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Growth.cs"
     ],
     "in_old_game": false
    },
@@ -664,7 +700,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: HarmonicShield.cs"
     ],
     "in_old_game": false
    },
@@ -675,7 +712,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: HeavyShot.cs"
     ],
     "in_old_game": false
    },
@@ -687,6 +725,7 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: HiddenRoots.cs",
      "source changed: HiddenRootsPower.cs"
     ],
     "in_old_game": false
@@ -698,7 +737,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: HobblingShot.cs"
     ],
     "in_old_game": false
    },
@@ -709,7 +749,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Honing.cs",
+     "source changed: HoningPower.cs"
     ],
     "in_old_game": false
    },
@@ -720,7 +762,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Jest.cs"
     ],
     "in_old_game": false
    },
@@ -731,7 +774,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Joy.cs"
     ],
     "in_old_game": false
    },
@@ -742,7 +786,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Judgement.cs"
     ],
     "in_old_game": false
    },
@@ -765,7 +810,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: KiChant.cs"
     ],
     "in_old_game": false
    },
@@ -776,7 +822,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: KiHop.cs"
     ],
     "in_old_game": false
    },
@@ -787,7 +834,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: KiRest.cs"
     ],
     "in_old_game": false
    },
@@ -798,7 +846,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: KiVerse.cs",
+     "source changed: KiVersePower.cs"
     ],
     "in_old_game": false
    },
@@ -809,7 +859,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: KiWhip.cs"
     ],
     "in_old_game": false
    },
@@ -820,7 +871,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: LockedIn.cs"
     ],
     "in_old_game": false
    },
@@ -831,7 +883,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: LostLute.cs",
+     "source changed: LostLutePower.cs"
     ],
     "in_old_game": false
    },
@@ -842,7 +896,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Lullaby.cs",
+     "source changed: LullabyPower.cs"
     ],
     "in_old_game": false
    },
@@ -853,7 +909,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: MelodicShot.cs"
     ],
     "in_old_game": false
    },
@@ -888,7 +945,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Motif.cs",
+     "source changed: MotifPower.cs"
     ],
     "in_old_game": false
    },
@@ -899,7 +958,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: MourningBlow.cs"
     ],
     "in_old_game": false
    },
@@ -910,7 +970,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: MythicForm.cs",
+     "source changed: MythicFormPower.cs"
     ],
     "in_old_game": false
    },
@@ -933,7 +995,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Nail.cs"
     ],
     "in_old_game": false
    },
@@ -944,7 +1007,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Nock.cs"
     ],
     "in_old_game": false
    },
@@ -955,7 +1019,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: PunchOfJoy.cs"
     ],
     "in_old_game": false
    },
@@ -966,7 +1031,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: QuickShot.cs"
     ],
     "in_old_game": false
    },
@@ -977,7 +1043,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Quietus.cs",
+     "source changed: QuietusPower.cs"
     ],
     "in_old_game": false
    },
@@ -988,7 +1056,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Quiver.cs"
     ],
     "in_old_game": false
    },
@@ -999,7 +1068,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: RainShot.cs"
     ],
     "in_old_game": false
    },
@@ -1010,7 +1080,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: RapidShot.cs"
     ],
     "in_old_game": false
    },
@@ -1021,7 +1092,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Recall.cs"
     ],
     "in_old_game": false
    },
@@ -1032,7 +1104,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: RepeatShot.cs"
     ],
     "in_old_game": false
    },
@@ -1043,7 +1116,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: RhythmStrike.cs"
     ],
     "in_old_game": false
    },
@@ -1054,7 +1128,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Rummage.cs"
     ],
     "in_old_game": false
    },
@@ -1087,7 +1162,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SerratedArrows.cs",
+     "source changed: SerratedArrowsPower.cs"
     ],
     "in_old_game": false
    },
@@ -1098,7 +1175,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ShowOff.cs",
+     "source changed: ShowOffPower.cs"
     ],
     "in_old_game": false
    },
@@ -1110,6 +1189,7 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: Simpleton.cs",
      "source changed: SimpletonPower.cs"
     ],
     "in_old_game": false
@@ -1121,7 +1201,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SkyShot.cs"
     ],
     "in_old_game": false
    },
@@ -1132,7 +1213,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SongPath.cs",
+     "source changed: SongPathPower.cs"
     ],
     "in_old_game": false
    },
@@ -1143,7 +1226,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SorrowfulStrike.cs"
     ],
     "in_old_game": false
    },
@@ -1154,7 +1238,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SteadyCadence.cs"
     ],
     "in_old_game": false
    },
@@ -1165,7 +1250,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Strength.cs"
     ],
     "in_old_game": false
    },
@@ -1212,7 +1298,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TheDevil.cs"
     ],
     "in_old_game": false
    },
@@ -1235,7 +1322,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TheEmpress.cs"
     ],
     "in_old_game": false
    },
@@ -1246,7 +1334,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TheFool.cs"
     ],
     "in_old_game": false
    },
@@ -1257,7 +1346,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TheHangedMan.cs"
     ],
     "in_old_game": false
    },
@@ -1268,7 +1358,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TheHermit.cs"
     ],
     "in_old_game": false
    },
@@ -1279,7 +1370,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TheHierophant.cs"
     ],
     "in_old_game": false
    },
@@ -1338,7 +1430,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TheShot.cs"
     ],
     "in_old_game": false
    },
@@ -1397,7 +1490,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Timber.cs"
     ],
     "in_old_game": false
    },
@@ -1408,7 +1502,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: TrickShot.cs"
     ],
     "in_old_game": false
    },
@@ -1419,7 +1514,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Tune.cs",
+     "source changed: TunePower.cs"
     ],
     "in_old_game": false
    },
@@ -1430,7 +1527,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Uproot.cs"
     ],
     "in_old_game": false
    },
@@ -1441,7 +1539,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ViolentChord.cs",
+     "source changed: ViolentChordPower.cs"
     ],
     "in_old_game": false
    },
@@ -1452,7 +1552,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Vitriol.cs"
     ],
     "in_old_game": false
    },
@@ -1463,7 +1564,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahBlast.cs"
     ],
     "in_old_game": false
    },
@@ -1474,7 +1576,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahCho.cs"
     ],
     "in_old_game": false
    },
@@ -1485,7 +1588,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahChoKi.cs"
     ],
     "in_old_game": false
    },
@@ -1496,7 +1600,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahHammer.cs"
     ],
     "in_old_game": false
    },
@@ -1507,7 +1612,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahKi.cs"
     ],
     "in_old_game": false
    },
@@ -1518,7 +1624,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahSweep.cs"
     ],
     "in_old_game": false
    },
@@ -1529,7 +1636,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahSymphony.cs"
     ],
     "in_old_game": false
    },
@@ -1540,7 +1648,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WahTouch.cs"
     ],
     "in_old_game": false
    },
@@ -1563,7 +1672,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WhistlingArrows.cs"
     ],
     "in_old_game": false
    },
@@ -1574,7 +1684,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Wrest.cs"
     ],
     "in_old_game": false
    },
@@ -1585,7 +1696,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Yah.cs",
+     "source changed: YahPower.cs"
     ],
     "in_old_game": false
    },
@@ -1690,7 +1803,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ConductorsBatonPower.cs",
+     "source changed: ConductorsBaton.cs"
     ],
     "in_old_game": false
    },
@@ -1749,7 +1864,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Ocarina.cs"
     ],
     "in_old_game": false
    },
@@ -1760,7 +1876,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SongBow.cs"
     ],
     "in_old_game": false
    },
@@ -1771,7 +1888,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Storyteller.cs"
     ],
     "in_old_game": false
    },
@@ -1806,7 +1924,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Twine.cs"
     ],
     "in_old_game": false
    },
@@ -1817,7 +1936,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: WhittlingKnife.cs"
     ],
     "in_old_game": false
    },
@@ -1853,7 +1973,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: BottledSong.cs"
     ],
     "in_old_game": false
    },
@@ -1864,7 +1985,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: CrystallineEuphoria.cs"
     ],
     "in_old_game": false
    },
@@ -1875,7 +1997,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: PrecisionPotion.cs"
     ],
     "in_old_game": false
    }
@@ -1944,7 +2067,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: AimPower.cs"
     ],
     "in_old_game": false
    },
@@ -1955,7 +2079,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: AllIsWell.cs",
+     "source changed: AllIsWellPower.cs"
     ],
     "in_old_game": false
    },
@@ -1977,7 +2103,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Archery.cs",
+     "source changed: ArcheryPower.cs"
     ],
     "in_old_game": false
    },
@@ -1987,6 +2115,7 @@
      "row"
     ],
     "evidence": [
+     "source changed: ChoBarbs.cs",
      "source changed: ChoBarbsPower.cs"
     ],
     "in_old_game": false
@@ -2009,7 +2138,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ConductorsBatonPower.cs",
+     "source changed: ConductorsBaton.cs"
     ],
     "in_old_game": false
    },
@@ -2031,7 +2162,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: DislikeYou.cs",
+     "source changed: DislikeYouPower.cs"
     ],
     "in_old_game": false
    },
@@ -2042,7 +2175,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Ecstasy.cs",
+     "source changed: EcstasyPower.cs"
     ],
     "in_old_game": false
    },
@@ -2053,7 +2188,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Encore.cs",
+     "source changed: EncorePower.cs"
     ],
     "in_old_game": false
    },
@@ -2064,7 +2201,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Ennui.cs",
+     "source changed: EnnuiPower.cs"
     ],
     "in_old_game": false
    },
@@ -2086,7 +2225,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ExplosiveArrows.cs",
+     "source changed: ExplosiveArrowsPower.cs"
     ],
     "in_old_game": false
    },
@@ -2120,7 +2261,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: FreeCardPower.cs"
     ],
     "in_old_game": false
    },
@@ -2145,6 +2287,7 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: HiddenRoots.cs",
      "source changed: HiddenRootsPower.cs"
     ],
     "in_old_game": false
@@ -2156,7 +2299,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Honing.cs",
+     "source changed: HoningPower.cs"
     ],
     "in_old_game": false
    },
@@ -2167,7 +2312,8 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ImpaledPower.cs"
     ],
     "in_old_game": false
    },
@@ -2189,7 +2335,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: KiVerse.cs",
+     "source changed: KiVersePower.cs"
     ],
     "in_old_game": false
    },
@@ -2212,7 +2360,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: LostLute.cs",
+     "source changed: LostLutePower.cs"
     ],
     "in_old_game": false
    },
@@ -2223,7 +2373,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Lullaby.cs",
+     "source changed: LullabyPower.cs"
     ],
     "in_old_game": false
    },
@@ -2234,7 +2386,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Motif.cs",
+     "source changed: MotifPower.cs"
     ],
     "in_old_game": false
    },
@@ -2245,7 +2399,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: MythicForm.cs",
+     "source changed: MythicFormPower.cs"
     ],
     "in_old_game": false
    },
@@ -2256,7 +2412,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Quietus.cs",
+     "source changed: QuietusPower.cs"
     ],
     "in_old_game": false
    },
@@ -2267,7 +2425,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SerratedArrows.cs",
+     "source changed: SerratedArrowsPower.cs"
     ],
     "in_old_game": false
    },
@@ -2278,7 +2438,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ShowOff.cs",
+     "source changed: ShowOffPower.cs"
     ],
     "in_old_game": false
    },
@@ -2290,6 +2452,7 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: Simpleton.cs",
      "source changed: SimpletonPower.cs"
     ],
     "in_old_game": false
@@ -2301,7 +2464,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: SongPath.cs",
+     "source changed: SongPathPower.cs"
     ],
     "in_old_game": false
    },
@@ -2336,7 +2501,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Tune.cs",
+     "source changed: TunePower.cs"
     ],
     "in_old_game": false
    },
@@ -2347,7 +2514,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: ViolentChord.cs",
+     "source changed: ViolentChordPower.cs"
     ],
     "in_old_game": false
    },
@@ -2370,7 +2539,9 @@
      "text_vector"
     ],
     "evidence": [
-     "official text changed"
+     "official text changed",
+     "source changed: Yah.cs",
+     "source changed: YahPower.cs"
     ],
     "in_old_game": false
    },

@@ -186,6 +186,7 @@ CHOSEN_CHEESE [full] kw=[] slots=['combat']
   - WHEN combat_end DO max_hp 1 TO self  (src 3)
 CIRCLET [full] kw=[] slots=[]
   TEXT: "It's a circlet."
+  # v6: no clause decoded: one explicit unknown clause
   # override: no effect ('It's a circlet.')
 CLAWS [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Transform up to {Cards} cards into Maul.'
@@ -304,6 +305,7 @@ FAKE_MANGO [full] kw=[] slots=['pickup']
   - WHEN pickup FREQ one_shot DO max_hp 3 TO self  (src 3)
 FAKE_MERCHANTS_RUG [full] kw=[] slots=[]
   TEXT: 'Poor imitation. Does nothing.'
+  # v6: no clause decoded: one explicit unknown clause
   # override: no effect ('Does nothing.')
 FAKE_ORICHALCUM [full] kw=[] slots=['combat']
   TEXT: 'If you end your turn without Block, gain {Block} Block.'
@@ -419,8 +421,8 @@ HAPPY_FLOWER [full] kw=[] slots=['combat']
   - WHEN turn_start FREQ every_n_turns(3) DO energy 1 TO self  (src 3)
 HEFTY_TABLET [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, choose 1 of {Cards} Rare cards to add to your Deck, and add 1 Injury to your Deck.'
-  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards OBJ rare  (src 2)
-  - WHEN pickup FREQ one_shot DO create_card INJURY->deck 1 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card CHOOSE-OF 3->deck 1 TO cards OBJ rare  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card INJURY CHOOSE-OF 3->deck 1 TO cards  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 HELICAL_DART [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a Shiv, gain {DexterityPower} Dexterity this turn.'
@@ -503,7 +505,7 @@ LAVA_ROCK [full] kw=[] slots=['rewards']
   # code-only dropped: WHEN rewards IF boss_combat DO reward_mod 2
 LEAD_PAPERWEIGHT [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, choose 1 of 2 Colorless cards to add to your Deck.'
-  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards OBJ colorless  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card CHOOSE-OF 2->deck 1 TO cards OBJ colorless  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 LEAFY_POULTICE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Transform 1 of your Strikes and 1 of your Defends and lose {MaxHp} Max HP.'
@@ -741,8 +743,8 @@ PLANISPHERE [full] kw=[] slots=['map']
   - WHEN map@question_room DO heal 5 TO self  (src 3)
 POCKETWATCH [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play {CardThreshold} or fewer cards during your turn, draw {Cards} additional cards at the start of your next turn.'
-  - WHEN card_played FREQ next_turn IF few_cards_played DO draw 3 TO self  (src 2)
-  # code-only dropped: WHEN passive DO draw_mod 3 TO self
+  - WHEN passive FREQ next_turn IF few_cards_played(3) DO draw_mod 3 TO self  (src 3)
+  # v6: text draw (card_played) is the code's draw_mod: kept the modifier
 POLLINOUS_CORE [full] kw=[] slots=['combat']
   TEXT: 'Every {Turns} turns, draw {Cards} additional cards.'
   - WHEN turn_start FREQ every_n_turns(4) DO draw 2 TO self  (src 2)
@@ -1000,7 +1002,7 @@ TOASTY_MITTENS [full] kw=[] slots=['combat']
   - WHEN turn_start DO apply_power STRENGTH_POWER 1 TO self  (src 3)
 TOOLBOX [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, choose 1 of {Cards} random Colorless cards and add the chosen card into your Hand.'
-  - WHEN combat_start DO create_card->hand 1 TO cards OBJ colorless|random  (src 3)
+  - WHEN combat_start DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ colorless|random  (src 3)
   # trigger text=combat_start code=turn_start
 TOUCH_OF_OROBAS [partial] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, replace your starter Relic with an Ancient version.'
@@ -1068,7 +1070,7 @@ VERY_HOT_COCOA [full] kw=[] slots=['combat']
 VEXING_PUZZLEBOX [full] kw=[] slots=['combat']
   TEXT: "At the start of each combat, add a random card into your Hand. It's free to play this turn."
   - WHEN combat_start DO create_card->hand 1 TO cards OBJ random  (src 3)
-  - WHEN combat_start FREQ this_turn DO cost_change =0 TO cards OBJ random FOR this_turn  (src 2)
+  - WHEN combat_start FREQ this_turn DO cost_change->hand =0 TO cards OBJ random FOR this_turn  (src 2)
   # trigger text=combat_start code=turn_start
   # v3: a sentence referring back takes the previous clause's object type
 VITRUVIAN_MINION [full] kw=[] slots=['combat']
@@ -1113,6 +1115,7 @@ WONGOS_MYSTERY_TICKET [full] kw=[] slots=['combat']
   # code-only dropped: WHEN rewards DO reward_mod 3
 WONGO_CUSTOMER_APPRECIATION_BADGE [full] kw=[] slots=[]
   TEXT: 'Does nothing.'
+  # v6: no clause decoded: one explicit unknown clause
   # override: no effect ('Does nothing.')
 YUMMY_COOKIE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Upgrade {Cards} cards.'

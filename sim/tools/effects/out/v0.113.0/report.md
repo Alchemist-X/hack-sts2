@@ -2,23 +2,23 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 717 | 716 | 625 | 76 | 2 | 14 | 1258 | 0 |
+| cards | 717 | 717 | 626 | 76 | 1 | 14 | 1261 | 0 |
 | relics | 314 | 311 | 304 | 10 | 0 | 0 | 378 | 0 |
 | potions | 67 | 67 | 65 | 2 | 0 | 0 | 90 | 0 |
-| powers | 284 | 283 | 260 | 23 | 1 | 0 | 329 | 0 |
+| powers | 284 | 284 | 260 | 23 | 1 | 0 | 331 | 0 |
 
 ## Code view vs text view
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 649 | 392 | 0.745 | 846 | 819 | 157 |
-| relics | 301 | 207 | 0.735 | 270 | 212 | 120 |
+| cards | 650 | 392 | 0.744 | 846 | 819 | 157 |
+| relics | 301 | 207 | 0.735 | 270 | 212 | 119 |
 | potions | 65 | 43 | 0.787 | 71 | 66 | 14 |
-| powers | 225 | 155 | 0.732 | 185 | 144 | 78 |
+| powers | 225 | 155 | 0.732 | 185 | 144 | 77 |
 
 ## Unparsed (text present, no clause)
 
-- cards (2): BEACON_OF_HOPE, JUDGEMENT
+- cards (1): BEACON_OF_HOPE
 - relics (0): —
 - potions (0): —
 - powers (1): DIE_FOR_YOU_POWER
@@ -171,12 +171,12 @@
 
 ### power STRETCH_POWER [full]
 - text: 'The next time you gain Block from a card, gain an additional {Amount} Block.'
-- `WHEN passive DO block 1xStacks TO self`
+- `WHEN passive FREQ limited_uses(1) DO block_mod 1xStacks TO self`
 - verdict: TODO
 
 ### potion SKILL_POTION [full]
 - text: "Choose 1 of 3 random Skill cards to add into your Hand. It's free to play this turn."
-- `WHEN on_play DO create_card->hand 1 TO cards OBJ skill|random`
+- `WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ skill|random`
 - `WHEN on_play FREQ this_turn DO cost_change =0 TO cards OBJ skill|random FOR this_turn`
 - verdict: TODO
 
@@ -216,7 +216,7 @@
 ### card CHO_FIRM [partial]
 - text: 'Gain {Block} Block.\nIf you have an Arrow, gain Block an additional time.'
 - `WHEN on_play DO block 6/8 TO self`
-- `WHEN on_play IF has_arrow DO unknown [UNKNOWN PART]`
+- `WHEN on_play IF has_arrow DO block 6/8 TO self`
 - `WHEN on_play IF first_play_this_turn DO gain_melody 1 TO self OBJ cho`
 - verdict: TODO
 

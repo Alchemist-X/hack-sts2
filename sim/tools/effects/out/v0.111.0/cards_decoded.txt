@@ -5,7 +5,7 @@ ABRASIVE [full] kw=['sly'] slots=['combat']
   - WHEN on_discard_self IF during_your_turn DO autoplay TO cards  (src 1)
 ABUNDANCE [full] kw=['exhaust'] slots=['combat']
   TEXT: "Choose 1 of 3 Upgraded Powers to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards OBJ upgraded|power  (src 3)
+  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ upgraded|power  (src 3)
   - WHEN on_play FREQ this_turn DO cost_change =0 TO cards OBJ upgraded|power FOR this_turn  (src 2)
   # v3: a sentence referring back takes the previous clause's object type
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
@@ -132,6 +132,8 @@ BATTLE_TRANCE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self
 BEACON_OF_HOPE [unparsed] kw=[] slots=[]
   TEXT: 'Whenever you gain Block on your turn, other players gain half that much Block.'
+  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
+  # v6: no clause decoded: one explicit unknown clause
 BEAM_CELL [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nApply {VulnerablePower} Vulnerable.'
   - WHEN on_play DO damage 3/4 TO one_enemy  (src 3)
@@ -489,7 +491,7 @@ COUNTDOWN [full] kw=[] slots=['combat']
 CRASH_LANDING [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nFill your Hand with Debris.'
   - WHEN on_play DO damage 21/26 TO all_enemies  (src 3)
-  - WHEN on_play DO create_card DEBRIS->hand 1xCount TO cards  (src 3)
+  - WHEN on_play DO create_card DEBRIS->hand until-full TO cards  (src 3)
 CREATIVE_AI [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, add a random Power into your Hand.'
   - WHEN turn_start DO create_card->hand 1 TO cards OBJ power|random  (src 10)
@@ -648,8 +650,8 @@ DIRGE [full] kw=['exhaust'] slots=['combat']
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 DISCOVERY [full] kw=['exhaust'] slots=['combat']
   TEXT: "Choose 1 of 3 random cards to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards OBJ random  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change =0 TO cards OBJ random FOR this_turn  (src 2)
+  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ random  (src 3)
+  - WHEN on_play FREQ this_turn DO cost_change->hand =0 TO cards OBJ random FOR this_turn  (src 2)
   # v3: a sentence referring back takes the previous clause's object type
 DISINTEGRATION [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, take {DisintegrationPower} damage.'
@@ -719,7 +721,7 @@ ECHO_FORM [full] kw=['ethereal'] slots=['combat']
   # code-only dropped: WHEN card_played DO replay 1 TO cards
 EIDOLON [partial] kw=['exhaust'] slots=['combat']
   TEXT: 'Play ALL Ethereal cards in your Exhaust Pile.'
-  - WHEN on_play DO autoplay TO cards  (src 1)
+  - WHEN on_play DO autoplay->exhaust ALL TO cards  (src 1)
   # text sentences parsed 0/1
 END_OF_DAYS [full] kw=[] slots=['combat']
   TEXT: 'Apply {DoomPower} Doom to ALL enemies.\nKill enemies with at least as much Doom as HP.'
@@ -1044,7 +1046,7 @@ HAUNT [full] kw=[] slots=['combat']
   # code-only dropped: WHEN card_played DO damage 7/9
 HAVOC [full] kw=[] slots=['combat']
   TEXT: 'Play the top card of your Draw Pile and Exhaust it.'
-  - WHEN on_play DO autoplay->draw TO cards  (src 3)
+  - WHEN on_play DO autoplay->draw 1 TO cards  (src 3)
   - WHEN on_play DO exhaust->draw TO cards  (src 2)
 HAZE [full] kw=[] slots=['combat']
   TEXT: 'Apply {PoisonPower} Poison and {WeakPower} Weak to ALL enemies.'
@@ -1330,7 +1332,7 @@ MAUL [full] kw=[] slots=['combat']
   - WHEN on_play DO damage_mod MAUL 2/3 TO cards FOR this_combat  (src 2)
 MAYHEM [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, play the top card of your Draw Pile.'
-  - WHEN turn_start DO autoplay->draw TO cards  (src 10)
+  - WHEN turn_start DO autoplay->draw 1 TO cards  (src 10)
   - WHEN on_play DO apply_power MAYHEM_POWER 1 TO self  (src 1)
 MELANCHOLY [full] kw=[] slots=['combat']
   TEXT: "Gain {Block} Block.\nReduce this card's cost by {Energy} energy whenever ANYONE dies."
@@ -1676,7 +1678,7 @@ QUADCAST [full] kw=[] slots=['combat']
   - WHEN on_play DO evoke_orb x4 TO self  (src 3)
 QUASAR [full] kw=[] slots=['combat']
   TEXT: 'Choose 1 of 3 random Colorless cards to add into your Hand.'
-  - WHEN on_play DO create_card->hand 1 TO cards OBJ colorless|random UPG{obj=upgraded|colorless|random}  (src 3)
+  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ colorless|random UPG{obj=upgraded|colorless|random}  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 RADIATE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies for each {Stars} stars gained this turn.'
@@ -1848,7 +1850,7 @@ SECRET_WEAPON [full] kw=['exhaust'] slots=['combat']
 SEEKER_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nChoose 1 of {Cards} cards in your Draw Pile to add into your Hand.'
   - WHEN on_play DO damage 9/12 TO one_enemy  (src 3)
-  - WHEN on_play DO select_to_hand->draw=>hand 1 TO cards  (src 3)
+  - WHEN on_play DO select_to_hand CHOOSE-OF 3->draw=>hand 1 TO cards  (src 3)
 SEEKING_EDGE [full] kw=[] slots=['combat']
   TEXT: 'Forge {Forge}.\nSovereign Blade now deals damage to ALL enemies.'
   - WHEN on_play DO forge 7/11 TO self  (src 3)
@@ -2018,7 +2020,7 @@ SPITE [partial] kw=[] slots=['combat']
   # text sentences parsed 1/2
 SPLASH [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Attacks from another character to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards OBJ attack|random  (src 3)
+  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ attack|random  (src 3)
   - WHEN on_play FREQ this_turn DO cost_change =0 TO cards OBJ attack|random FOR this_turn  (src 2)
   # v3: a sentence referring back takes the previous clause's object type
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards

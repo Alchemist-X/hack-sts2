@@ -60,6 +60,8 @@ CLAUSE_COLUMN_FALLBACK = {
     "freq_n_kind": ("enum", "amount_kind"), "freq_upg": ("enum", "freq"), "amount_kind_upg": ("enum", "amount_kind"),
     "obj_mask_upg": ("bits", "trig_filter"), "duration_upg": ("enum", "duration"), "pile_to": ("enum", "pile"),
     "trig_power": ("ref", "powers"), "trig_card": ("ref", "cards"),
+    # descriptor version 6: the card a clause acts on is an id
+    "obj_card": ("ref", "cards"),
 }
 COLUMN_HOW = ("enum", "bits", "source_bits", "ref", "num")
 # kept for readers of the old names

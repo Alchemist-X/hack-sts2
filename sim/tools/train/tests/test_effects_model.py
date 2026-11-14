@@ -184,19 +184,21 @@ def test_encoder_reads_columns_by_name(tables):
 
 
 def test_encoder_layout_comes_from_the_manifest(tables):
-    """Every clause column of every descriptor version (v1 .. v4) is read, the way the manifest's "clause_columns" says,
+    """Every clause column of every descriptor version (v1 .. v6) is read, the way the manifest's "clause_columns" says,
     and every embedding / bit width follows the manifest's enum lists."""
     man = json.loads((Path(tables.source) / "manifest.json").read_text())
-    # descriptor v5 (the Fool, 2026-11-14) appended 17 summary columns after the 460 of v4
-    assert man["descriptor_version"] >= 5 and len(man["fields"]) == 477
+    # descriptor v5 (the Fool, 2026-11-14) appended 17 summary columns after the 460 of v4; v6 (the Fool audit) appended
+    # 3 clause columns x 6 clauses + 1 summary column after the 477 of v5
+    assert man["descriptor_version"] >= 6 and len(man["fields"]) == 496
     enc = E.EffectEncoder(tables.layout, {"cards": 48, "powers": 32})
-    clause = [f for k in ("clause_fields", "clause_fields_v2", "clause_fields_v3", "clause_fields_v4") for f in man[k]]
+    clause = [f for k in ("clause_fields", "clause_fields_v2", "clause_fields_v3", "clause_fields_v4", "clause_fields_v6")
+              for f in man[k]]
     assert {n for n, _ in enc.cat + enc.ref + enc.bit + enc.num} == set(clause)
     how = man["clause_columns"]
     assert set(how) == set(clause)
     assert {n for n, _ in enc.cat} == {f for f in clause if how[f][0] == "enum"}
     assert {n for n, _ in enc.ref} == {f for f in clause if how[f][0] == "ref"} == {"power_id", "card_id", "trig_power",
-                                                                                     "trig_card"}
+                                                                                     "trig_card", "obj_card"}
     for name, emb in enc.cat_emb.items():
         assert emb.num_embeddings == max(1, len(man["enums"][how[name][1]])), name
     for name in ("orb", "enchant", "duration", "room", "freq_upg", "amount_kind_upg", "duration_upg", "pile_to",
@@ -204,8 +206,10 @@ def test_encoder_layout_comes_from_the_manifest(tables):
         assert name in enc.cat_emb, name
     for name in ("filter_mask", "obj_mask", "obj_mask_upg"):
         assert enc.bit_w[name] == len(man["enums"]["trig_filter"]), name
-    assert enc.ref_kind == {"power_id": "powers", "card_id": "cards", "trig_power": "powers", "trig_card": "cards"}
-    assert {n for n, _ in enc.num} >= {"repeat_upg", "duration_n", "freq_n_upg", "duration_n_upg"}
+    assert enc.ref_kind == {"power_id": "powers", "card_id": "cards", "trig_power": "powers", "trig_card": "cards",
+                            "obj_card": "cards"}
+    assert {n for n, _ in enc.num} >= {"repeat_upg", "duration_n", "freq_n_upg", "duration_n_upg", "choose_from",
+                                       "choose_from_upg"}
     assert len(enc.multi) + len(enc.item_cat) + len(enc.item_num) + man["max_clauses"] * len(clause) == len(man["fields"])
     # a manifest without "clause_columns" (written before 2026-11-14 night) is read by the fallback rule: same encoder
     lay = {k: v for k, v in tables.layout.items() if k != "clause_columns"}
@@ -225,7 +229,8 @@ def _v2_tables_dir(tables, out: Path) -> Path:
                      "manifest_v2_layout.json").read_text())
     fields = list(fx["fields"])
     pos = [man["fields"].index(f) for f in fields]
-    m2 = {k: v for k, v in man.items() if k not in ("clause_columns", "clause_fields_v3", "clause_fields_v4")}
+    m2 = {k: v for k, v in man.items() if k not in ("clause_columns", "clause_fields_v3", "clause_fields_v4",
+                                                     "clause_fields_v6")}
     m2.update(descriptor_version=2, fields=fields,
               enums={k: [f"{k}{i}" for i in range(len(v))] for k, v in fx["enums"].items()})
     out.mkdir(parents=True, exist_ok=True)
@@ -497,7 +502,7 @@ def test_v2_table_checkpoint_is_reported_and_refreshed(lib, tables, names, tmp_p
     refresh_effects_checkpoint(tmp_path / "v2t.pt", tmp_path / "v4.pt", new_layout=True, log=lines.append)
     assert any("NON-ZERO" in s for s in lines), lines
     m4, spec4, ck4 = load_checkpoint(tmp_path / "v4.pt", library=lib)
-    assert ck4["effects_report"] == [] and m4.eff_rows_cards.shape[1] == 477      # the library's layout (v5)
+    assert ck4["effects_report"] == [] and m4.eff_rows_cards.shape[1] == 496      # the library's layout (v6)
     assert spec4.effects["descriptor_version"] == tables.layout["descriptor_version"]
     assert ck4["effects_refresh"][-1]["layout_changed"] and not ck4["effects_refresh"][-1]["outlets_were_zero"]
     assert all(not getattr(m4, n).weight.any() for n in EFFECT_OUTLETS)

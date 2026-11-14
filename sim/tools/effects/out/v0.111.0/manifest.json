@@ -1,5 +1,5 @@
 {
- "descriptor_version": 5,
+ "descriptor_version": 6,
  "game_version": "v0.111.0",
  "max_clauses": 6,
  "clause_fields": [
@@ -47,6 +47,11 @@
   "trig_power",
   "trig_card",
   "room"
+ ],
+ "clause_fields_v6": [
+  "obj_card",
+  "choose_from",
+  "choose_from_upg"
  ],
  "fields": [
   "has_def",
@@ -525,7 +530,26 @@
   "cond:dislodges_arrow",
   "cond:all_melodies",
   "cond:first_play_this_turn",
-  "fam:aim"
+  "fam:aim",
+  "c0.obj_card",
+  "c0.choose_from",
+  "c0.choose_from_upg",
+  "c1.obj_card",
+  "c1.choose_from",
+  "c1.choose_from_upg",
+  "c2.obj_card",
+  "c2.choose_from",
+  "c2.choose_from_upg",
+  "c3.obj_card",
+  "c3.choose_from",
+  "c3.choose_from_upg",
+  "c4.obj_card",
+  "c4.choose_from",
+  "c4.choose_from_upg",
+  "c5.obj_card",
+  "c5.choose_from",
+  "c5.choose_from_upg",
+  "eff:destroy_arrow"
  ],
  "text_dim": 64,
  "vocab_order": "pinned (sim/Sts2Sim.Vec/VocabPins.g.cs)",
@@ -761,7 +785,8 @@
    "arrow_slot",
    "gain_melody",
    "extra_hits",
-   "aim_mod"
+   "aim_mod",
+   "destroy_arrow"
   ],
   "scope": [
    "none",
@@ -825,7 +850,8 @@
    "all",
    "until_full",
    "percent_stack",
-   "set_to"
+   "set_to",
+   "times_per_stack"
   ],
   "count_of": [
    "none",
@@ -862,7 +888,8 @@
    "cards_exhausted_this_combat",
    "ethereal_cards_played_this_combat",
    "melodies",
-   "sadness_created_this_combat"
+   "sadness_created_this_combat",
+   "melody_cards_in_piles"
   ],
   "parse_status": [
    "empty",
@@ -1101,39 +1128,51 @@
   "room": [
    "enum",
    "room"
+  ],
+  "obj_card": [
+   "ref",
+   "cards"
+  ],
+  "choose_from": [
+   "num",
+   null
+  ],
+  "choose_from_upg": [
+   "num",
+   null
   ]
  },
  "tables": {
   "cards": {
    "rows": 719,
-   "cols": 477,
+   "cols": 496,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [719, 477], row = vocab id",
+   "bin_format": "little-endian int32 [719, 496], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
    "rows": 316,
-   "cols": 477,
+   "cols": 496,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [316, 477], row = vocab id",
+   "bin_format": "little-endian int32 [316, 496], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
    "rows": 69,
-   "cols": 477,
+   "cols": 496,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [69, 477], row = vocab id",
+   "bin_format": "little-endian int32 [69, 496], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
    "rows": 286,
-   "cols": 477,
+   "cols": 496,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [286, 477], row = vocab id",
+   "bin_format": "little-endian int32 [286, 496], row = vocab id",
    "text": "powers_text.json"
   }
  }
