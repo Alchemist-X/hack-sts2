@@ -33,6 +33,8 @@ def render_template(t: str) -> tuple[str, str]:
             s = re.sub(r'\{([\w.]+):(?:diff|inverseDiff|percentMore|percentLess|abs)\(\)\}', r'{\1}', s)
             s = re.sub(r'\{(?:InCombat|IsTargeting|IsOstyAlive)[^{}]*(?:\{[^{}]*\}[^{}]*)*\}', '', s)
             s = re.sub(r'\{[\w.]+:cond:([^{}|]*(?:\{[^{}]*\}[^{}|]*)*)\|([^{}]*)\}', lambda m: m.group(2), s)
+            s = re.sub(r'\{OnPlayer:([^{}|]*)\|([^{}]*)\}', lambda m: m.group(1), s)
+            s = s.replace('{OwnerName}', 'this creature').replace("{OwnerName}'s", "its")
             s = re.sub(r'\{[\w.]+:choose\([^)]*\):([^{}|]*)\|([^{}]*)\}', lambda m: m.group(2), s)
         return s
     base, upg = resolve(s, False), resolve(s, True)
@@ -78,7 +80,8 @@ TRIGGER_RULES = [
     (r'at the start of your first (\{\w+\}|\d+) turns', 'turn_start', {'freq': 'first_n_turns'}),
     (r'at the start of your first turn|on the first turn of combat|your first turn', 'combat_start', {}),
     (r'at the start of your (\d+)(?:st|nd|rd|th) turn', 'turn_start', {'freq': 'nth_turn'}),
-    (r'at the start of (?:each|every) combat|start (?:each )?combat with|at the start of combat|start each combat|start combat', 'combat_start', {}),
+    (r'start (?:each )?combat with|start combat with', 'combat_start', {'keep': True}),
+    (r'at the start of (?:each|every) combat|at the start of combat|start each combat|start combat', 'combat_start', {}),
     (r'at the start of (?:your|each|every|all other) turns?|at the start of your next turn', 'turn_start', {}),
     (r'^next turn|, next turn|next turn,', 'turn_start', {'freq': 'next_turn'}),
     (r'every (\{\w+\}|\d+) turns?', 'turn_start', {'freq': 'every_n_turns'}),
@@ -124,7 +127,7 @@ FREQ_RULES = [
     (r'every (\{\w+\}|\d+)(?:th)? turns?', 'every_n_turns'),
     (r'every (\{\w+\}|\d+)(?:th)?\b|every time you play (\{\w+\}|\d+)|every (\{\w+\}|\d+) times', 'every_n'),
     (r'the next (\{\w+\} )?combats?', 'next_n_combats'),
-    (r'\((\d+) times max\)|(\{\w+\}) times\.?$', 'limited_uses'),
+    (r'\((\d+) times max\)', 'limited_uses'),
     (r'\bthis turn\b', 'this_turn'),
     (r'\bnext turn\b', 'next_turn'),
     (r'\bfor each\b|\bfor every\b', 'per_count'),
@@ -173,13 +176,20 @@ EFFECT_RULES = [
     (r'deals? (?:damage equal to|additional damage equal to)', 'damage', None, {'amount_kind': 'equal_to'}),
     (r'deals? ' + NUM + r' (?:additional )?damage', 'damage', 1, {}),
     (r'deals? (?:damage|\{\w+\} damage)', 'damage', None, {}),
-    (r'(?:take|lose) ' + NUM + r' (?:damage|hp)\b', 'lose_hp', 1, {'scope': 'self'}),
+    (r'(?:takes?|loses?) ' + NUM + r' (?:damage|hp)\b', 'lose_hp', 1, {'scope': 'self'}),
     (r'gains? block equal to|block equal to', 'block', None, {'amount_kind': 'equal_to', 'scope': 'self'}),
     (r'(?:gains?|with|grants?) (?:an additional |additional )?' + NUM + r' block', 'block', 1, {'scope': 'self'}),
-    (r'double your block', 'block', None, {'amount_kind': 'times', 'scope': 'self'}),
+    (r'double your block', 'block', None, {'amount_kind': 'times', 'scope': 'self', 'default': 2}),
     (r'block is not removed|block persists|no longer lose block|block .*? not removed', 'retain_block', None, {'scope': 'self'}),
     (r'draws? ' + NUM + r' (?:additional |more )?cards?', 'draw', 1, {'scope': 'self'}),
     (r'draws? ' + NUM + r' fewer cards?', 'draw_mod', 1, {'neg': True, 'scope': 'self'}),
+    (r'draw that many|draws? (?:1 )?cards? for each', 'draw', None, {'scope': 'self', 'amount_kind': 'per_count'}),
+    (r'fill your hand with', 'create_card', None, {'scope': 'cards', 'amount_kind': 'per_count'}),
+    (r'obtain (?:an? |\d+ |\{\w+\} )?(?:additional copy|[\w ]*?cards?)\b', 'create_card', None, {'scope': 'cards', 'pile': 'deck', 'default': 1}),
+    (r'create (?:an?|\d+|\{\w+\}) [\w ]*?cop(?:y|ies)', 'create_card', None, {'scope': 'cards', 'pile': 'hand', 'default': 1}),
+    (r'cannot draw|may not draw', 'play_restriction', None, {'scope': 'self'}),
+    (r'effects of your (?:cost )?x|x cost', 'x_mod', None, {'scope': 'cards'}),
+    (r'increase the damage of|increase this card\'s damage|permanently increase', 'damage_mod', None, {'scope': 'cards'}),
     (r'draw a card|draw 1 card|draws? cards?\b', 'draw', None, {'scope': 'self', 'default': 1}),
     (r'(?:gains?|with|grants?) (?:an additional |additional )?(\{\w+\}) energy', 'energy', 1, {'scope': 'self'}),
     (r'lose (\{\w+\}) energy', 'lose_energy', 1, {'scope': 'self'}),
@@ -187,7 +197,7 @@ EFFECT_RULES = [
     (r'gains? (\{\w+\}) stars?', 'stars', 1, {'scope': 'self'}),
     (r'heal (?:for )?(?:an additional )?(\{\w+\}|\d+)(%)?', 'heal', 1, {'scope': 'self'}),
     (r'heal (?:all of your hp|hp equal to|to (\{\w+\})%)', 'heal', 1, {'scope': 'self'}),
-    (r'(?:raise your max hp by|gains? (?:an additional )?)' + NUM + r'(?: max hp)?', 'max_hp', 1, {'scope': 'self', 'need': 'max hp'}),
+    (r'(?:raise your max hp by |gains? (?:an additional )?)' + NUM + r'(?: max hp)?', 'max_hp', 1, {'scope': 'self', 'need': 'max hp'}),
     (r'lose ' + NUM + r' max hp', 'lose_max_hp', 1, {'scope': 'self'}),
     (r'(?:gains?|drop|spend .*?to gain) ' + NUM + r' (?:additional )?gold', 'gold', 1, {'scope': 'self'}),
     (r'lose all gold|spend (\{\w+\}) gold|no longer gain gold|lose (\{\w+\}) gold', 'lose_gold', 1, {'scope': 'self'}),
@@ -209,7 +219,7 @@ EFFECT_RULES = [
     (r'potion slots?', 'potion_slot', None, {'scope': 'self'}),
     (r'(?:obtain|receive|gain|drop) .*?relics?|relic when', 'gain_relic', None, {'scope': 'self'}),
     (r'card rewards?|card reward', 'card_reward', None, {'scope': 'self'}),
-    (r'costs? (?:\d+|\{\w+\}) less|costs? 0|costs? an additional|costs? 1 more|is free to play|it\'s free|are free|cost of|reduce (?:its|this card\'s) cost|increase this card\'s cost', 'cost_change', None, {'scope': 'cards'}),
+    (r'costs? (?:\d+|\{\w+\}) less|costs? 0|costs? an additional|costs? 1 more|is free to play|it\'s free|are free|\bis free\b|cost of|reduce (?:its|this card\'s) cost|increase this card\'s cost', 'cost_change', None, {'scope': 'cards'}),
     (r'\bchannel\b', 'channel_orb', None, {'scope': 'self'}),
     (r'\bevoke\b|trigger the passive', 'evoke_orb', None, {'scope': 'self'}),
     (r'orb slots?', 'orb_slot', None, {'scope': 'self'}),
@@ -224,10 +234,19 @@ EFFECT_RULES = [
     (r'you may (?:cook|dig|choose any number of options|reroll)|can now (?:gain strength|dig)|can be kindled', 'rest_mod', None, {}),
     (r'curses?\b.*?(?:to your deck)|add .*?curse|obtain a unique curse|receive greed', 'add_curse', None, {'scope': 'cards'}),
     (r'cannot (?:play|draw) more than|may not draw|you can no longer|cannot gain block', 'play_restriction', None, {'scope': 'self'}),
-    (r'revives?', 'prevent_death', None, {'scope': 'self'}),
+    (r'revives?|prevent the next', 'prevent_death', None, {'scope': 'self'}),
+    (r'(?:increases?|reduces?|gain \d+% less|less|more) block|block gained', 'block_mod', None, {'scope': 'self'}),
+    (r'triple damage|attack damage by|(?:receives?|takes?) .*?% (?:more|less)', 'damage_mod', None, {}),
+    (r'energy less|less energy|more energy', 'energy_mod', None, {'scope': 'self'}),
+    (r'negates? .*?debuffs?', 'power_mod', 1, {'scope': 'self'}),
+    (r'afflicted|are downgraded|are ethereal|tainted|gains sly', 'afflict', None, {'scope': 'cards'}),
+    (r'placed on (?:the )?top of your draw pile', 'select_to_hand', None, {'scope': 'cards'}),
+    (r'can only play|cannot play', 'play_restriction', None, {'scope': 'self'}),
+    (r'effectiveness of orbs|triggers? its passive', 'other', None, {'scope': 'self'}),
+    (r'\bdies\b|\bdie\b|is summoned|summons|awakens|hatches|stolen', 'other', None, {}),
 ]
 EFFECT_RES = [(re.compile(p), e, g, x) for p, e, g, x in EFFECT_RULES]
-POWER_VERB_RE_T = r'(apply|applies|gain|gains|lose|loses|with|have|has|start (?:each )?combat with|start each combat) (?:an additional |additional )?{num} (?:additional )?({names})'
+POWER_VERB_RE_T = r'(apply|applies|gain|gains|lose|loses|with|have|has) (?:an additional |additional )?{num} (?:additional )?({names})'
 
 
 def _resolve_amount(tok, vars_get, item_kind):
@@ -236,7 +255,7 @@ def _resolve_amount(tok, vars_get, item_kind):
     tok = tok.strip()
     if tok.startswith('{'):
         name = tok[1:-1].split('.')[0]
-        if name == 'Amount' and item_kind == 'power':
+        if name.lower() == 'amount' and item_kind == 'power':
             return (1, 1, 'per_stack', 'Amount')
         got = vars_get(name)
         if got is not None:
@@ -316,7 +335,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                     break
         # effects: search the part after the trigger phrase (trigger words are not effects)
         body = low
-        if tmatch and trig not in ('rewards', 'map', 'shop', 'rest_site'):
+        if tmatch and trig not in ('rewards', 'map', 'shop', 'rest_site') and not extra.get('keep'):
             body = low[:tmatch.start()] + ' ' * (tmatch.end() - tmatch.start()) + low[tmatch.end():]
         made = []
         taken = []
@@ -367,6 +386,8 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                         c.amount_kind = 'percent'
                 elif x.get('amount_kind'):
                     c.amount_kind = x['amount_kind']
+                    if x.get('default'):
+                        c.amount = c.amount_upg = x['default']
                 elif x.get('default'):
                     c.amount, c.amount_upg, c.amount_kind = x['default'], x['default'], 'flat'
                 if x.get('neg'):
@@ -386,7 +407,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 if eff == 'damage_mod':
                     c.scope = 'all_enemies' if 'enem' in low else 'self'
                 if eff == 'create_card':
-                    pile = m.group(1) if m.groups() and m.group(1) else ''
+                    pile = m.group(1) if m.groups() and m.group(1) else x.get('pile', '')
                     c.pile = {'hand': 'hand', 'draw pile': 'draw', 'discard pile': 'discard', 'deck': 'deck'}.get(pile, 'hand' if 'hand' in low[m.start():] else 'none')
                     seg = s[m.start():m.end()] if len(s) >= m.end() else s
                     am = re.search(r'(?:add|shuffle|create|obtain) (\{\w+\}|\d+|an?|one)\b', body[m.start():m.end()])
@@ -425,7 +446,14 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
         made.sort(key=lambda p: p[0])
         if made:
             info['covered'] += 1
+        elif cond != 'none':
+            info['covered'] += 1
+            info.setdefault('item_conds', []).append((cond, cond_n))
         out.extend(c for _p, c in made)
+    for cond, cond_n in info.get('item_conds', []):
+        for c in out:
+            if c.cond == 'none':
+                c.cond, c.cond_n = cond, cond_n
     return out, info
 
 

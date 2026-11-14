@@ -135,6 +135,8 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False):
             m.scope = t.scope
         if t.scope in ('all_enemies', 'random_enemy') and m.scope == 'one_enemy':
             m.scope = t.scope
+        if not m.power and t.power:
+            m.power = t.power
         if not m.card and t.card:
             m.card = t.card
         if m.pile == 'none' and t.pile != 'none':
@@ -203,7 +205,11 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
                         q.amount, q.amount_upg, q.amount_kind = c.amount, c.amount_upg, 'flat' if c.amount else 'per_stack'
                     code.append(q)
     lowmap = {k.lower(): k for k in vt.base}
-    get = (lambda name: vt.get(lowmap.get(name.lower(), name)))
+    def get(name):
+        r = vt.get(lowmap.get(name.lower(), name))
+        if r is None and name.lower().startswith('calculated'):
+            r = vt.get('CalculationBase')
+        return r
     text, info = text_clauses(tmpl, k1, lex, get, target_type, meta.get('type', ''))
     item.code_view = code
     item.text_view = text

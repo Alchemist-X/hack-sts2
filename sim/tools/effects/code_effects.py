@@ -365,6 +365,9 @@ def power_of_apply(cb, cd, generic, args):
             return pid, 0
         return _guess_power_id(g), 0
     if args:
+        v = cb.const(cd, args[0])
+        if isinstance(v, str) and v.endswith('_POWER'):
+            return v, 1
         m = re.search(r'PowerRegistry\.Create\(\s*([^)]+)\)', args[0]) or re.search(r'Create<(\w+)>', args[0])
         if m:
             v = cb.const(cd, m.group(1))
