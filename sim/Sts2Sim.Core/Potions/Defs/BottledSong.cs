@@ -12,7 +12,7 @@ namespace Sts2Sim.Core.Potions;
 // SetToFreeThisTurn and kept. Finally one AddGeneratedCardsToCombat(list, Hand, potion Owner) (:102): the cards are generated
 // for the target but go to the potion owner's hand (the same player in single player). The three draws are independent
 // calls, so a two-tag card (e.g. CHO_KI) can come twice. Until the FOOL pool joins CharacterCardPoolsFor (batch I) the five
-// ported pools hold no melody card and the potion adds nothing; GenerateFrom takes the pools for tests.
+// ported pools hold no melody card and the potion adds nothing; GenerateFrom takes the pools' unlocked cards for tests.
 [VersionExclusive("0.113.0")]
 public sealed class BottledSong : PotionModel
 {
@@ -34,14 +34,15 @@ public sealed class BottledSong : PotionModel
         AssertValidForTargetedPotion(target);
         var cs = RequireCombat(rs);
         var targetPlayer = (PlayerState)target;
-        GenerateFrom(cs, targetPlayer, rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113));
+        GenerateFrom(cs, targetPlayer, Ocarina.UnlockedCharacterCards(rs));
     }
 
-    /// <summary>OnUse after the target check (BottledSong.cs:85-102), over the given pools.</summary>
-    public IReadOnlyList<CardInstance> GenerateFrom(CombatState cs, PlayerState targetPlayer, IReadOnlyList<CardPool> pools)
+    /// <summary>OnUse after the target check (BottledSong.cs:85-102), over the unlocked cards of the target's character
+    /// pools in pool order (single player: the run's unlock state).</summary>
+    public IReadOnlyList<CardInstance> GenerateFrom(CombatState cs, PlayerState targetPlayer, IEnumerable<CardDef> characterPoolCards)
     {
         var rs = cs.Run;
-        var source = Ocarina.MelodyCards(rs, pools.ToList());
+        var source = Ocarina.MelodyCards(characterPoolCards);
         var list = new List<CardInstance>();
         foreach (var melodyTag in MelodyTags)
         {

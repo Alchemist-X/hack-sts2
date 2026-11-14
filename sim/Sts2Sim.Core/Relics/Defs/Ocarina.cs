@@ -11,7 +11,8 @@ namespace Sts2Sim.Core.Relics;
 // Wah / Cho / Ki; if any, CardFactory.GetDistinctForCombat(owner, list, 1, Rng.CombatCardGeneration), then
 // CardPileCmd.AddGeneratedCardsToCombat(cards, Hand, owner). One draw, so the tag order does not matter here.
 // Until the FOOL card pool joins UnlockProfile.CharacterCardPoolsFor (batch I) the five ported pools hold no melody card and
-// the relic does nothing; GenerateFrom takes the pools so that tests can pass an injected pool.
+// the relic does nothing; GenerateFrom takes the pools' unlocked cards so that tests can pass Fool cards directly (a CardPool
+// resolves its ids through the card catalog, which has no Fool rows before batch I).
 [VersionExclusive("0.113.0")]
 public sealed class Ocarina : RelicModel
 {
@@ -30,14 +31,14 @@ public sealed class Ocarina : RelicModel
         {
             return;
         }
-        var rs = cs.Run;
-        GenerateFrom(cs, rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113));
+        GenerateFrom(cs, UnlockedCharacterCards(cs.Run));
     }
 
-    /// <summary>The body of BeforeHandDraw after the owner / turn check (Ocarina.cs:58-63), over the given pools.</summary>
-    public IReadOnlyList<CardInstance> GenerateFrom(CombatState cs, IReadOnlyList<CardPool> pools)
+    /// <summary>The body of BeforeHandDraw after the owner / turn check (Ocarina.cs:58-63), over the unlocked cards of the
+    /// character pools in pool order.</summary>
+    public IReadOnlyList<CardInstance> GenerateFrom(CombatState cs, IEnumerable<CardDef> characterPoolCards)
     {
-        var list = MelodyCards(cs.Run, pools);
+        var list = MelodyCards(characterPoolCards);
         if (list.Count == 0)
         {
             return Array.Empty<CardInstance>();
@@ -47,13 +48,16 @@ public sealed class Ocarina : RelicModel
         return cards;
     }
 
-    /// <summary>Ocarina.cs:58 (BottledSong.cs:85-89 is the same query): the cards of the pools, in pool order, that carry any
-    /// melody tag. The game reads CardModel.Tags; the sim's tags are CardDef.CanonicalTags.</summary>
-    public static List<CardDef> MelodyCards(RunState rs, IEnumerable<CardPool> pools)
+    /// <summary>Ocarina.cs:58 / BottledSong.cs:85-89: UnlockState.CharacterCardPools.SelectMany(p =>
+    /// p.GetUnlockedCards(UnlockState, RunState.CardMultiplayerConstraint)), in pool order.</summary>
+    public static List<CardDef> UnlockedCharacterCards(RunState rs)
     {
         var constraint = CardPools.MultiplayerConstraintFor(rs);
-        return pools.SelectMany(p => p.GetUnlockedCards(rs.Unlocks, constraint))
-            .Where(c => c.CanonicalTags.Any(MelodyTags.Contains))
-            .ToList();
+        return rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).SelectMany(p => p.GetUnlockedCards(rs.Unlocks, constraint)).ToList();
     }
+
+    /// <summary>Ocarina.cs:58 (BottledSong.cs:89 is the same filter): the cards that carry any melody tag, order kept. The
+    /// game reads CardModel.Tags; the sim's tags are CardDef.CanonicalTags.</summary>
+    public static List<CardDef> MelodyCards(IEnumerable<CardDef> cards)
+        => cards.Where(c => c.CanonicalTags.Any(MelodyTags.Contains)).ToList();
 }
