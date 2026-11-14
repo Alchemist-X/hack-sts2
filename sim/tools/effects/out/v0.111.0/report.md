@@ -2,17 +2,17 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 596 | 595 | 524 | 58 | 1 | 13 | 1011 | 0 |
-| relics | 297 | 294 | 290 | 7 | 0 | 0 | 356 | 0 |
-| potions | 64 | 64 | 62 | 2 | 0 | 0 | 85 | 0 |
-| powers | 243 | 242 | 230 | 12 | 1 | 0 | 283 | 0 |
+| cards | 717 | 595 | 524 | 58 | 1 | 134 | 1011 | 0 |
+| relics | 314 | 299 | 295 | 7 | 0 | 12 | 361 | 0 |
+| potions | 67 | 64 | 62 | 2 | 0 | 3 | 85 | 0 |
+| powers | 284 | 243 | 231 | 12 | 1 | 40 | 284 | 0 |
 
 ## Code view vs text view
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 538 | 330 | 0.751 | 705 | 684 | 129 |
-| relics | 285 | 195 | 0.733 | 254 | 203 | 110 |
+| cards | 538 | 329 | 0.75 | 705 | 684 | 130 |
+| relics | 286 | 195 | 0.73 | 254 | 203 | 112 |
 | potions | 62 | 41 | 0.785 | 67 | 62 | 14 |
 | powers | 198 | 138 | 0.742 | 165 | 129 | 69 |
 

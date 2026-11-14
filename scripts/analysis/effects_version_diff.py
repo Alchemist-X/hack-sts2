@@ -45,7 +45,14 @@ def main() -> int:
     ap.add_argument("--old-rev", default="06a2c25", help="the commit of the old game version's sim/Sts2Sim.Core")
     ap.add_argument("--out-root", default="sim/tools/effects/out")
     ap.add_argument("--json", default=None)
+    ap.add_argument("--vocab-pins", default="sim/Sts2Sim.Vec/VocabPins.g.cs",
+                    help="pinned vocabularies: block 0 = the ids the old game version had (split of the counts)")
     a = ap.parse_args()
+    pins = {}
+    if os.path.exists(a.vocab_pins):
+        sys.path.insert(0, os.path.join("sim", "tools", "effects"))
+        from gen_effects import read_vocab_pins  # noqa: E402
+        pins = read_vocab_pins(a.vocab_pins) or {}
     files = subprocess.run(["git", "diff", "--name-only", a.old_rev, "HEAD", "--", "sim/Sts2Sim.Core"],
                            capture_output=True, text=True, check=True).stdout.split()
     stems = {}
@@ -72,13 +79,21 @@ def main() -> int:
             if not ev:
                 bad += 1
             changed.append({"id": iid, "changed": what, "evidence": ev or ["UNEXPLAINED"]})
+        first = set((pins.get(kind) or [[]])[0])
+        for c in changed:
+            c["in_old_game"] = c["id"] in first
+        n_old_game = sum(c["in_old_game"] for c in changed)
         report[kind] = {"old_ids": len(ov), "new_ids": len(nv), "old_ids_are_prefix": prefix, "same_columns": cols,
-                        "old_ids_changed": len(changed), "changed": changed}
+                        "old_ids_changed": len(changed), "old_game_ids": len(first),
+                        "old_game_ids_changed": n_old_game, "added_ids_changed": len(changed) - n_old_game,
+                        "changed": changed}
         bad += (not prefix) + (not cols)
         print(f"{kind}: {len(ov)} -> {len(nv)} ids, old ids a prefix: {prefix}, same columns: {cols}, "
-              f"{len(changed)} old ids changed")
+              f"{len(changed)} old ids changed ({n_old_game} of the {len(first)} ids the old game had (pin block 0), "
+              f"{len(changed) - n_old_game} ids the new game added)")
         for c in changed:
-            print(f"  {c['id']}: {'+'.join(c['changed'])} <- {'; '.join(c['evidence'])}")
+            print(f"  {c['id']}{'' if c['in_old_game'] else ' (added)'}: {'+'.join(c['changed'])} <- "
+                  f"{'; '.join(c['evidence'])}")
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=1)

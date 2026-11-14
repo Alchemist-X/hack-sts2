@@ -511,6 +511,7 @@
   "c5.room"
  ],
  "text_dim": 64,
+ "vocab_order": "pinned (sim/Sts2Sim.Vec/VocabPins.g.cs)",
  "enums": {
   "trigger": [
    "none",
@@ -909,35 +910,35 @@
  },
  "tables": {
   "cards": {
-   "rows": 598,
+   "rows": 719,
    "cols": 460,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [598, 460], row = vocab id",
+   "bin_format": "little-endian int32 [719, 460], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
-   "rows": 299,
+   "rows": 316,
    "cols": 460,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [299, 460], row = vocab id",
+   "bin_format": "little-endian int32 [316, 460], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
-   "rows": 66,
+   "rows": 69,
    "cols": 460,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [66, 460], row = vocab id",
+   "bin_format": "little-endian int32 [69, 460], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
-   "rows": 245,
+   "rows": 286,
    "cols": 460,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [245, 460], row = vocab id",
+   "bin_format": "little-endian int32 [286, 460], row = vocab id",
    "text": "powers_text.json"
   }
  }

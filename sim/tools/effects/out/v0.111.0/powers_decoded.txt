@@ -872,3 +872,86 @@ WITHERING_PRESENCE_POWER [full] kw=[] slots=['combat']
 WRAITH_FORM_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, lose {Amount} Dexterity.'
   - WHEN turn_start DO apply_power DEXTERITY_POWER -1xStacks TO self  (src 3)
+AEONGLASS_DOMINION_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+AIM_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+ALL_IS_WELL_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+AMNESIA_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+ARCHERY_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+CHO_BARBS_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+COMPOST_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+CONDUCTORS_BATON_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+COVERING_FIRE_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+DISLIKE_YOU_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+ECSTASY_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+ENCORE_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+ENNUI_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+ENSEMBLE_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+EXPLOSIVE_ARROWS_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+EXPLOSIVE_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+EXTRA_TURN_POWER [full] kw=[] slots=['combat']
+  TEXT: ''
+  - WHEN passive DO extra_turn 1xStacks TO self  (src 1)
+FREE_CARD_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+GOD_BYRD_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+HIDDEN_ROOTS_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+HONING_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+IMPALED_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+INSATIABLE_DOMINION_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+KI_VERSE_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+LAGAVULIN_MATRIARCH_DOMINION_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+LOST_LUTE_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+LULLABY_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+MOTIF_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+MYTHIC_FORM_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+QUIETUS_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+SERRATED_ARROWS_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+SHOW_OFF_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+SIMPLETON_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+SONG_PATH_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+STRETCH_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+TEMPORARY_THORNS_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+TUNE_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+VIOLENT_CHORD_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+WUPPYS_LOYALTY_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+YAH_POWER [empty] kw=[] slots=[]
+  TEXT: ''
+YOU_ARE_MINE_POWER [empty] kw=[] slots=[]
+  TEXT: ''

@@ -778,6 +778,7 @@ EXPERTISE [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.\nThey gain Retain this turn.'
   - WHEN on_play DO draw 2/3 TO self  (src 3)
   - WHEN on_play FREQ this_turn DO retain TO cards FOR this_turn  (src 3)
+  # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self
 EXPOSE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Remove all Artifact and Block from the enemy.\nApply {Power} Vulnerable.'
   - WHEN on_play DO remove_power ARTIFACT_POWER ALL TO one_enemy  (src 2)
@@ -2411,3 +2412,245 @@ WROUGHT_IN_WAR [full] kw=[] slots=['combat']
 ZAP [full] kw=[] slots=['combat']
   TEXT: 'Channel 1 Lightning.'
   - WHEN on_play DO channel_orb 1 TO self ORB LIGHTNING_ORB  (src 3)
+ALL_IS_WELL [empty] kw=[] slots=[]
+  TEXT: ''
+AMNESIA [empty] kw=[] slots=[]
+  TEXT: ''
+ANGUISH [empty] kw=[] slots=[]
+  TEXT: ''
+ARCHERY [empty] kw=[] slots=[]
+  TEXT: ''
+ARROW_STAB [empty] kw=[] slots=[]
+  TEXT: ''
+BLOSSOM_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+BLOT_OUT_THE_SKY [empty] kw=[] slots=[]
+  TEXT: ''
+BOUNCE [empty] kw=[] slots=[]
+  TEXT: ''
+BOW_SMACK [empty] kw=[] slots=[]
+  TEXT: ''
+BRACE [empty] kw=[] slots=[]
+  TEXT: ''
+BRIGHTEN_UP [empty] kw=[] slots=[]
+  TEXT: ''
+CHO_BARBS [empty] kw=[] slots=[]
+  TEXT: ''
+CHO_CHORUS [empty] kw=[] slots=[]
+  TEXT: ''
+CHO_FIRM [empty] kw=[] slots=[]
+  TEXT: ''
+CHO_KI [empty] kw=[] slots=[]
+  TEXT: ''
+CHO_LIMBS [empty] kw=[] slots=[]
+  TEXT: ''
+CHO_READY [empty] kw=[] slots=[]
+  TEXT: ''
+CODA [empty] kw=[] slots=[]
+  TEXT: ''
+COMPOST [empty] kw=[] slots=[]
+  TEXT: ''
+COVERING_FIRE [empty] kw=[] slots=[]
+  TEXT: ''
+DEATH [empty] kw=[] slots=[]
+  TEXT: ''
+DEEP_STRETCH [empty] kw=[] slots=[]
+  TEXT: ''
+DEFEND_FOOL [empty] kw=[] slots=[]
+  TEXT: ''
+DINGY_DAGGER [empty] kw=[] slots=[]
+  TEXT: ''
+DISLIKE_YOU [empty] kw=[] slots=[]
+  TEXT: ''
+DIVINE_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+ECSTASY [empty] kw=[] slots=[]
+  TEXT: ''
+ENCORE [empty] kw=[] slots=[]
+  TEXT: ''
+ENNUI [empty] kw=[] slots=[]
+  TEXT: ''
+ENRAPTURE [empty] kw=[] slots=[]
+  TEXT: ''
+ENSEMBLE [empty] kw=[] slots=[]
+  TEXT: ''
+EPIC_RETRIEVAL [empty] kw=[] slots=[]
+  TEXT: ''
+EXPLOSIVE_ARROWS [empty] kw=[] slots=[]
+  TEXT: ''
+FLORESCENCE [empty] kw=[] slots=[]
+  TEXT: ''
+FOOLISH_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+GOD_BYRD [empty] kw=[] slots=[]
+  TEXT: ''
+GROWTH [empty] kw=[] slots=[]
+  TEXT: ''
+HARMONIC_SHIELD [empty] kw=[] slots=[]
+  TEXT: ''
+HEAVY_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+HIDDEN_ROOTS [empty] kw=[] slots=[]
+  TEXT: ''
+HOBBLING_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+HONING [empty] kw=[] slots=[]
+  TEXT: ''
+JEST [empty] kw=[] slots=[]
+  TEXT: ''
+JOY [empty] kw=[] slots=[]
+  TEXT: ''
+JUDGEMENT [empty] kw=[] slots=[]
+  TEXT: ''
+JUSTICE [empty] kw=[] slots=[]
+  TEXT: ''
+KI_CHANT [empty] kw=[] slots=[]
+  TEXT: ''
+KI_HOP [empty] kw=[] slots=[]
+  TEXT: ''
+KI_REST [empty] kw=[] slots=[]
+  TEXT: ''
+KI_VERSE [empty] kw=[] slots=[]
+  TEXT: ''
+KI_WHIP [empty] kw=[] slots=[]
+  TEXT: ''
+LOCKED_IN [empty] kw=[] slots=[]
+  TEXT: ''
+LOST_LUTE [empty] kw=[] slots=[]
+  TEXT: ''
+LULLABY [empty] kw=[] slots=[]
+  TEXT: ''
+MELODIC_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+MIGHTY_SHIELD [empty] kw=[] slots=[]
+  TEXT: ''
+MIGHTY_WEAPON [empty] kw=[] slots=[]
+  TEXT: ''
+MOTIF [empty] kw=[] slots=[]
+  TEXT: ''
+MOURNING_BLOW [empty] kw=[] slots=[]
+  TEXT: ''
+MYTHIC_FORM [empty] kw=[] slots=[]
+  TEXT: ''
+MY_SHINIES [empty] kw=[] slots=[]
+  TEXT: ''
+NAIL [empty] kw=[] slots=[]
+  TEXT: ''
+NOCK [empty] kw=[] slots=[]
+  TEXT: ''
+PUNCH_OF_JOY [empty] kw=[] slots=[]
+  TEXT: ''
+QUICK_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+QUIETUS [empty] kw=[] slots=[]
+  TEXT: ''
+QUIVER [empty] kw=[] slots=[]
+  TEXT: ''
+RAIN_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+RAPID_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+RECALL [empty] kw=[] slots=[]
+  TEXT: ''
+REPEAT_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+RHYTHM_STRIKE [empty] kw=[] slots=[]
+  TEXT: ''
+RUMMAGE [empty] kw=[] slots=[]
+  TEXT: ''
+SADNESS [empty] kw=[] slots=[]
+  TEXT: ''
+SELF_DEPRECATE [empty] kw=[] slots=[]
+  TEXT: ''
+SERRATED_ARROWS [empty] kw=[] slots=[]
+  TEXT: ''
+SHOW_OFF [empty] kw=[] slots=[]
+  TEXT: ''
+SIMPLETON [empty] kw=[] slots=[]
+  TEXT: ''
+SKY_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+SONG_PATH [empty] kw=[] slots=[]
+  TEXT: ''
+SORROWFUL_STRIKE [empty] kw=[] slots=[]
+  TEXT: ''
+STEADY_CADENCE [empty] kw=[] slots=[]
+  TEXT: ''
+STRENGTH [empty] kw=[] slots=[]
+  TEXT: ''
+STRIKE_FOOL [empty] kw=[] slots=[]
+  TEXT: ''
+TEMPERANCE [empty] kw=[] slots=[]
+  TEXT: ''
+THE_CHARIOT [empty] kw=[] slots=[]
+  TEXT: ''
+THE_DEVIL [empty] kw=[] slots=[]
+  TEXT: ''
+THE_EMPEROR [empty] kw=[] slots=[]
+  TEXT: ''
+THE_EMPRESS [empty] kw=[] slots=[]
+  TEXT: ''
+THE_FOOL [empty] kw=[] slots=[]
+  TEXT: ''
+THE_HANGED_MAN [empty] kw=[] slots=[]
+  TEXT: ''
+THE_HERMIT [empty] kw=[] slots=[]
+  TEXT: ''
+THE_HIEROPHANT [empty] kw=[] slots=[]
+  TEXT: ''
+THE_HIGH_PRIESTESS [empty] kw=[] slots=[]
+  TEXT: ''
+THE_LOVERS [empty] kw=[] slots=[]
+  TEXT: ''
+THE_MAGICIAN [empty] kw=[] slots=[]
+  TEXT: ''
+THE_MOON [empty] kw=[] slots=[]
+  TEXT: ''
+THE_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+THE_STAR [empty] kw=[] slots=[]
+  TEXT: ''
+THE_SUN [empty] kw=[] slots=[]
+  TEXT: ''
+THE_TOWER [empty] kw=[] slots=[]
+  TEXT: ''
+THE_WORLD [empty] kw=[] slots=[]
+  TEXT: ''
+TIMBER [empty] kw=[] slots=[]
+  TEXT: ''
+TRICK_SHOT [empty] kw=[] slots=[]
+  TEXT: ''
+TUNE [empty] kw=[] slots=[]
+  TEXT: ''
+UPROOT [empty] kw=[] slots=[]
+  TEXT: ''
+VIOLENT_CHORD [empty] kw=[] slots=[]
+  TEXT: ''
+VITRIOL [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_BLAST [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_CHO [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_CHO_KI [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_HAMMER [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_KI [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_SWEEP [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_SYMPHONY [empty] kw=[] slots=[]
+  TEXT: ''
+WAH_TOUCH [empty] kw=[] slots=[]
+  TEXT: ''
+WHEEL_OF_FORTUNE [empty] kw=[] slots=[]
+  TEXT: ''
+WHISTLING_ARROWS [empty] kw=[] slots=[]
+  TEXT: ''
+WREST [empty] kw=[] slots=[]
+  TEXT: ''
+YAH [empty] kw=[] slots=[]
+  TEXT: ''
+YOGA [empty] kw=[] slots=[]
+  TEXT: ''

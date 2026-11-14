@@ -112,6 +112,31 @@ def _is_greater_than(s: str, i: int) -> bool:
 
 # ------------------------------------------------------------------------------------------------ model
 
+# Game version the tables are generated for (set by CodeBase(core, version)); None = the pre-gating behaviour (every
+# [VersionExclusive] class other than 0.111.0 excluded, no frozen-copy selection, version ternaries left as written).
+TARGET_VERSION: str | None = None
+V0113 = (0, 113, 0)
+
+
+def version_tuple(v: str) -> tuple:
+    return tuple(int(x) for x in v.lstrip('vV').split('.'))
+
+
+_VT_ATOM = r'(-?[\w.]+)'
+_VT_COND = r'(?:GameVersions\.CurrentIsV0113|\b\w+\??\.IsV0113(?:\s*\?\?\s*GameVersions\.CurrentIsV0113)?)'
+VERSION_TERNARY_RE = re.compile(r'(?:\(\s*' + _VT_COND + r'\s*\)|' + _VT_COND + r')\s*\?\s*' + _VT_ATOM
+                                + r'\s*:\s*' + _VT_ATOM)
+
+
+def resolve_version_ternaries(src: str) -> str:
+    """`GameVersions.CurrentIsV0113 ? A : B` / `cs.IsV0113 ? A : B` with atom branches -> the branch of TARGET_VERSION
+    (the env/v0113-gates inline gates: PhantomBlades, Speedster, Salvo, MinionDiveBomb, BrilliantScarf, ...)."""
+    if TARGET_VERSION is None:
+        return src
+    pick = 1 if version_tuple(TARGET_VERSION) >= V0113 else 2
+    return VERSION_TERNARY_RE.sub(lambda m: m.group(pick), src)
+
+
 NUM_RE = re.compile(r'^-?\d+(\.\d+)?[mMfFdDLu]?$')
 
 
@@ -185,7 +210,7 @@ def parse_literal(expr: str, consts: dict, global_consts: dict | None = None):
 
 def scan_file(path: str) -> list[ClassDef]:
     with open(path, encoding='utf-8-sig') as f:
-        src = strip_comments(f.read())
+        src = resolve_version_ternaries(strip_comments(f.read()))
     out = []
     for m in CLASS_RE.finditer(src):
         mods = m.group(0)
@@ -200,8 +225,20 @@ def scan_file(path: str) -> list[ClassDef]:
         cd = ClassDef(name=name, bases=bases, is_abstract='abstract' in mods, path=path, text=body)
         # attributes immediately before the class
         pre = src[max(0, m.start() - 200):m.start()]
-        if re.search(r'\[SimExclude\]\s*$', pre) or re.search(r'\[VersionExclusive\("(?!0\.111\.0)', pre[-120:]):
+        if re.search(r'\[SimExclude\]\s*$', pre):
             cd.is_abstract = True  # excluded from registries; treated like abstract
+        xm = re.search(r'\[VersionExclusive\("([^"]+)"\)', pre[-120:])
+        if xm and (version_tuple(TARGET_VERSION) < version_tuple(xm.group(1)) if TARGET_VERSION
+                   else xm.group(1) != '0.111.0'):
+            cd.is_abstract = True  # content of a later game version than the tables: not in that version's game
+        # frozen copy (env/v0113-gates, Registries.cs RulesUntilAttribute): replaces the current class for the versions
+        # [From, Until]; never part of a later version's tables
+        cd.rules_until = None
+        rm = re.search(r'\[RulesUntil\((?:GameVersions\.V(\d)(\d{3})|"([^"]+)")\)(?:\s*\{\s*From\s*=\s*"([^"]+)"\s*\})?\]',
+                       pre[-200:])
+        if rm:
+            until = rm.group(3) or f'{rm.group(1)}.{int(rm.group(2))}.0'
+            cd.rules_until = (until, rm.group(4))
         cd.excluded_version = None
         vm = re.search(r'\[VersionExclusive\("([^"]+)"\)\]\s*$', pre)
         if vm:
@@ -247,8 +284,11 @@ ROOTS = ('CardDef', 'RelicModel', 'PotionModel', 'PowerModel')
 class CodeBase:
     """All classes of a sim Core tree, with base-class resolution, global consts and registry-style ids."""
 
-    def __init__(self, core_dir: str):
+    def __init__(self, core_dir: str, version: str | None = None):
+        global TARGET_VERSION
+        TARGET_VERSION = version
         self.core_dir = core_dir
+        self.version = version
         self.all: list[ClassDef] = []
         self.classes: dict[str, ClassDef] = {}   # name -> first class of that name that is a content model (else first)
         self.global_consts: dict = {'__bare__': {}}
@@ -346,12 +386,21 @@ class CodeBase:
             if cd.kind_root != root or cd.is_abstract:
                 continue
             ev = getattr(cd, 'excluded_version', None)
-            if ev:
-                continue
+            if ev and (self.version is None or version_tuple(self.version) < version_tuple(ev)):
+                continue  # [VersionExclusive(v)]: content of game version v and later (the registries of v include it)
+            ru = getattr(cd, 'rules_until', None)
+            if ru:
+                until, frm = ru
+                v = version_tuple(self.version) if self.version else None
+                if v is None or v > version_tuple(until) or (frm and v < version_tuple(frm)):
+                    continue  # a frozen copy of rules this table's version does not have
             iid = self.item_id(cd)
             if iid:
                 cd.id = iid
-                out.setdefault(iid, cd)
+                if ru:
+                    out[iid] = cd   # the frozen copy replaces the current class for its versions
+                else:
+                    out.setdefault(iid, cd)
         return out
 
     def all_methods(self, cd: ClassDef) -> dict[str, list[Method]]:

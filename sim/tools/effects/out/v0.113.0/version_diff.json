@@ -1,10 +1,13 @@
 {
  "cards": {
-  "old_ids": 598,
+  "old_ids": 719,
   "new_ids": 719,
   "old_ids_are_prefix": true,
   "same_columns": true,
-  "old_ids_changed": 21,
+  "old_ids_changed": 143,
+  "old_game_ids": 596,
+  "old_game_ids_changed": 22,
+  "added_ids_changed": 121,
   "changed": [
    {
     "id": "ASTRAL_PULSE",
@@ -13,7 +16,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "DAGGER_SPRAY",
@@ -22,7 +26,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "DISMANTLE",
@@ -31,7 +36,19 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
+   },
+   {
+    "id": "DOWSING",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: Dowsing.cs",
+     "source changed: Dowsing.cs"
+    ],
+    "in_old_game": true
    },
    {
     "id": "ENLIGHTENMENT",
@@ -39,8 +56,10 @@
      "row"
     ],
     "evidence": [
+     "source changed: Enlightenment.cs",
      "source changed: Enlightenment.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "EXPECT_A_FIGHT",
@@ -50,8 +69,10 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: ExpectAFight.cs",
      "source changed: ExpectAFight.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "EXPERTISE",
@@ -62,7 +83,8 @@
     "evidence": [
      "official text changed",
      "source changed: Expertise.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "FIGHT_ME",
@@ -71,7 +93,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "FORGOTTEN_RITUAL",
@@ -82,7 +105,8 @@
     "evidence": [
      "official text changed",
      "source changed: ForgottenRitual.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "JUGGLING",
@@ -90,8 +114,10 @@
      "row"
     ],
     "evidence": [
+     "source changed: JugglingPower.cs",
      "source changed: JugglingPower.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "KNOCKOUT_BLOW",
@@ -100,7 +126,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "MAUL",
@@ -109,7 +136,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "MEMENTO_MORI",
@@ -119,8 +147,10 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: MementoMori.cs",
      "source changed: MementoMori.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "MINION_DIVE_BOMB",
@@ -129,7 +159,8 @@
     ],
     "evidence": [
      "source changed: MinionDiveBomb.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "PHANTOM_BLADES",
@@ -138,8 +169,10 @@
     ],
     "evidence": [
      "source changed: PhantomBlades.cs",
+     "source changed: PhantomBladesPower.cs",
      "source changed: PhantomBladesPower.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "REFRACT",
@@ -148,7 +181,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "RIP_AND_TEAR",
@@ -157,7 +191,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "SALVO",
@@ -166,7 +201,8 @@
     ],
     "evidence": [
      "source changed: Salvo.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "SPEEDSTER",
@@ -175,7 +211,8 @@
     ],
     "evidence": [
      "source changed: Speedster.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "THRASH",
@@ -184,7 +221,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "TWIN_STRIKE",
@@ -193,7 +231,8 @@
     ],
     "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "UPROAR",
@@ -203,16 +242,1375 @@
     "evidence": [
      "official text changed",
      "source changed: Uproar.cs"
-    ]
+    ],
+    "in_old_game": true
+   },
+   {
+    "id": "ALL_IS_WELL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "AMNESIA",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ANGUISH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ARCHERY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ARROW_STAB",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BLOSSOM_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BLOT_OUT_THE_SKY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BOUNCE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BOW_SMACK",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BRACE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BRIGHTEN_UP",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CHO_BARBS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: ChoBarbsPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CHO_CHORUS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CHO_FIRM",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CHO_KI",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CHO_LIMBS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CHO_READY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CODA",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "COMPOST",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "COVERING_FIRE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "DEATH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "DEEP_STRETCH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "DEFEND_FOOL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: DefendFool.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "DINGY_DAGGER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: DingyDagger.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "DISLIKE_YOU",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "DIVINE_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ECSTASY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ENCORE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ENNUI",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ENRAPTURE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ENSEMBLE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "EPIC_RETRIEVAL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "EXPLOSIVE_ARROWS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "FLORESCENCE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "FOOLISH_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "GOD_BYRD",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: GodByrd.cs",
+     "source changed: GodByrdPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "GROWTH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "HARMONIC_SHIELD",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "HEAVY_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "HIDDEN_ROOTS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: HiddenRootsPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "HOBBLING_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "HONING",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "JEST",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "JOY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "JUDGEMENT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "JUSTICE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Justice.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "KI_CHANT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "KI_HOP",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "KI_REST",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "KI_VERSE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "KI_WHIP",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "LOCKED_IN",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "LOST_LUTE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "LULLABY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MELODIC_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MIGHTY_SHIELD",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: MightyShield.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MIGHTY_WEAPON",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: MightyWeapon.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MOTIF",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MOURNING_BLOW",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MYTHIC_FORM",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MY_SHINIES",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: MyShinies.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "NAIL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "NOCK",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "PUNCH_OF_JOY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "QUICK_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "QUIETUS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "QUIVER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "RAIN_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "RAPID_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "RECALL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "REPEAT_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "RHYTHM_STRIKE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "RUMMAGE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SADNESS",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Sadness.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SELF_DEPRECATE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SERRATED_ARROWS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SHOW_OFF",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SIMPLETON",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: SimpletonPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SKY_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SONG_PATH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SORROWFUL_STRIKE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "STEADY_CADENCE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "STRENGTH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "STRIKE_FOOL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: StrikeFool.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TEMPERANCE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Temperance.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_CHARIOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheChariot.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_DEVIL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_EMPEROR",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheEmperor.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_EMPRESS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_FOOL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_HANGED_MAN",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_HERMIT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_HIEROPHANT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_HIGH_PRIESTESS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheHighPriestess.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_LOVERS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheLovers.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_MAGICIAN",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheMagician.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_MOON",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheMoon.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_STAR",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheStar.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_SUN",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheSun.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_TOWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheTower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THE_WORLD",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TheWorld.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TIMBER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TRICK_SHOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TUNE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "UPROOT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "VIOLENT_CHORD",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "VITRIOL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_BLAST",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_CHO",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_CHO_KI",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_HAMMER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_KI",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_SWEEP",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_SYMPHONY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WAH_TOUCH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WHEEL_OF_FORTUNE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: WheelOfFortune.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WHISTLING_ARROWS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WREST",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "YAH",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "YOGA",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
    }
   ]
  },
  "relics": {
-  "old_ids": 299,
+  "old_ids": 316,
   "new_ids": 316,
   "old_ids_are_prefix": true,
   "same_columns": true,
-  "old_ids_changed": 2,
+  "old_ids_changed": 19,
+  "old_game_ids": 297,
+  "old_game_ids_changed": 2,
+  "added_ids_changed": 17,
   "changed": [
    {
     "id": "BRILLIANT_SCARF",
@@ -222,7 +1620,8 @@
     "evidence": [
      "official text changed",
      "source changed: BrilliantScarf.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "BYRDPIP",
@@ -231,25 +1630,266 @@
      "text_vector"
     ],
     "evidence": [
+     "official text changed",
+     "source changed: Byrdpip.cs"
+    ],
+    "in_old_game": true
+   },
+   {
+    "id": "BATH_ROBES",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: BathRobes.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BATH_TOWEL",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: BathTowel.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BIZARRE_LAMP",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: BizarreLamp.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "BYRDINE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Byrdine.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CONDUCTORS_BATON",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
      "official text changed"
-    ]
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "EXERCISE_MAT",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: ExerciseMat.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "FERTILIZER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Fertilizer.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MIGHTY_WINGS",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: MightyWings.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "OBSIDIAN_VICE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: ObsidianVice.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "OCARINA",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SONG_BOW",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "STORYTELLER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "THUMBSCREW",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Thumbscrew.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TORMENTOUS_COLLAR",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TormentousCollar.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TWINE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WHITTLING_KNIFE",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WUPPY",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: Wuppy.cs",
+     "source changed: Wuppy.cs"
+    ],
+    "in_old_game": false
    }
   ]
  },
  "potions": {
-  "old_ids": 66,
+  "old_ids": 69,
   "new_ids": 69,
   "old_ids_are_prefix": true,
   "same_columns": true,
-  "old_ids_changed": 0,
-  "changed": []
+  "old_ids_changed": 3,
+  "old_game_ids": 64,
+  "old_game_ids_changed": 0,
+  "added_ids_changed": 3,
+  "changed": [
+   {
+    "id": "BOTTLED_SONG",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CRYSTALLINE_EUPHORIA",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "PRECISION_POTION",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   }
+  ]
  },
  "powers": {
-  "old_ids": 245,
+  "old_ids": 286,
   "new_ids": 286,
   "old_ids_are_prefix": true,
   "same_columns": true,
-  "old_ids_changed": 3,
+  "old_ids_changed": 44,
+  "old_game_ids": 243,
+  "old_game_ids_changed": 3,
+  "added_ids_changed": 41,
   "changed": [
    {
     "id": "AMBERGRIS_POWER",
@@ -260,7 +1900,8 @@
     "evidence": [
      "official text changed",
      "source changed: Ambergris.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "JUGGLING_POWER",
@@ -268,8 +1909,10 @@
      "row"
     ],
     "evidence": [
+     "source changed: JugglingPower.cs",
      "source changed: JugglingPower.cs"
-    ]
+    ],
+    "in_old_game": true
    },
    {
     "id": "SIC_EM_POWER",
@@ -278,8 +1921,470 @@
     ],
     "evidence": [
      "official text changed",
+     "source changed: SicEmPower.cs",
      "source changed: SicEmPower.cs"
-    ]
+    ],
+    "in_old_game": true
+   },
+   {
+    "id": "AEONGLASS_DOMINION_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "AIM_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ALL_IS_WELL_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "AMNESIA_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ARCHERY_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CHO_BARBS_POWER",
+    "changed": [
+     "row"
+    ],
+    "evidence": [
+     "source changed: ChoBarbsPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "COMPOST_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "CONDUCTORS_BATON_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "COVERING_FIRE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "DISLIKE_YOU_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ECSTASY_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ENCORE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ENNUI_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "ENSEMBLE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "EXPLOSIVE_ARROWS_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "EXPLOSIVE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "EXTRA_TURN_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: ExtraTurnPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "FREE_CARD_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "GOD_BYRD_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: GodByrd.cs",
+     "source changed: GodByrdPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "HIDDEN_ROOTS_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: HiddenRootsPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "HONING_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "IMPALED_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "INSATIABLE_DOMINION_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "KI_VERSE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "LAGAVULIN_MATRIARCH_DOMINION_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: LagavulinMatriarchDominionPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "LOST_LUTE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "LULLABY_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MOTIF_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "MYTHIC_FORM_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "QUIETUS_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SERRATED_ARROWS_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SHOW_OFF_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SIMPLETON_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: SimpletonPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "SONG_PATH_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "STRETCH_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: StretchPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TEMPORARY_THORNS_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: TemporaryThornsPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "TUNE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "VIOLENT_CHORD_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "WUPPYS_LOYALTY_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: WuppysLoyaltyPower.cs"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "YAH_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed"
+    ],
+    "in_old_game": false
+   },
+   {
+    "id": "YOU_ARE_MINE_POWER",
+    "changed": [
+     "row",
+     "text_vector"
+    ],
+    "evidence": [
+     "official text changed",
+     "source changed: YouAreMinePower.cs"
+    ],
+    "in_old_game": false
    }
   ]
  }

@@ -38,8 +38,17 @@ def results():
     return _CACHE['r']
 
 
-def item(kind, iid):
-    for it in results()[kind]:
+def results_v0111():
+    """The generator at --version v0.111.0 on the same (gated) tree: frozen copies and inline gates select the old rules."""
+    if 'r111' not in _CACHE:
+        tmp = tempfile.mkdtemp(prefix='effects-test-v0111-')
+        with contextlib.redirect_stdout(io.StringIO()):
+            _CACHE['r111'] = gen_effects.main(['--version', 'v0.111.0', '--out', tmp, '--report-sample', '5'])
+    return _CACHE['r111']
+
+
+def item(kind, iid, res=None):
+    for it in (res or results())[kind]:
         if it.id == iid:
             return it
     raise KeyError(iid)
@@ -702,7 +711,9 @@ class V4Rules(unittest.TestCase):
                          [(1, ('rare',)), (2, ('common',)), (2, ('uncommon',))])
         self.assertEqual(self.one('cards', 'ANGER', effect='create_card').card, 'ANGER')
         c = self.one('cards', 'DOWSING', effect='transform')
-        self.assertEqual((c.card, c.trig_n, c.room), ('ABUNDANCE', 5, 'question_room'))
+        # v0.113.0 Models.Cards/Dowsing.cs:97 MaxRooms 4 (v0.111.0: 5, the frozen copy Cards/Defs/V0111/Dowsing.cs; see
+        # VersionAwareScan.test_frozen_copy_and_inline_gates for the v0.111.0 tables)
+        self.assertEqual((c.card, c.trig_n, c.room), ('ABUNDANCE', 4, 'question_room'))
         self.assertEqual(self.one('cards', 'DUALCAST', effect='evoke_orb').repeat, 2)
         self.assertEqual(self.one('relics', 'BOOKMARK', effect='cost_change').obj, ('retained', 'random'))
         c = self.one('powers', 'PLOW_POWER', effect='apply_power', power='STRENGTH_POWER')
@@ -749,6 +760,30 @@ class V4Rules(unittest.TestCase):
                          (d.AMOUNT_KINDS.index('flat'), d.AMOUNT_KINDS.index('all')))
         row = t['rows'][t['vocab'].index('NEUTRALIZE')]                           # unchanged values repeat the base
         self.assertEqual(row[fields.index('c0.amount_kind_upg')], row[fields.index('c0.amount_kind')])
+
+
+class VersionAwareScan(unittest.TestCase):
+    """csharp_scan.CodeBase(core, version): frozen copies ([RulesUntil]) replace the current class only for the versions
+    they cover, inline `GameVersions.CurrentIsV0113 ? A : B` gates resolve to the table's version, and
+    [VersionExclusive("0.113.0")] content is in the v0.113.0 tables only."""
+
+    def test_frozen_copy_and_inline_gates(self):
+        old = results_v0111()
+        c = find(item('cards', 'DOWSING', old), effect='transform')[0]
+        self.assertEqual((c.card, c.trig_n), ('ABUNDANCE', 5))        # V0111/Dowsing.cs MaxRooms 5
+        d = find(item('cards', 'MEMENTO_MORI', old), effect='damage')
+        self.assertEqual(sorted((x.amount, x.amount_upg) for x in d), [(4, 5), (9, 11)])  # V0111/MementoMori.cs
+        sp_new = find(item('cards', 'SPEEDSTER'), effect='apply_power')[0]
+        sp_old = find(item('cards', 'SPEEDSTER', old), effect='apply_power')[0]
+        self.assertEqual((sp_new.amount, sp_old.amount), (3, 2))       # Speedster.cs BasePower 3 / BasePowerV0111 2
+        sv_new = find(item('cards', 'SALVO'), effect='damage')[0]
+        sv_old = find(item('cards', 'SALVO', old), effect='damage')[0]
+        self.assertEqual(((sv_new.amount, sv_new.amount_upg), (sv_old.amount, sv_old.amount_upg)), ((10, 14), (12, 16)))
+
+    def test_version_exclusive_content(self):
+        c = find(item('cards', 'DEFEND_FOOL'), effect='block')[0]
+        self.assertEqual((c.amount, c.amount_upg), (5, 8))             # DefendFool.cs BaseBlock 5, +3
+        self.assertNotEqual(item('cards', 'DEFEND_FOOL', results_v0111()).status, 'full')
 
 
 if __name__ == '__main__':

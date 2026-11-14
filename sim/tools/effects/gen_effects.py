@@ -617,7 +617,7 @@ _BUILD_CACHE = {}
 
 def build(args):
     """Run the generator in memory: (results per kind, vocabularies)."""
-    cb = CodeBase(args.core)
+    cb = CodeBase(args.core, args.version)
     pins_path = getattr(args, 'vocab_pins', None)
     pins = read_vocab_pins(pins_path) if pins_path and pins_path != 'none' and os.path.exists(pins_path) else None
     args.vocab_order = f'pinned ({os.path.relpath(pins_path, REPO)})' if pins else 'sorted'

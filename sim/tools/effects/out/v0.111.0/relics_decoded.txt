@@ -146,6 +146,7 @@ BYRDPIP [full] kw=[] slots=['pickup']
   - WHEN pickup FREQ one_shot DO summon TO self  (src 3)
   # code-only dropped: WHEN pickup DO transform 1 TO cards
   # code-only dropped: WHEN combat_start DO summon TO self
+  # code-only dropped: WHEN rest_site DO rest_mod
 CALLING_BELL [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, obtain a unique Curse and {Relics} Relics.'
   - WHEN pickup FREQ one_shot DO add_curse 1 TO cards OBJ curse  (src 3)
@@ -819,6 +820,7 @@ REPTILE_TRINKET [full] kw=[] slots=['combat']
 RINGING_TRIANGLE [full] kw=[] slots=['combat']
   TEXT: 'Retain your Hand on the first turn of combat.'
   - WHEN combat_start DO retain->hand ALL TO cards  (src 2)
+  # code-only dropped: WHEN combat_start DO apply_power RETAIN_HAND_POWER 1 TO self
 RING_OF_THE_DRAKE [full] kw=[] slots=['combat']
   TEXT: 'At the start of your first {Turns} turns, draw {Cards} additional cards.'
   - WHEN turn_start FREQ first_n_turns(3) DO draw 2 TO self  (src 2)
@@ -1115,3 +1117,42 @@ WONGO_CUSTOMER_APPRECIATION_BADGE [full] kw=[] slots=[]
 YUMMY_COOKIE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Upgrade {Cards} cards.'
   - WHEN pickup FREQ one_shot DO upgrade 4 TO cards  (src 3)
+BATH_ROBES [full] kw=[] slots=['combat']
+  TEXT: ''
+  - WHEN combat_start IF boss_combat DO heal 0xCount TO self  (src 1)
+BATH_TOWEL [full] kw=[] slots=['combat']
+  TEXT: ''
+  - WHEN turn_start DO heal 8 TO self  (src 1)
+BIZARRE_LAMP [empty] kw=[] slots=[]
+  TEXT: ''
+BYRDINE [empty] kw=[] slots=[]
+  TEXT: ''
+CONDUCTORS_BATON [empty] kw=[] slots=[]
+  TEXT: ''
+EXERCISE_MAT [empty] kw=[] slots=[]
+  TEXT: ''
+FERTILIZER [empty] kw=[] slots=[]
+  TEXT: ''
+MIGHTY_WINGS [full] kw=[] slots=['combat']
+  TEXT: ''
+  - WHEN attack_dealt DO apply_power STRENGTH_POWER 2 TO self  (src 1)
+OBSIDIAN_VICE [full] kw=[] slots=['combat']
+  TEXT: ''
+  - WHEN turn_end DO damage 0xCount TO random_enemy  (src 1)
+OCARINA [empty] kw=[] slots=[]
+  TEXT: ''
+SONG_BOW [empty] kw=[] slots=[]
+  TEXT: ''
+STORYTELLER [empty] kw=[] slots=[]
+  TEXT: ''
+THUMBSCREW [empty] kw=[] slots=[]
+  TEXT: ''
+TORMENTOUS_COLLAR [full] kw=[] slots=['combat']
+  TEXT: ''
+  - WHEN turn_start IF elite_combat DO apply_power WEAK_POWER 2 TO all_enemies  (src 1)
+TWINE [empty] kw=[] slots=[]
+  TEXT: ''
+WHITTLING_KNIFE [empty] kw=[] slots=[]
+  TEXT: ''
+WUPPY [empty] kw=[] slots=[]
+  TEXT: ''

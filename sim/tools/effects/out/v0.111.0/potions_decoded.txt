@@ -2,7 +2,7 @@ AMBERGRIS [full] kw=[] slots=['combat']
   TEXT: 'Heal for {HealPercent}% of your Max HP. If used in combat, take an extra turn.'
   - WHEN on_play DO heal 50% TO self  (src 3)
   - WHEN on_play IF in_combat DO extra_turn TO self  (src 2)
-  # code-only dropped: WHEN on_play DO apply_power AMBERGRIS_POWER 1 TO self
+  # code-only dropped: WHEN on_play DO apply_power 1 TO self
 ASHWATER [full] kw=[] slots=['combat']
   TEXT: 'Exhaust any number of cards in your Hand.'
   - WHEN on_play DO exhaust->hand TO cards [UNKNOWN PART]  (src 3)
@@ -233,3 +233,9 @@ VULNERABLE_POTION [full] kw=[] slots=['combat']
 WEAK_POTION [full] kw=[] slots=['combat']
   TEXT: 'Apply {WeakPower} Weak.'
   - WHEN on_play DO apply_power WEAK_POWER 3 TO one_enemy  (src 3)
+BOTTLED_SONG [empty] kw=[] slots=[]
+  TEXT: ''
+CRYSTALLINE_EUPHORIA [empty] kw=[] slots=[]
+  TEXT: ''
+PRECISION_POTION [empty] kw=[] slots=[]
+  TEXT: ''
