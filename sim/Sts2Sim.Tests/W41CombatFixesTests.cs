@@ -197,6 +197,8 @@ public static class W41CombatFixesTests
     // mcr hand indices by simulation (Q3X6PF8S37GA-part4 decision 1: DEFEND recorded at hand index 0, the next checksum
     // context says index 2). Repro: seeds W41MCR0000.., NIBBITS_WEAK, Ironclad starter deck; the recorded index names the
     // first copy of a duplicated card, the next checksum hand is the one left by playing a later copy.
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_W41_McrPlayIndexIsResolvedBySimulation()
     {
         // The first seed whose opening hand holds two copies of a card with another card between them (so the copies
