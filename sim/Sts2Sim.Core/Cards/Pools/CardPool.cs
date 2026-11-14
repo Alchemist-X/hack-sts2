@@ -71,6 +71,11 @@ public sealed class CardPool
     {
         ArgumentNullException.ThrowIfNull(unlocks);
         var cards = FilterThroughEpochs(unlocks, AllCards);
+        if (!GameVersions.CurrentIsV0113)
+        {
+            // v0.111.0 rules (old recordings, GameVersions.Use): the pools as v0.111.0 had them
+            cards.RemoveAll(c => CardPools.AddedInV0113.Contains(c.Id));
+        }
         switch (multiplayerConstraint)
         {
             case CardMultiplayerConstraint.MultiplayerOnly:

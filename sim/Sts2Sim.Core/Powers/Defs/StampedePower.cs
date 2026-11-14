@@ -30,7 +30,7 @@ public sealed class StampedePower : PowerModel
                 }
             }
             // v0.113.0: Rng.CombatCardSelection (Models.Powers/StampedePower.cs:73; was Rng.Shuffle)
-            var cardModel = cs.Rng.CombatCardSelection.NextItem((IReadOnlyList<CardInstance>)items);
+            var cardModel = (cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle).NextItem((IReadOnlyList<CardInstance>)items);
             if (cardModel != null)
             {
                 CardCmd.AutoPlay(cs, cardModel, null);

@@ -15,7 +15,7 @@ public sealed class PandorasBox : RelicModel
     public override void AfterObtained(RunState rs)
     {
         var rng = Owner.PlayerRng;
-        if (rng == null)
+        if (rng == null && rs.IsV0113)
         {
             rs.Fidelity.Record(FidelityFlag.ApproximatedRule, StandaloneSite);
             return;
@@ -25,8 +25,11 @@ public sealed class PandorasBox : RelicModel
         // v0.113.0: Owner.PlayerRng.Transformations (Models.Relics/PandorasBox.cs:50; was RunState.Rng.Niche)
         foreach (var c in originals)
         {
-            transformations.Add(new CardTransformation(null, c, CardFactory.CreateRandomCardForTransform(rs, c, false, rng.Transformations)));
+            transformations.Add(new CardTransformation(null, c, CardFactory.CreateRandomCardForTransform(rs, c, false, TransformRng(rs, rng))));
         }
         CardCmd.Transform(rs, transformations, null);
     }
+
+    // v0.113.0 draws on PlayerRng.Transformations; a v0.111.0 run keeps RunState.Rng.Niche (old recordings replay unchanged)
+    private static Sts2Sim.Core.Random.Rng TransformRng(RunState rs, PlayerRngSet? rng) => rs.IsV0113 ? rng!.Transformations : rs.Rng.Niche;
 }

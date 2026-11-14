@@ -23,7 +23,7 @@ public sealed class EntropyPower : PowerModel
         // v0.113.0: TransformToRandom draws from Rng.CombatCardGeneration (Models.Powers/EntropyPower.cs:106; was CombatCardSelection)
         for (int i = 0; i < selected.Count; i++)
         {
-            CardCmdForwarders.TransformToRandom(cs, selected[i], cs.Rng.CombatCardGeneration);
+            CardCmdForwarders.TransformToRandom(cs, selected[i], cs.IsV0113 ? cs.Rng.CombatCardGeneration : cs.Rng.CombatCardSelection);
         }
     }
 }

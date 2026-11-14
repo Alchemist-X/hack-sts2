@@ -20,7 +20,7 @@ public sealed class NewLeaf : RelicModel
     public override void AfterObtained(RunState rs)
     {
         var rng = Owner.PlayerRng;
-        if (rng == null)
+        if (rng == null && rs.IsV0113)
         {
             rs.Fidelity.Record(FidelityFlag.ApproximatedRule, StandaloneSite);
             return;
@@ -30,7 +30,10 @@ public sealed class NewLeaf : RelicModel
         foreach (var current in val2)
         {
             // v0.113.0: Owner.PlayerRng.Transformations (Models.Relics/NewLeaf.cs:102; was RunState.Rng.Niche)
-            CardCmd.TransformToRandom(rs, current, rng.Transformations);
+            CardCmd.TransformToRandom(rs, current, TransformRng(rs, rng));
         }
     }
+
+    // v0.113.0 draws on PlayerRng.Transformations; a v0.111.0 run keeps RunState.Rng.Niche (old recordings replay unchanged)
+    private static Sts2Sim.Core.Random.Rng TransformRng(RunState rs, PlayerRngSet? rng) => rs.IsV0113 ? rng!.Transformations : rs.Rng.Niche;
 }

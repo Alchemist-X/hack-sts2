@@ -12,6 +12,19 @@ public static partial class CardPools
 
     private static readonly Lazy<PoolTable> Table = new(BuildTable);
 
+    /// <summary>
+    /// Pool cards v0.113.0 added (Models.CardPools of v0.113.0: Colorless MY_SHINIES; Event DINGY_DAGGER, GOD_BYRD,
+    /// MIGHTY_SHIELD, MIGHTY_WEAPON; Status SADNESS; Token tarots and Fool tokens): left out of
+    /// <see cref="CardPool.GetUnlockedCards"/> under v0.111.0 rules.
+    /// </summary>
+    public static readonly IReadOnlySet<string> AddedInV0113 = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "MY_SHINIES", "DINGY_DAGGER", "GOD_BYRD", "MIGHTY_SHIELD", "MIGHTY_WEAPON", "SADNESS", "AMNESIA", "DEATH", "JOY",
+        "JUDGEMENT", "JUSTICE", "STRENGTH", "TEMPERANCE", "THE_CHARIOT", "THE_DEVIL", "THE_EMPEROR", "THE_EMPRESS", "THE_FOOL",
+        "THE_HANGED_MAN", "THE_HERMIT", "THE_HIEROPHANT", "THE_HIGH_PRIESTESS", "THE_LOVERS", "THE_MAGICIAN", "THE_MOON",
+        "THE_SHOT", "THE_STAR", "THE_SUN", "THE_TOWER", "THE_WORLD", "WHEEL_OF_FORTUNE",
+    };
+
     public static CardPool Ironclad => Table.Value.Ironclad;
 
     public static CardPool Silent => Table.Value.Silent;

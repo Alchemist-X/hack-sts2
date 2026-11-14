@@ -114,7 +114,7 @@ public sealed class ThievingHopper : MonsterDef
                 continue;
             }
             // v0.113.0 ThievingHopper.cs:656: the CombatCardSelection stream (was CombatCardGeneration).
-            var cardToSteal = cs.Run.Rng.CombatCardSelection.NextItem(enumerable)!;
+            var cardToSteal = (cs.IsV0113 ? cs.Run.Rng.CombatCardSelection : cs.Run.Rng.CombatCardGeneration).NextItem(enumerable)!; // v0.111.0 runs keep CombatCardGeneration
             CardPileCmd.RemoveFromCombat(cs, cardToSteal);
             cardsToSteal.Add(cardToSteal);
         }
