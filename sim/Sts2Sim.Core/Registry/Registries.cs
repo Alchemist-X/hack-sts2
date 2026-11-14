@@ -47,7 +47,31 @@ public static class GameVersions
     /// scope on this async flow says otherwise (v0.111.0 goldens and old-corpus replays). The registries stay
     /// <see cref="Default"/>'s (process-wide): only rules keyed on the version follow the scope.
     /// </summary>
-    public static string Current => CurrentOverride.Value ?? Default;
+    public static string Current => CurrentOverride.Value ?? ProcessDefault;
+
+    /// <summary>Environment variable that sets the process-wide rules version (e.g. "0.111.0" for an old-rules evaluation).</summary>
+    public const string ProcessVersionEnvVar = "STS2_GAME_VERSION";
+
+    /// <summary>
+    /// The version <see cref="Current"/> falls back to outside a <see cref="Use"/> scope: <see cref="ProcessVersionEnvVar"/>
+    /// when set (it must be one of <see cref="Known"/>; an unknown value fails loudly), else <see cref="Default"/>. Read once
+    /// per process, so every thread (vec workers, the play server) follows it. The registries stay <see cref="Default"/>'s.
+    /// </summary>
+    public static readonly string ProcessDefault = ResolveProcessDefault(Environment.GetEnvironmentVariable(ProcessVersionEnvVar));
+
+    public static string ResolveProcessDefault(string? envValue)
+    {
+        if (string.IsNullOrWhiteSpace(envValue))
+        {
+            return Default;
+        }
+        var v = envValue.Trim();
+        if (!IsKnown(v))
+        {
+            throw new ArgumentException($"{ProcessVersionEnvVar}={envValue} is not a known game version (known: {string.Join(", ", Known)})");
+        }
+        return v;
+    }
 
     public static bool CurrentIsV0113 => IsV0113(Current);
 

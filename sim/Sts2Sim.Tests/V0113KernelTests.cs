@@ -31,6 +31,20 @@ public static class V0113KernelTests
         Assert.Equal(GameVersions.IsV0113(GameVersions.Default), GameVersions.DefaultIsV0113, "DefaultIsV0113 follows Default");
     }
 
+    public static void Test_V0113_ProcessVersionEnvSwitch()
+    {
+        // STS2_GAME_VERSION picks the process-wide rules (old-rules evaluations); unset = Default; unknown = loud failure
+        Assert.Equal(GameVersions.Default, GameVersions.ResolveProcessDefault(null));
+        Assert.Equal(GameVersions.Default, GameVersions.ResolveProcessDefault(" "));
+        Assert.Equal(GameVersions.V0111, GameVersions.ResolveProcessDefault("0.111.0"));
+        Assert.Equal(GameVersions.V0113, GameVersions.ResolveProcessDefault(" 0.113.0 "));
+        Assert.Throws<ArgumentException>(() => GameVersions.ResolveProcessDefault("0.112.0"));
+        using (GameVersions.Use(GameVersions.V0111))
+        {
+            Assert.Equal(GameVersions.V0111, GameVersions.Current, "a Use scope still wins over the process default");
+        }
+    }
+
     public static void Test_V0113_RunConfigCanonicalUnchangedOnV0111()
     {
         static byte[] Bytes(RunConfig c)
