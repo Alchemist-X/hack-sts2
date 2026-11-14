@@ -17,7 +17,7 @@ namespace Sts2Sim.Diff.Run;
 /// </summary>
 public static class RecordingParity
 {
-    public const string Usage = "usage: Sts2Sim.Diff parity <session-dir> [--report out.json] [--rules 0.113.0[,0.111.0]] [-v]";
+    public const string Usage = "usage: Sts2Sim.Diff parity <session-dir> [--report out.json] [--rules 0.113.0[,0.111.0]] [--predict] [-v]";
 
     public const string Identical = "IDENTICAL";
     public const string Different = "DIFFERENT";
@@ -863,6 +863,56 @@ public static class RecordingParity
             $"first difference at index {i}: oracle '{a}' sim '{b}'; oracle ({o.Count}) [{string.Join(", ", o)}] sim ({m.Count}) [{string.Join(", ", m)}]{note}");
     }
 
+    // ------------------------------------------------------------------ predictions (for recordings still being written)
+
+    /// <summary>
+    /// From the session's last save: leave the current event / rewards to the map, then for each legal next map point,
+    /// what the sim says the room will be (combat: enemies, HP, powers, first intents). Lets a still-running recording be
+    /// checked when the player gets there.
+    /// </summary>
+    public static List<string> PredictNext(Session s)
+    {
+        var lines = new List<string>();
+        var f = s.Saves.LastOrDefault();
+        if (f == null)
+        {
+            return lines;
+        }
+        RunSim sim;
+        using (GameVersions.Use(GameVersions.V0113))
+        {
+            sim = RunSim.FromSave(RunSaveReader.Read(ProxySave(f.Text, out _)), ImportOptions.Default);
+            for (int guard = 0; guard < 20 && sim.Phase != RunPhase.Map; guard++)
+            {
+                var legal = sim.LegalActions();
+                var leave = legal.FirstOrDefault(a => a.Kind is RunActionKind.LeaveEvent or RunActionKind.ProceedRewards or RunActionKind.LeaveRestSite or RunActionKind.LeaveShop);
+                if (leave == default && !legal.Any(a => a.Kind == RunActionKind.Travel))
+                {
+                    lines.Add($"predict: cannot reach the map from {System.IO.Path.GetFileName(f.Path)} (phase {sim.Phase})");
+                    return lines;
+                }
+                if (leave == default)
+                {
+                    break;
+                }
+                sim.Step(leave);
+            }
+            foreach (var travel in sim.LegalActions().Where(a => a.Kind == RunActionKind.Travel))
+            {
+                var next = sim.Clone();
+                next.Step(travel);
+                var rs = next.State;
+                var room = RoomStack.CurrentRoom(rs);
+                var coord = rs.VisitedMapCoords.Count > 0 ? rs.VisitedMapCoords[^1] : default;
+                string body = room is CombatRoom cr && rs.Combat != null
+                    ? cr.Encounter.Id + " " + string.Join(" | ", RenderSimEnemies(rs.Combat))
+                    : room == null ? "<none>" : room.RoomType + " " + (room.ModelId ?? "");
+                lines.Add($"predict from {System.IO.Path.GetFileName(f.Path)} (act {rs.CurrentActIndex + 1}, asc {rs.Ascension}): ({coord.col},{coord.row}) -> {body}");
+            }
+        }
+        return lines;
+    }
+
     // ------------------------------------------------------------------ entry points
 
     public static List<Item> CheckAll(Session s, IEnumerable<string> rulesVersions)
@@ -884,6 +934,7 @@ public static class RecordingParity
         string? input = null;
         string? report = null;
         bool verbose = false;
+        bool predict = false;
         var rules = new List<string> { GameVersions.V0113, GameVersions.V0111 };
         for (int i = 0; i < args.Length; i++)
         {
@@ -894,6 +945,9 @@ public static class RecordingParity
                     break;
                 case "--rules" when i + 1 < args.Length:
                     rules = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+                    break;
+                case "--predict":
+                    predict = true;
                     break;
                 case "-v":
                 case "--verbose":
@@ -924,6 +978,13 @@ public static class RecordingParity
         foreach (var item in items.Where(i => verbose || i.Verdict != Identical))
         {
             Console.WriteLine($"  {item.Verdict} [{item.Rules}] {item.Section} | {item.What} | {item.Detail}");
+        }
+        if (predict)
+        {
+            foreach (var line in PredictNext(session))
+            {
+                Console.WriteLine("  " + line);
+            }
         }
         if (report != null)
         {
