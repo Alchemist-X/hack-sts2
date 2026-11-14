@@ -5,7 +5,7 @@ public sealed class Speedster : CardDef
     public const string CardId = "SPEEDSTER";
     public const int Cost = 2;
     public const string PowerVarName = "SpeedsterPower";
-    public const decimal BasePower = 2m;
+    public const decimal BasePower = 3m;
     public const string SpeedsterPowerId = "SPEEDSTER_POWER";
 
     public Speedster()

@@ -4,7 +4,7 @@ public sealed class Salvo : CardDef
 {
     public const string CardId = "SALVO";
     public const int Cost = 1;
-    public const decimal BaseDamage = 12m;
+    public const decimal BaseDamage = 10m;
     public const decimal RetainHandAmount = 1m;
     public const decimal DamageUpgrade = 4m;
     public const string RetainHandPowerId = "RETAIN_HAND_POWER";

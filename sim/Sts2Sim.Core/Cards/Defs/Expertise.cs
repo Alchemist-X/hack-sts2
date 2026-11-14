@@ -1,11 +1,14 @@
 namespace Sts2Sim.Core.Cards;
 
+// v0.113.0 (Models.Cards/Expertise.cs:71-81): draw Cards, then apply RetainHandPower 1 (was: single-turn Retain on the drawn cards).
 public sealed class Expertise : CardDef
 {
     public const string CardId = "EXPERTISE";
     public const int Cost = 1;
     public const int BaseCards = 2;
     public const decimal CardsUpgrade = 1m;
+    public const decimal RetainHandAmount = 1m;
+    public const string RetainHandPowerId = "RETAIN_HAND_POWER";
 
     public Expertise()
         : base(CardId, Cost, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
@@ -20,11 +23,9 @@ public sealed class Expertise : CardDef
     public override void OnPlay(CombatState cs, CardPlay play)
     {
         var expertise = play.Card;
-        var drawn = CardPileCmd.DrawCards(cs, expertise.Vars.Cards.IntValue, expertise.Owner);
-        for (int i = 0; i < drawn.Count; i++)
-        {
-            CardCmd.ApplySingleTurnRetain(drawn[i]);
-        }
+        var owner = expertise.Owner;
+        CardPileCmd.DrawCards(cs, expertise.Vars.Cards.IntValue, owner);
+        PowerCmd.Apply(cs, RetainHandPowerId, owner, RetainHandAmount, owner, expertise);
     }
 
     public override void OnUpgrade(CardInstance card)

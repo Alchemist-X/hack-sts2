@@ -1,15 +1,14 @@
 namespace Sts2Sim.Core.Cards;
 
+// v0.113.0 rewrite (Models.Cards/ExpectAFight.cs:85-103,136-137,161): flat Block 15 (+5), then every non-X Attack in hand costs
+// Energy (1) less until played.
 public sealed class ExpectAFight : CardDef
 {
     public const string CardId = "EXPECT_A_FIGHT";
     public const int Cost = 3;
-    public const decimal BaseCalculationBase = 15m;
-    public const decimal BaseCalculationExtra = 5m;
-    public const decimal CalculationBaseUpgrade = 1m;
-    public const decimal CalculationExtraUpgrade = 3m;
-
-    private static readonly Func<CombatState, CardInstance, CreatureState?, decimal> StrengthMultiplier = static (_, card, _) => Math.Max(0, card.Owner.GetPowerAmount<StrengthPower>());
+    public const decimal BaseBlock = 15m;
+    public const int BaseEnergy = 1;
+    public const decimal BlockUpgrade = 5m;
 
     public ExpectAFight()
         : base(CardId, Cost, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
@@ -20,21 +19,27 @@ public sealed class ExpectAFight : CardDef
 
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
-        new CalculationBaseVar(BaseCalculationBase),
-        new CalculationExtraVar(BaseCalculationExtra),
-        new CalculatedBlockVar(ValueProp.Move).WithMultiplier(StrengthMultiplier)
+        new BlockVar(BaseBlock, ValueProp.Move),
+        new EnergyVar(BaseEnergy)
     };
 
     public override void OnPlay(CombatState cs, CardPlay play)
     {
         var expectAFight = play.Card;
-        var calculatedBlock = expectAFight.Vars.CalculatedBlock;
-        CreatureCmd.GainBlock(cs, expectAFight.Owner, calculatedBlock.Calculate(cs, expectAFight, play.Target), calculatedBlock.Props, play);
+        var owner = expectAFight.Owner;
+        CreatureCmd.GainBlock(cs, owner, expectAFight.Vars.Block, play);
+        var attacks = owner.Hand.Cards.Where(c => c.Type == CardType.Attack).ToList();
+        foreach (var current in attacks)
+        {
+            if (!current.EnergyCost.CostsX)
+            {
+                current.EnergyCost.AddUntilPlayed(-expectAFight.Vars.Energy.IntValue);
+            }
+        }
     }
 
     public override void OnUpgrade(CardInstance card)
     {
-        card.Vars.CalculationBase.UpgradeValueBy(CalculationBaseUpgrade);
-        card.Vars.CalculationExtra.UpgradeValueBy(CalculationExtraUpgrade);
+        card.Vars.Block.UpgradeValueBy(BlockUpgrade);
     }
 }

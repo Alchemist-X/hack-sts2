@@ -10,7 +10,7 @@ Dropped everywhere (Part A §1): WithHitFx / hit VFX nodes, TriggerAnim, Cmd.Wai
 - DOUBLE_ENERGY — Models.Cards/DoubleEnergy.cs:14 — PowerUp anim dropped
 - DOUBT — Models.Cards/Doubt.cs:16 — none (SkipNextDurationTick only when Weak newly applied)
 - DRAMATIC_ENTRANCE — Models.Cards/DramaticEntrance.cs:17 — fullscreen VFX dropped
-- ENLIGHTENMENT — Models.Cards/Enlightenment.cs:10 — none
+- ENLIGHTENMENT — Models.Cards/Enlightenment.cs:10 — none; v0.113.0 drops the Exhaust keyword
 - ENTRENCH — Models.Cards/Entrench.cs:14 — VisualCardPool (UI) dropped
 - ERADICATE — Models.Cards/Eradicate.cs:16 — none
 - ESCAPE_PLAN — Models.Cards/EscapePlan.cs:16 — Draw via CardPileCmd.DrawCards (returns drawn list)
@@ -24,7 +24,7 @@ Dropped everywhere (Part A §1): WithHitFx / hit VFX nodes, TriggerAnim, Cmd.Wai
 - FLASH_OF_STEEL — Models.Cards/FlashOfSteel.cs:22 — thin-slice VFX and FastMode anim delay dropped
 - FOLLY — Models.Cards/Folly.cs:8 — keyword array from IL (Unplayable, Eternal, Innate, Ethereal; version-deltas.json)
 - FOOTWORK — Models.Cards/Footwork.cs:16 — none
-- FORGOTTEN_RITUAL — Models.Cards/ForgottenRitual.cs:19 — ground-fire VFX dropped
+- FORGOTTEN_RITUAL — Models.Cards/ForgottenRitual.cs:19 — ground-fire VFX dropped; v0.113.0 (`ForgottenRitual.cs:73,134`): energy only if the owner exhausted a card this turn
 - FUEL — Models.Cards/Fuel.cs:15 — none
 - GIANT_ROCK — Models.Cards/GiantRock.cs:16 — none
 - GO_FOR_THE_EYES — Models.Cards/GoForTheEyes.cs:20 — Target.Monster.IntendsToAttack -> MonsterLifecycle.IntendsToAttack((MonsterState)target)

@@ -39,6 +39,11 @@ public sealed class ByrdonisEgg : CardDef
             {
                 return false;
             }
+            // v0.113.0 (Models.Cards/ByrdonisEgg.cs:27): a second egg adds no second Hatch option
+            if (options.Any(o => o is HatchRestSiteOption))
+            {
+                return false;
+            }
             options.Add(new HatchRestSiteOption(player));
             return true;
         }

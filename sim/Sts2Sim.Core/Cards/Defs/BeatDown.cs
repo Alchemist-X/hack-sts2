@@ -31,7 +31,7 @@ public sealed class BeatDown : CardDef
                 eligible.Add(c);
             }
         }
-        var enumerable = eligible.StableShuffle(cs.Rng.Shuffle).Take(beatDown.Vars.Cards.IntValue);
+        var enumerable = eligible.StableShuffle(cs.Rng.CombatCardSelection).Take(beatDown.Vars.Cards.IntValue);
         foreach (var current in enumerable)
         {
             if (CombatStatus.IsOverOrEnding(cs))

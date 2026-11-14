@@ -163,7 +163,7 @@ an optional logging feature (it is also the run-history oracle, §7.5).
   children/parents or changes point types after `GenerateMap` returns (searched all
   `AddChildPoint`/`RemoveChildPoint`/`PointType =` writes; only `Runs/RunManager.cs:2148` sets the
   start type, inside generation). The only mutable per-point data is the quest marker list
-  (`Map/MapPoint.cs:12`, `:430-448`; writers `Models.Cards/SpoilsMap.cs:197`, `:216`,
+  (`Map/MapPoint.cs:12`, `:430-448`; writers `Models.Cards/SpoilsMap.cs:197`, `:216` (v0.113.0 adds a third, `AfterCardChangedPiles` `:202-232`),
   `Models.Relics/FurCoat.cs:320`, `:341`). Clones therefore share the `ActMap` object and copy a
   small quest overlay keyed by coord (quest entries store the owning instance id, never a model
   reference).
