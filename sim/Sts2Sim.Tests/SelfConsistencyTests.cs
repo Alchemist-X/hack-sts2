@@ -573,12 +573,21 @@ public static class SelfConsistencyTests
         foreach (var candidate in candidates)
         {
             bool listed = legal.Contains(candidate);
+            // An unordered multi-pick prompt lists its picks in canonical ascending order (LegalActionGenerator.FillPrompt)
+            // while IsLegal / Step accept any unpicked option (TryResolvePrompt): a non-canonical pick is legal but unlisted.
+            // (First reached on the v0.113.0 rules: MORPHIC_GROVE's 2-card transform after one pick.)
+            bool nonCanonicalPick = !listed && candidate.Kind == RunActionKind.PromptSelect
+                && sim.PendingChoice is { Ordered: false, MaxSelect: > 1 } && sim.IsLegal(candidate);
             if (full)
             {
                 counts.Candidates++;
-                Assert.Equal(listed, sim.IsLegal(candidate), $"{label}: IsLegal({candidate}) agrees with the legal list (phase {sim.Phase}, prompt {sim.PendingChoice}, legal [{string.Join(", ", legal)}])");
+                bool isLegal = sim.IsLegal(candidate);
+                if (!nonCanonicalPick)
+                {
+                    Assert.Equal(listed, isLegal, $"{label}: IsLegal({candidate}) agrees with the legal list (phase {sim.Phase}, prompt {sim.PendingChoice}, legal [{string.Join(", ", legal)}])");
+                }
             }
-            if (!listed && illegalStepped < 2 && (full || candidate.Kind == legal[0].Kind))
+            if (!listed && !nonCanonicalPick && illegalStepped < 2 && (full || candidate.Kind == legal[0].Kind))
             {
                 bool threw = false;
                 try
