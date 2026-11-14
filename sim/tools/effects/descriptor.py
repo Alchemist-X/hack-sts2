@@ -392,7 +392,7 @@ class Clause:
             eff += f' {self.card}'
         if self.pile != 'none':
             eff += f'->{self.pile}'
-        if self.pile_to != 'none' and (self.pile_to != self.pile or self.effect != 'create_card'):
+        if self.pile_to != 'none' and (self.pile_to != self.pile or self.effect not in ('create_card', 'add_curse')):
             eff += f'=>{self.pile_to}'
         amt = ''
         if self.amount_kind != 'none':

@@ -243,16 +243,71 @@ def _rule_filters(made, low, trig, lex):
                     c.power = pid                  # Ruined Helmet: the Strength gained is doubled
 
 
+# ------------------------------------------------------------------------------------------------ rule 4: piles
+
+_LEX = {}
+
+
+def lex_cards(title):
+    lex = _LEX.get('lex')
+    if lex is None or lex.card_re is None or not lex.card_re.fullmatch(title):
+        return ''
+    return lex.card_titles.get(lex.card_re.fullmatch(title).group(1), '')
+
+
+def _rule_piles(made, low, vars_get, item_kind, resolve):
+    """The pile contract: `pile` is the SOURCE pile of the cards a clause acts on (create_card / add_curse: the
+    destination, the cards have no source); `pile_to` is where moved or created cards go. select_to_hand: "from your
+    Discard Pile" -> pile discard, "into your Hand" -> pile_to hand, "on top of your Draw Pile" -> pile_to draw;
+    "choose a card from it" after "shuffle your Draw Pile" -> pile draw. "this card" / "this" is the card itself."""
+    for pos, c in made:
+        if c.effect == 'select_to_hand':
+            dest = ('draw' if re.search(r'\bon (?:the )?top of your draw pile', low) else
+                    'hand' if re.search(r'\b(?:into|to) your hand\b', low) else 'none')
+            sm = (re.search(r'\bfrom (?:your|the) (discard pile|draw pile|hand|exhaust pile)\b', low)
+                  or re.search(r'\b(?:cards?|attacks?|skills?|powers?) in your (draw pile|discard pile|exhaust pile)\b', low)
+                  or re.search(r'\bshuffle your (draw pile)\b.*\bfrom it\b', low))
+            c.pile, c.pile_to = (PILE_WORDS[sm.group(1)] if sm else 'none'), dest
+            c.pile_text = True
+            if re.search(r'\b(?:put|return) this(?: card)? (?:on|into|to)\b', low):
+                c.scope = 'this_card'              # "Put this card on top of your Draw Pile", "put this into your Hand"
+            if c.amount_kind in ('none', 'per_count') and c.amount == 0:
+                am = re.search(r'\b(?:put|return) (an?|one|\d+|\{\w+\}) ', low)
+                r = resolve(am.group(1), vars_get, item_kind) if am else None
+                if r and r[2] in ('flat', 'per_stack'):
+                    c.amount, c.amount_upg, c.amount_kind, c.var, c.count_of = r[0], r[1], r[2], r[3], 'none'
+            cm = re.search(r"\bput ([a-z][a-z' ]+?) into your hand", low)
+            if cm and not c.card and lex_cards(cm.group(1)):
+                c.card = lex_cards(cm.group(1))     # "Put Sovereign Blade into your Hand from anywhere"
+        elif c.effect == 'shuffle_into_draw':
+            c.pile_to = 'draw'
+            sm = re.search(r'\bshuffle your (discard pile|hand)\b', low)
+            if sm:
+                c.pile = PILE_WORDS[sm.group(1)]
+    prev = None
+    for pos, c in made:                            # "... into your Hand and Upgrade it / them": the cards just moved
+        if prev is not None and prev.effect == 'select_to_hand' and c.effect in ('upgrade', 'enchant', 'cost_change',
+                                                                                 'retain', 'afflict') \
+                and re.search(r'\b' + c.effect[:5] + r'\w* (?:it|them)\b', low):
+            c.pile = prev.pile_to if prev.pile_to != 'none' else c.pile
+            c.amount, c.amount_upg, c.amount_kind, c.var, c.count_of = (prev.amount, prev.amount_upg, prev.amount_kind,
+                                                                        prev.var, prev.count_of)
+            c.obj = prev.obj
+        prev = c
+
+
 # ------------------------------------------------------------------------------------------------ entry points
 
 def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
     """v4 phrase rules on the clauses of one sentence (made = [(position, Clause)])."""
+    _LEX['lex'] = lex
     _rule_counts(made, low, trig, item_kind, vars_get, resolve)
     _rule_free(made, low)
     _rule_named_cards(made, low, lex, vars_get, item_kind, resolve)
     _rule_twice(made, low)
     _rule_holder_frame(made, low, item_kind)
     _rule_filters(made, low, trig, lex)
+    _rule_piles(made, low, vars_get, item_kind, resolve)
 
 
 # ------------------------------------------------------------------------------------------------ rule 2: IfUpgraded
@@ -329,6 +384,10 @@ def merge_text_v4(m: Clause, t: Clause) -> None:
         m.freq_n = t.freq_n
     if t.pile_to != 'none':
         m.pile_to = t.pile_to
+    if getattr(t, 'pile_text', False):
+        m.pile = t.pile                            # the text names the source pile (or none): the code's is a destination
+    if t.scope == 'this_card':
+        m.scope = 'this_card'
     if t.amount_kind == 'x_cost' and m.amount_kind in ('per_count', 'flat') and m.amount == 0:
         m.amount, m.amount_upg, m.amount_kind, m.count_of = t.amount, t.amount_upg, 'x_cost', 'none'
     if t.repeat == -1 and m.repeat == 0:
@@ -363,6 +422,9 @@ def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
     cl = list(item.clauses)
     cl = _alt_x_plus_n(item, cl, tmpl)
     cl = _alt_plus_var(item, cl, tmpl, cb, cd)
+    for c in cl:                                   # rule 4: a created card's destination is its pile
+        if c.effect in ('create_card', 'add_curse') and c.pile != 'none' and c.pile_to == 'none':
+            c.pile_to = c.pile
     if item.kind != 'power':
         for c in cl + list(code):
             if c.effect == 'apply_power' and c.power and c.scope != 'none':
