@@ -978,8 +978,8 @@ MYTHIC_FORM_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN turn_start DO upgrade 0xCount TO cards
 QUIETUS_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Your next Shot this turn deals {Amount} times more damage but the Arrow is destroyed.'
-  - WHEN passive FREQ limited_uses(1) DO damage_mod x1xStacks OBJ shoot  (src 1)
-  - WHEN passive FREQ limited_uses(1) DO destroy_arrow TO self OBJ shoot  (src 2)
+  - WHEN passive FREQ limited_uses(1) DO damage_mod x1xStacks OBJ shoot FOR this_turn  (src 1)
+  - WHEN passive FREQ limited_uses(1) DO destroy_arrow TO self OBJ shoot FOR this_turn  (src 2)
   # text sentences parsed 0/1
 SERRATED_ARROWS_POWER [full] kw=[] slots=['combat']
   TEXT: 'Impaled enemies take an additional {Amount}% damage from your Attacks.'

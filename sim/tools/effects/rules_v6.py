@@ -21,7 +21,7 @@ Wrong rows the audit found and the rule that fixes each (with every other row th
 4. A text with no decoded clause gets one explicit unknown clause (gen_effects.describe), never a zero row.
 
 Incomplete patterns closed here (sentence rules in `post_rules`):
-- "the next time ...": used once (limited_uses 1) on a standing modifier.
+- "the next time ...": used once (limited_uses 1) on a standing modifier; "your next Shot this turn": duration this_turn.
 - "the Arrow is destroyed": a destroy_arrow clause on the same trigger / frequency / object as the sentence's shot clause.
 - "play the top [N] card(s) of your Draw Pile": autoplay N (1), pile draw; a power's own count is per stack.
 - "play ALL ... in your <pile>": autoplay ALL from that pile.
@@ -129,6 +129,11 @@ def post_rules(item, get, lex=None, tmpl: str = '') -> list:
             for c in cls:
                 if c.trigger == 'passive' and c.effect.endswith('_mod') and c.freq == 'none':
                     c.freq, c.freq_n = 'limited_uses', 1
+        # "your next Shot this turn": the once-used modifier also ends with the turn
+        if re.search(r'\byour next shot this turn\b', low):
+            for c in cls:
+                if c.effect == 'damage_mod' and 'shoot' in (c.obj or ()) and c.duration == 'none':
+                    c.duration = 'this_turn'
         # "the Arrow is destroyed"
         if re.search(r'\bthe arrow is destroyed\b', low) and not any(c.effect == 'destroy_arrow' for c in cls):
             base = next((c for c in cls if 'shoot' in (c.obj or ()) or c.effect == 'shoot'), None)

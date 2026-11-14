@@ -900,7 +900,7 @@ class V6AuditRules(unittest.TestCase):
     def test_destroyed_arrow(self):
         for kind, iid in (('cards', 'QUIETUS'), ('powers', 'QUIETUS_POWER')):
             c = self.one(kind, iid, effect='destroy_arrow')
-            self.assertEqual((c.freq, c.freq_n, tuple(c.obj)), ('limited_uses', 1, ('shoot',)), iid)
+            self.assertEqual((c.freq, c.freq_n, tuple(c.obj), c.duration), ('limited_uses', 1, ('shoot',), 'this_turn'), iid)
 
     def test_counts(self):
         c = self.one('cards', 'LOST_LUTE', effect='autoplay')
