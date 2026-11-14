@@ -63,9 +63,10 @@ def test_param_budget(model):
 
 def test_preset_sizes(spec):
     sizes = {name: param_count(Policy(spec, **kw)) for name, kw in PRESETS.items()}
-    # since e9baaefc39811631 RunActionKind has 23 members (21 before: 948,750 / 1,175,150 / 15,804,270)
-    assert sizes == {"smoke": 948_974, "small": 1_175_438, "mid": 2_827_406, "mid-deep": 4_161_998,
-                     "large": 15_805_070}, sizes
+    # v0.113.0 library (pinned vocabularies with the v0.113.0 ids appended, RewardType + UpgradeCard): +11,792 on every
+    # preset; the v0.111.0 library 3b73317739c650bd gave 948,974 / 1,175,438 / 2,827,406 / 4,161,998 / 15,805,070
+    assert sizes == {"smoke": 960_766, "small": 1_187_230, "mid": 2_839_198, "mid-deep": 4_173_790,
+                     "large": 15_816_862}, sizes
 
 
 @pytest.mark.parametrize("arch", [None, TINY_TRUNK], ids=["smoke", "trunk"])

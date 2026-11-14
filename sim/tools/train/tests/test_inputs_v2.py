@@ -146,8 +146,8 @@ def test_off_is_version_one(lib):
                       "deck_counts": True}
     assert not any(k.startswith("v2_") or k.startswith("_cs_") for k in dict(m.named_buffers()) | m.state_dict())
     sizes = {name: param_count(Policy(lib, **kw)) for name, kw in PRESETS.items()}
-    assert sizes == {"smoke": 948_974, "small": 1_175_438, "mid": 2_827_406, "mid-deep": 4_161_998,
-                     "large": 15_805_070}, sizes
+    assert sizes == {"smoke": 960_766, "small": 1_187_230, "mid": 2_839_198, "mid-deep": 4_173_790,
+                     "large": 15_816_862}, sizes
     # the same seed draws the same version-1 parameters with the v2 part on (it is built last)
     torch.manual_seed(0)
     m2 = Policy(lib, **ARCH, inputs_v2=True)
