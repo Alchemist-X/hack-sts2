@@ -60,7 +60,66 @@ e.g. 172 cards with a partial parse, many of them the new character's, were not 
 
 ## Evidence
 
-PROBE_AND_TESTS
+### Unit tests (raven, CPU, 2 threads; job `model-wire-t3`, commit 98e8e6d)
+
+`sim/tools/train/tests/test_effects_model.py`: 39 passed. Together with `test_inputs_v2.py`, `test_resume_compat.py`
+and `test_smoke.py`: 98 passed, 1 skipped, 2 failed; the 2 failures
+(`test_resume_compat.py::test_resume_widened_checkpoint_records_the_widening`, a log-message assertion, and
+`::test_student_checkpoint_plays_alike_on_old_ids`, values equal to the printed digits but not bit-equal) fail the
+same way on `env/v0113` 55d116c without any of this work (job `model-wire-base`), so they are not caused by the merge.
+What the effects tests prove:
+
+- off = the old model (no `eff_*` key; with it on, every old tensor has the same init values);
+- the encoder reads columns by name: a manifest whose 349 columns are permuted (rows permuted alike) gives
+  bit-identical output;
+- **bit-equality at the transplant**: logits, values and both aux heads `torch.equal` between a model and its
+  transplant on four batch types (all-zero synthetic; random env-like observations; random observations with every
+  card / relic / potion / power id and every reward / shop / prompt item id non-zero in every row; all-zero batches
+  with every id non-zero), each without and with `inputs_v2`; the v0.111.0-spec student shape transplanted onto the
+  v0.113.0 library (widened first) equals the widened model without descriptors on the same batches;
+- every outlet is live (non-zero -> outputs change) and gets gradient at the first step; the encoder gets none
+  until the outlets move; the padding row 0 keeps no residual;
+- tables: in the checkpoint; spec hashes equal the tables'; a checkpoint whose card table differs from the library's
+  keeps its own rows on load and is reported (cards only); `refresh-effects` replaces it and changes nothing else;
+  widening keeps the checkpoint's rows and takes the new ids' rows from the library;
+- refusals: a second transplant, refresh of a checkpoint without descriptors, resuming a checkpoint without
+  descriptors with `--inputs-effects`, tables whose ids are not the library's;
+- no bypass: an AST scan of `Policy` finds no read of `card_emb` / `relic_emb` / `potion_emb` / `power_emb` /
+  `item_emb` (call, `.weight`, `getattr`, `F.embedding` on a weight) outside the helpers.
+
+Test model (d 32, s 64, depth 1, aux heads, deck counts): 207,072 parameters -> 327,080 with descriptors (+120,008;
+the encoder is 89,288 of it and does not depend on the model width, the seven outlets 30,720).
+
+### Probe: do the descriptors carry what the student learned? (design point 7)
+
+`scripts/analysis/effects_probe.py` (raven, job `model-wire-probe`, commit 889f652): the student's card / relic / power
+(and potion) embedding rows frozen as targets; the model's own `EffectEncoder` + a linear head per kind fitted on 80 %
+of the review-set ids (201 cards, 265 relics, 128 powers, 64 potions), early stopping on an inner 20 % of those, tested
+on the held-out 20 %; 5 random splits; descriptor tables of v0.111.0 (the game the student was trained on); held-out
+rows hidden from the encoder's reference tables. Mean ± sd over the splits:
+
+| held-out | cards cos / EV | relics cos / EV | powers cos / EV | potions cos / EV |
+|---|---|---|---|---|
+| mean of the training rows | -0.006 / 0.000 | -0.015 / 0.000 | -0.018 / 0.000 | 0.002 / 0.000 |
+| text vector only | 0.006 / +0.001 | -0.013 / -0.002 | -0.010 / +0.001 | 0.023 / -0.000 |
+| descriptor encoder | 0.004 / -0.015 | -0.004 / -0.019 | -0.028 / -0.041 | 0.030 / -0.042 |
+
+Early stopping chose step 10 (the first check) in every split for both models: anything fitted beyond that is
+memorisation. Without early stopping (600 steps, first run, job `model-wire-t3`) the descriptor model fits the
+training rows (cos 0.95-0.998, EV 0.92-0.996) and is worse on held-out ids (EV -0.85 to -1.67).
+
+**Reading: the student's id embedding rows carry no structure a descriptor could predict, because they are still
+essentially their random initialisation.** Their mean norm is 0.99-1.01 x sqrt(dim) (nn.Embedding draws N(0, 1), so
+an untrained row has norm ~ sqrt(dim)), and the mean |cos| between rows is 0.117 (cards, 48-d) and 0.136-0.142
+(32-d kinds), which is what independent random vectors give (about 0.115 and 0.141). The teacher (`teacher-w20a-u13164`,
+three times more updates) is the same (norm ratio 0.99-1.03, |cos| 0.117-0.142; held-out EV -0.04 to +0.002). So the
+network tells ids apart by their random keys and learns what they mean downstream, not in the rows. Consequences:
+the probe cannot say whether a never-seen card would get a sensible embedding from its descriptor (there is no
+learned target to compare with), and the descriptors cannot be checked against the student this way; the transplant
+starts with zero outlets anyway, so what the descriptors are worth will show only in training. A probe against
+something the network does use (for example the candidate scorer's `c_card` projection or per-card policy / value
+statistics) would be the next test; not done here.
+
 
 ## Not verified here
 
