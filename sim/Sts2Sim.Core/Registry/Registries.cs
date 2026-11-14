@@ -81,22 +81,52 @@ public static class GameVersions
     public const string ProcessVersionEnvVar = "STS2_GAME_VERSION";
 
     /// <summary>
-    /// The version <see cref="Current"/> falls back to outside a <see cref="Use"/> scope: <see cref="ProcessVersionEnvVar"/>
-    /// when set (it must be one of <see cref="Known"/>; an unknown value fails loudly), else <see cref="Default"/>. Read once
-    /// per process, so every thread (vec workers, the play server) follows it. The registries stay <see cref="Default"/>'s.
+    /// Second accepted name of <see cref="ProcessVersionEnvVar"/> (used by the model/v0113-effects scripts). Both names go
+    /// through the one implementation below; when both are set they must name the same version.
     /// </summary>
-    public static readonly string ProcessDefault = ResolveProcessDefault(Environment.GetEnvironmentVariable(ProcessVersionEnvVar));
+    public const string ProcessVersionEnvVarAlias = "STS2SIM_GAME_VERSION";
 
-    public static string ResolveProcessDefault(string? envValue)
+    /// <summary>
+    /// The version <see cref="Current"/> falls back to outside a <see cref="Use"/> scope: <see cref="ProcessVersionEnvVar"/>
+    /// (or <see cref="ProcessVersionEnvVarAlias"/>) when set (it must be one of <see cref="Known"/>, with or without a leading
+    /// "v"; an unknown value fails loudly), else <see cref="Default"/>. Read once per process, so every thread (vec workers,
+    /// the play server) follows it. Old-rules content is selected through the frozen copies (<see cref="RulesUntilAttribute"/>)
+    /// and the inline version branches, both keyed on <see cref="Current"/>.
+    /// </summary>
+    public static readonly string ProcessDefault = ResolveProcessDefault(
+        Environment.GetEnvironmentVariable(ProcessVersionEnvVar),
+        Environment.GetEnvironmentVariable(ProcessVersionEnvVarAlias));
+
+    public static string ResolveProcessDefault(string? envValue) => ResolveProcessDefault(envValue, null);
+
+    /// <summary>Resolves the two environment names; both set to different versions fails loudly.</summary>
+    public static string ResolveProcessDefault(string? envValue, string? aliasValue)
     {
-        if (string.IsNullOrWhiteSpace(envValue))
+        var a = ParseProcessVersion(ProcessVersionEnvVar, envValue);
+        var b = ParseProcessVersion(ProcessVersionEnvVarAlias, aliasValue);
+        if (a != null && b != null && !string.Equals(a, b, StringComparison.Ordinal))
         {
-            return Default;
+            throw new ArgumentException(
+                $"{ProcessVersionEnvVar}={envValue} and {ProcessVersionEnvVarAlias}={aliasValue} name different game versions");
         }
-        var v = envValue.Trim();
+        var v = a ?? b;
+        return v ?? Default;
+    }
+
+    private static string? ParseProcessVersion(string name, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+        var v = value.Trim();
+        if (v.StartsWith('v') || v.StartsWith('V'))
+        {
+            v = v[1..];
+        }
         if (!IsKnown(v))
         {
-            throw new ArgumentException($"{ProcessVersionEnvVar}={envValue} is not a known game version (known: {string.Join(", ", Known)})");
+            throw new ArgumentException($"{name}={value} is not a known game version (known: {string.Join(", ", Known)})");
         }
         return v;
     }

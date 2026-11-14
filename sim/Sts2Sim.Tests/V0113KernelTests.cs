@@ -39,6 +39,12 @@ public static class V0113KernelTests
         Assert.Equal(GameVersions.V0111, GameVersions.ResolveProcessDefault("0.111.0"));
         Assert.Equal(GameVersions.V0113, GameVersions.ResolveProcessDefault(" 0.113.0 "));
         Assert.Throws<ArgumentException>(() => GameVersions.ResolveProcessDefault("0.112.0"));
+        // STS2SIM_GAME_VERSION (model/v0113-effects) is the second accepted name; a leading "v" is accepted
+        Assert.Equal(GameVersions.V0111, GameVersions.ResolveProcessDefault(null, "v0.111.0"));
+        Assert.Equal(GameVersions.V0111, GameVersions.ResolveProcessDefault("0.111.0", "0.111.0"));
+        Assert.Equal(GameVersions.V0113, GameVersions.ResolveProcessDefault("", "0.113.0"));
+        Assert.Throws<ArgumentException>(() => GameVersions.ResolveProcessDefault("0.111.0", "0.113.0"));
+        Assert.Throws<ArgumentException>(() => GameVersions.ResolveProcessDefault(null, "0.112.0"));
         using (GameVersions.Use(GameVersions.V0111))
         {
             Assert.Equal(GameVersions.V0111, GameVersions.Current, "a Use scope still wins over the process default");
