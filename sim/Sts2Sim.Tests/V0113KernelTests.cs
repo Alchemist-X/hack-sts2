@@ -31,6 +31,26 @@ public static class V0113KernelTests
         Assert.Equal(GameVersions.IsV0113(GameVersions.Default), GameVersions.DefaultIsV0113, "DefaultIsV0113 follows Default");
     }
 
+    public static void Test_V0113_ProcessRulesEnvVarParse()
+    {
+        Assert.Equal(GameVersions.Default, GameVersions.ParseProcessRules(null));
+        Assert.Equal(GameVersions.Default, GameVersions.ParseProcessRules(" "));
+        Assert.Equal(GameVersions.V0111, GameVersions.ParseProcessRules("0.111.0"));
+        Assert.Equal(GameVersions.V0111, GameVersions.ParseProcessRules("v0.111.0"));
+        Assert.Equal(GameVersions.V0113, GameVersions.ParseProcessRules("0.113.0"));
+        Assert.Throws<ArgumentException>(() => GameVersions.ParseProcessRules("0.112.0"));
+        // the test process does not set the variable: Current is Default outside a scope, the scope still wins
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(GameVersions.ProcessRulesEnvVar)))
+        {
+            Assert.Equal(GameVersions.Default, GameVersions.ProcessRules);
+            Assert.Equal(GameVersions.Default, GameVersions.Current);
+        }
+        using (GameVersions.Use(GameVersions.V0111))
+        {
+            Assert.Equal(GameVersions.V0111, GameVersions.Current);
+        }
+    }
+
     public static void Test_V0113_RunConfigCanonicalUnchangedOnV0111()
     {
         static byte[] Bytes(RunConfig c)

@@ -42,12 +42,50 @@ public static class GameVersions
     private static readonly AsyncLocal<string?> CurrentOverride = new();
 
     /// <summary>
-    /// The rules version new runs, combats and ad-hoc RNGs default to (<see cref="RunConfig.GameVersion"/>,
-    /// <see cref="Random.Rng.ReseededShuffle"/>, map and event lists): <see cref="Default"/>, unless a <see cref="Use"/>
-    /// scope on this async flow says otherwise (v0.111.0 goldens and old-corpus replays). The registries stay
-    /// <see cref="Default"/>'s (process-wide): only rules keyed on the version follow the scope.
+    /// Environment variable that sets this process's rules version, the fallback of <see cref="Current"/> outside a
+    /// <see cref="Use"/> scope (e.g. <c>STS2SIM_GAME_VERSION=0.111.0 sts2train eval ...</c> evaluates an old checkpoint on the
+    /// v0.111.0 rules path of this sim). Unset or empty = <see cref="Default"/>. Read once, at first use; an unknown
+    /// version fails loudly. Like <see cref="Use"/>, it changes only the rules keyed on the version: the registries (card,
+    /// relic, monster definitions) stay <see cref="Default"/>'s, so content that changed without a version switch plays
+    /// as in <see cref="Default"/>.
     /// </summary>
-    public static string Current => CurrentOverride.Value ?? Default;
+    public const string ProcessRulesEnvVar = "STS2SIM_GAME_VERSION";
+
+    /// <summary>This process's rules version: <see cref="ProcessRulesEnvVar"/>, else <see cref="Default"/>.</summary>
+    public static readonly string ProcessRules = ParseProcessRules(Environment.GetEnvironmentVariable(ProcessRulesEnvVar));
+
+    /// <summary>The value of <see cref="ProcessRulesEnvVar"/> -> a known version ("v0.111.0" and "0.111.0" both accepted).</summary>
+    public static string ParseProcessRules(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return Default;
+        }
+        var v = value.Trim();
+        if (v.StartsWith('v') || v.StartsWith('V'))
+        {
+            v = v[1..];
+        }
+        if (!IsKnown(v))
+        {
+            throw new ArgumentException(
+                $"{ProcessRulesEnvVar}={value}: unknown game version (known: {string.Join(", ", Known)})");
+        }
+        if (!string.Equals(v, Default, StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"sts2sim: rules version {v} ({ProcessRulesEnvVar}; registries {Default})");
+        }
+        return v;
+    }
+
+    /// <summary>
+    /// The rules version new runs, combats and ad-hoc RNGs default to (<see cref="RunConfig.GameVersion"/>,
+    /// <see cref="Random.Rng.ReseededShuffle"/>, map and event lists): <see cref="ProcessRules"/> (= <see cref="Default"/>
+    /// unless <see cref="ProcessRulesEnvVar"/> is set), unless a <see cref="Use"/> scope on this async flow says otherwise
+    /// (v0.111.0 goldens and old-corpus replays). The registries stay <see cref="Default"/>'s (process-wide): only rules
+    /// keyed on the version follow the scope.
+    /// </summary>
+    public static string Current => CurrentOverride.Value ?? ProcessRules;
 
     public static bool CurrentIsV0113 => IsV0113(Current);
 
