@@ -53,6 +53,19 @@ CHECKS = [
 #   Wriggler reveal; PhrogParasite, Instinct, WitheringPresencePower,
 #   AscensionHelper and AscensionLevel are unchanged. Aeonglass EBB damage fell
 #   from 32/26 to 26/22, so AEONGLASS_CYCLE is overridden and its numbers pinned.
+# - 0.113.0 (16ac0fe3), 2026-11-14: every cited file diffed against 0.111.0 (both
+#   trees decompiled with reference assemblies). AttackIntent, TaintedPower,
+#   Instinct, PhrogParasite, WitheringPresencePower and AscensionLevel are
+#   byte-identical; InfestedPower only gains the AfterDeath source argument;
+#   CardPileCmd keeps the draw loop and shuffle test (tween and AutoPlayFromDrawPile
+#   changes only); AscensionHelper/RunManager.HasAscension are unchanged for
+#   GetValueIfAscension (new IsDread and Blitz helpers). Hook.ModifyDamageInternal
+#   gains a ModifyDamageMultiplicativeLate pass after the global multiplicative
+#   pass and before the cap, but no model overrides it in 0.113.0 (only the
+#   AbstractModel default), so DAMAGE_ORDER keeps its meaning. Aeonglass keeps
+#   26/22, 12x2, 33 block, 3 Artifact and the 6-card Wither cadence; the new Dread
+#   game mode adds one Wither and shuffles them into the draw pile at a random
+#   position, so AEONGLASS_CYCLE is overridden with that clause and pinned.
 REVIEWED_VERSIONS = {
     '0.107.1': {},
     '0.111.0': {
@@ -62,6 +75,17 @@ REVIEWED_VERSIONS = {
                                                "EbbDamage => AscensionHelper.GetValueIfAscension(AscensionLevel.DeadlyEnemies, 26, 22)",
                                                "EyeLasersDamage => AscensionHelper.GetValueIfAscension(AscensionLevel.DeadlyEnemies, 12, 11)",
                                                "WitherAmount => AscensionHelper.GetValueIfAscension(AscensionLevel.DeadlyEnemies, 2, 1)",
+                                               "PowerCmd.Apply<ArtifactPower>(new ThrowingPlayerChoiceContext(), base.Creature, 3m"]),
+             ("Models/Powers/WitheringPresencePower.cs", ["CardsLeft", "PileType.Hand, 1", "= 6m;"])]),
+    },
+    '0.113.0': {
+        'AEONGLASS_CYCLE': (
+            "沙漏从 EBB_MOVE→EYE_LASERS_MOVE→INCREASING_INTENSITY_MOVE 循环。A10 起始基础攻击26与12×2（后续力量会改变），EBB另获33格挡。开场3人工制品；每打6张牌向手牌加入一张 Wither。强化回合升级现存 Wither，A10向弃牌堆加入2张，并增加力量；新生成 Wither 也匹配已累计的升级次数。Dread 模式下强化回合多加1张 Wither，且随机插入抽牌堆而非弃牌堆。规划时检查公开计数、当前Wither文本和下一次洗牌，不能只看本回合面板伤害。",
+            [("Models/Monsters/Aeonglass.cs", ["EyeLasersRepeat => 2", "EbbBlock => 33", "wither.FakeUpgrade();", "WitherUpgradeCount++;", "AdditionalStrength++;",
+                                               "EbbDamage => AscensionHelper.GetValueIfAscension(AscensionLevel.DeadlyEnemies, 26, 22)",
+                                               "EyeLasersDamage => AscensionHelper.GetValueIfAscension(AscensionLevel.DeadlyEnemies, 12, 11)",
+                                               "WitherAmount => AscensionHelper.GetValueIfAscension(AscensionLevel.DeadlyEnemies, 2, 1) + (AscensionHelper.IsDread() ? 1 : 0)",
+                                               "PileType pileType = (AscensionHelper.IsDread() ? PileType.Draw : PileType.Discard);",
                                                "PowerCmd.Apply<ArtifactPower>(new ThrowingPlayerChoiceContext(), base.Creature, 3m"]),
              ("Models/Powers/WitheringPresencePower.cs", ["CardsLeft", "PileType.Hand, 1", "= 6m;"])]),
     },
