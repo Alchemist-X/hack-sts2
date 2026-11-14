@@ -79,7 +79,8 @@ public static unsafe partial class VecTests
             var root = k.RootElement;
             string id = root.GetProperty("id").GetString()!;
             int vid = Vocab.Cards.Index(id);
-            if (vid <= VocabList.Unknown || !root.TryGetProperty("source", out var src) || src.ValueKind != JsonValueKind.Object)
+            // zero rows (pinned v0.113.0 ids of unported cards in no modelled pool, e.g. the Fool's ALL_IS_WELL) carry no static facts
+            if (vid <= VocabList.Unknown || rows[vid].All(v => v == 0) || !root.TryGetProperty("source", out var src) || src.ValueKind != JsonValueKind.Object)
             {
                 continue;
             }
