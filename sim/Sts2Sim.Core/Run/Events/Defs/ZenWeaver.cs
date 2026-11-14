@@ -6,13 +6,13 @@ public sealed class ZenWeaver : EventModel
 
     public const string EnlightenmentId = "ENLIGHTENMENT";
 
-    public const int BreathingTechniquesCost = 50;
+    public const int BreathingTechniquesCost = 25; // v0.113.0 ZenWeaver.cs (was 50)
 
     public const int EmotionalAwarenessCost = 125;
 
     public const int ArachnidAcupunctureCost = 250;
 
-    public const int BreathingTechniquesCards = 2;
+    public const int BreathingTechniquesCards = 1; // v0.113.0 ZenWeaver.cs:147 (was 2)
 
     public const string RemovalSite = "ZEN_WEAVER:REMOVE";
 

@@ -8,7 +8,7 @@ public sealed class WaterloggedScriptorium : EventModel
 
     public const int Gold = 55;
 
-    public const int PricklySpongeGold = 99;
+    public const int PricklySpongeGold = 120; // v0.113.0 WaterloggedScriptorium.cs (was 99)
 
     public const int Cards = 2;
 
