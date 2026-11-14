@@ -89,7 +89,8 @@ public static class Content_v0113_cardsTests
 
     public static void Test_Content_v0113_cards_NewCardsAreVersionExclusive()
     {
-        var newDefs = new CardDef[] { new MyShinies(), new DingyDagger(), new MightyShield(), new MightyWeapon(), new GodByrd(), new Sadness() };
+        var newDefs = new CardDef[] { new MyShinies(), new DingyDagger(), new MightyShield(), new MightyWeapon(), new GodByrd(), new Sadness(),
+            new Justice(), new TheChariot(), new Temperance(), new TheEmperor(), new StrikeFool(), new DefendFool() };
         foreach (var def in newDefs)
         {
             Assert.False(CardRegistry.TryGet(def.Id, out _), $"{def.Id} stays out of the {GameVersions.Default} registry");
@@ -133,6 +134,32 @@ public static class Content_v0113_cardsTests
         Assert.Equal(20m, shinies.Vars[GoldVar.DefaultName].BaseValue, "MyShinies gold step 20");
         shinies.Upgrade();
         Assert.Equal(10m, shinies.Vars[GoldVar.DefaultName].BaseValue, "MyShinies+ gold step 10");
+    }
+
+    public static void Test_Content_v0113_cards_TokenAndFoolBasicsFollowTheDecompile()
+    {
+        (CardDef def, int cost, decimal value, decimal upgraded, bool exhaust)[] rows =
+        {
+            (new Justice(), 0, 30m, 35m, true),
+            (new TheChariot(), 0, 25m, 30m, true),
+            (new Temperance(), 0, 30m, 35m, true),
+            (new TheEmperor(), 0, 7m, 9m, true),
+            (new StrikeFool(), 1, 6m, 9m, false),
+            (new DefendFool(), 1, 5m, 8m, false),
+        };
+        int n = 10;
+        foreach (var (def, cost, value, upgraded, exhaust) in rows)
+        {
+            var card = new CardInstance(def, n++);
+            var v = card.Vars.All[0];
+            Assert.Equal(cost, card.EnergyCost.Base, $"{def.Id} cost");
+            Assert.Equal(value, v.BaseValue, $"{def.Id} value");
+            Assert.Equal(exhaust, card.HasKeyword(CardKeyword.Exhaust), $"{def.Id} exhaust");
+            card.Upgrade();
+            Assert.Equal(upgraded, card.Vars.All[0].BaseValue, $"{def.Id} upgraded value");
+        }
+        Assert.True(new CardInstance(new StrikeFool(), 1).Def.CanonicalTags.Contains(CardTag.Strike), "StrikeFool is a Strike");
+        Assert.True(new CardInstance(new DefendFool(), 2).Def.CanonicalTags.Contains(CardTag.Defend), "DefendFool is a Defend");
     }
 
     public static void Test_Content_v0113_cards_MyShiniesHitsOncePerGoldStep()
