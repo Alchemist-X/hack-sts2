@@ -75,6 +75,8 @@ public static class Content_relics_7_2Tests
         {
             var rs = NewRun();
             var player = rs.Players[0];
+            // v0.113.0: Pandora's Box draws from PlayerRng.Transformations (Models.Relics/PandorasBox.cs:50)
+            rs.InitializeSeed(player, "PANDORA");
             Obtain(rs, new PandorasBox());
             Assert.Equal(10, player.Deck.Count);
             Assert.Equal(0, player.Deck.Count(c => c.IsBasicStrikeOrDefend));

@@ -122,14 +122,15 @@ public static class Content_relics_1_1Tests
         Assert.Equal(44, monster.CurrentHp, "the counter resets at the owner's turn end");
     }
 
-    public static void Test_Content_relics_1_1_BrilliantScarfMakesTheFifthCardFree()
+    public static void Test_Content_relics_1_1_BrilliantScarfMakesTheSixthCardFree()
     {
         var cs = NewCombat();
         var relic = Equip(cs, new BrilliantScarf());
         var def = new CardDouble("RELICS_1_1_SKILL", CardType.Skill);
         var inHand = AddCard(cs, cs.Player.Hand, def);
         var inDiscard = AddCard(cs, cs.Player.DiscardPile, def);
-        for (int i = 0; i < 4; i++)
+        // v0.113.0: CardsVar(6) (Models.Relics/BrilliantScarf.cs:34), so the sixth card is free
+        for (int i = 0; i < 5; i++)
         {
             Assert.False(relic.TryModifyEnergyCostInCombatLate(cs, inHand, 1m, out _), $"card {i + 1} is not free");
             relic.AfterCardPlayed(cs, new CardPlay(cs, inHand, null));

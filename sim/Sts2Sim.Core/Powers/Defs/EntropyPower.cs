@@ -20,9 +20,10 @@ public sealed class EntropyPower : PowerModel
         }
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.TransformSelectionPrompt, Amount);
         var selected = new List<CardInstance>(CardSelectCmd.FromHand(cs, player, prefs, null, ChoiceSource.For(PowerId, ChoiceSource.NoInstance, AfterPlayerTurnStartSite)));
+        // v0.113.0: TransformToRandom draws from Rng.CombatCardGeneration (Models.Powers/EntropyPower.cs:106; was CombatCardSelection)
         for (int i = 0; i < selected.Count; i++)
         {
-            CardCmdForwarders.TransformToRandom(cs, selected[i], cs.Rng.CombatCardSelection);
+            CardCmdForwarders.TransformToRandom(cs, selected[i], cs.Rng.CombatCardGeneration);
         }
     }
 }

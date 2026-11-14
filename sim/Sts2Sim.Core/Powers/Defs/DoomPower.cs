@@ -18,6 +18,11 @@ public sealed class DoomPower : PowerModel
         }
         for (int i = 0; i < creatures.Count; i++)
         {
+            // v0.113.0: Models.Powers/DoomPower.cs:269 skips creatures already dead or out of combat
+            if (creatures[i].IsDead || CombatStatus.CombatOf(cs, creatures[i]) == null)
+            {
+                continue;
+            }
             CreatureCmd.Kill(cs, creatures[i]);
         }
         Hook.AfterDiedToDoom(cs, creatures);

@@ -28,5 +28,5 @@ Common drops for every entry: TriggerAnim / VFX / SFX / Cmd.Wait / PreviewCardPi
 - DRUM_OF_BATTLE — Models.Cards/DrumOfBattle.cs:15 — CardListener AfterCardExhausted(self): GeneratePlayCount then GainEnergy per play; CombatState!=null check implicit.
 - ECHOING_SLASH — Models.Cards/EchoingSlash.cs:19 — AttackContext inlined (AttackCommand(0).FromCard.TargetingAllOpponents, BeforeAttack/AddHit/AfterAttack); no try/finally around dispose.
 - EIDOLON — Models.Cards/Eidolon.cs:15 — snapshot of Ethereal and not Unplayable exhaust cards, AutoPlay each.
-- END_OF_DAYS — Models.Cards/EndOfDays.cs:23 — DOOM_POWER by id; DoomPower.DoomKill/GetDoomedCreatures inlined (Models.Powers/DoomPower.cs:506,518): Kill each then Hook.AfterDiedToDoom.
+- END_OF_DAYS — Models.Cards/EndOfDays.cs:23 — DOOM_POWER by id; DoomPower.DoomKill/GetDoomedCreatures inlined (Models.Powers/DoomPower.cs:506,518): Kill each then Hook.AfterDiedToDoom (v0.113.0: creatures already dead or out of combat are skipped, Models.Powers/DoomPower.cs:269).
 - ENTHRALLED — Models.Cards/Enthralled.cs:6 — CardListener ShouldPlay: blocks owner's other cards only for AutoPlayType.None while in Hand.

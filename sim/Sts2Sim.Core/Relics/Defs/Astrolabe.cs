@@ -15,13 +15,22 @@ public sealed class Astrolabe : RelicModel
         new CardsVar(3)
     };
 
+    public const string StandaloneSite = "Astrolabe.AfterObtained: no PlayerRng (standalone combat); transforms skipped";
+
     public override void AfterObtained(RunState rs)
     {
+        var rng = Owner.PlayerRng;
+        if (rng == null)
+        {
+            rs.Fidelity.Record(FidelityFlag.ApproximatedRule, StandaloneSite);
+            return;
+        }
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.TransformSelectionPrompt, DynamicVars.Cards.IntValue);
         var val2 = RelicDeckPromptsR91.FromDeckForTransformation(rs, Owner, prefs, RelicId).ToList();
         foreach (var current in val2)
         {
-            var cardModel = CardFactory.CreateRandomCardForTransform(rs, current, false, rs.Rng.Niche);
+            // v0.113.0: Owner.PlayerRng.Transformations (Models.Relics/Astrolabe.cs:102; was RunState.Rng.Niche)
+            var cardModel = CardFactory.CreateRandomCardForTransform(rs, current, false, rng.Transformations);
             CardCmd.Upgrade(null, cardModel);
             CardCmd.Transform(rs, current, cardModel);
         }

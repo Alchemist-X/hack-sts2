@@ -15,7 +15,8 @@ public sealed class BookRepairKnife : RelicModel
 
     public override void AfterDiedToDoom(CombatState cs, IReadOnlyList<CreatureState> creatures)
     {
-        int num = creatures.Count(c => !ReferenceEquals(c, Owner) && c.Powers.All(p => p.ShouldOwnerDeathTriggerFatal(cs)));
+        // v0.113.0: Models.Relics/BookRepairKnife.cs:25 counts enemies only (was: every creature but the owner)
+        int num = creatures.Count(c => c.IsEnemy && c.Powers.All(p => p.ShouldOwnerDeathTriggerFatal(cs)));
         if (num == 0)
         {
             return;

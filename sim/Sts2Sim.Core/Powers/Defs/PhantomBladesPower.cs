@@ -10,39 +10,20 @@ public sealed class PhantomBladesPower : PowerModel
 
     public override PowerStackType StackType => PowerStackType.Counter;
 
-    public override void AfterCardEnteredCombat(CombatState cs, CardInstance card)
+    // v0.113.0: Retain is now a dynamic keyword while the power is on its owner (Models.Powers/PhantomBladesPower.cs:31-42),
+    // replacing the v0.111.0 permanent CardCmd.ApplyKeyword in AfterCardEnteredCombat / AfterApplied. AfterApplied and
+    // AfterRemoved (:44-54) only raise KeywordsChanged on the shivs (UI), which the sim does not model.
+    public override bool TryModifyKeywordsInCombat(CombatState cs, CardInstance card, ISet<CardKeyword> keywords)
     {
-        if (!card.HasTag(CardTag.Shiv))
-        {
-            return;
-        }
         if (!ReferenceEquals(CombatStatus.CardOwner(cs, card), Owner as PlayerState))
         {
-            return;
+            return false;
         }
-        CardCmd.ApplyKeyword(card, CardKeyword.Retain);
-    }
-
-    public override void AfterApplied(CombatState cs, CreatureState? applier, CardInstance? cardSource)
-    {
-        var player = Owner as PlayerState ?? throw new InvalidOperationException($"{PowerId} reads its owner's combat cards (Models.Powers/PhantomBladesPower.cs:47), but its owner is not a player");
-        var piles = player.AllPiles;
-        var shivs = new List<CardInstance>();
-        for (int p = 0; p < piles.Count; p++)
+        if (!card.HasTag(CardTag.Shiv))
         {
-            var cards = piles[p].Cards;
-            for (int i = 0; i < cards.Count; i++)
-            {
-                if (cards[i].HasTag(CardTag.Shiv))
-                {
-                    shivs.Add(cards[i]);
-                }
-            }
+            return false;
         }
-        for (int i = 0; i < shivs.Count; i++)
-        {
-            CardCmd.ApplyKeyword(shivs[i], CardKeyword.Retain);
-        }
+        return keywords.Add(CardKeyword.Retain);
     }
 
     public override decimal ModifyDamageAdditive(RunState rs, CreatureState? target, decimal amount, ValueProp props, CreatureState? dealer, CardInstance? cardSource, CardPlay? cardPlay)

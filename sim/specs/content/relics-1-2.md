@@ -24,7 +24,7 @@ stored as `InstanceId` (clone-safe; the game compares by reference). `participan
 - RAINBOW_RING — Models.Relics/RainbowRing.cs:21 — none
 - RED_MASK — Models.Relics/RedMask.cs:19 — none
 - REGALITE — Models.Relics/Regalite.cs:20 — `GainBlock(fast: true)` flag is visual, dropped
-- RINGING_TRIANGLE — Models.Relics/RingingTriangle.cs:9 — none
+- RINGING_TRIANGLE — Models.Relics/RingingTriangle.cs:9 — none; v0.113.0: AfterRoomEntered applies RETAIN_HAND_POWER(1) in combat rooms instead of ShouldFlush (RingingTriangle.cs:94)
 - RING_OF_THE_DRAKE — Models.Relics/RingOfTheDrake.cs:8 — none
 - RING_OF_THE_SNAKE — Models.Relics/RingOfTheSnake.cs:8 — none
 - ROYAL_POISON — Models.Relics/RoyalPoison.cs:17 — none
@@ -45,7 +45,7 @@ stored as `InstanceId` (clone-safe; the game compares by reference). `participan
 - TUNING_FORK — Models.Relics/TuningFork.cs:19 — none
 - UNCEASING_TOP — Models.Relics/UnceasingTop.cs:14 — IsValidPhase `(uint)(phase - 2) <= 2` = AutoPrePlay/Play/AutoPostPlay
 - VAMBRACE — Models.Relics/Vambrace.cs:13 — none
-- VELVET_CHOKER — Models.Relics/VelvetChoker.cs:16 — AfterRoomEntered ported; DisplayAmount IsCanonical branch dropped
+- VELVET_CHOKER — Models.Relics/VelvetChoker.cs:16 — AfterRoomEntered ported; DisplayAmount IsCanonical branch dropped; v0.113.0: the count is the owner's CardPlayStarted entries this turn (VelvetChoker.cs:47-54), the field is a display copy
 - VERY_HOT_COCOA — Models.Relics/VeryHotCocoa.cs:17 — none
 - VITRUVIAN_MINION — Models.Relics/VitruvianMinion.cs:11 — none
 - WONGO_CUSTOMER_APPRECIATION_BADGE — Models.Relics/WongoCustomerAppreciationBadge.cs:5 — no behaviour (rarity only)

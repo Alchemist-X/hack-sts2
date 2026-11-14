@@ -248,7 +248,7 @@ original, def | id)` (`:1957-1963`) creates the replacement with `CardScope.Crea
 `CardTransformation` (`Entities.Cards/CardTransformation.cs:140-199`): the constructors assert `IsTransformable` and record
 `IsInCombat = CombatState != null`; `GetReplacement(rng)`: the fixed replacement, else rng required, else null when no longer
 transformable, else `CardFactory.CreateRandomCardForTransform` with the default or the given options. The rng is the caller's:
-`EntropyPower` passes `Rng.CombatCardSelection` (`Models.Powers/EntropyPower.cs:106`), `NewLeaf` `Rng.Niche`
+`EntropyPower` passes `Rng.CombatCardGeneration` since v0.113.0 (`Models.Powers/EntropyPower.cs:106`; `CombatCardSelection` in v0.111.0), `NewLeaf` `Rng.Niche`
 (`Models.Relics/NewLeaf.cs:102`), events their own `Rng`.
 
 ### 3.4 Enchant
