@@ -1075,7 +1075,8 @@ public static class CharacterMechanicsTests
         over.Player.Stars = 4;
         MakeOver(over);
         StarsCmd.LoseStars(over, over.Player, 1m);
-        Assert.Equal(3, over.Player.Stars, "the gate is IsEnding, which is false once the combat is over");
+        // v0.113.0 Commands/PlayerCmd.cs:859: ShouldSkipCombatEffect (IsOverOrEnding && !IsStarting); v0.111.0: IsEnding only.
+        Assert.Equal(over.IsV0113 ? 4 : 3, over.Player.Stars, "v0.113.0 also skips once the combat is over; v0.111.0 gated on IsEnding only");
     }
 
     public static void Test_CharacterMechanics_SetStarsLosesDownToTheTarget()
