@@ -93,6 +93,11 @@ public static partial class CardSelectCmd
         {
             return Array.Empty<CardInstance>();
         }
+        // v0.113.0 Commands/CardSelectCmd.cs:3276: no selection (and no prompt) for a dead player; v0.111.0 had no check.
+        if (cs.IsV0113 && player.IsDead)
+        {
+            return Array.Empty<CardInstance>();
+        }
         if (!pile.IsCombatPile)
         {
             throw new InvalidOperationException("Cannot perform on a non combat pile");
@@ -124,6 +129,12 @@ public static partial class CardSelectCmd
         ArgumentNullException.ThrowIfNull(prefs);
         RequireSource(source);
         if (CombatStatus.IsOverOrEnding(cs))
+        {
+            return Array.Empty<CardInstance>();
+        }
+        // v0.113.0 Commands/CardSelectCmd.cs:3597 (FromHand, also reached by FromHandForDiscard): a dead player selects
+        // nothing and gets no prompt; v0.111.0 had no check. FromHandForUpgrade has no such guard.
+        if (cs.IsV0113 && player.IsDead)
         {
             return Array.Empty<CardInstance>();
         }

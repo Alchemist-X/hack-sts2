@@ -8,7 +8,7 @@ public static class StarsCmd
     {
         ArgumentNullException.ThrowIfNull(cs);
         ArgumentNullException.ThrowIfNull(player);
-        if (!CombatStatus.IsEnding(cs) && Hook.ShouldGainStars(cs, amount, player))
+        if (!SkipStarChange(cs) && Hook.ShouldGainStars(cs, amount, player))
         {
             GainStarsInternal(cs, player, amount);
             Hook.AfterStarsGained(cs, (int)amount, player);
@@ -19,12 +19,19 @@ public static class StarsCmd
     {
         ArgumentNullException.ThrowIfNull(cs);
         ArgumentNullException.ThrowIfNull(player);
-        if (CombatStatus.IsEnding(cs))
+        if (SkipStarChange(cs))
         {
             return;
         }
         LoseStarsInternal(cs, player, amount);
     }
+
+    // v0.113.0 Commands/PlayerCmd.cs:390 (GainStars) and :859 (LoseStars) test
+    // CombatManager.ShouldSkipCombatEffect (Combat/CombatManager.cs:6125-6135:
+    // IsOverOrEnding && !IsStarting); v0.111.0 tested IsEnding. SetStars (:742) keeps IsEnding.
+    private static bool SkipStarChange(CombatState cs) => cs.IsV0113
+        ? CombatStatus.IsOverOrEnding(cs) && !cs.IsStarting
+        : CombatStatus.IsEnding(cs);
 
     public static void SetStars(CombatState cs, PlayerState player, decimal amount)
     {

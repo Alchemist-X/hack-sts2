@@ -508,9 +508,26 @@ public sealed class MerchantCardRemovalEntry : MerchantEntry
         var card = selected.Count > 0 ? selected[0] : null;
         if (card != null)
         {
-            PlayerCmd.LoseGold(rs, goldCost, player, GoldLossType.Spent);
-            CardPileCmd.RemoveFromDeck(rs, card);
-            player.ExtraFields.CardShopRemovalsUsed++;
+            if (rs.IsV0113)
+            {
+                // v0.113.0 Entities.Merchant/MerchantCardRemovalEntry.cs:317-331 (DoCardRemoval): RemoveFromDeck, then
+                // CardShopRemovalsUsed++; the caller (OnTryPurchaseInternal :291-311) then pays, `if (!ignoreCost)`.
+                // No listener can tell the orders apart: PlayerCmd.LoseGold (PlayerCmd.cs:896) fires no hook, and the
+                // only BeforeCardRemoved override (Models.Cards/SpoilsMap.cs:234) reads neither gold nor the deck.
+                CardPileCmd.RemoveFromDeck(rs, card);
+                player.ExtraFields.CardShopRemovalsUsed++;
+                if (goldCost != 0)
+                {
+                    PlayerCmd.LoseGold(rs, goldCost, player, GoldLossType.Spent);
+                }
+            }
+            else
+            {
+                // v0.111.0 Multiplayer.Game/OneOffSynchronizer.cs:610-626: LoseGold, RemoveFromDeck, CardShopRemovalsUsed++.
+                PlayerCmd.LoseGold(rs, goldCost, player, GoldLossType.Spent);
+                CardPileCmd.RemoveFromDeck(rs, card);
+                player.ExtraFields.CardShopRemovalsUsed++;
+            }
         }
         return card != null;
     }
