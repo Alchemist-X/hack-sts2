@@ -23,7 +23,9 @@ public sealed class Kaleidoscope : RelicModel
         {
             // v0.113.0 Models.Relics/Kaleidoscope.cs:120: unlocked character pools == ModelDb.AllCharacters (six with the
             // Fool, Models/ModelDb.cs:130-138), so with the Fool locked Neow never offers it on v0.113.0; v0.111.0: five.
-            return rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Count == CardPools.AllCharacterIdsFor(rs.IsV0113).Count;
+            // Counted by character: UnlockState.CharacterCardPools is Characters.Select(c => c.CardPool) (v0.113.0
+            // Unlocks/UnlockState.cs:77), so the counts agree; this form also answers for a Fool-unlocked profile (parity tool).
+            return rs.Unlocks.CharactersFor(rs.IsV0113).Count == CardPools.AllCharacterIdsFor(rs.IsV0113).Count;
         }
         return false;
     }

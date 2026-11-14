@@ -182,6 +182,14 @@ public static class RecordingParity
         return new UnlockProfile(u.UnlockedEpochs, u.EncountersSeen, u.NumberOfRuns);
     }
 
+    /// <summary>Diagnostic only: replaces <see cref="RunState.Unlocks"/> (get-only) on a parity run state.</summary>
+    private static void SetUnlocks(RunState rs, UnlockProfile unlocks)
+    {
+        var field = typeof(RunState).GetField("<Unlocks>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("RunState.Unlocks backing field not found");
+        field.SetValue(rs, unlocks);
+    }
+
     private static bool CharacterPorted(string characterId) => CharacterRegistry.TryGet(characterId, out _) || characterId == StartingDecks.IroncladCharacterId;
 
     /// <summary>First save of the run: no visited coordinate beyond the start, act 0, nothing pre-finished.</summary>
@@ -193,9 +201,13 @@ public static class RecordingParity
     {
         var player = save.Players[0];
         string character = CharacterPorted(player.CharacterId) ? player.CharacterId : ProxyCharacter;
+        // The recordings are Fool runs, so their profile has FOOL1_EPOCH revealed, which UnlockProfile.EnsureSupported
+        // refuses on v0.113.0 rules (the Fool's content is not ported). The run start is generated for the proxy character
+        // with the Fool locked; the run-start pieces compared here (act selection, room lists, grab bags, maps) do not read
+        // UnlockState.Characters. The Fool's own relic pool is emulated in EmulatePlayerBag from the raw epoch list.
         var config = new RunConfig(save.Rng.Seed, character, save.Ascension)
         {
-            Unlocks = Unlocks(save),
+            Unlocks = Unlocks(save).WithFoolUnlocked(false),
             Content = ContentFilter.All,
             GameVersion = rules
         };
@@ -300,6 +312,14 @@ public static class RecordingParity
                 continue;
             }
             items.Add(CompareMap(rs, a, mapSave.Save.Acts[a].SavedMap!, rules, System.IO.Path.GetFileName(mapSave.Path)));
+        }
+        // Neow reads the profile (Kaleidoscope's IsAllowedAtNeow counts the unlocked characters, the Fool included once
+        // FOOL1_EPOCH is revealed). The run was generated with the Fool locked (see GenerateRunStart), so the recorded
+        // profile is put back for this check only.
+        var recorded = Unlocks(save);
+        if (recorded.FoolUnlocked && !rs.Unlocks.FoolUnlocked)
+        {
+            SetUnlocks(rs, recorded);
         }
         items.Add(CheckNeow(s, rs, rules));
         return items;

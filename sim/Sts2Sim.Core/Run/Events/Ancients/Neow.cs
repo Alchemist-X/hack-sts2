@@ -176,7 +176,9 @@ public sealed class Neow : AncientEventModel
                 return rs.Players.Count == 1;
             case "KALEIDOSCOPE":
                 // v0.113.0 Models.Relics/Kaleidoscope.cs:120 (six characters on v0.113.0, five on v0.111.0).
-                return rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Count == CardPools.AllCharacterIdsFor(rs.IsV0113).Count;
+                // Counted by character: UnlockState.CharacterCardPools is Characters.Select(c => c.CardPool) (v0.113.0
+                // Unlocks/UnlockState.cs:77), so the counts agree; this form also answers for a Fool-unlocked profile (parity tool).
+                return rs.Unlocks.CharactersFor(rs.IsV0113).Count == CardPools.AllCharacterIdsFor(rs.IsV0113).Count;
             default:
                 return true;
         }
