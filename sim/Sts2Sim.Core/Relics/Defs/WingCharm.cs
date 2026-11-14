@@ -28,6 +28,10 @@ public sealed class WingCharm : RelicModel
             return false;
         }
         // v0.113.0: Owner.PlayerRng.Rewards (Models.Relics/WingCharm.cs:37; was RunState.Rng.Niche)
+        if (Owner.PlayerRng == null)
+        {
+            return false;
+        }
         var cardCreationResult = Owner.PlayerRng.Rewards.NextItem(val);
         if (cardCreationResult == null)
         {
