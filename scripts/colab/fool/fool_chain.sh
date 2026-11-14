@@ -1,0 +1,469 @@
+#!/bin/bash
+# fool_chain.sh LINE_ENV [--dry-run]   (runs ON the Colab VM; docs/fool-run-plan-2026-11-14.md)
+#
+# The unattended chain of ONE Colab A100 runtime for the first Fool training run (game v0.113.0, character FOOL,
+# Ascension 0, no teacher, start = the Silent student u4440 converted with transplant-inputs / -effects / -fool, all
+# three input sets, the full training monitor with in-process alerts). Stages:
+#   0  prepare + GPU smoke (must pass before anything else spends time):
+#        P  convert the student (three transplants, CPU) into RUN/checkpoints/ckpt-<START>.pt; fool_cuda_check.py
+#           (load on CUDA, effect residual cache on CUDA); evaluate the start on fool-a0-dev-s128 and
+#           fool-a10-dev-s128 into RUN/evals/baseline/{a0,a10} (the paired baseline of every later comparison)
+#        S  RUN-smoke: two short trainer sessions from the start (START -> START+6, then a resume to START+9) with
+#           compile + bf16, every input set, --diag-all, in-training evals (fool-a0 every 3, fool-a10 eval-at every 6),
+#           a probe alert pushed to the bucket by the trainer itself; fool_smoke_check.py writes RUN/STAGE0_PASS or
+#           RUN/STAGE0_FAIL. A failure ends the chain (": done" -> the keepalive stops the runtime).
+#   1  training: W warm-up (WARM_U updates at WARM_LR: fresh Adam moments for the zero-initialised Fool outlets), then
+#      one phase per LR_PLAN entry LR:FRACTION, each a share of the time between the main start and the training
+#      deadline. The stop rules run every WD_POLL seconds inside the session loop (fool_guard.py): hard_stop / deadline,
+#      non-finite loss (first: next phase from the last checkpoint; second: stop), regression against the start on
+#      either Fool set (stop), throughput collapse (first: restart the session; second: stop), drop from the best
+#      inside a phase (next, lower phase). A stall watchdog (metrics.jsonl not growing for WD_STALL_S) counts as a
+#      failure; 3 failures in a row stop training. Every STATUS_EVERY_S the chain writes fool-status.{json,txt} and
+#      uploads it with alerts / guard / phase files (the trainer's own --alert-cmd uploads each alert at once).
+#   2  final: the newest checkpoint (no selection) is evaluated on both Fool sets (same seeds, device and bundle as the
+#      baseline), plus best.pt on fool-a0 when it differs and time allows (marked as selected); `sts2train compare`
+#      baseline vs final; fool_report.py writes RUN/final/summary.{md,json} in Chinese; one gcs_sync pass, the final
+#      files, and the empty object final/DONE go to the bucket; the last line is "fool-<TAG>: done".
+# Money: every deadline comes from line.env's CREATED (runtime creation epoch), BUDGET_UNITS and UNITS_PER_HOUR:
+#   hard end = CREATED + BUDGET_UNITS / UNITS_PER_HOUR h - STOP_MARGIN_S; training deadline = hard end - FINAL_S.
+#   Nothing starts after the hard end; every evaluation / upload timeout is capped by it; fool_go.sh's dead-man ends the
+#   chain with ": done" at the hard end + DEADMAN_GRACE_S whatever it is doing.
+# Re-running the chain continues: the start and the baselines are kept, stage 0 is skipped once RUN/STAGE0_PASS
+# exists, finished phases are listed in RUN/phases_done.txt, RUN/TRAINING_OVER skips stage 1, finished evaluations
+# (report.json) are kept.
+# Log: "YYYY-MM-DD HH:MM:SS fool-<TAG>: ..." on stdout (redirected by start_line.sh to <RUN>.chain.log). Every terminal
+# path ends with a line ending in ": done" and no earlier line does (the Tokyo keepalive stops the runtime on it).
+#
+# LINE_ENV (KEY=VALUE, sourced, copied to RUN/line.env): BUNDLE RUN STUDENT CREATED (required); BUDGET_UNITS (60)
+# UNITS_PER_HOUR (6.7) STOP_MARGIN_S (900) FINAL_S (1800) TAG (fool) BUCKET STS (/content/sts2) START_UPDATE (4440)
+# WARM_U (30) WARM_LR (1e-5) LR_PLAN ("5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20") EVAL_EVERY (100) EVAL_AT_EVERY (300)
+# ENVS (2048) ROLLOUT (64) MINIBATCH (4096) THREADS (12) EXTRA ("") REG_GRACE_U (150) DROP (0.03) COLLAPSE_FRAC (0.4)
+# BASE_TOL (0.03) MIN_UPDATES (300); stand-ins for tests: TRAIN EV CUDA_CHECK UPLOAD SYNC=0 EXPECT_DEVICE
+# EXPECT_COMPILE ALERT_DRY=1 DEVICE COMPILE_MODE; timing knobs WD_POLL (60) WD_STALL_S (2700) WD_FIRST_S (3600)
+# WD_GRACE (60) STATUS_EVERY_S (300) START_MARGIN_S (300) MIN_H (0.05) RECONT_H (0.25) RETRY_SLEEPS ("60 300 900")
+# SESSION_MAX (8) SMOKE_SESSION_S (2400) EV_S (900) PREP_EV_S (900) AUX_TO_S (300) UPLOAD_TO_S (600).
+# --dry-run: print the resolved budget, the phase windows and the first session's trainer command, then exit 0
+# (no trainer, no evaluator, no bucket, nothing written).
+set -u
+SPEC=${1:-}; DRY=0; [ "${2:-}" = --dry-run ] && DRY=1
+TAG=fool; FINISHED=0
+log() { local m="$*"; case "$m" in *": done") m="$m." ;; esac; echo "$(date -u '+%F %T') fool-$TAG: $m"; }
+finish() {
+  FINISHED=1
+  if [ -n "${1:-}" ]; then echo "$(date -u '+%F %T') fool-$TAG: $1: done"; else echo "$(date -u '+%F %T') fool-$TAG: done"; fi
+}
+if [ -z "$SPEC" ] || [ ! -f "$SPEC" ]; then finish "usage: fool_chain.sh LINE_ENV [--dry-run] (no spec '$SPEC')"; exit 2; fi
+
+# ------------------------------------------------------------------------------------------------ spec + defaults
+BUDGET_UNITS=60; UNITS_PER_HOUR=6.7; STOP_MARGIN_S=900; FINAL_S=1800; STS=/content/sts2
+BUCKET=gomoku-zero-20260816-ai-sts2train; SYNC=1; START_UPDATE=4440; WARM_U=30; WARM_LR=1e-5
+LR_PLAN="5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20"; EVAL_EVERY=100; EVAL_AT_EVERY=300; ENVS=2048; ROLLOUT=64
+MINIBATCH=4096; THREADS=12; EXTRA=""; DEVICE=cuda; COMPILE_MODE=default; EXPECT_DEVICE=""; EXPECT_COMPILE=""
+ALERT_DRY=0
+WD_POLL=60; WD_STALL_S=2700; WD_FIRST_S=3600; WD_GRACE=60; STATUS_EVERY_S=300; START_MARGIN_S=300; MIN_H=0.05
+RECONT_H=0.25; RETRY_SLEEPS="60 300 900"; SESSION_MAX=8; SMOKE_SESSION_S=2400; EV_S=900; PREP_EV_S=900; AUX_TO_S=300
+UPLOAD_TO_S=600; PROGRESS_U=100
+BUNDLE=""; RUN=""; STUDENT=""; CREATED=""; TRAIN=""; EV=""; CUDA_CHECK=""; UPLOAD=""
+# shellcheck disable=SC1090
+. "$SPEC"
+TAG=${TAG:-fool}
+missing=""
+for k in BUNDLE RUN STUDENT CREATED; do eval "v=\${$k:-}"; [ -n "$v" ] || missing="$missing $k"; done
+[ -z "$missing" ] || { finish "spec $SPEC lacks$missing"; exit 2; }
+case "$CREATED" in *[!0-9]*|"") finish "CREATED '$CREATED' is not a UNIX time (integer)"; exit 2 ;; esac
+[ "$CREATED" -gt 1000000000 ] || { finish "CREATED '$CREATED' is not a UNIX time"; exit 2; }
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN=${RUN%/}; SMOKE=$RUN-smoke
+EV_DEFAULT="python3 -m sts2train.cli"
+TRAIN=${TRAIN:-"bash $BUNDLE/run_train.sh"}; EV=${EV:-$EV_DEFAULT}
+CUDA_CHECK=${CUDA_CHECK:-"python3 $HERE/fool_cuda_check.py"}
+UPLOAD=${UPLOAD:-"python3 $HERE/kick_upload.py"}
+KEY=$STS/gcs-sts2-ckpt.json
+EXPECT_DEVICE=${EXPECT_DEVICE:-$DEVICE}; EXPECT_COMPILE=${EXPECT_COMPILE:-$COMPILE_MODE}
+read -r MONEY_END HARD DL < <(python3 -I -c '
+import sys
+c, u, h, m, f = int(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+me = c + int(u / h * 3600); print(me, me - m, me - m - f)' "$CREATED" "$BUDGET_UNITS" "$UNITS_PER_HOUR" "$STOP_MARGIN_S" "$FINAL_S")
+START_CK=$RUN/checkpoints/ckpt-$(printf '%07d' "$START_UPDATE").pt
+REF_CK=$STS/start/s-fool-u$START_UPDATE.pt
+SMOKE_A=$((START_UPDATE + 6)); SMOKE_END=$((START_UPDATE + 9))
+A0=fool-a0-dev-s128; A10=fool-a10-dev-s128
+utc() { date -u -d "@$1" '+%F %T' 2>/dev/null || date -u -r "$1" '+%F %T'; }
+now() { date +%s; }
+
+# the recipe: everything a resumed k20 checkpoint would otherwise inherit is given explicitly (readiness document)
+# shellcheck disable=SC2206
+COMMON=(--characters FOOL --ascension 0 --inputs-v2 --inputs-effects --inputs-fool
+        --rollout "$ROLLOUT" --minibatch "$MINIBATCH" --epochs 1 --device "$DEVICE" --amp --compile "$COMPILE_MODE"
+        --kick-coef 0 --kick-value-coef 0 --teacher none
+        --start-mode stream --start-saves none --harvest off --macros all --overlap off
+        --objective protocol --win-bonus 1.0 --acq-shaping --acq-deck-coef 0.003 --acq-relic-coef 0.01
+        --acq-upgrade-coef 0.012 --boss-hp-bonus 0.1 --boss-hp-min-act 2 --cycle-cost 0.01
+        --gamma 1.0 --lam 0.99 --clip 0.2 --vf-coef 0.5 --ent-coef 0.005 --max-grad-norm 0.5
+        --step-cap 3000 --floor-step-cap 80 --loop-breaker off --eval-threads "$THREADS" --eval-at ''
+        --best --ckpt-every 50 --ckpt-every-min 20 --keep-ckpts 6 --log-every 1
+        --diag-all --ref-checkpoint "$REF_CK" --alert-stop-on-nan)
+# shellcheck disable=SC2206
+EXTRA_A=($EXTRA)
+alert_cmd() {   # RUN_DIR: the trainer's --alert-cmd (an argument list; the trainer shlex-splits it, no shell)
+  if [ "$SYNC" = 1 ] && [ "$ALERT_DRY" != 1 ]; then
+    echo "python3 $HERE/fool_alert_push.py --run $1 --key $KEY --bucket $BUCKET"
+  else echo "python3 $HERE/fool_alert_push.py --run $1 --dry-run"; fi
+}
+main_flags() {   # the per-run part of a main session
+  echo --eval-every "$EVAL_EVERY" --eval-seedset "$A0" --eval-at-every "$EVAL_AT_EVERY" --eval-at-seedset "$A10" \
+       --eval-at-modes greedy-off --pin-every 100 --alert-rules "$HERE/alert-rules.json" \
+       --alert-baseline-eval "$RUN/evals/baseline/a0"
+}
+
+if [ "$DRY" = 1 ]; then
+  log "dry-run: spec $SPEC (nothing is run, written or uploaded)"
+  log "budget: $BUDGET_UNITS units at $UNITS_PER_HOUR/h from $(utc "$CREATED") UTC: money ends $(utc "$MONEY_END"), chain hard end $(utc "$HARD"), training deadline $(utc "$DL") UTC"
+  log "stage 0: transplant $STUDENT -> $START_CK; baselines $A0 / $A10 -> $RUN/evals/baseline/{a0,a10}; smoke $SMOKE to $SMOKE_A then $SMOKE_END"
+  MS=$(( CREATED + 3600 )); log "stage 1 (main start assumed at creation + 1 h = $(utc "$MS") UTC): W to update $((START_UPDATE + WARM_U)) at lr $WARM_LR"
+  cum=0
+  for e in $LR_PLAN; do
+    lr=${e%%:*}; fr=${e#*:}
+    cum=$(awk -v c="$cum" -v f="$fr" 'BEGIN { print c + f }')
+    end=$(awk -v s="$MS" -v d="$DL" -v c="$cum" 'BEGIN { printf "%d", s + c * (d - s) }')
+    log "  phase lr $lr until $(utc "$end") UTC"
+  done
+  log "first main session: $TRAIN $RUN $THREADS $ENVS ${COMMON[*]} $(main_flags) --alert-cmd \"$(alert_cmd "$RUN")\" --max-updates $((START_UPDATE + WARM_U)) --lr $WARM_LR --max-hours H ${EXTRA_A[*]+${EXTRA_A[*]}}"
+  log "stage 2: final evals of the newest checkpoint on $A0 and $A10, compare with the baselines, fool_report.py, upload, final/DONE"
+  finish "dry-run"; exit 0
+fi
+
+SLOG=$RUN.sessions.log; FLOG=$RUN.final.log; PIDF=$RUN.trainer.pid; SYNCPIDF=$RUN.gcs_sync.pid
+TO=$(command -v timeout || true)
+tlimit() { local s=$1; shift; if [ -n "$TO" ]; then "$TO" -k 30 "$s" "$@"; else "$@"; fi; }
+SETSID=""; if command -v setsid > /dev/null 2>&1 && setsid -w true 2>/dev/null; then SETSID="setsid -w"; fi
+SETSID_BG=""; command -v setsid > /dev/null 2>&1 && SETSID_BG=setsid
+left_to() { echo $(( $1 - $(now) )); }
+capped() {   # SECONDS: min(SECONDS, time left to the hard end - 60)
+  local l=$(( HARD - $(now) - 60 )); [ "$l" -lt "$1" ] && echo "$l" || echo "$1"
+}
+hours_until() { awk -v e="$1" -v n="$(now)" -v m="$START_MARGIN_S" 'BEGIN { printf "%.3f", (e - n - m) / 3600 }'; }
+fmin() { awk -v a="$1" -v b="$2" 'BEGIN { print (a + 0 < b + 0) ? a : b }'; }
+ge() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 >= b + 0) }'; }
+fsize() { if [ -f "$1" ]; then wc -c < "$1" | tr -d ' '; else echo 0; fi; }
+status_update() {
+  python3 -I - "${1:-$RUN}/status.json" <<'PY'
+import json, sys
+try:
+    print(int(json.load(open(sys.argv[1])).get("update") or 0))
+except Exception:
+    print(0)
+PY
+}
+kill_tree() { if [ -n "$SETSID" ] && kill "-$2" -- "-$1" 2>/dev/null; then return 0; fi
+  pkill "-$2" -P "$1" 2>/dev/null; kill "-$2" "$1" 2>/dev/null; }
+stop_trainer() {
+  local p; p=$(cat "$PIDF" 2>/dev/null) || return 0
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null || return 0
+  log "stopping trainer pid $p"; kill_tree "$p" TERM; sleep 5; kill -0 "$p" 2>/dev/null && kill_tree "$p" KILL
+  rm -f "$PIDF"
+}
+upload() { [ "$SYNC" = 1 ] || return 0
+  local t; t=$(capped "$UPLOAD_TO_S"); [ "$t" -ge 30 ] || { log "no time left for an upload"; return 1; }
+  tlimit "$t" $UPLOAD --key "$KEY" --bucket "$BUCKET" --run "$RUN" "$@" >> "$FLOG" 2>&1 < /dev/null; }
+on_exit() {
+  local rc=$?
+  [ "$FINISHED" = 1 ] && return
+  trap '' TERM INT HUP
+  stop_trainer
+  if [ "$SYNC" = 1 ] && [ -d "$RUN" ]; then
+    mkdir -p "$RUN/final"
+    echo "chain exited abnormally (rc $rc) at $(date -u '+%F %T') UTC, update $(status_update)" > "$RUN/final/ABORTED"
+    tlimit 120 $UPLOAD --key "$KEY" --bucket "$BUCKET" --run "$RUN" final >> "$FLOG" 2>&1 < /dev/null \
+      && log "uploaded final/ABORTED" || log "final/ABORTED upload failed"
+  fi
+  finish "chain exited abnormally (rc $rc)"
+}
+trap on_exit EXIT
+trap 'exit 143' TERM INT HUP
+
+mkdir -p "$RUN/checkpoints" "$RUN/evals/baseline" "$STS/start" 2>/dev/null || mkdir -p "$RUN/checkpoints" "$RUN/evals/baseline"
+cp "$SPEC" "$RUN/line.env" 2>/dev/null || true
+unset STS2_GAME_VERSION STS2SIM_GAME_VERSION STS2_FOOL_LOCKED     # v0.113.0 default rules, Fool unlocked
+export STS2VEC_AOT_LIB="$BUNDLE/lib/Sts2Sim.Vec.so" STS2VEC_SEEDSETS="$BUNDLE/seedsets" STS2_EFFECTS_DIR="$BUNDLE/effects/v0.113.0"
+LAST_STATUS=0
+push_status() {   # [force]: fool-status.{json,txt} + the small control files to the bucket (at most every STATUS_EVERY_S)
+  [ "${1:-}" = force ] || [ $(( $(now) - LAST_STATUS )) -ge "$STATUS_EVERY_S" ] || return 0
+  LAST_STATUS=$(now)
+  python3 -I "$HERE/fool_status.py" "$RUN" --line-env "$RUN/line.env" --stage "${STAGE:-?}" >> "$FLOG" 2>&1 || true
+  tail -n 400 "$RUN.chain.log" > "$RUN/chain-tail.log" 2>/dev/null || true
+  local f l=()
+  for f in fool-status.json fool-status.txt alerts.jsonl alerts-pushed.jsonl guard.jsonl phase.json phases.jsonl \
+           stage0.json chain-tail.log line.env; do [ -f "$RUN/$f" ] && l+=("$f"); done
+  [ ${#l[@]} -gt 0 ] && { upload "${l[@]}" || log "status upload failed (next try in $STATUS_EVERY_S s)"; }
+  return 0
+}
+start_sync() {
+  [ "$SYNC" = 1 ] || return 0
+  if [ -f "$SYNCPIDF" ] && kill -0 "$(cat "$SYNCPIDF")" 2>/dev/null; then return 0; fi
+  $SETSID_BG nohup python3 "$HERE/gcs_sync.py" --key "$KEY" --bucket "$BUCKET" --prefix runs --run "$RUN" \
+    --interval 60 --min-age 60 >> "$RUN.gcs_sync.log" 2>&1 < /dev/null &
+  echo $! > "$SYNCPIDF"; log "started gcs_sync for $RUN (pid $(cat "$SYNCPIDF"))"
+}
+ensure_wheels() {
+  [ "$EV" = "$EV_DEFAULT" ] || return 0
+  python3 -c 'import sts2train, sts2vec' > /dev/null 2>&1 && return 0
+  log "installing the bundle wheels"
+  { tlimit 600 python3 -m pip install --quiet -r "$BUNDLE/requirements-colab.txt" && tlimit 300 python3 -m pip install \
+      --quiet --no-deps --force-reinstall "$BUNDLE"/wheels/sts2vec-*.whl "$BUNDLE"/wheels/sts2train_smoke-*.whl; } \
+    >> "$FLOG" 2>&1 < /dev/null || { log "wheel install failed (see $FLOG)"; return 1; }
+}
+run_eval() {   # OUT CHECKPOINT SEEDSET LIMIT_S: skip a finished one, redo an interrupted one
+  local out=$1 ck=$2 set=$3 b; b=$(capped "$4")
+  if [ -f "$out/report.json" ]; then log "eval $out: report exists"; return 0; fi
+  if [ "$b" -lt 60 ]; then log "eval $out: only $b s before the hard end: skipped"; return 1; fi
+  rm -rf "$out"; log "eval $out ($set, ${ck##*/}, at most $b s)"
+  echo "=== $(date -u '+%F %T') eval $out" >> "$FLOG"
+  # shellcheck disable=SC2086
+  tlimit "$b" $EV eval --out "$out" --threads "$THREADS" --device "$DEVICE" --seedset "$set" --checkpoint "$ck" \
+    --policy greedy --loop-breaker off --macros all >> "$FLOG" 2>&1 < /dev/null; local rc=$?
+  [ $rc -eq 0 ] && [ -f "$out/report.json" ] && return 0
+  log "eval $out failed or timed out (rc $rc, see $FLOG)"; return 1
+}
+if [ "$SYNC" = 1 ]; then
+  tlimit 120 $UPLOAD --key "$KEY" --bucket "$BUCKET" --run "$RUN" --clear-markers >> "$FLOG" 2>&1 < /dev/null \
+    || log "could not clear old final/DONE / final/ABORTED markers"
+  start_sync
+fi
+rm -f "$RUN/final/ABORTED"
+log "start: run $RUN, bundle $BUNDLE; budget $BUDGET_UNITS units at $UNITS_PER_HOUR/h from $(utc "$CREATED") UTC;" \
+    "training deadline $(utc "$DL"), hard end $(utc "$HARD") UTC; update $(status_update)"
+[ "$(now)" -lt "$HARD" ] || { log "the hard end has passed: nothing to do"; finish "budget exhausted before the start"; exit 0; }
+
+# ================================================================================================ stage 0
+STAGE=0
+s0_fail() { log "STAGE 0 FAILED: $*"; echo "stage 0 failed: $*" > "$RUN/final_reason.txt"; push_status force
+  mkdir -p "$RUN/final"; echo "stage 0 failed: $*" > "$RUN/final/stop_reason.txt"
+  python3 -I "$HERE/fool_report.py" "$RUN" --line-env "$RUN/line.env" >> "$FLOG" 2>&1 || true
+  [ "$SYNC" = 1 ] && { upload final stage0.json || true; upload --done || true; }
+  finish "stage 0 failed ($*)"; exit 1; }
+if [ ! -f "$RUN/STAGE0_PASS" ]; then
+  ensure_wheels || s0_fail "wheel install"
+  # ---- P: the converted start
+  if [ ! -s "$START_CK" ]; then
+    [ -s "$STUDENT" ] || s0_fail "student checkpoint $STUDENT missing"
+    T=$STS/start; mkdir -p "$T"
+    log "P: transplant-inputs / -effects / -fool of $STUDENT"
+    # shellcheck disable=SC2086
+    { tlimit 900 $EV transplant-inputs "$STUDENT" --out "$T/s-v2.pt" && tlimit 900 $EV transplant-effects "$T/s-v2.pt" \
+        --out "$T/s-v2e.pt" && tlimit 900 $EV transplant-fool "$T/s-v2e.pt" --out "$T/s-fool.tmp.pt"; } >> "$FLOG" 2>&1 < /dev/null \
+      || s0_fail "transplant (see $FLOG)"
+    mv -f "$T/s-fool.tmp.pt" "$REF_CK"; cp "$REF_CK" "$START_CK"; rm -f "$T/s-v2.pt" "$T/s-v2e.pt"
+    log "P: start checkpoint $START_CK ($(fsize "$START_CK") bytes)"
+  fi
+  [ -s "$REF_CK" ] || cp "$START_CK" "$REF_CK"
+  if [ ! -f "$RUN/stage0-cuda.json" ] || ! grep -q '"ok": true' "$RUN/stage0-cuda.json"; then
+    # shellcheck disable=SC2086
+    tlimit 600 $CUDA_CHECK "$START_CK" --out "$RUN/stage0-cuda.json" --device "$DEVICE" >> "$FLOG" 2>&1 < /dev/null \
+      || log "P: CUDA load check failed (stage 0 will fail on it; see $FLOG)"
+  fi
+  run_eval "$RUN/evals/baseline/a0" "$START_CK" "$A0" "$PREP_EV_S" || s0_fail "baseline evaluation on $A0"
+  run_eval "$RUN/evals/baseline/a10" "$START_CK" "$A10" "$PREP_EV_S" || s0_fail "baseline evaluation on $A10"
+  push_status force
+  # ---- S: the GPU smoke (two sessions, the second a resume)
+  log "S: smoke $SMOKE: $START_UPDATE -> $SMOKE_A, then resume -> $SMOKE_END"
+  rm -rf "$SMOKE"; mkdir -p "$SMOKE/checkpoints"; cp "$START_CK" "$SMOKE/checkpoints/"
+  PROBE='{"cooldown_s": 1800, "rules": [{"name": "ref_kl_high", "enabled": false}, {"name": "stage0_probe", "type": "above", "field": "update", "threshold": 0, "for": 1, "cooldown_s": 1000000000}]}'
+  for mu in $SMOKE_A $SMOKE_END; do
+    t=$(capped "$SMOKE_SESSION_S"); [ "$t" -ge 300 ] || s0_fail "no time left for the smoke"
+    echo "=== $(date -u '+%F %T') smoke session to $mu" >> "$SLOG"
+    # shellcheck disable=SC2086
+    tlimit "$t" $TRAIN "$SMOKE" "$THREADS" "$ENVS" "${COMMON[@]}" --eval-every 3 --eval-seedset "$A0" \
+      --eval-at-every 6 --eval-at-seedset "$A10" --eval-at-modes greedy-off --pin-every 3 --diag-every 3 \
+      --diag-probe-every 1 --ref-every 3 --alert-rules "$PROBE" --alert-baseline-eval "$RUN/evals/baseline/a0" \
+      --alert-cmd "$(alert_cmd "$SMOKE")" --lr "$WARM_LR" --max-updates "$mu" --max-hours 1 \
+      ${EXTRA_A[@]+"${EXTRA_A[@]}"} >> "$SLOG" 2>&1 < /dev/null
+    rc=$?; log "S: session to $mu ended rc $rc at update $(status_update "$SMOKE")"
+    [ $rc -eq 0 ] || break
+  done
+  AD=""; [ "$SYNC" != 1 ] || [ "$ALERT_DRY" = 1 ] && AD=--alert-dry
+  # shellcheck disable=SC2086
+  python3 -I "$HERE/fool_smoke_check.py" --smoke "$SMOKE" --main "$RUN" --line-env "$RUN/line.env" \
+    --expect-device "$EXPECT_DEVICE" --expect-compile "$EXPECT_COMPILE" $AD 2>&1 | while IFS= read -r l; do log "  | $l"; done
+  [ "$SYNC" = 1 ] && { upload stage0.json stage0-cuda.json || true; tlimit "$(capped 300)" python3 "$HERE/gcs_sync.py" \
+      --key "$KEY" --bucket "$BUCKET" --prefix runs --run "$SMOKE" --min-age 0 --once >> "$RUN.gcs_sync.log" 2>&1 < /dev/null || true; }
+  [ -f "$RUN/STAGE0_PASS" ] || s0_fail "smoke checks (see stage0.json)"
+  log "STAGE 0 PASSED"
+fi
+
+# ================================================================================================ stage 1
+STAGE=1
+GUARD_ACT=""; GUARD_WHY=""
+guard() { python3 -I "$HERE/fool_guard.py" "$RUN" --line-env "$RUN/line.env" 2>/dev/null | tail -n 1; }
+gfield() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$1" "$2" 2>/dev/null; }
+PH_COMPILE_OFF=0; SESS_COMPILE=0
+COMPILE_RE='CompiledMismatchError|vs eager.*MISMATCH|torch\._dynamo|torch\._inductor|InductorError|BackendCompilerFailed'
+run_session() {   # CAP_H LR MAX_UPDATES: one trainer session with the watchdog + guard loop; rc 124 = watchdog stop
+  local cap=$1 lr=$2 mu=$3 off; off=$(fsize "$SLOG")
+  # shellcheck disable=SC2207
+  local args=("${COMMON[@]}" $(main_flags) --alert-cmd "$(alert_cmd "$RUN")" --lr "$lr" --max-updates "$mu"
+              --max-hours "$cap" ${EXTRA_A[@]+"${EXTRA_A[@]}"})
+  [ "$PH_COMPILE_OFF" = 1 ] && args+=(--compile off)
+  SESS_COMPILE=0; GUARD_ACT=""; GUARD_WHY=""
+  echo "=== $(date -u '+%F %T') session: $TRAIN $RUN $THREADS $ENVS ${args[*]}" >> "$SLOG"
+  # shellcheck disable=SC2086
+  $SETSID $TRAIN "$RUN" "$THREADS" "$ENVS" "${args[@]}" >> "$SLOG" 2>&1 < /dev/null &
+  local pid=$! m="$RUN/metrics.jsonl" s0 s last t_last seen=0 lim wd=0 g a
+  echo "$pid" > "$PIDF"
+  s0=$(fsize "$m"); last=$s0; t_last=$(now)
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep "$WD_POLL"
+    kill -0 "$pid" 2>/dev/null || break
+    s=$(fsize "$m"); if [ "$s" != "$last" ]; then last=$s; t_last=$(now); [ "$s" -gt "$s0" ] && seen=1; fi
+    lim=$WD_FIRST_S; [ $seen = 1 ] && lim=$WD_STALL_S
+    if [ $(( $(now) - t_last )) -ge "$lim" ]; then
+      log "watchdog: metrics.jsonl has not grown for $lim s (first row seen: $seen): stopping trainer pid $pid"
+      wd=1; [ $seen = 0 ] && SESS_COMPILE=1
+      kill_tree "$pid" TERM; sleep "$WD_GRACE"; kill -0 "$pid" 2>/dev/null && kill_tree "$pid" KILL
+      break
+    fi
+    g=$(guard); a=$(gfield "$g" action)
+    if [ -n "$a" ] && [ "$a" != ok ]; then
+      GUARD_ACT=$a; GUARD_WHY="$(gfield "$g" rule): $(gfield "$g" reason)"
+      log "guard: $GUARD_ACT ($GUARD_WHY): stopping trainer pid $pid (it saves a checkpoint on SIGTERM)"
+      kill_tree "$pid" TERM
+      local k=0; while kill -0 "$pid" 2>/dev/null && [ $k -lt 300 ]; do sleep 2; k=$((k + 2)); done
+      kill -0 "$pid" 2>/dev/null && kill_tree "$pid" KILL
+      break
+    fi
+    push_status
+  done
+  wait "$pid"; local rc=$?
+  rm -f "$PIDF"
+  local out; out=$(tail -c +$((off + 1)) "$SLOG" 2>/dev/null)
+  if [ "${SKIP_INSTALL:-0}" != 1 ] && echo "$out" | grep -q "sts2train.cli train "; then export SKIP_INSTALL=1; fi
+  if [ -z "$GUARD_ACT" ]; then      # a session that ended by itself (also a non-finite stop): ask the guard once
+    g=$(guard); a=$(gfield "$g" action)
+    if [ -n "$a" ] && [ "$a" != ok ]; then GUARD_ACT=$a; GUARD_WHY="$(gfield "$g" rule): $(gfield "$g" reason)"
+      log "guard after the session: $GUARD_ACT ($GUARD_WHY)"; fi
+  fi
+  [ $wd = 1 ] && rc=124
+  [ $rc -ne 0 ] && echo "$out" | grep -Eq "$COMPILE_RE" && SESS_COMPILE=1
+  return $rc
+}
+phase_done() { grep -qx "$1" "$RUN/phases_done.txt" 2>/dev/null; }
+end_phase() {   # NAME LR START_U WHY
+  echo "$1" >> "$RUN/phases_done.txt"
+  python3 -I -c 'import json,sys; print(json.dumps({"name": sys.argv[1], "lr": sys.argv[2], "start_update": int(sys.argv[3]), "end_update": int(sys.argv[4]), "why": sys.argv[5]}))' \
+    "$1" "$2" "$3" "$(status_update)" "$4" >> "$RUN/phases.jsonl"
+  log "$1 (lr $2): over at update $(status_update): $4"
+}
+run_phase() {   # NAME LR TARGET(0 = none) WINDOW_END LAST(0|1)
+  # returns 0 done / window used, 10 next phase (guard), 11 stop training, 12 hard stop
+  local name=$1 lr=$2 target=$3 end=$4 lastp=$5 fails=0 n=0 cap rc left sl u0 su
+  PH_COMPILE_OFF=0; su=$(status_update)
+  python3 -I -c 'import json,sys,time; json.dump({"name": sys.argv[1], "lr": sys.argv[2], "start_update": int(sys.argv[3]), "last": sys.argv[4] == "1", "started": int(time.time())}, open(sys.argv[5], "w"))' \
+    "$name" "$lr" "$su" "$lastp" "$RUN/phase.json"
+  local tt=""; [ "$target" -gt 0 ] && tt=", target update $target"
+  log "$name: lr $lr from update $su, window until $(utc "$end") UTC$tt"
+  push_status force
+  while :; do
+    if [ "$target" -gt 0 ] && [ "$(status_update)" -ge "$target" ]; then end_phase "$name" "$lr" "$su" "target reached"; return 0; fi
+    cap=$(fmin "$(hours_until "$end")" "$(hours_until "$DL")")
+    if ! ge "$cap" "$MIN_H"; then end_phase "$name" "$lr" "$su" "window over"; return 0; fi
+    n=$((n + 1))
+    if [ $n -gt "$SESSION_MAX" ]; then end_phase "$name" "$lr" "$su" "$SESSION_MAX sessions"; return 0; fi
+    u0=$(status_update)
+    log "$name: session $n from update $u0: --max-hours $cap (compile off: $PH_COMPILE_OFF)"
+    run_session "$cap" "$lr" "$target"; rc=$?
+    case "$GUARD_ACT" in
+      hard_stop) end_phase "$name" "$lr" "$su" "hard stop: $GUARD_WHY"; return 12 ;;
+      stop_training) end_phase "$name" "$lr" "$su" "stop: $GUARD_WHY"; echo "$GUARD_WHY" > "$RUN/stop_reason.txt"; return 11 ;;
+      next_phase) end_phase "$name" "$lr" "$su" "next phase: $GUARD_WHY"; return 10 ;;
+      restart) log "$name: restarting the session ($GUARD_WHY)"; continue ;;
+    esac
+    if [ $rc -eq 0 ]; then
+      fails=0
+      [ "$target" -gt 0 ] && continue
+      left=$(fmin "$(hours_until "$end")" "$(hours_until "$DL")")
+      if ge "$left" "$RECONT_H"; then log "$name: session ended rc 0 with $left h left: next session"; continue; fi
+      end_phase "$name" "$lr" "$su" "window over"; return 0
+    fi
+    [ $(( $(status_update) - u0 )) -ge "$PROGRESS_U" ] && fails=0
+    fails=$((fails + 1))
+    log "$name: trainer failed (rc $rc, failure $fails in a row) at update $(status_update)"
+    tail -n 3 "$SLOG" 2>/dev/null | cut -c1-200 | while IFS= read -r l; do log "  | $l"; done
+    if [ $fails -ge 3 ]; then end_phase "$name" "$lr" "$su" "3 failures in a row"; echo "3 trainer failures in a row" > "$RUN/stop_reason.txt"; return 11; fi
+    if [ "$PH_COMPILE_OFF" = 0 ] && [ "$COMPILE_MODE" != off ] && { [ "$SESS_COMPILE" = 1 ] || [ $fails -ge 2 ]; }; then
+      PH_COMPILE_OFF=1; log "$name: --compile off for the rest of the phase"
+    fi
+    sl=$(echo $RETRY_SLEEPS | awk -v i="$fails" '{ print (i <= NF) ? $i : $NF }')
+    left=$(( DL - $(now) )); [ "$left" -lt 0 ] && left=0; [ "${sl:-0}" -gt "$left" ] && sl=$left
+    log "$name: retry in $sl s"; sleep "${sl:-0}"
+  done
+}
+if [ ! -f "$RUN/TRAINING_OVER" ]; then
+  [ -f "$RUN/main_start.txt" ] || now > "$RUN/main_start.txt"
+  MS=$(cat "$RUN/main_start.txt")
+  log "stage 1: main start $(utc "$MS") UTC, training deadline $(utc "$DL") UTC"
+  R=0
+  if ! phase_done W; then
+    run_phase W "$WARM_LR" $((START_UPDATE + WARM_U)) "$DL" 0; R=$?
+    [ $R -eq 10 ] && { R=11; echo "non-finite loss during the warm-up" > "$RUN/stop_reason.txt"; }
+  fi
+  NP=$(echo $LR_PLAN | wc -w | tr -d ' '); j=0; cum=0
+  for e in $LR_PLAN; do
+    j=$((j + 1)); lr=${e%%:*}; fr=${e#*:}
+    cum=$(awk -v c="$cum" -v f="$fr" 'BEGIN { print c + f }')
+    end=$(awk -v s="$MS" -v d="$DL" -v c="$cum" 'BEGIN { e = s + c * (d - s); if (e > d) e = d; printf "%d", e }')
+    [ $R -ge 11 ] && break
+    phase_done "M$j" && continue
+    lastp=0; [ $j -eq "$NP" ] && lastp=1
+    run_phase "M$j" "$lr" 0 "$end" "$lastp"; R=$?
+    [ $R -eq 10 ] && [ $lastp = 1 ] && R=11
+    [ $R -eq 10 ] && R=0
+  done
+  [ -f "$RUN/stop_reason.txt" ] || echo "training deadline / plan finished" > "$RUN/stop_reason.txt"
+  echo "$(date -u '+%F %T') $(cat "$RUN/stop_reason.txt")" > "$RUN/TRAINING_OVER"
+  log "stage 1 over at update $(status_update): $(cat "$RUN/stop_reason.txt")"
+  [ $R -eq 12 ] && log "hard stop: the final stage runs only what fits before the hard end"
+fi
+
+# ================================================================================================ stage 2
+STAGE=2
+F=$RUN/evals/final; mkdir -p "$F" "$RUN/final"
+cp "$RUN/stop_reason.txt" "$RUN/final/stop_reason.txt" 2>/dev/null || true
+newest_ckpt() { local best="" bn=-1 f b n
+  for f in "$RUN"/checkpoints/ckpt-*.pt "$RUN"/checkpoints/pinned-*.pt; do
+    [ -f "$f" ] || continue; b=${f##*/}; n=${b//[!0-9]/}; n=$((10#$n)); [ $n -gt $bn ] && { bn=$n; best=$f; }
+  done; echo "$best"; }
+CK=$(newest_ckpt)
+if [ -n "$CK" ]; then
+  ensure_wheels || true
+  prev=$(cat "$F/checkpoint.txt" 2>/dev/null || true)
+  [ -n "$prev" ] && [ "$prev" != "$CK" ] && { log "newest checkpoint changed: redoing the final evals"; rm -rf "$F/a0" "$F/a10"; }
+  echo "$CK" > "$F/checkpoint.txt"
+  log "stage 2: final evals of ${CK##*/} (update $(status_update)); $(left_to "$HARD") s to the hard end"
+  run_eval "$F/a0" "$CK" "$A0" "$EV_S"
+  run_eval "$F/a10" "$CK" "$A10" "$EV_S"
+  for t in a0 a10; do
+    [ -f "$F/$t/report.json" ] && [ -f "$RUN/evals/baseline/$t/report.json" ] || continue
+    # shellcheck disable=SC2086
+    tlimit "$(capped "$AUX_TO_S")" $EV compare "$RUN/evals/baseline/$t" "$F/$t" --labels start,final --json "$F/compare-$t.json" \
+      > "$F/compare-$t.txt" 2>&1 < /dev/null || log "compare $t failed"
+  done
+  if [ -f "$RUN/checkpoints/best.pt" ] && [ "$(capped 100000)" -gt 900 ] && ! cmp -s "$RUN/checkpoints/best.pt" "$CK"; then
+    run_eval "$F/best-a0" "$RUN/checkpoints/best.pt" "$A0" "$EV_S" || true
+  fi
+else
+  log "no checkpoint: no final evals"
+fi
+tlimit "$(capped "$AUX_TO_S")" python3 -I "$HERE/fool_report.py" "$RUN" --line-env "$RUN/line.env" >> "$FLOG" 2>&1 < /dev/null \
+  && log "report -> $RUN/final/summary.md" || log "fool_report.py failed (see $FLOG)"
+push_status force
+if [ "$SYNC" = 1 ]; then
+  sp=$(cat "$SYNCPIDF" 2>/dev/null || true); [ -n "$sp" ] && kill "$sp" 2>/dev/null; rm -f "$SYNCPIDF"
+  o=$(tlimit "$(capped "$UPLOAD_TO_S")" python3 "$HERE/gcs_sync.py" --key "$KEY" --bucket "$BUCKET" --prefix runs --run "$RUN" \
+        --min-age 0 --once 2>&1 < /dev/null); printf '%s\n' "$o" >> "$RUN.gcs_sync.log"
+  upload final || log "final/ upload failed"
+  if upload --done; then log "uploaded runs/${RUN##*/}/final/DONE"; else log "DONE marker upload failed"; fi
+else
+  log "SYNC=0: no bucket upload"
+fi
+finish ""
+exit 0

@@ -1,0 +1,4 @@
+{"cooldown_s": 1800, "rules": [
+  {"name": "ref_kl_high", "enabled": false},
+  {"name": "approx_kl_high", "threshold": 0.02, "for": 5}
+]}

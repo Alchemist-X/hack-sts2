@@ -41,6 +41,9 @@ PY
 export STS2VEC_AOT_LIB="$HERE/lib/Sts2Sim.Vec.so"     # sts2vec loads the NativeAOT library: no CLR, no dotnet
 export STS2VEC_SEEDSETS="$HERE/seedsets"               # protocol seed sets for the periodic eval (std-a0-v1, ...)
 export STS2TRAIN_BUNDLE="$(basename "$HERE")"           # recorded in RUN_DIR/config.json
+# effect-descriptor tables (--inputs-effects): an installed wheel cannot find sim/tools/effects/out/<version>, so a
+# bundle that ships them (scripts/colab/fool/fool_bundle.sh: effects/v0.113.0) points the trainer at its copy
+if [[ -z "${STS2_EFFECTS_DIR:-}" && -d "$HERE/effects/v0.113.0" ]]; then export STS2_EFFECTS_DIR="$HERE/effects/v0.113.0"; fi
 if [[ -d "$HERE/saves" ]]; then
   export STS2TRAIN_SAVES="$HERE/saves"
   echo "== bundle start saves: $(find "$HERE/saves" -type f -name '*.save' | wc -l | tr -d ' ') files;" \

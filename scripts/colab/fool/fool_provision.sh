@@ -1,0 +1,167 @@
+#!/bin/bash
+# fool_provision.sh [--dry-run] SUBCOMMAND SESSION [ARGS]   (runs on the Mac; docs/fool-run-plan-2026-11-14.md)
+#
+# Order: new -> keepalive -> stage -> start (-> status). The Mac is needed only for these few minutes: after `start`
+# the chain on the VM runs stage 0, the training and the final stage by itself, writes its status / alerts / results
+# to the bucket, and its last line (": done") makes the Tokyo keepalive stop the runtime.
+#
+#   new SESSION            create the Colab A100 runtime (refused when the name exists; retried every 60 s, at most 30
+#                          tries); its creation time (taken just BEFORE the successful call, so every deadline errs
+#                          early) goes to the state file; adds `Host colab-SESSION` to the ssh config
+#   keepalive SESSION      register "SESSION <chain log>" with the Tokyo keepalive (pings the kernel every 5 min, stops
+#                          the runtime when the chain log ends in ": done"); must follow `new` at once
+#   stage SESSION BUNDLE   one scp of BUNDLE (sts2fool-<sha>.tar.gz; a -noaot bundle is refused) + the bucket key;
+#                          unpack under /content/sts2; copy start_line.sh and fool_go.sh to /content/sts2; fetch the
+#                          k20 student from the bucket (STUDENT_BLOB) and check its sha256; write /content/sts2/line.env
+#                          (CREATED from the state file, BUDGET_UNITS, UNITS_PER_HOUR, the plan knobs)
+#   start SESSION          start fool_go.sh through start_line.sh (log /content/sts2/runs/<RUN_NAME>.chain.log)
+#   status SESSION         one ssh: the chain log tail and fool_status.py --print
+#
+# --dry-run (first argument): print every remote / cloud command instead of running it; no colab, ssh, scp or gcloud
+# call, nothing written outside a temporary directory (the line.env that stage would write is printed).
+# Remote-call rules (kept from kick_provision.sh): every ssh / scp / gcloud call runs under a perl alarm; no sleep inside
+# an ssh; daemons start with setsid nohup ... < /dev/null; no `pkill -f` pattern that could match the ssh's own command
+# line; NEVER an ssh / scp to SESSION before `colab sessions` lists it (an ssh to a missing name makes the proxy create
+# a billing CPU ghost session).
+# Env: RUN_NAME (fool-a0-01), BUDGET_UNITS (60), UNITS_PER_HOUR (6.7), COLAB (~/.local/bin/colab), FOOL_OPS_DIR
+# (~/.config/sts2train/fool: state + ssh config), KEY (~/.config/sts2train/gcs-sts2-ckpt.json: never printed, only
+# copied to the VM), BUCKET, STUDENT_BLOB (runs/k20-kick/checkpoints/ckpt-0004440.pt), STUDENT_SHA256, and the plan
+# knobs written to line.env: LR_PLAN WARM_U WARM_LR EVAL_EVERY EVAL_AT_EVERY EXTRA STOP_MARGIN_S FINAL_S.
+set -u
+DRY=0; [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
+CMD=${1:-}; S=${2:-}
+[ -n "$CMD" ] && [ -n "$S" ] || { sed -n '2,30p' "$0"; exit 2; }
+shift 2
+RUN_NAME=${RUN_NAME:-fool-a0-01}
+COLAB=${COLAB:-$HOME/.local/bin/colab}
+OPS=${FOOL_OPS_DIR:-$HOME/.config/sts2train/fool}
+[ $DRY = 1 ] && OPS=$(mktemp -d "${TMPDIR:-/tmp}/fool-prov-dry.XXXXXX")
+mkdir -p "$OPS"
+STATE=$OPS/$S.state; CFG=$OPS/ssh_config
+KEY=${KEY:-$HOME/.config/sts2train/gcs-sts2-ckpt.json}
+BUCKET=${BUCKET:-gomoku-zero-20260816-ai-sts2train}
+STUDENT_BLOB=${STUDENT_BLOB:-runs/k20-kick/checkpoints/ckpt-0004440.pt}
+STUDENT_SHA256=${STUDENT_SHA256:-834b2a3efee69c1ee5aa273225ff04578946ff374e80e1a4def2e817512ffc5b}
+VM=/content/sts2; H=colab-$S; RUN=$VM/runs/$RUN_NAME; LOG=$VM/runs/$RUN_NAME.chain.log
+STUDENT=$VM/start/student-k20-u4440.pt
+TVM=instance-tokyo-0701-predict-raven; TPROJ=(--project project-a1c77ca6-822b-4f49-916 --zone asia-northeast1-b)
+
+say() { echo "$(date '+%F %T') fool-provision[$CMD $S]$([ $DRY = 1 ] && echo ' DRY-RUN'): $*"; }
+die() { say "$*"; exit 1; }
+A() {   # TIMEOUT CMD...: one remote / cloud call under a perl alarm; printed instead in --dry-run
+  if [ $DRY = 1 ]; then shift; printf '   would run:'; printf ' %q' "$@"; echo; return 0; fi
+  perl -e 'alarm shift; exec @ARGV' "$@"
+}
+line_of() {
+  if [ $DRY = 1 ]; then A 120 "$COLAB" --auth=adc sessions; echo "[$S] (dry-run: assumed listed, Hardware: A100)"; return 0; fi
+  A 120 "$COLAB" --auth=adc sessions 2>/dev/null | grep "^\[$S\]"
+}
+guard() {
+  local l; l=$(line_of) || die "$S is not listed by 'colab sessions': no ssh/scp (it would create a ghost CPU session)"
+  [ $DRY = 1 ] && { echo "$l"; return 0; }
+  echo "$l" | grep -q "Hardware: CPU" && die "$S is listed as a CPU session ($l): refusing"
+  [ -f "$CFG" ] && grep -q "^Host $H\$" "$CFG" || die "no 'Host $H' in $CFG (run: $0 new $S)"
+}
+R() { A "$1" ssh -F "$CFG" "$H" "$2" < /dev/null; }
+created() { [ -f "$STATE" ] && sed -n 's/^CREATED=//p' "$STATE" | tail -1; }
+tokyo_check() {
+  [ "${NO_KEEPALIVE_CHECK:-0}" = 1 ] && { say "NO_KEEPALIVE_CHECK=1: not checking the Tokyo keepalive"; return 0; }
+  local o
+  o=$(A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "grep '^$S ' ~/sts2keep/sessions.txt && test -f ~/sts2keep/RUN && pgrep -f '[c]olab_keepalive' > /dev/null && echo KEEPALIVE-OK" < /dev/null 2>/dev/null)
+  [ $DRY = 1 ] && { echo "$o"; return 0; }
+  echo "$o" | grep -q KEEPALIVE-OK || die "the Tokyo keepalive does not ping $S: run '$0 keepalive $S' first"
+  say "Tokyo keepalive pings $S"
+}
+
+case "$CMD" in
+new)
+  if [ $DRY = 0 ] && l=$(line_of); then die "$S already exists ($l): refusing"; fi
+  t=$(date +%s)
+  if [ $DRY = 1 ]; then A 600 "$COLAB" --auth=adc new --gpu A100 -s "$S"
+  else
+    ok=0
+    for try in $(seq 1 30); do
+      t=$(date +%s); say "colab new --gpu A100 -s $S (try $try/30)"
+      A 600 "$COLAB" --auth=adc new --gpu A100 -s "$S" 2>&1 | grep -v "gcloud auth\|--scopes" | tail -3
+      if l=$(line_of); then
+        echo "$l"; echo "$l" | grep -q "Hardware: CPU" && die "$S came up as a CPU session: stop it by hand"
+        ok=1; break
+      fi
+      say "not listed yet: retrying in 60 s"; sleep 60
+    done
+    [ $ok = 1 ] || die "no A100 after 30 tries"
+  fi
+  { echo "SESSION=$S"; echo "CREATED=$t"; echo "RUN_NAME=$RUN_NAME"; } > "$STATE"
+  say "creation time $t -> $STATE (budget clock starts here)"
+  grep -q "^Host $H\$" "$CFG" 2>/dev/null || cat >> "$CFG" <<EOF
+Host $H
+  User root
+  ProxyCommand $COLAB --auth=adc ssh --proxy-mode -s $S
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+  ServerAliveInterval 30
+  ConnectTimeout 60
+EOF
+  ;;
+keepalive)
+  line_of > /dev/null || die "$S is not listed: not registering it"
+  A 180 gcloud compute scp "$HOME/.config/colab-cli/sessions.json" "$TVM:~/.config/colab-cli/sessions.json" "${TPROJ[@]}" < /dev/null
+  A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "if grep -q '^$S ' ~/sts2keep/sessions.txt; then echo present; else echo '$S $LOG' >> ~/sts2keep/sessions.txt; echo added; fi; test -f ~/sts2keep/RUN && echo RUN-flag || echo 'WARNING: keepalive loop not running'; pgrep -af '[c]olab_keepalive' || echo 'WARNING: no colab_keepalive process'" < /dev/null
+  ;;
+stage)
+  BT=${1:-}; [ -f "$BT" ] || die "usage: $0 stage $S BUNDLE.tar.gz (no file '$BT')"
+  BN=$(basename "$BT"); BD=${BN%.tar.gz}
+  case "$BD" in *-noaot) die "$BN has no linux-x64 library (an inspection-only build): build the .so first" ;; esac
+  [ $DRY = 1 ] || [ -f "$KEY" ] || die "bucket key $KEY missing"
+  C=$(created); [ -n "$C" ] || { [ $DRY = 1 ] && C=$(date +%s); } ; [ -n "$C" ] || die "no CREATED in $STATE (run new first)"
+  guard; tokyo_check
+  T=$(mktemp -d "${TMPDIR:-/tmp}/fool-stage.XXXXXX"); trap 'rm -rf "$T"' EXIT
+  cat > "$T/line.env" <<EOF
+# line.env of $RUN_NAME on $S, written by fool_provision.sh stage at $(date -u '+%F %T') UTC
+BUNDLE=$VM/$BD
+FOOL_DIR=$VM/$BD/fool
+RUN=$RUN
+STUDENT=$STUDENT
+CREATED=$C
+BUDGET_UNITS=${BUDGET_UNITS:-60}
+UNITS_PER_HOUR=${UNITS_PER_HOUR:-6.7}
+STOP_MARGIN_S=${STOP_MARGIN_S:-900}
+FINAL_S=${FINAL_S:-1800}
+TAG=${TAG:-fool}
+BUCKET=$BUCKET
+START_UPDATE=4440
+WARM_U=${WARM_U:-30}
+WARM_LR=${WARM_LR:-1e-5}
+LR_PLAN="${LR_PLAN:-5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20}"
+EVAL_EVERY=${EVAL_EVERY:-100}
+EVAL_AT_EVERY=${EVAL_AT_EVERY:-300}
+EXTRA="${EXTRA:-}"
+EOF
+  say "line.env:"; sed 's/^/    /' "$T/line.env"
+  R 120 "if pgrep -f 'bash fool_go[.]sh' > /dev/null || pgrep -f 'fool/fool_chain[.]sh' > /dev/null; then echo CHAIN-RUNNING; exit 3; fi; mkdir -p $VM/runs $VM/start" \
+    || die "the chain is running on $S (or the ssh failed)"
+  A 900 scp -q -F "$CFG" "$BT" "$T/line.env" "$KEY" "$H:$VM/" < /dev/null || die "scp failed"
+  R 900 "cd $VM && chmod 600 $(basename "$KEY") && tar xzf $BN && test -x $BD/run_train.sh && test -s $BD/lib/Sts2Sim.Vec.so && cp $BD/fool/start_line.sh $BD/fool/fool_go.sh $VM/ \
+    && ( [ -s $STUDENT ] || python3 $BD/fool/w3m_fetch.py --key $(basename "$KEY") --bucket $BUCKET --blob $STUDENT_BLOB --dest $STUDENT --wait 600 ) \
+    && test \"\$(sha256sum $STUDENT | cut -d' ' -f1)\" = $STUDENT_SHA256 && echo student sha256 ok \
+    && nproc && nvidia-smi --query-gpu=name,memory.total --format=csv,noheader && df -h /content | tail -1" \
+    || die "remote unpack / student fetch / sha256 check failed"
+  say "staged"
+  ;;
+start)
+  guard; tokyo_check
+  R 120 "cd $VM && test -f line.env && test -f fool_go.sh || { echo not staged; exit 3; }; bash $VM/start_line.sh fool_go.sh $LOG" || die "start failed"
+  [ $DRY = 1 ] || sleep 20
+  guard
+  R 60 "head -n 5 $LOG; echo ...; tail -n 2 $LOG; pgrep -af 'bash fool_go[.]sh'"
+  ;;
+status)
+  guard
+  R 90 "tail -n 12 $LOG 2>/dev/null || echo 'no chain log'; F=\$(sed -n 's/^FOOL_DIR=//p' $VM/line.env); python3 -I \$F/fool_status.py $RUN --line-env $VM/line.env --print --dry-run; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader"
+  C=$(created); [ -n "$C" ] && say "runtime age $(( ($(date +%s) - C) / 60 )) min"
+  ;;
+*) sed -n '2,30p' "$0"; exit 2 ;;
+esac
+[ $DRY = 1 ] && rm -rf "$OPS"
+exit 0
