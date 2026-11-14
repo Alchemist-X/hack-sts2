@@ -246,3 +246,22 @@ TODO：把 1–6 的可自动部分接进 `scripts/version_update.sh` 第 13 步
   （`EnableSourceLink=false` 等）并加 PathMap，可以固定 pin。
 - Steam 当前在 public-beta 分支且 AutoUpdateBehavior=1（启动即更新）：大版本可能在任何一次启动后到来，
   锁文件的版本闸会第一时间拦下。
+
+## 附录 C：v0.113 recorder / harness 实测笔记（2026-11-14）
+
+- `hook_drift.py` 只看 Harmony 目标与字段名，看不到编译期断裂：v0.113.0 上它报 5 处漂移，而 recorder 实际还有
+  两处编译错误（`MerchantRoom.GetLocalInventory` 移到 `RunManager.MerchantSynchronizer`，`GameMode.Custom`
+  删除、改为 `Standard` + `IsCustomGame`）。recorder 必须对新 `sts2.dll` 实编译一次，再跑
+  `scripts/RecorderContractCheck`（v0.113.0：PASS 54/26）。
+- 商店购买改为同步：`MerchantEntry.OnTryPurchaseWrapper` 与卡牌移除的隐藏重载都没了，唯一执行入口
+  `MerchantEntry.OnTryPurchaseUnsynchronized` 在每台机器上为每个玩家运行，recorder 按 `entry.Player` 过滤本地玩家；
+  MCP 的购买改走 UI 自己的 `MerchantSynchronizer.PurchaseLocalEntry`（`patches/sts2mcp-v0113-compat.patch`）。
+- 知识导出必须用带引用程序集的反编译树（`ilspycmd -p -r <data dir>`，得到 XML 文档注释与 async 正文）；
+  规则真值树（无引用）不能用于 `rule-evidence.json`。树放 `artifacts/knowledge/decompiled-<sha8>`。
+- `knowledge/source/<新版本>` 一落盘，`RulesText` 与 `gen_event_option_vars.py` 就读最新版本：
+  `sim/Sts2Sim.Vec/EventOptionVars.g.cs` 立即过期（vec 测试 `test_generated_table_is_up_to_date` 失败），须与
+  sim 移植一起再生成并核对编码器兼容。
+- 锁文件改到新版本后 `test_bench_configs_match_the_pinned_game_and_knowledge` 在 bench 配置重切前必然失败
+  （配置仍指向旧基线），这是附录 A 第 4–5 步的信号，不要改测试。
+- v0.113.0 progress.save schema 仍为 24（无新迁移）；`make_unlocked_save.py` 计数：6 角色、717 卡、316 遗物、
+  69 药水、62 事件、66 纪元、17 FTUE（v0.111.0：5/596/299/66/57/57/15）。
