@@ -1,5 +1,9 @@
-using System.Text.Json.Nodes;
 using Sts2Sim.Core;
+using Sts2Sim.Core.Cards;
+using Sts2Sim.Core.Combat.Loop;
+using Sts2Sim.Core.Combat.Pipeline;
+using Sts2Sim.Core.Monsters;
+using Sts2Sim.Core.Powers;
 using Sts2Sim.Core.Random;
 using Sts2Sim.Core.Registry;
 using Sts2Sim.Core.Run;
@@ -227,5 +231,48 @@ public static class V0113KernelTests
                 Assert.True(rewardsDrawn >= 9, $"v0.111.0 shops draw from Rewards ({rewardsDrawn})");
             }
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------- combat kernel
+
+    private sealed class MonsterDouble : MonsterDef
+    {
+        public MonsterDouble()
+            : base("V0113_TEST_MONSTER")
+        {
+        }
+
+        public override int MinInitialHp(CombatState cs) => 50;
+
+        public override int MaxInitialHp(CombatState cs) => 50;
+
+        public override MonsterMoveStateMachineDef GenerateMoveStateMachine(CombatState cs, MonsterState self) => throw new NotSupportedException();
+    }
+
+    private static CombatState DebuffCombat(string version)
+    {
+        var player = new PlayerState(0, "SILENT", 70, 70, 3);
+        var rs = RunState.CreateStandalone(player, new RunRngSet(new Rng(12345UL)), 10);
+        rs.Config = new RunConfig("DEBUFF", "SILENT", 10) { GameVersion = version };
+        var cs = new CombatState(rs, player, "PIPELINE_TEST") { IsInProgress = true };
+        cs.Monsters.Add(new MonsterState(1, new MonsterDouble(), 50, 50, null, null));
+        return cs;
+    }
+
+    public static void Test_V0113_PlayerDebuffSkipsTickOnlyOnEnemyTurn()
+    {
+        // v0.113.0 Commands/PowerCmd.cs:476: SkipNextDurationTick only when the debuff lands during the enemy turn.
+        var updated = DebuffCombat(GameVersions.V0113);
+        updated.CurrentSide = CombatSide.Player;
+        var ownTurn = PowerCmd.Apply<WeakPower>(updated, updated.Player, 2m, updated.Monsters[0], null)!;
+        Assert.False(ownTurn.SkipNextDurationTick, "v0.113.0: a debuff on the player's own turn ticks at its end");
+        updated.CurrentSide = CombatSide.Enemy;
+        var enemyTurn = PowerCmd.Apply<FrailPower>(updated, updated.Player, 2m, updated.Monsters[0], null)!;
+        Assert.True(enemyTurn.SkipNextDurationTick, "v0.113.0: a debuff during the enemy turn skips one tick");
+
+        var old = DebuffCombat(GameVersions.V0111);
+        old.CurrentSide = CombatSide.Player;
+        var oldOwnTurn = PowerCmd.Apply<WeakPower>(old, old.Player, 2m, old.Monsters[0], null)!;
+        Assert.True(oldOwnTurn.SkipNextDurationTick, "v0.111.0: every debuff on the player skips one tick");
     }
 }
