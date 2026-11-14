@@ -225,6 +225,11 @@ def _train_parser(sub) -> argparse.ArgumentParser:
                    help="count-aware deck / pile encoders: embedding-bag sum with log(1 + copies) per card instead of "
                         "the mean embedding, deck size / distinct / upgraded / enchanted / afflicted counts, and the "
                         "copies of each candidate's card in the deck; part of the architecture (default off)")
+    g.add_argument("--inputs-v2", dest="inputs_v2", action=argparse.BooleanOptionalAction,
+                   help="model inputs version 2: also read the rewards screen's offered cards (reward_choices), the "
+                        "static card table, map_routes, the deck row of rest / shop macro rows and the event option "
+                        "values (docs/model-inputs-v2-2026-11-14.md); part of the architecture: a version-1 "
+                        "checkpoint continues on it only through `sts2train transplant-inputs` (default off)")
     g.add_argument("--aux-heads", dest="aux_heads", action=argparse.BooleanOptionalAction,
                    help="auxiliary heads on the state: win_prob (BCE to the episode outcome) and combat_hp_pred (hp "
                         "fraction at the end of the current combat, squared error), trained with the PPO loss; part "
@@ -465,6 +470,8 @@ def _bench_parser(sub) -> argparse.ArgumentParser:
                    help="the --deck-counts model (count-aware deck / pile pooling)")
     b.add_argument("--aux-heads", dest="aux_heads", action="store_true",
                    help="the --aux-heads model and loss (random aux targets and masks)")
+    b.add_argument("--inputs-v2", dest="inputs_v2", action="store_true",
+                   help="the --inputs-v2 model (model inputs version 2; random version-2 buffers)")
     b.add_argument("--minibatch", type=int, default=2048, help="(default 2048)")
     b.add_argument("--envs", type=int, default=None, help="rollout inference batch (default = --minibatch)")
     b.add_argument("--max-rows", dest="max_rows", type=int, default=64, help="(default 64)")
@@ -665,9 +672,34 @@ def main(argv=None) -> int:
     cp.add_argument("arms", nargs="+", metavar="ARM")
     cp.add_argument("--labels", default=None, help="comma-separated arm labels")
     cp.add_argument("--json", default=None, help="also write the full result (per-game differences) to this file")
+    tp = sub.add_parser("transplant-inputs",
+                        help="convert a checkpoint to model inputs version 2 (same logits and values; new inputs "
+                             "enter through zero-initialised outlets)",
+                        description="Loads a version-1 checkpoint (it must pass the model-input check against the "
+                                    "sts2vec library, as --resume), builds the same architecture with --inputs-v2, "
+                                    "copies every weight, leaves the new outlets at zero and writes OUT: a checkpoint "
+                                    "`sts2train eval` reads and `sts2train train --resume OUT` continues (Adam state "
+                                    "kept for the old parameters, fresh for the new ones). "
+                                    "docs/model-inputs-v2-2026-11-14.md.")
+    tp.add_argument("checkpoint")
+    tp.add_argument("--out", required=True, help="output checkpoint path")
+    tp.add_argument("--init-seed", dest="init_seed", type=int, default=0,
+                    help="seed of the new inner encoder's init (the outlets are zero; default 0)")
     _bench_parser(sub)
     _card_parsers(sub)
     a = ap.parse_args(argv)
+    if a.cmd == "transplant-inputs":
+        from sts2vec import load, schema_of
+
+        from .features import ModelSpec, SpecMismatch
+        from .ppo import transplant_checkpoint
+
+        try:
+            transplant_checkpoint(a.checkpoint, a.out, ModelSpec.from_schema(schema_of(load())), init_seed=a.init_seed)
+        except (SpecMismatch, ValueError) as e:
+            print(f"error: {e}", flush=True)
+            return 2
+        return 0
     if a.cmd in ("report-card", "pack", "probe"):
         return _card_cmd(a)
     if a.cmd == "bench-update":

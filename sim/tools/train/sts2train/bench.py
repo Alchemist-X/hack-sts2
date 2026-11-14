@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .features import USED_BUFFERS, ModelSpec, RolloutStore, bind_spec, obs_to_device
+from .features import USED_BUFFERS, V2_BUFFERS, ModelSpec, RolloutStore, bind_spec, obs_to_device
 
 # Column value ranges for random observations: [lo, hi) per field name (vocab / enum sizes resolved from the spec).
 _VOCAB_COLS = {"card_id": "cards", "relic_id": "relics", "potion_id": "potions", "power_id": "powers",
@@ -37,7 +37,8 @@ _VOCAB_COLS = {"card_id": "cards", "relic_id": "relics", "potion_id": "potions",
 _ENUM_COLS = {"phase": "RunPhase", "decision_kind": "RunPhase", "prompt_kind": "ChoicePromptKind",
               "prompt_pile": "PileType", "target": "TargetType", "rarity": "CardRarity", "point_type": "MapPointType",
               "reward_type": "RewardType", "status": "RelicStatus", "target_type": "TargetType",
-              "category": "ShopCategory", "option_id": "RestOption", "kind_of_item": "PromptItemKind"}
+              "category": "ShopCategory", "option_id": "RestOption", "kind_of_item": "PromptItemKind",
+              "alt_id": "CardRewardAlt", "item_kind_0": "ItemKind", "item_kind_1": "ItemKind"}
 _ENUM_BY_BUFFER = {("hand", "type"): "CardType", ("card_reward", "type"): "CardType",
                    ("enemy_intents", "type"): "IntentType", ("cand", "kind"): "RunActionKind"}
 _FIXED = {"present": (0, 2), "usable_now": (0, 2), "is_debuff": (0, 2), "visited": (0, 2), "current": (0, 2),
@@ -50,10 +51,11 @@ _FIXED = {"present": (0, 2), "usable_now": (0, 2), "is_debuff": (0, 2), "visited
           "event_option_n": (0, 9), "upgrade": (0, 2), "cost_current": (-2, 4), "cost_base": (-2, 4)}
 # Tables whose leading axis is a row list (rows past a random per-sample count are zero, as in the env).
 _ROW_TABLES = ("hand", "deck", "relics", "potions", "powers_player", "orbs", "enemies", "allies", "rewards",
-               "card_reward", "shop", "rest", "event_options", "prompt_options", "cand")
+               "card_reward", "shop", "rest", "event_options", "prompt_options", "cand", "reward_choices")
 FLOAT_BUFFERS = ("global_f", "hand_f", "hand_dmg")
 DEFAULT_DTYPES = {name: np.dtype(np.float32) if name in FLOAT_BUFFERS else
-                  np.dtype(np.int16) if name.endswith("_counts") else np.dtype(np.int32) for name in USED_BUFFERS}
+                  np.dtype(np.int16) if name.endswith("_counts") else np.dtype(np.int32)
+                  for name in USED_BUFFERS + V2_BUFFERS}
 
 
 def _col_range(spec: ModelSpec, buf: str, col: str) -> tuple[int, int]:
@@ -71,13 +73,15 @@ def _col_range(spec: ModelSpec, buf: str, col: str) -> tuple[int, int]:
 
 
 def random_obs(spec: ModelSpec, n: int, rng: np.random.Generator, *, dtypes: dict | None = None,
-               max_cand: int = 64, max_prompt: int = 64) -> dict[str, np.ndarray]:
+               max_cand: int = 64, max_prompt: int = 64,
+               buffers: tuple[str, ...] = USED_BUFFERS) -> dict[str, np.ndarray]:
     """Random env-like observations (the buffers the model reads, full env widths) with valid ids / enums /
     pointers: per-sample row counts (rows past them are zero), cand_n in [1, max_cand], prompt_option_n in
-    [0, max_prompt] (20 % of samples in a prompt), sparse pile counts."""
+    [0, max_prompt] (20 % of samples in a prompt), sparse pile counts. `buffers`: the buffers made (a model's
+    `input_buffers`; the version-2 buffers follow the same rules, event_option_values rows past event_option_n zero)."""
     dtypes = {**DEFAULT_DTYPES, **(dtypes or {})}
     obs: dict[str, np.ndarray] = {}
-    for name in USED_BUFFERS:
+    for name in buffers:
         shape = (n, *spec.shapes[name])
         cols = spec.cols.get(name)
         if name in FLOAT_BUFFERS:
@@ -101,14 +105,16 @@ def random_obs(spec: ModelSpec, n: int, rng: np.random.Generator, *, dtypes: dic
     gi, gc = obs["global_i"], spec.cols["global_i"]
     in_prompt = rng.random(n) < 0.2
     gi[:, gc["prompt_option_n"]] = np.where(in_prompt, rng.integers(1, max_prompt + 1, size=n), 0)
-    for name in _ROW_TABLES:
+    for name in _ROW_TABLES + ("event_option_values",):
+        if name not in obs:
+            continue
         a = obs[name]
         rows = a.shape[1]
         if name == "cand":
             cnt = obs["cand_n"]
         elif name == "prompt_options":
             cnt = gi[:, gc["prompt_option_n"]]
-        elif name == "event_options":
+        elif name in ("event_options", "event_option_values"):
             cnt = gi[:, gc["event_option_n"]]
         else:
             cnt = rng.integers(0, rows + 1, size=n)
@@ -116,6 +122,8 @@ def random_obs(spec: ModelSpec, n: int, rng: np.random.Generator, *, dtypes: dic
     obs["enemy_intents"][obs["enemies"][..., spec.cols["enemies"]["present"]] == 0] = 0
     mp = obs["map_nodes"]
     mp[rng.random(mp.shape[:-1]) < 0.5] = 0
+    if "map_routes" in obs:
+        obs["map_routes"][mp[..., spec.cols["map_nodes"]["point_type"]] == 0] = 0
     return {k: np.ascontiguousarray(v.astype(dtypes[k])) for k, v in obs.items()}
 
 
@@ -142,7 +150,7 @@ def load_spec(path: str | None = None) -> tuple[ModelSpec, dict]:
     from sts2vec import load, schema_of
 
     schema = schema_of(load())
-    return ModelSpec.from_schema(schema), {k: schema[k].dtype for k in USED_BUFFERS}
+    return ModelSpec.from_schema(schema), {k: schema[k].dtype for k in USED_BUFFERS + V2_BUFFERS if k in schema}
 
 
 def _sync(device: torch.device) -> None:
@@ -201,7 +209,8 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     if a.preset:
         given["preset"] = a.preset
     given.update(minibatch=a.minibatch, max_rows=a.max_rows, compile=mode, amp=bool(a.amp), grad_ckpt=bool(a.grad_ckpt),
-                 deck_counts=bool(getattr(a, "deck_counts", False)), aux_heads=bool(getattr(a, "aux_heads", False)))
+                 deck_counts=bool(getattr(a, "deck_counts", False)), aux_heads=bool(getattr(a, "aux_heads", False)),
+                 inputs_v2=bool(getattr(a, "inputs_v2", False)))
     if a.static_rows is not None:
         given["static_rows"] = a.static_rows
     cfg = resolve_config(given)
@@ -226,14 +235,15 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     runner = InferenceRunner(model, amp, mode, device, static=static)
     label = f"compile={mode}" + (" static-rows" if static else " dynamic-rows") + (" amp" if amp else "") + \
         (" grad-ckpt" if cfg.grad_ckpt else "") + (" deck-counts" if cfg.deck_counts else "") + \
-        (" aux-heads" if cfg.aux_heads else "")
+        (" aux-heads" if cfg.aux_heads else "") + (" inputs-v2" if cfg.inputs_v2 else "")
     log(f"== {label}: {n_params:,} parameters ({', '.join(f'{k}={v}' for k, v in arch.items())}), minibatch {B}, "
         f"max_rows {R}, device {device}")
 
     # synthetic rollout: STORE_STEPS x B samples, valid actions, uniform-policy log-probs, random advantages / returns
-    store = RolloutStore(spec, STORE_STEPS, B, R, dtypes, device)
+    bufs = model.input_buffers
+    store = RolloutStore(spec, STORE_STEPS, B, R, dtypes, device, buffers=bufs)
     for t in range(STORE_STEPS):
-        store.put_obs(t, random_obs(spec, B, rng, dtypes=dtypes, max_cand=R, max_prompt=R))
+        store.put_obs(t, random_obs(spec, B, rng, dtypes=dtypes, max_cand=R, max_prompt=R, buffers=bufs))
     n = STORE_STEPS * B
     legal = np.minimum(store.cand_n_h.reshape(-1), R)
     to = lambda x: torch.from_numpy(np.ascontiguousarray(x)).to(device)  # noqa: E731
@@ -314,17 +324,17 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     # rollout inference: one env step's model work = upload + forward + sampling + store + host copies
     model.eval()
     N = a.envs or B
-    obs = random_obs(spec, N, rng, dtypes=dtypes, max_cand=R, max_prompt=R)
-    istore = RolloutStore(spec, 1, N, R, dtypes, device)
+    obs = random_obs(spec, N, rng, dtypes=dtypes, max_cand=R, max_prompt=R, buffers=bufs)
+    istore = RolloutStore(spec, 1, N, R, dtypes, device, buffers=bufs)
 
     def rollout_step():
-        x = obs_to_device(obs, device, max_rows=R, static=static)
+        x = obs_to_device(obs, device, max_rows=R, static=static, buffers=bufs)
         act_, logp, value = runner.sample(x)
         istore.put(0, x, obs)
         return act_.cpu().numpy(), logp.cpu().numpy(), value.cpu().numpy()
 
     if mode != "off" and a.check:
-        x = obs_to_device(obs, device, max_rows=R, static=static)
+        x = obs_to_device(obs, device, max_rows=R, static=static, buffers=bufs)
         chk = check_compiled_forward(runner, x, amp=amp, tf32=tf32)
         out["check_forward"] = chk
         log(f"   numerics (rollout forward, compiled vs eager): logits rel {chk['logits_rel']:.1e}, values rel "
@@ -335,7 +345,7 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     for _ in range(a.infer_steps):
         rollout_step()
     dt = time.perf_counter() - t0
-    x = obs_to_device(obs, device, max_rows=R, static=static)
+    x = obs_to_device(obs, device, max_rows=R, static=static, buffers=bufs)
     _sync(device)
     t1 = time.perf_counter()
     for _ in range(a.infer_steps):
