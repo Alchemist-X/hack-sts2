@@ -282,6 +282,15 @@ public static class CardPileCmd
     }
 
     public static void AutoPlayFromDrawPile(CombatState cs, PlayerState player, int count, CardPilePosition position, bool forceExhaust)
+        => AutoPlayFromDrawPile(cs, player, count, position, forceExhaust, cardModification: null);
+
+    /// <summary>
+    /// v0.113.0 Commands/CardPileCmd.cs:1596-1792 (decompile-d009478a CardPileCmd.cs:1156-1192; the 5-argument overload at
+    /// :1138-1143 passes an empty delegate): <paramref name="cardModification"/> runs on each picked card right after it is
+    /// picked and before it moves to the play pile (THE_DEVIL+ upgrades the card there). Null = no modification, the
+    /// v0.111.0 behaviour.
+    /// </summary>
+    public static void AutoPlayFromDrawPile(CombatState cs, PlayerState player, int count, CardPilePosition position, bool forceExhaust, Action<CardInstance>? cardModification)
     {
         if (CombatStatus.IsOverOrEnding(cs))
         {
@@ -304,6 +313,7 @@ public static class CardPileCmd
             {
                 break;
             }
+            cardModification?.Invoke(card);
             cards.Add(card);
             Add(cs, card, PileType.Play);
         }

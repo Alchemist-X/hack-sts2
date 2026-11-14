@@ -121,6 +121,16 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
 
     public int CurrentPlayIndex { get; set; }
 
+    /// <summary>
+    /// v0.113.0 Models/CardModel.cs:1610,2402-2412 (TransformIntoAfterPlay, Fool kernel K11): a replacement card that OnPlay
+    /// assigns (MOURNING_BLOW: a new SADNESS on the last play of its series). CardCmd.OnPlayWrapper clears it, with the
+    /// game's logged error, when it is already set before the play loop (CardModel.cs:1055-1059), and after AfterCardPlayed
+    /// transforms this card into it, puts the replacement in the result pile and stops the remaining plays
+    /// (CardModel.cs:792-800). Transient: it lives only inside one OnPlayWrapper, so it is not hashed and every clone
+    /// starts without it (CardModel.cs:3056 AfterCloned).
+    /// </summary>
+    public CardInstance? TransformIntoAfterPlay { get; set; }
+
     public int BaseStarCost
     {
         get => _baseStarCost;
@@ -757,6 +767,7 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         }
         clone.CurrentTargetId = NoTarget;
         clone.CurrentPlayIndex = 0;
+        clone.TransformIntoAfterPlay = null; // v0.113.0 Models/CardModel.cs:3056 (AfterCloned)
         clone._isUpgrading = false; // v0.113.0 Models/CardModel.cs:3057 (AfterCloned); the outside-keyword masks are copied (:2999-3027)
         clone.DeckVersionId = NoDeckVersion;
         clone.HasBeenRemovedFromState = false;
@@ -843,6 +854,7 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         clone._enchantment = _enchantment?.CloneFor(clone);
         clone._affliction = _affliction?.CloneFor(clone);
         clone.Listener = Listener is IOwnedListener<CardInstance> owned ? owned.CloneFor(clone) : Listener;
+        clone.TransformIntoAfterPlay = null; // transient within one play (see TransformIntoAfterPlay)
         return clone;
     }
 
