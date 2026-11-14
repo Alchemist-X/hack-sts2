@@ -100,6 +100,13 @@ public static partial class CombatLoop
     private static void ResolveTurnEndCard(CombatState cs, CardInstance card)
     {
         CardPileCmd.Add(cs, card, PileType.Play);
+        // v0.113.0 Combat/CombatManager.cs:1309-1320 (DoTurnEndCards): the card is moved to Play first, then
+        // `if (!current.HasBeenRemovedFromState)` guards ResolveTurnEndCardEffects and the move to the result pile.
+        // Headless Cmd.Wait completes at once, so the check sees every earlier turn-end card's effects. v0.111.0: no check.
+        if (cs.IsV0113 && card.HasBeenRemovedFromState)
+        {
+            return;
+        }
         card.OnTurnEndInHand(cs);
         if (CardPileCmd.HasKeywordInCombat(cs, card, CardKeyword.Ethereal))
         {

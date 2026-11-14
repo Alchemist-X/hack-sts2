@@ -7,6 +7,11 @@ public sealed class Ambergris : PotionModel
     // v0.113.0: Apply<ExtraTurnPower> (Models.Potions/Ambergris.cs:92); was AMBERGRIS_POWER in v0.111.0.
     public const string AmbergrisPowerId = "EXTRA_TURN_POWER";
 
+    // v0.111.0 Models.Potions/Ambergris.cs:92: Apply<AmbergrisPower> (hidden power, same extra-turn rule).
+    public const string V0111AmbergrisPowerId = "AMBERGRIS_POWER";
+
+    public static string PowerIdFor(bool isV0113) => isV0113 ? AmbergrisPowerId : V0111AmbergrisPowerId;
+
     public const string HealPercentKey = "HealPercent";
 
     public const decimal AmbergrisAmount = 1m;
@@ -31,7 +36,7 @@ public sealed class Ambergris : PotionModel
         var cs = rs.Combat;
         if (cs != null && cs.IsInProgress)
         {
-            PowerCmd.Apply(cs, PowerRegistry.Create(AmbergrisPowerId), target, AmbergrisAmount, Owner, null);
+            PowerCmd.Apply(cs, PowerRegistry.Create(PowerIdFor(rs.IsV0113)), target, AmbergrisAmount, Owner, null);
         }
     }
 }
