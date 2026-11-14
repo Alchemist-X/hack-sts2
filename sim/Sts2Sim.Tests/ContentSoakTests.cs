@@ -249,6 +249,13 @@ public static class ContentSoak
             {
                 continue;
             }
+            // A non-basic card in no modelled pool (the Fool's, until the integrator models FoolCardPool) stays out of the
+            // random decks: a transform of it throws on CardDef.Pool. It joins them once its pool is modelled. The Fool's
+            // basics (STRIKE_FOOL, DEFEND_FOOL) stay in, so the decks drawn for the existing seeds do not change.
+            if (def.Rarity != CardRarity.Basic && !CardCatalog.TryGet(id, out _))
+            {
+                continue;
+            }
             pool.Add(new CardSpec(id, false));
         }
         if (!pool.Exists(c => c.Id == StrikeIronclad.CardId))
