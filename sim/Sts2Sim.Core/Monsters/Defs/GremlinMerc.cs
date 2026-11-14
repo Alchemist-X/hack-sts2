@@ -85,6 +85,8 @@ public sealed class GremlinMerc : MonsterDef
         PowerCmd.Apply<StrengthPower>(cs, self, HeheStrength, self, null);
     }
 
+    // v0.113.0 GremlinMerc.cs:759 Steal() wraps this loop and skips it in GameMode.Blitz (:582); Blitz is not ported,
+    // so Standard runs are unchanged. HasSpoken / GIMME_BLITZ banter (:348, :414) are dialogue only.
     private static void StealAll(CombatState cs, MonsterState self)
     {
         foreach (var current in self.Powers.OfType<ThieveryPower>().ToList())

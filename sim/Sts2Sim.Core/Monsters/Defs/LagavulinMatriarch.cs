@@ -23,6 +23,8 @@ public sealed class LagavulinMatriarch : MonsterDef
     public const int DisembowelRepeat = 2;
     public const int SleepPlating = 12;
     public const int SleepAsleep = 3;
+    // v0.113.0 LagavulinMatriarch.cs:636-646 DebuffAmount = IsDread() ? -3 : -2; :622/:628/:630 add +22 HP, +2 Slash2
+    // damage/block under Dread only. Dread is never in the sim, so all stay as in v0.111.0.
     public const int SoulSiphonStatLoss = -2;
     public const int SoulSiphonStrengthGain = 2;
 

@@ -41,6 +41,9 @@ public sealed class Queen : MonsterDef
     public const int OffWithYourHeadRepeat = 5;
     public const int ExecutionDamageBase = 15;
     public const int ExecutionDamageDeadly = 18;
+    // v0.113.0 Queen.cs: ChainsOfBindingAmount property = 3 (:791); BurnBright strength = IsDread() ? 2 : 1 (:189, was
+    // GetValueIfAscension(Deadly, 1, 1)); new DREAD_INITIAL_MOVE (:874) is in the state list but is the initial state only
+    // under Dread (:901), so it is unreachable in the sim (Dread is never in the sim) and not ported.
     public const int ChainsOfBindingAmount = 3;
     public const int YoureMineAmount = 99;
     public const int BurnBrightStrengthBase = 1;

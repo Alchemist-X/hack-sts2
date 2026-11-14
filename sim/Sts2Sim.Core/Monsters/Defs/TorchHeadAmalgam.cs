@@ -11,6 +11,7 @@ public sealed class TorchHeadAmalgam : MonsterDef
 
     public const int InitialHpBase = 199;
     public const int InitialHpTough = 211;
+    // v0.113.0 TorchHeadAmalgam.cs:419 adds +5 under Dread only; Dread is never in the sim.
     public const int StrongTackleDamageBase = 26;
     public const int StrongTackleDamageDeadly = 32;
     public const int TackleDamageBase = 18;

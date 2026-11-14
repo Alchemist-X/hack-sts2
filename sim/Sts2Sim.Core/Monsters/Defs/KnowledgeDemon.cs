@@ -45,6 +45,10 @@ public sealed class KnowledgeDemon : MonsterDef
     public const int SinglePlayerCount = 1;
     public const int CurseOfKnowledgeSetCount = 3;
 
+    // v0.113.0 KnowledgeDemon.cs:549-563 DisintegrationDamageValues = IsDread() ? {8, 9, 10} : {6, 7, 8}. The values are
+    // LdMemberToken in the decompile; read from the v0.113.0 IL (ilspycmd -il): the non-Dread ldtoken is the 12-byte
+    // <PrivateImplementationDetails> field D8C9807A...E4412B = SHA-256(int32 LE 6,7,8), the Dread one 0D24615A...A22C87F
+    // = SHA-256(8,9,10). Dread is never in the sim, so {6, 7, 8} as in v0.111.0.
     public static readonly IReadOnlyList<int> DisintegrationDamageValues = new[] { 6, 7, 8 };
 
     public static readonly IReadOnlyList<IReadOnlyList<string>> CurseOfKnowledgeSets = new IReadOnlyList<string>[]

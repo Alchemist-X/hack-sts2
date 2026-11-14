@@ -23,6 +23,8 @@ public sealed class TheInsatiable : MonsterDef
     public const int LiquifyStatusDiscardCount = 3;
     public const int LiquifyStatusIntentCount = 6;
     public const int ThrashRepeat = 2;
+    // v0.113.0 TheInsatiable.cs:577-587 SandpitAmount = IsDread() ? 3 : 4; :567 MinInitialHp +20 under Dread.
+    // Dread is never in the sim, so both stay as in v0.111.0.
     public const int SandpitAmount = 4;
 
     public TheInsatiable()

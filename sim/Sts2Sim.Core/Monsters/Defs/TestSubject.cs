@@ -49,6 +49,8 @@ public sealed class TestSubject : MonsterDef
     public const int SkullBashVulnerable = 1;
     public const int MultiClawDamageBase = 10;
     public const int MultiClawDamageDeadly = 11;
+    // v0.113.0 TestSubject.cs:1134/:1142-1152/:1160: EnrageAmount +1, BaseMultiClawCount 4, BurningGrowlStrengthGain +3
+    // under Dread only; Dread is never in the sim, so all stay as in v0.111.0.
     public const int BaseMultiClawCount = 3;
     public const int Phase3LacerateDamageBase = 10;
     public const int Phase3LacerateDamageDeadly = 11;
