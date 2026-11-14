@@ -6,6 +6,10 @@
       collector as inputs_v2_check.py): logits / values / aux heads of each named checkpoint against BASE (and of the
       extra --pairs), max abs difference and bit equality per type; CPU forward time per type of every model, on the
       type's whole batch and on single decisions (batch 1), median of --reps.
+  python scripts/analysis/effects_check.py cost NAME=CK.pt NAME=CK.pt [...] --out OUT.json [--per-cat 32] [--reps 40]
+      forward cost per decision type, models interleaved rep by rep (less sensitive to load drift than `equal`):
+      median ms on the type's batch and on single decisions; plus the per-forward table step alone (Policy.id_tables:
+      the effect encoder over every id), without gradient and as forward + backward.
   python scripts/analysis/effects_check.py compare BASE_EVAL EVAL [EVAL ...] --out OUT.json
       per-seed comparison of `sts2train eval` run directories against BASE_EVAL: (result, act, floor, progress) of
       report.json, and from games/*.summary.json the first decision where the action histories part, the first
@@ -98,6 +102,64 @@ def cmd_equal(a) -> int:
     return 0 if all_equal else 1
 
 
+def cmd_cost(a) -> int:
+    import torch
+    from sts2vec import load, schema_of
+
+    from sts2train.features import ModelSpec, bind_spec, obs_to_torch
+    from sts2train.ppo import load_checkpoint
+
+    torch.set_num_threads(a.threads)
+    lib = ModelSpec.from_schema(schema_of(load()))
+    bind_spec(lib)
+    named = [tuple(s.split("=", 1)) for s in a.models]
+    models = {}
+    for name, path in named:
+        models[name], _, ck = load_checkpoint(path, library=lib)
+        macros = (ck.get("config") or {}).get("macros") or ""
+    batches = collect(lib, macros, a.per_cat, a.threads)
+    res = {"models": dict(named), "threads": a.threads, "reps": a.reps, "per_cat": a.per_cat, "per_type": {},
+           "id_tables": {}}
+
+    def med(f, reps):
+        ts = {n: [] for n in models}
+        for _ in range(reps):
+            for n, m in models.items():
+                t0 = time.perf_counter()
+                f(n, m)
+                ts[n].append(time.perf_counter() - t0)
+        return {n: round(1000 * statistics.median(v), 3) for n, v in ts.items()}
+
+    with torch.no_grad():
+        for m in models.values():
+            m.id_tables()
+        res["id_tables"]["no_grad_ms"] = med(lambda n, m: m.id_tables(), a.reps)
+
+    def fb(n, m):
+        m.zero_grad(set_to_none=True)
+        T = m.id_tables()
+        sum(t.sum() for t in T.values() if t is not None).backward() if any(
+            t is not None and t.requires_grad for t in T.values()) else None
+    res["id_tables"]["fwd_bwd_ms"] = med(fb, max(5, a.reps // 4))
+    for m in models.values():
+        m.zero_grad(set_to_none=True)
+    print("id_tables", json.dumps(res["id_tables"]), flush=True)
+    for cat, b in sorted(batches.items()):
+        xs = {n: obs_to_torch(b, "cpu", buffers=m.input_buffers) for n, m in models.items()}
+        x1 = {n: {k: v[:1] for k, v in x.items()} for n, x in xs.items()}
+        with torch.no_grad():
+            for n, m in models.items():
+                m(xs[n])
+            row = {"n": len(next(iter(b.values()))),
+                   "batch_ms": med(lambda n, m: m(xs[n]), a.reps),
+                   "single_ms": med(lambda n, m: m(x1[n]), a.reps)}
+        res["per_type"][cat] = row
+        print(cat, json.dumps(row), flush=True)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(res, indent=1))
+    return 0
+
+
 def _summaries(d: Path) -> dict:
     out = {}
     for f in sorted((d / "games").glob("*.summary.json")):
@@ -175,12 +237,18 @@ def main(argv=None) -> int:
     e.add_argument("--per-cat", type=int, default=64)
     e.add_argument("--reps", type=int, default=10)
     e.add_argument("--threads", type=int, default=3)
+    k = sub.add_parser("cost")
+    k.add_argument("models", nargs="+", help="NAME=CHECKPOINT")
+    k.add_argument("--out", required=True)
+    k.add_argument("--per-cat", type=int, default=32)
+    k.add_argument("--reps", type=int, default=40)
+    k.add_argument("--threads", type=int, default=3)
     c = sub.add_parser("compare")
     c.add_argument("base")
     c.add_argument("evals", nargs="+")
     c.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    return cmd_equal(a) if a.cmd == "equal" else cmd_compare(a)
+    return {"equal": cmd_equal, "cost": cmd_cost, "compare": cmd_compare}[a.cmd](a)
 
 
 if __name__ == "__main__":
