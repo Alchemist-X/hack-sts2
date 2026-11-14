@@ -269,7 +269,7 @@ Enum values (`schema.vocab.enums[name][value]`):
 - `CardType`: 0 None, 1 Attack, 2 Skill, 3 Power, 4 Status, 5 Curse, 6 Quest
 - `TargetType`: 0 None, 1 Self, 2 AnyEnemy, 3 AllEnemies, 4 RandomEnemy, 5 AnyPlayer, 6 AnyAlly, 7 AllAllies, 8 TargetedNoCreature, 9 Osty
 - `CardRarity`: 0 None, 1 Basic, 2 Common, 3 Uncommon, 4 Rare, 5 Ancient, 6 Event, 7 Token, 8 Status, 9 Curse, 10 Quest
-- `RestOption`: 0 ∅, 1 ?, 2 CLONE, 3 COOK, 4 DIG, 5 HATCH, 6 HEAL, 7 KINDLE, 8 LIFT, 9 MEND, 10 SMITH
+- `RestOption`: 0 ∅, 1 ?, 2 CLONE, 3 COOK, 4 DIG, 5 HATCH, 6 HEAL, 7 KINDLE, 8 LIFT, 9 MEND, 10 SMITH, 11 EVOLVE, 12 RESTORE (v0.113.0, appended)
 - `CardRewardAlt`: 0 ∅, 1 ?, 2 REROLL, 3 SACRIFICE, 4 Skip
 - `ShopCategory`: 0 ∅, 1 ?, 2 card, 3 card_removal, 4 colorless_card, 5 potion, 6 relic
 - `PileType`: 0 None, 1 Draw, 2 Hand, 3 Discard, 4 Exhaust, 5 Play, 6 Deck

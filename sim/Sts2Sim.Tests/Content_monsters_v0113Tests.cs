@@ -74,6 +74,24 @@ public static class Content_monsters_v0113Tests
         Assert.False(GameVersions.IsIncluded(typeof(ByrdineMonster), "0.111.0"));
     }
 
+    public static void Test_MonstersV0113_PetMonstersMatchTheGame()
+    {
+        // Models.Monsters/Wuppy.cs:17-19 (50 HP, the Wuppy relic then sets its max and current HP), ByrdineMonster.cs:13-15
+        // (9999 HP); both have one NOTHING_MOVE state that follows itself (:25-27 / :48-50).
+        var cs = NewCombat(10, 5UL);
+        foreach (var (id, hp) in new[] { (Wuppy.MonsterIdEntry, 50), (ByrdineMonster.MonsterIdEntry, 9999) })
+        {
+            var def = MonsterRegistry.Get(id);
+            Assert.Equal(hp, def.MinInitialHp(cs), id);
+            Assert.Equal(hp, def.MaxInitialHp(cs), id);
+            var pet = MonsterSpawner.CreateCreature(cs, def, CombatSide.Player, null);
+            Assert.Equal(hp, pet.MaxHp, id + " ally HP is not rolled");
+            var sm = def.GenerateMoveStateMachine(cs, pet);
+            Assert.Equal(1, sm.States.Count, id);
+            Assert.Equal("NOTHING_MOVE", sm.InitialStateId, id);
+        }
+    }
+
     private static CombatState NewCombat(int ascension, ulong seed)
     {
         var player = new PlayerState(0, StartingDecks.IroncladCharacterId, 80, 80, StartingDecks.IroncladMaxEnergy);
