@@ -668,6 +668,9 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                             c.repeat = c.repeat_upg = -1
                 if eff == 'damage_mod' and not x.get('scope'):
                     c.scope = 'all_enemies' if 'enem' in low else 'self'
+                    if item_kind in ('card', 'potion') and re.search(r"\benemy(?:'s)?\b", low) \
+                            and not re.search(r'\benemies\b', low) and target_type in ('AnyEnemy', ''):
+                        c.scope = 'one_enemy'      # v3: "Enemy's attacks deal 30% less damage" (Beetle Juice): the target
                 if eff == 'create_card':
                     pile = m.group(1) if m.groups() and m.group(1) else x.get('pile', '')
                     if pile not in ('hand', 'draw pile', 'discard pile', 'deck'):
@@ -1028,15 +1031,16 @@ def duration_of(low: str):
     """(DURATIONS member, N) stated by a sentence for its lasting effects; count phrases ("for each card played this
     turn") and condition / trigger phrases ("if you have Exhausted a card this turn") are not durations."""
     core = _strip_counts(low)
+    core = re.sub(r',? then [^.;]*', ' ', core)     # "Doubles Block ..., then goes to sleep for 2 turns": another clause
     if re.search(r'until (?:it is |they are )?played', core):
         return 'until_played', 0
     if re.search(r'\b(?:this|that) turn\b|until the end of (?:this|your) turn|until end of turn', core):
         return 'this_turn', 0
     if re.search(r'\bthis combat\b|(?:rest|remainder) of (?:the |this )?combat|until the end of combat', core):
         return 'this_combat', 0
-    m = re.search(r'for (?:the next )?(\d+) turns', core)
+    m = re.search(r'for (?:the next )?(\d+|\{\w+\}) turns', core)
     if m:
-        return 'n_turns', int(m.group(1))
+        return 'n_turns', (int(m.group(1)) if m.group(1).isdigit() else m.group(1))
     if re.search(r'\bpermanently\b', core):
         return 'permanent', 0
     if re.search(r'\buntil\b(?! your hand is full| you draw)', core):
@@ -1047,9 +1051,18 @@ def duration_of(low: str):
 def _v3_fields(made, low, trig, item_kind, vars_get, lex=None):
     """Per-clause v3 columns read from the clause's sentence: object type, orb, enchantment, duration, self-cost."""
     dur, dur_n = duration_of(low)
+    if isinstance(dur_n, str):                      # a placeholder ("for the next {Repeat} turns")
+        r = _resolve_amount(dur_n, vars_get, item_kind)
+        dur_n = int(r[0]) if r and r[2] == 'flat' else 0
     self_cost = item_kind == 'card' and re.match(r"^(?:this card )?costs? ", low)
     for pos, c in made:
         e = c.effect
+        if e == 'create_card' and c.card and not c.obj and re.search(r'\bupgraded\b', low[pos:pos + 40]):
+            c.obj = ('upgraded',)                  # v3: "Add 3 Upgraded Shivs": the specific card, upgraded
+        if e == 'create_card' and not c.enchant:
+            for w in re.findall(r"[a-z']+", re.split(r' (?:into|to|on)\b|[.,;]', low[pos:])[0]):
+                if w.replace("'", '').upper() in ENCHANT_NAMES:
+                    c.enchant = w.replace("'", '').upper()     # v3: "Add 2 Inky Shivs": created enchanted
         if e in OBJ_EFFECTS and not c.obj and not c.card:
             src = low[pos:].replace('up to ', 'upto ')
             if re.match(r'(?:is|are) ', src) or re.match(r'.*\b(?:is|are) $', low[max(0, pos - 4):pos]):
@@ -1064,6 +1077,10 @@ def _v3_fields(made, low, trig, item_kind, vars_get, lex=None):
             if re.search(r'\brandom(?! enem)\b', seg):
                 fl = fl + ('random',)
             c.obj = fl
+            types = [f for f in fl if f in ('attack', 'skill', 'power')]
+            if e == 'create_card' and len(types) > 1 and c.amount_kind == 'flat' and c.amount == 1 \
+                    and re.search(r'\ban? (?:random )?(?:attack|skill|power), ', seg):
+                c.amount = c.amount_upg = len(types)  # v3: "Add a random Attack, Skill, and Power": one of each
         if e == 'upgrade' and re.search(r'upgrade your starting hand|\bhand you draw\b[^.]*\bis upgraded', low):
             c.amount, c.amount_upg, c.amount_kind, c.pile = 1, 1, 'all', 'hand'   # v3: every card of that hand
         if e == 'add_curse' and not c.card and lex is not None and lex.card_re is not None:
@@ -1077,9 +1094,9 @@ def _v3_fields(made, low, trig, item_kind, vars_get, lex=None):
             if om:
                 c.orb = ORB_WORDS[om.group(1)]       # v3: "Lightning deals 1 additional damage"
         if e in OBJ_EFFECTS and e != 'create_card' and c.pile == 'none':
-            pm = re.search(r'(?:in|from|on top of) your (hand|draw pile|discard pile|deck|exhaust pile)', low[pos:pos + 90])
-            if not pm and len(re.findall(r'(?:in|from|on top of) your (?:hand|draw pile|discard pile|deck|exhaust pile)', low)) == 1:
-                pm = re.search(r'(?:in|from|on top of) your (hand|draw pile|discard pile|deck|exhaust pile)', low)
+            pm = re.search(r'(?:in|from|on top of|of) your (hand|draw pile|discard pile|deck|exhaust pile)', low[pos:pos + 90])
+            if not pm and len(re.findall(r'(?:in|from|on top of|of) your (?:hand|draw pile|discard pile|deck|exhaust pile)', low)) == 1:
+                pm = re.search(r'(?:in|from|on top of|of) your (hand|draw pile|discard pile|deck|exhaust pile)', low)
             if pm:                                 # v3: the pile the object cards come from ("in your Draw Pile")
                 c.pile = {'hand': 'hand', 'draw pile': 'draw', 'discard pile': 'discard', 'deck': 'deck',
                           'exhaust pile': 'exhaust'}[pm.group(1)]
