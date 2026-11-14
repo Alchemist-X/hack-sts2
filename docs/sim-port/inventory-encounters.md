@@ -82,7 +82,7 @@ Version delta v0.107.1 -> v0.111.0: classifier status cosmetic 1, new 3, rule-ch
 ### Underdocks (index 0)
 
 - Unlock: unlocked once epoch UnderdocksEpoch is revealed (UnlockState) (`Models.Acts/Underdocks.cs:107`). Rooms: 15 (multiplayer −1), weak encounters: 3. Boss discovery order: WaterfallGiantBoss, SoulFyshBoss, LagavulinMatriarchBoss (`Models.Acts/Underdocks.cs:15`).
-- Ancients: Neow; gated by NeowEpoch (`Models.Acts/Underdocks.cs:93`). Own events: 10 (`Models.Acts/Underdocks.cs:26`). Map point types: rest sites `NextGaussianInt` mean 7, sd 1, rejection-sampled into [6, 7], then unknown rooms `StandardRandomUnknownCount` (Gaussian mean 12, sd 1, [10, 14]), elites 5 (A1 SwarmingElites: 8), shops 3 (`MapPointTypeCounts` defaults) (`Models.Acts/Underdocks.cs:112`).
+- Ancients: Neow; gated by NeowEpoch (`Models.Acts/Underdocks.cs:93`). Own events: 10 (`Models.Acts/Underdocks.cs:26`); v0.113.0: 12 (+WaterfallOfObviousSecrets before WaterloggedScriptorium, +WuppyInTrouble last, `Underdocks.cs:26-40`). Map point types: rest sites `NextGaussianInt` mean 7, sd 1, rejection-sampled into [6, 7], then unknown rooms `StandardRandomUnknownCount` (Gaussian mean 12, sd 1, [10, 14]), elites 5 (A1 SwarmingElites: 8), shops 3 (`MapPointTypeCounts` defaults) (`Models.Acts/Underdocks.cs:112`).
 - Pools (`Models.Acts/Underdocks.cs:66`, `GenerateAllEncounters` order is the GrabBag fill order):
 
 | Pool | Encounter | Composition | Tags | Tier/Batch |
@@ -140,7 +140,7 @@ Version delta v0.107.1 -> v0.111.0: classifier status cosmetic 1, new 3, rule-ch
 ### Glory (index 2, default)
 
 - Unlock: always unlocked (`Models.Acts/Glory.cs:101`). Rooms: 13 (multiplayer −1), weak encounters: 2. Boss discovery order: QueenBoss, TestSubjectBoss, AeonglassBoss (`Models.Acts/Glory.cs:16`).
-- Ancients: Nonupeipe, Tanx, Vakuu; gated by none (`Models.Acts/Glory.cs:92`). Own events: 7 (`Models.Acts/Glory.cs:30`). Map point types: rest sites `NextInt(5, 7)` (5..6), then unknown rooms `StandardRandomUnknownCount` (Gaussian mean 12, sd 1, [10, 14]) − 1, elites 5 (A1 SwarmingElites: 8), shops 3 (`MapPointTypeCounts` defaults) (`Models.Acts/Glory.cs:106`).
+- Ancients: Nonupeipe, Tanx, Vakuu; gated by none (`Models.Acts/Glory.cs:92`). Own events: 7 (`Models.Acts/Glory.cs:30`); v0.113.0: 9 (+ShrineOfTheWarlord, +ThermaeNonupeipe after RoundTeaParty, then TinkerTime, Trial, `Glory.cs:30-41`). Map point types: rest sites `NextInt(5, 7)` (5..6), then unknown rooms `StandardRandomUnknownCount` (Gaussian mean 12, sd 1, [10, 14]) − 1, elites 5 (A1 SwarmingElites: 8), shops 3 (`MapPointTypeCounts` defaults) (`Models.Acts/Glory.cs:106`).
 - Pools (`Models.Acts/Glory.cs:67`, `GenerateAllEncounters` order is the GrabBag fill order):
 
 | Pool | Encounter | Composition | Tags | Tier/Batch |

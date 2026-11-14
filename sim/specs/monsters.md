@@ -497,7 +497,7 @@ This replaces the P0 deviation of §8.
 - Spawn and move rolls draw only from `cs.Rng` streams: the enemy HP roll from `Niche` (`Combat/CombatState.cs:717`), the
   move roll from `MonsterAi` (`Models/MonsterModel.cs:721`, `RunRng` = `RunState.Rng`, `Combat/CombatState.cs:712`). Content that
   reads other run streams (`Fabricator` `MonsterAi`, `Models.Monsters/Fabricator.cs:416`; `ThievingHopper`
-  `CombatCardGeneration`, `ThievingHopper.cs:652`; `ToughEgg` `Niche`, `ToughEgg.cs:219`) reads them through `cs.Rng`. A def
+  `CombatCardGeneration`, `ThievingHopper.cs:652` (v0.113.0: `CombatCardSelection`, `:656`); `ToughEgg` `Niche`, `ToughEgg.cs:219`) reads them through `cs.Rng`. A def
   holds no randomness (a reflection test over every registered monster and encounter def); `MonsterModel.Rng` returns
   `Rng.Chaotic` for canonical models (`Models/MonsterModel.cs:396-411`), never modelled.
 - No v0.111.0 rule reads `MonsterModel.Rng`: its only reader is `ToughEgg.SetupSkins` (`Models.Monsters/ToughEgg.cs:549-555`,
