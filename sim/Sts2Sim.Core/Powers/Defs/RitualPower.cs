@@ -14,7 +14,8 @@ public sealed class RitualPower : PowerModel
 
     public override void AfterApplied(CombatState cs, CreatureState? applier, CardInstance? cardSource)
     {
-        if (Owner.IsEnemy)
+        // v0.113.0: Models.Powers/RitualPower.cs:118-124 also requires the enemy side's turn
+        if (Owner.IsEnemy && CombatStatus.CombatOf(cs, Owner) != null && cs.CurrentSide == CombatSide.Enemy)
         {
             WasJustAppliedByEnemy = true;
         }

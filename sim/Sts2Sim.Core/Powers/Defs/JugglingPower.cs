@@ -14,6 +14,10 @@ public sealed class JugglingPower : PowerModel
 
     public int AttacksPlayedThisTurn { get; private set; }
 
+    // v0.113.0: Data.cardToClone (Models.Powers/JugglingPower.cs:24), held as the card's instance id so state clones stay
+    // independent.
+    public int? CardToCloneInstanceId { get; private set; }
+
     public override void AfterApplied(CombatState cs, CreatureState? applier, CardInstance? cardSource)
     {
         var owner = Owner;
@@ -28,10 +32,23 @@ public sealed class JugglingPower : PowerModel
             return;
         }
         AttacksPlayedThisTurn++;
-        if (AttacksPlayedThisTurn != AttackThreshold)
+        // v0.113.0: Models.Powers/JugglingPower.cs:126-141 only marks the third attack; the clones are made after it was
+        // played (AfterCardPlayed below), no longer before.
+        if (AttacksPlayedThisTurn == AttackThreshold)
+        {
+            CardToCloneInstanceId = cardPlay.Card.InstanceId;
+        }
+    }
+
+    // v0.113.0: Models.Powers/JugglingPower.cs:145 (state machine :64-90)
+    public override void AfterCardPlayed(CombatState cs, CardPlay cardPlay)
+    {
+        if (CardToCloneInstanceId != cardPlay.Card.InstanceId)
         {
             return;
         }
+        CardToCloneInstanceId = null;
+        var player = Owner as PlayerState;
         for (int i = 0; i < Amount; i++)
         {
             var card = CreateClone(cs, cardPlay.Card);
@@ -60,5 +77,6 @@ public sealed class JugglingPower : PowerModel
     protected override void WriteExtraCanonical(CanonicalWriter w)
     {
         w.WriteInt32(AttacksPlayedThisTurn);
+        w.WriteInt32(CardToCloneInstanceId ?? -1);
     }
 }

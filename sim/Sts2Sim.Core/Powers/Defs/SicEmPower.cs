@@ -10,6 +10,9 @@ public sealed class SicEmPower : PowerModel
 
     public override PowerStackType StackType => PowerStackType.Counter;
 
+    // v0.113.0: Models.Powers/SicEmPower.cs:167
+    public override PowerInstanceType InstanceType => PowerInstanceType.InstancedPerApplier;
+
     public override void AfterDamageGiven(CombatState cs, CreatureState? dealer, DamageResult result, ValueProp props, CreatureState target, CardInstance? cardSource)
     {
         if (dealer is not MonsterState osty || !string.Equals(osty.MonsterId, CombatStatus.OstyMonsterId, StringComparison.Ordinal))
