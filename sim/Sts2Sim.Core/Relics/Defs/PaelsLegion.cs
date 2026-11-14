@@ -92,6 +92,12 @@ public sealed class PaelsLegion : RelicModel
         {
             return 1m;
         }
+        // v0.113.0 Models.Relics/PaelsLegion.cs:550-554: once a card play has been doubled, only that same play is doubled
+        // again until the relic goes on cooldown (v0.111.0 doubled every card-sourced block while off cooldown).
+        if (cs.Run.IsV0113 && AffectedCardPlayId != NoCardPlay && (cardPlay == null || AffectedCardPlayId != cardPlay.PlayId))
+        {
+            return 1m;
+        }
         return 2m;
     }
 

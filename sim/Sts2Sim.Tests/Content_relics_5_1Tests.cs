@@ -1,4 +1,5 @@
 using Sts2Sim.Core;
+using Sts2Sim.Core.Cards;
 using Sts2Sim.Core.Combat.Pipeline;
 using Sts2Sim.Core.Orbs;
 using Sts2Sim.Core.Random;
@@ -71,5 +72,25 @@ public static class Content_relics_5_1Tests
         Assert.Equal(LightningOrb.BasePassiveValue + 1m, orbs[0].PassiveVal(cs), "+1 lightning value");
         Assert.Equal(2, cables.ModifyOrbPassiveTriggerCounts(cs, orbs[0], 1), "first orb triggers twice");
         Assert.Equal(1, cables.ModifyOrbPassiveTriggerCounts(cs, orbs[1], 1), "other orbs unchanged");
+    }
+
+    // v0.113.0 Models.Relics/PaelsLegion.cs:550-554: after the first doubled play, only that play keeps doubling (v0.111.0: every play).
+    public static void Test_Content_relics_5_1_PaelsLegionDoublesOnlyTheAffectedPlayOnV0113()
+    {
+        foreach (var v0113 in new[] { false, true })
+        {
+            var cs = NewCombat();
+            cs.Run.Config = new RunConfig("SEED", "DEFECT", 0) { GameVersion = v0113 ? GameVersions.V0113 : GameVersions.V0111 };
+            var legion = Equip(cs, new PaelsLegion());
+            var card = new CardInstance(CardRegistry.Get("DEFEND_DEFECT"), cs.AllocateCardInstanceId());
+            card.AttachTo(cs.Player);
+            var first = new CardPlay(cs, card, null);
+            var second = new CardPlay(cs, card, null);
+            Assert.Equal(2m, legion.ModifyBlockMultiplicative(cs, cs.Player, 5m, ValueProp.Move, card, first), "first play doubles");
+            legion.AfterModifyingBlockAmount(cs, 10m, card, first);
+            Assert.Equal(2m, legion.ModifyBlockMultiplicative(cs, cs.Player, 5m, ValueProp.Move, card, first), "same play doubles again");
+            Assert.Equal(v0113 ? 1m : 2m, legion.ModifyBlockMultiplicative(cs, cs.Player, 5m, ValueProp.Move, card, second), "another play");
+            Assert.Equal(v0113 ? 1m : 2m, legion.ModifyBlockMultiplicative(cs, cs.Player, 5m, ValueProp.Move, card, null), "no play");
+        }
     }
 }
