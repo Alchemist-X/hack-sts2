@@ -307,7 +307,7 @@ _REWARD_OBJ = re.compile(r'\b(?:upgrade|enchant|transform)\w* (?:all |each |ever
 _RARITY_PARTS = re.compile(r'(\d+) (common|uncommon|rare) cards?\b')
 
 
-def _rule_limits(made, low):
+def _rule_limits(made, low, vars_get=None, item_kind='', resolve=None):
     """Object and location limits a general phrase states: the room a trigger / effect is limited to ("Whenever you
     enter a ? room", "Normal enemies drop", "The first Treasure Chest"); the cards of a card reward as the object
     (pile reward: "Upgrade all card rewards", "Enchant all cards in your first card reward"); "the first <thing>"
@@ -322,13 +322,15 @@ def _rule_limits(made, low):
             if re.search(r'\bcard rewards? you see are upgraded\b', low) and c.amount_kind in ('none', 'flat'):
                 c.amount, c.amount_upg, c.amount_kind = 1, 1, 'all'   # every card of those rewards
         if c.trigger == 'orb_event' and not c.trig_n:
-            om = re.search(r'\b(?:channel|evoke) (\d+) orbs\b', low)
-            if om:
-                c.trig_n = int(om.group(1))        # "The first time you Channel 7 Orbs each combat"
+            om = re.search(r'\b(?:channel|evoke) (\{\w+\}|\d+) orbs\b', low)
+            cnt = _count(om.group(1), vars_get, item_kind, resolve) if om and resolve else None
+            if cnt and cnt[2] == 'flat':
+                c.trig_n = cnt[0]        # "The first time you Channel 7 Orbs each combat"
         if c.trigger == 'map' and not c.trig_n:
-            om = re.search(r'\bafter entering (\d+) (?:more )?\? rooms\b', low)
-            if om:
-                c.trig_n, c.freq = int(om.group(1)), 'one_shot'   # Dowsing: after the 5th ? room
+            om = re.search(r'\bafter entering (\{\w+\}|\d+) (?:more )?\? rooms\b', low)
+            cnt = _count(om.group(1), vars_get, item_kind, resolve) if om and resolve else None
+            if cnt and cnt[2] == 'flat':
+                c.trig_n, c.freq = cnt[0], 'one_shot'   # Dowsing: after the 5th ? room
         if re.search(r'\bcopy of this card\b', low) and c.effect == 'create_card' and not c.card:
             c.copy_self = True
     fm = re.search(r'\b(?:the|your) first (?!time\b|\d)(?:[\w-]+ ){0,2}?(card rewards?|treasure chests?)\b', low)
@@ -398,7 +400,7 @@ def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
     _rule_holder_frame(made, low, item_kind)
     _rule_filters(made, low, trig, lex)
     _rule_piles(made, low, vars_get, item_kind, resolve)
-    _rule_limits(made, low)
+    _rule_limits(made, low, vars_get, item_kind, resolve)
     _rule_more(made, low, lex)
 
 
