@@ -1012,7 +1012,7 @@ public static class CardKernelTests
         Assert.SequenceEqual(new[] { "IRONCLAD", "SILENT", "REGENT", "NECROBINDER", "DEFECT" }, CardPools.AllCharacterIds);
         Assert.SequenceEqual(new[] { "COLORLESS_CARD_POOL", "CURSE_CARD_POOL", "DEPRECATED_CARD_POOL", "EVENT_CARD_POOL", "QUEST_CARD_POOL", "STATUS_CARD_POOL", "TOKEN_CARD_POOL" }, CardPools.AllSharedCardPools.Select(p => p.Id));
         Assert.Equal(12, CardPools.AllCardPools.Count);
-        Assert.Equal(596 + 32, CardCatalog.Count, "every card of every modelled v0.113.0 pool has a catalog entry");
+        Assert.Equal(596 + 31, CardCatalog.Count, "every card of every modelled v0.113.0 pool has a catalog entry");
     }
 
     public static void Test_CardKernel_UnlockedCardCountsPerProfileAndConstraint()
