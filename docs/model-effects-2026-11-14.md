@@ -209,11 +209,66 @@ something the network does use (for example the candidate scorer's `c_card` proj
 statistics) would be the next test; not done here.
 
 
+### Training smoke from the transplant (job `model-smoke`, commit 2769c1a; `scripts/analysis/effects_smoke.sh`)
+
+Two short CPU runs resumed at update 4440 with the same small settings (`--envs 32 --rollout 16 --minibatch 128`,
+3 threads, no compile, no AMP): arm v2 = `transplant-inputs` of the student, arm v2e = `transplant-effects` of that
+checkpoint. Both ran 3 updates; v2e was then resumed for 2 more (it logged "effect descriptors: the checkpoint's
+tables are kept; they equal the library's current tables").
+
+- Losses finite in all 8 updates. The first update is the same in both arms up to float noise (loss -0.0021338 v2 /
+  -0.0021363 v2e, approx_kl 1.006e-6 / 0.998e-6, grad norm 1.798 / 1.796): at the transplant the effect path adds
+  exactly zero.
+- Gradient at the transplant (`effects_grads.py`: policy-gradient + value loss on real decisions of every type):
+  every outlet gets a non-zero gradient: `eff_out_cards` 2.49, `eff_out_item_cards` 0.48, `eff_out_item_potions` 0.34,
+  `eff_out_item_relics` 0.14, `eff_out_relics` 0.037, `eff_out_powers` 0.030, `eff_out_potions` 0.012 (for scale:
+  `card_emb` 1.20, `item_emb` 0.57, `relic_emb` 0.026, `power_emb` 0.032). The encoder's 22 tensors get exactly zero
+  at the transplant (the outlets are zero, by design).
+- Movement after 5 updates: every outlet moved (max abs change 7e-6 to 1.2e-4; norms 7e-5 to 3.4e-3) and so did all
+  22 encoder tensors (max abs change up to 3.0e-5) once the outlets were non-zero.
+- Speed: environment steps per second of the 3 comparable updates 20.9 / 25.7 / 28.2 (v2) vs 23.5 / 26.4 / 26.9
+  (v2e); the shared server's load moved more than the difference. bench-update (minibatch 128, 6 steps): update
+  4,532 ms (v2) vs 4,232 ms (v2e), inference forward at batch 128 1,275 vs 1,180 ms: again load noise, not a speed-up;
+  the honest reading is "no difference visible at batch 128".
+- Memory: peak RSS of the training process 2,303 MB (v2) vs 2,354 MB (v2e), +51 MB; of bench-update 2,190 vs
+  2,238 MB, +48 MB.
+
+### Cost of the effect path (same job, `effects_check.py cost`; models interleaved rep by rep, median of 40)
+
+The effect path's work does not depend on the batch: once per forward it encodes every id of the four kinds
+(719 + 316 + 69 + 286 = 1,390 rows) into the residual tables. That step alone (`Policy.id_tables`): 21 ms without
+gradient (0.8 ms for the v2 card table without descriptors), 58 ms forward + backward. Whole forward, ms, median
+(v2 = inputs v2; v2e = inputs v2 + descriptors):
+
+| decision type | batch of 32: v2 | v2e | single decision: v2 | v2e |
+| --- | ---: | ---: | ---: | ---: |
+| combat | 382 | 433 | 55 | 84 |
+| event | 358 | 378 | 52 | 51 |
+| map | 301 | 323 | 62 | 98 |
+| prompt | 374 | 397 | 59 | 84 |
+| rest | 338 | 362 | 42 | 64 |
+| rest_smith | 393 | 443 | 57 | 84 |
+| rewards | 340 | 370 | 46 | 79 |
+| rewards_macro | 349 | 373 | 74 | 102 |
+| shop | 422 | 469 | 79 | 106 |
+| shop_remove | 354 | 389 | 54 | 82 |
+| treasure | 325 | 351 | 50 | 82 |
+
+So about +20 to +50 ms per forward (+6 to +13 % at batch 32, less at the training batch sizes) and +25 to +36 ms on a
+single decision (+40 to +70 %; event decisions show no difference). The server was shared and loaded (load 5 to 12
+on 8 cores), so single numbers carry noise; the interleaving keeps the comparison fair. The original student without
+any new input: e.g. combat 378 / 41 ms. Not done: caching the residual tables between parameter updates (they only
+change when the weights do), which would remove the per-forward cost in evaluation, search and rollouts.
+
 ## Not verified here
 
-- The long end-to-end checks on the real student (equality on real decisions of every type, greedy dev-128 of the
-  original vs the transplant, a training smoke with gradient / movement of the new parameters, cost) are agent 2's
-  ("e2e"); not run here. The unit tests prove bit-equality on synthetic and random batches only.
+- Real-decision equality covers 11 decision types with 64 decisions each, collected by random play (not a bare
+  card-reward screen: with the student's macros card picks arrive as rewards_macro rows); the dev-128 evaluation
+  covers the student's own play on the v0.111.0 rules path only, not on v0.113.0 rules.
+- The dev-128 games cannot be compared bit for bit with the pre-migration baseline: the migrated simulator's v0.111.0
+  path plays some v0.113.0 content (DOORS_OF_LIGHT_AND_DARK, INFESTED_PRISM's moves, PHANTOM_BLADES' value seen in
+  9 traced seeds; the other 47 differing seeds were not traced). That is an environment issue, outside this branch.
+- Training: only 5 CPU updates; whether the descriptors help learning or play is untested.
 - GPU / autocast (bf16) behaviour of the encoder and of `torch.compile` with the encoder: not run (CPU only).
 - Teacher-guided start with a descriptor model as student or teacher; `--overlap double` with descriptors: not run.
 - The probe found no learned structure in the id rows (see above), so whether descriptors give a never-seen id a
