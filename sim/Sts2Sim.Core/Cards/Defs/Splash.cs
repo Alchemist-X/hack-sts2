@@ -16,7 +16,8 @@ public sealed class Splash : CardDef
         var splash = play.Card;
         var owner = splash.Owner;
         var rs = cs.Run;
-        var pools = rs.Unlocks.CharacterCardPools.ToList();
+        // v0.113.0 Models.Cards/Splash.cs:76: UnlockState.CharacterCardPools (Fool pool included when unlocked).
+        var pools = rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).ToList();
         if (pools.Count > 1)
         {
             pools.Remove(CardPools.ForCharacter(owner.CharacterId));

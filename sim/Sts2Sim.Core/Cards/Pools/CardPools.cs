@@ -36,9 +36,27 @@ public static partial class CardPools
 
     public static CardPool Token => Table.Value.Token;
 
+    /// <summary>The Fool (v0.113.0 only). Its card pool, cards, relics, potions and powers are not ported yet, so it is
+    /// listed in <see cref="AllCharacterIdsFor"/> (ModelDb.AllCharacters) but has no entry in the pool table.</summary>
+    public const string FoolCharacterId = "FOOL";
+
+    /// <summary>The characters whose card pools are ported (v0.111.0 ModelDb.AllCharacters, Fool excluded).</summary>
     public static IReadOnlyList<string> AllCharacterIds => Table.Value.CharacterIds;
 
     public static IReadOnlyList<CardPool> AllCharacterCardPools => Table.Value.CharacterPools;
+
+    // v0.113.0 Models/ModelDb.cs:130-138: AllCharacters = Ironclad, Silent, Regent, Necrobinder, Defect, Fool (six, Fool
+    // last; RNG picks index into this order). v0.111.0: the first five. AllCharacterCardPools (:128) maps the same list.
+    private static readonly ReadOnlyCollection<string> CharacterIdsV0113 = Array.AsReadOnly(new[]
+    {
+        IroncladCharacterId, SilentCharacterId, RegentCharacterId, NecrobinderCharacterId, DefectCharacterId, FoolCharacterId
+    });
+
+    /// <summary>ModelDb.AllCharacters of the given rules version, in the game's order (v0.113.0 appends FOOL).</summary>
+    public static IReadOnlyList<string> AllCharacterIdsFor(bool isV0113) => isV0113 ? CharacterIdsV0113 : Table.Value.CharacterIds;
+
+    /// <summary>True when the character's card pool exists in the simulator (false for FOOL until the Fool content is ported).</summary>
+    public static bool IsCharacterPoolPorted(string characterId) => TryGetForCharacter(characterId, out _);
 
     public static IReadOnlyList<CardPool> AllSharedCardPools => Table.Value.SharedPools;
 
@@ -47,7 +65,9 @@ public static partial class CardPools
     public static CardPool ForCharacter(string characterId)
         => TryGetForCharacter(characterId, out var pool)
             ? pool
-            : throw new KeyNotFoundException($"No card pool for character '{characterId}'");
+            : throw new KeyNotFoundException(string.Equals(characterId, FoolCharacterId, StringComparison.Ordinal)
+                ? "The Fool card pool (v0.113.0 FoolCardPool) is not ported yet; runs with the Fool unlocked are not supported"
+                : $"No card pool for character '{characterId}'");
 
     public static bool TryGetForCharacter(string characterId, out CardPool pool)
     {

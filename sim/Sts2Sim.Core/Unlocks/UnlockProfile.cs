@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Sts2Sim.Core.Registry;
 using CardPoolTable = Sts2Sim.Core.Cards.CardPools;
 
 namespace Sts2Sim.Core.Unlocks;
@@ -14,6 +15,9 @@ public sealed class UnlockProfile
     public const string Necrobinder1EpochId = "NECROBINDER1_EPOCH";
 
     public const string Defect1EpochId = "DEFECT1_EPOCH";
+
+    /// <summary>v0.113.0 Timeline.Epochs/Fool1Epoch.cs:10. Revealing it unlocks the Fool (Unlocks/UnlockState.cs:52-55).</summary>
+    public const string Fool1EpochId = "FOOL1_EPOCH";
 
     private static readonly ReadOnlyCollection<string> EpochIds = Array.AsReadOnly(new[]
     {
@@ -53,11 +57,29 @@ public sealed class UnlockProfile
         "BATTLEWORN_DUMMY_EVENT_V2_ENCOUNTER", "BATTLEWORN_DUMMY_EVENT_V3_ENCOUNTER",
     });
 
-    private static readonly IdNode? ValidEpochs = IdNode.Build(EpochIds, out _);
+    // v0.113.0 adds nine epochs (Timeline.Epochs/BlitzEpoch.cs, DreadEpoch.cs, Fool1Epoch.cs .. Fool7Epoch.cs). They are valid
+    // ids (a v0.113.0 save may carry them) but are NOT part of All / AllEpochIds: All is "everything unlocked except the
+    // Fool", the profile the simulator models on both versions. The other eight are rule-neutral for a non-Fool run:
+    // BLITZ / DREAD only enable menu modes (Nodes.Screens.MainMenu/NSingleplayerSubmenu.cs:158-163), FOOL2..FOOL7 only
+    // gate Fool pool content (Models.CardPools/FoolCardPool.cs, Models.RelicPools/FoolRelicPool.cs,
+    // Models.PotionPools/FoolPotionPool.cs), which a run sees only when FOOL1_EPOCH unlocks the Fool.
+    private static readonly ReadOnlyCollection<string> EpochIdsV0113Only = Array.AsReadOnly(new[]
+    {
+        "BLITZ_EPOCH", "DREAD_EPOCH", Fool1EpochId, "FOOL2_EPOCH", "FOOL3_EPOCH", "FOOL4_EPOCH", "FOOL5_EPOCH",
+        "FOOL6_EPOCH", "FOOL7_EPOCH",
+    });
+
+    private static readonly IdNode? ValidEpochs = IdNode.Build(EpochIds.Concat(EpochIdsV0113Only), out _);
 
     public static readonly UnlockProfile None = new(Array.Empty<string>(), Array.Empty<string>(), 0);
 
+    /// <summary>Every v0.111.0 epoch revealed. On v0.113.0 this is "everything unlocked except the Fool" (FOOL1_EPOCH not
+    /// revealed), the default profile of every run; the real game must use the same profile to match the simulator.</summary>
     public static readonly UnlockProfile All = new(EpochIds, EncounterIds, AllNumberOfRuns);
+
+    /// <summary>The game's UnlockState.all on v0.113.0 (Unlocks/UnlockState.cs:17: every epoch, the Fool included). A v0.113.0
+    /// run with this profile is refused until the Fool content is ported (see <see cref="EnsureSupported"/>).</summary>
+    public static readonly UnlockProfile AllIncludingFool = new(EpochIds.Concat(EpochIdsV0113Only), EncounterIds, AllNumberOfRuns);
 
     private readonly IdNode? _unlockedEpochIds;
     private readonly int _unlockedEpochCount;
@@ -101,6 +123,43 @@ public sealed class UnlockProfile
 
     public static IReadOnlyList<string> AllEncounterIds => EncounterIds;
 
+    /// <summary>The epoch ids that exist only on v0.113.0 (BLITZ, DREAD, FOOL1..FOOL7); valid, but not in <see cref="All"/>.</summary>
+    public static IReadOnlyList<string> V0113OnlyEpochIds => EpochIdsV0113Only;
+
+    /// <summary>Explicit "Fool unlocked" flag: FOOL1_EPOCH revealed (default false, also false in <see cref="All"/>).
+    /// Only meaningful on v0.113.0 rules; v0.111.0 has no Fool and ignores it.</summary>
+    public bool FoolUnlocked => IsEpochRevealed(Fool1EpochId);
+
+    /// <summary>This profile with FOOL1_EPOCH revealed (<paramref name="unlocked"/> true) or hidden (false).</summary>
+    public UnlockProfile WithFoolUnlocked(bool unlocked)
+    {
+        if (unlocked == FoolUnlocked)
+        {
+            return this;
+        }
+        var epochs = UnlockedEpochIds().Where(e => !string.Equals(e, Fool1EpochId, StringComparison.Ordinal)).ToList();
+        if (unlocked)
+        {
+            epochs.Add(Fool1EpochId);
+        }
+        return new UnlockProfile(epochs, EncountersSeen(), NumberOfRuns);
+    }
+
+    /// <summary>Fails loudly when a run on <paramref name="gameVersion"/> would need content the simulator does not have:
+    /// on v0.113.0 a profile with the Fool unlocked puts the Fool into UnlockState.Characters / CharacterCardPools
+    /// (Unlocks/UnlockState.cs:52-55), so Orobas, PrismaticGem, Splash, Kaleidoscope, ColorfulPhilosophers ... would draw
+    /// from the Fool card pool, which is not ported. v0.111.0 has no Fool epoch and ignores the flag.</summary>
+    public void EnsureSupported(string gameVersion)
+    {
+        if (FoolUnlocked && GameVersions.IsV0113(gameVersion))
+        {
+            throw new NotSupportedException(
+                "UnlockProfile has the Fool unlocked (FOOL1_EPOCH revealed), but the Fool's card pool, cards, relics, potions "
+                + "and powers are not ported to the simulator yet. Use a profile with the Fool locked (UnlockProfile.All, "
+                + "or WithFoolUnlocked(false)) for v0.113.0 runs; see docs/version-migration-playbook.md (unlock profile on v0.113.0).");
+        }
+    }
+
     public int NumberOfRuns { get; }
 
     public ulong Digest { get; }
@@ -115,60 +174,70 @@ public sealed class UnlockProfile
 
     public int EncountersSeenCount => _encountersSeenCount;
 
-    public IReadOnlyList<string> Characters
+    /// <summary>v0.111.0 UnlockState.Characters (no Fool). On v0.113.0 use <see cref="CharactersFor"/>; the two agree
+    /// whenever the Fool is locked.</summary>
+    public IReadOnlyList<string> Characters => CharactersFor(false);
+
+    /// <summary>UnlockState.Characters of the given rules version: ModelDb.AllCharacters in order, minus the characters whose
+    /// epoch is not revealed. v0.113.0 Unlocks/UnlockState.cs:31-58 (Fool removed unless FOOL1_EPOCH is revealed, :52-55).</summary>
+    public IReadOnlyList<string> CharactersFor(bool isV0113)
     {
-        get
+        var characters = new List<string>(CardPoolTable.AllCharacterIdsFor(isV0113));
+        if (!IsEpochRevealed(Silent1EpochId))
         {
-            var characters = new List<string>(CardPoolTable.AllCharacterIds);
-            if (!IsEpochRevealed(Silent1EpochId))
-            {
-                characters.Remove(CardPoolTable.SilentCharacterId);
-            }
-            if (!IsEpochRevealed(Regent1EpochId))
-            {
-                characters.Remove(CardPoolTable.RegentCharacterId);
-            }
-            if (!IsEpochRevealed(Necrobinder1EpochId))
-            {
-                characters.Remove(CardPoolTable.NecrobinderCharacterId);
-            }
-            if (!IsEpochRevealed(Defect1EpochId))
-            {
-                characters.Remove(CardPoolTable.DefectCharacterId);
-            }
-            return characters;
+            characters.Remove(CardPoolTable.SilentCharacterId);
         }
+        if (!IsEpochRevealed(Regent1EpochId))
+        {
+            characters.Remove(CardPoolTable.RegentCharacterId);
+        }
+        if (!IsEpochRevealed(Necrobinder1EpochId))
+        {
+            characters.Remove(CardPoolTable.NecrobinderCharacterId);
+        }
+        if (!IsEpochRevealed(Defect1EpochId))
+        {
+            characters.Remove(CardPoolTable.DefectCharacterId);
+        }
+        if (!IsEpochRevealed(Fool1EpochId))
+        {
+            characters.Remove(CardPoolTable.FoolCharacterId);
+        }
+        return characters;
     }
 
-    public IReadOnlyList<CardPool> CharacterCardPools
+    /// <summary>v0.111.0 UnlockState.CharacterCardPools (no Fool); see <see cref="CharacterCardPoolsFor"/>.</summary>
+    public IReadOnlyList<CardPool> CharacterCardPools => CharacterCardPoolsFor(false);
+
+    /// <summary>UnlockState.CharacterCardPools (Unlocks/UnlockState.cs:79): the unlocked characters' pools, in order. With the
+    /// Fool unlocked on v0.113.0 this throws (the Fool pool is not ported); runs refuse that profile up front.</summary>
+    public IReadOnlyList<CardPool> CharacterCardPoolsFor(bool isV0113)
     {
-        get
+        var characters = CharactersFor(isV0113);
+        var pools = new List<CardPool>(characters.Count);
+        for (int i = 0; i < characters.Count; i++)
         {
-            var characters = Characters;
-            var pools = new List<CardPool>(characters.Count);
-            for (int i = 0; i < characters.Count; i++)
-            {
-                pools.Add(CardPoolTable.ForCharacter(characters[i]));
-            }
-            return pools;
+            pools.Add(CardPoolTable.ForCharacter(characters[i]));
         }
+        return pools;
     }
 
-    public IReadOnlyList<CardPool> CardPools
+    /// <summary>v0.111.0 UnlockState.CardPools; see <see cref="CardPoolsFor"/>.</summary>
+    public IReadOnlyList<CardPool> CardPools => CardPoolsFor(false);
+
+    /// <summary>UnlockState.CardPools (Unlocks/UnlockState.cs:83): character pools then the shared pools, distinct.</summary>
+    public IReadOnlyList<CardPool> CardPoolsFor(bool isV0113)
     {
-        get
+        var pools = new List<CardPool>(CharacterCardPoolsFor(isV0113));
+        var shared = CardPoolTable.AllSharedCardPools;
+        for (int i = 0; i < shared.Count; i++)
         {
-            var pools = new List<CardPool>(CharacterCardPools);
-            var shared = CardPoolTable.AllSharedCardPools;
-            for (int i = 0; i < shared.Count; i++)
+            if (!pools.Contains(shared[i]))
             {
-                if (!pools.Contains(shared[i]))
-                {
-                    pools.Add(shared[i]);
-                }
+                pools.Add(shared[i]);
             }
-            return pools;
         }
+        return pools;
     }
 
     public IReadOnlyList<string> UnlockedEpochIds()

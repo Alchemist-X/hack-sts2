@@ -143,6 +143,8 @@ public sealed partial class RunState : ICanonical
         var rng = new RunRngSet(seed);
         var players = new List<PlayerState>(DefaultPlayerCapacity) { player };
         var rs = new RunState(players, rng, unlocks ?? UnlockProfile.All, ascension, new List<ModifierModel>(), new ChoiceRuntime(), new FidelityLog());
+        // MODEL-01: refuse a v0.113.0 run whose profile unlocked the (unported) Fool.
+        rs.Unlocks.EnsureSupported(rs.GameVersion);
         for (int i = 0; i < acts.Count; i++)
         {
             rs.Acts.Add(new ActInstance(acts[i]));
