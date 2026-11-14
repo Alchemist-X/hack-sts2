@@ -247,7 +247,7 @@ EFFECT_RULES = [
     (r'\bdies\b|\bdie\b|is summoned|summons|awakens|hatches|stolen', 'other', None, {}),
 ]
 EFFECT_RES = [(re.compile(p), e, g, x) for p, e, g, x in EFFECT_RULES]
-POWER_VERB_RE_T = r'(apply|applies|gain|gains|lose|loses|with|have|has) (?:an additional |additional )?{num} (?:additional )?({names})'
+POWER_VERB_RE_T = r'(apply|applies|gain|gains|lose|loses|with|have|has|and) (?:an additional |additional )?{num} (?:additional )?({names})'
 
 
 def _resolve_amount(tok, vars_get, item_kind):
@@ -293,6 +293,8 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 best = (m, t, x)
         if best:
             tmatch, trig, extra = best
+        if trig is None and carry_trig == 'pickup' and item_kind == 'relic':
+            trig, extra = 'pickup', {'freq': 'one_shot'}
         if trig is None:
             trig = carry_trig if (carry_trig and item_kind in ('relic', 'power') and low.startswith(('it', 'its', 'they'))) else default_trig
         carry_trig = trig
@@ -356,6 +358,15 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                     if r[2] == 'flat' and r[0] == 0 and r[3]:
                         info['unresolved'].append(r[3])
                 c.scope = _scope(low, m.start(), verb, item_kind, target_type)
+                if verb == 'and' and made:
+                    c.scope = made[-1][1].scope
+                    if made[-1][1].amount < 0 < c.amount:
+                        c.amount, c.amount_upg = -c.amount, -c.amount_upg
+                made.append((m.start(), c))
+                taken.append((m.start(), m.end()))
+            for m in re.finditer(r'start (?:each )?combat (' + lex.power_re.pattern[3:-3] + r')', low):
+                c = Clause(trigger=trig, freq=freq, cond=cond, effect='apply_power', power=lex.power_titles.get(m.group(1), ''),
+                           amount=1, amount_upg=1, amount_kind='flat', scope='self', source=2)
                 made.append((m.start(), c))
                 taken.append((m.start(), m.end()))
             # "apply Doom equal to ..." without a number
@@ -446,7 +457,8 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                             if r2:
                                 c.amount, c.amount_upg, c.amount_kind, c.var = r2
                 if eff in ('select_to_hand', 'card_reward', 'gain_potion', 'gain_relic', 'potion_slot', 'channel_orb', 'orb_slot'):
-                    am = re.search(r'(\{\w+\}|\d+)\b', body[m.start():m.end() + 6])
+                    nums = re.findall(r'(\{\w+\}|\d+)(?!\w)', body[max(0, m.start() - 20):m.end() + 6])
+                    am = re.match(r'(.*)', nums[0]) if nums else None
                     if am:
                         r2 = _resolve_amount(am.group(1), vars_get, item_kind)
                         if r2:

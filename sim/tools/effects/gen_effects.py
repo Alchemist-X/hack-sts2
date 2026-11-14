@@ -402,13 +402,17 @@ def main(argv=None):
     power_titles = {}
     for pid, r in sorted(know['powers'].items()):
         t = r.get('localized', {}).get('eng', {}).get('title', '').strip().lower()
-        if t and t not in power_titles:
+        if t and (t not in power_titles or pid == t.upper().replace(' ', '_') + '_POWER'):
             power_titles[t] = pid
-    card_titles = {}
+    card_titles, dup = {}, set()
     for cid, r in sorted(know['cards'].items()):
         t = r.get('localized', {}).get('eng', {}).get('title', '').strip().lower()
-        if t and t not in card_titles:
+        if t in card_titles:
+            dup.add(t)
+        elif t:
             card_titles[t] = cid
+    for t in dup:          # ambiguous titles (five "Strike" cards) name no single card
+        card_titles.pop(t)
     lex = Lexicon(power_titles, card_titles)
 
     # powers first: power cards inherit their power's code clauses
