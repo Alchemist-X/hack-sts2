@@ -49,6 +49,8 @@ public sealed class Crusher : MonsterDef
     {
         PowerCmd.Apply<BackAttackLeftPower>(cs, self, 1, self, null);
         PowerCmd.Apply<CrabRagePower>(cs, self, 1, self, null);
+        // v0.113.0 Crusher.cs:184-188: then Plating(PlatingAmount) when PlatingAmount > 0, which is Dread only
+        // (Crusher.cs:678-689) - never in the sim.
     }
 
     public override MonsterMoveStateMachineDef GenerateMoveStateMachine(CombatState cs, MonsterState self)
