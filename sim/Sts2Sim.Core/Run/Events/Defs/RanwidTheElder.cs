@@ -2,6 +2,7 @@ namespace Sts2Sim.Core.Run;
 
 public sealed class RanwidTheElder : EventModel
 {
+    // v0.113.0 RanwidTheElder.cs: relic pulls roll their rarity on the event Rng (PullNextRelicFromFront(owner, Rng)).
     public const string EventId = "RANWID_THE_ELDER";
 
     public const string PotionChoiceKey = "RANWID_THE_ELDER.pages.INITIAL.options.POTION";
@@ -95,7 +96,7 @@ public sealed class RanwidTheElder : EventModel
         var owner = Owner!;
         var potion = owner.PotionSlots[_potionSlot] ?? throw new InvalidOperationException("RanwidTheElder: offered potion slot is empty.");
         PotionCmd.Discard(rs, potion);
-        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner), owner);
+        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner, Rng!), owner);
         SetEventFinished("RANWID_THE_ELDER.pages.POTION.description");
     }
 
@@ -103,7 +104,7 @@ public sealed class RanwidTheElder : EventModel
     {
         var owner = Owner!;
         PlayerCmd.LoseGold(rs, Gold, owner, GoldLossType.Spent);
-        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner), owner);
+        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner, Rng!), owner);
         SetEventFinished("RANWID_THE_ELDER.pages.GOLD.description");
     }
 
@@ -113,7 +114,7 @@ public sealed class RanwidTheElder : EventModel
         RelicCmd.Remove(rs, owner.Relics[_relicIndex]);
         for (int i = 0; i < 2; i++)
         {
-            RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner), owner);
+            RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner, Rng!), owner);
         }
         SetEventFinished("RANWID_THE_ELDER.pages.RELIC.description");
     }

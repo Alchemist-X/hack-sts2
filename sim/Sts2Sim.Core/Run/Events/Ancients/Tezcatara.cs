@@ -38,9 +38,7 @@ public sealed class Tezcatara : AncientEventModel
                 break;
             }
         }
-        var first = rng.NextItem((IEnumerable<EventOption>)pool1)!;
-        var second = rng.NextItem((IEnumerable<EventOption>)Pool(OptionPool2Ids))!;
-        var third = rng.NextItem((IEnumerable<EventOption>)Pool(OptionPool3Ids))!;
-        return new[] { first, second, third };
+        // v0.113.0 Tezcatara.cs GenerateInitialOptions: GetOptionsFromThreePools (allowed relics only, backfilled).
+        return AncientOptionPools.GetOptionsFromThreePools(rs, rng, pool1, Pool(OptionPool2Ids), Pool(OptionPool3Ids));
     }
 }

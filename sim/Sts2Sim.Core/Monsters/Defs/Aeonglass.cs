@@ -142,7 +142,8 @@ public sealed class Aeonglass : MonsterDef
         }
         var extra = GetExtra(self);
         extra.WitherUpgradeCount++;
-        CardPileCmd.AddToCombatAndPreview(cs, targets, Wither.CardId, PileType.Discard, WitherAmount(cs), null);
+        // v0.113.0 Aeonglass.cs: Withers go to a random discard position (Rng.Shuffle per card); Draw pile and +1 are Dread only.
+        CardPileCmd.AddToCombatAndPreview(cs, targets, Wither.CardId, PileType.Discard, WitherAmount(cs), null, CardPilePosition.Random);
         PowerCmd.Apply<StrengthPower>(cs, self, IncreasingIntensityTotalStrength(cs, self), self, null);
         extra.AdditionalStrength++;
     }

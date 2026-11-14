@@ -13,13 +13,22 @@ public sealed class ColorfulPhilosophers : EventModel
         CardPools.NecrobinderCharacterId,
         CardPools.IroncladCharacterId,
         CardPools.RegentCharacterId,
+        FoolCharacterId,
         CardPools.SilentCharacterId,
         CardPools.DefectCharacterId
     };
 
     public override string Id => EventId;
 
-    public override bool IsAllowed(RunState runState) => runState.Unlocks.CharacterCardPools.Count > 1;
+    // v0.113.0 ColorfulPhilosophers.cs:96-104: FoolCardPool joins the colour order (4th); IsAllowed does not count it.
+    // The Fool pool is ported by another batch: until it exists TryGetForCharacter skips it.
+    private const string FoolCharacterId = "FOOL";
+
+    public override bool IsAllowed(RunState runState)
+    {
+        CardPools.TryGetForCharacter(FoolCharacterId, out var fool);
+        return runState.Unlocks.CharacterCardPools.Count(p => !ReferenceEquals(p, fool)) > 1;
+    }
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions(RunState rs)
     {
@@ -30,7 +39,10 @@ public sealed class ColorfulPhilosophers : EventModel
         var unlocked = rs.Unlocks.CharacterCardPools;
         for (int i = 0; i < CardPoolColorOrder.Count; i++)
         {
-            var pool = CardPools.ForCharacter(CardPoolColorOrder[i]);
+            if (!CardPools.TryGetForCharacter(CardPoolColorOrder[i], out var pool))
+            {
+                continue;
+            }
             if (!ReferenceEquals(characterPool, pool) && unlocked.Contains(pool))
             {
                 options.Add(new EventOption("COLORFUL_PHILOSOPHERS.pages.INITIAL.options." + CardPoolColorOrder[i].ToUpperInvariant(), OfferRewards)

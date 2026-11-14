@@ -2,6 +2,7 @@ namespace Sts2Sim.Core.Run;
 
 public sealed class BattlewornDummy : EventModel
 {
+    // v0.113.0 BattlewornDummy.cs: relic pulls roll their rarity on the event Rng (PullNextRelicFromFront(owner, Rng)).
     public const string EventId = "BATTLEWORN_DUMMY";
 
     public const string V1EncounterId = "BATTLEWORN_DUMMY_EVENT_V1_ENCOUNTER";
@@ -76,7 +77,7 @@ public sealed class BattlewornDummy : EventModel
         }
         else if (encounterId == V3EncounterId)
         {
-            var relic = RelicFactory.PullNextRelicFromFront(rs, owner);
+            var relic = RelicFactory.PullNextRelicFromFront(rs, owner, Rng!);
             val2.Add(new RelicReward(relic, owner));
         }
         if (combatRoom.ExtraRewards.Count > 0)

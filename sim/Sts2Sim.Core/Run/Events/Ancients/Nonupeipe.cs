@@ -44,6 +44,8 @@ public sealed class Nonupeipe : AncientEventModel
         {
             pool.Add(AncientRelicOption(BeautifulBraceletId));
         }
+        // v0.113.0 Nonupeipe.cs GenerateInitialOptions: only allowed relic options are shuffled.
+        pool = AncientOptionPools.AllowedOptions(rs, pool);
         pool.UnstableShuffle(rng);
         return pool.Take(3).ToList();
     }

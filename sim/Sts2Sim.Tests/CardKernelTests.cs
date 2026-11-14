@@ -484,14 +484,40 @@ public static class CardKernelTests
         Assert.Equal(3, card.GetEnchantedReplayCount(), "Glam adds Times plays until it is used");
         var play = new CardPlay(cs, card, null);
         glam.AfterCardPlayed(cs, new CardPlay(cs, MakeIn(cs, PileType.Hand, DefendIronclad.CardId), null));
-        Assert.False(glam.UsedThisCombat, "another card's play does not use Glam");
+        Assert.Equal(EnchantmentStatus.Normal, glam.Status, "another card's play does not use Glam");
         glam.AfterCardPlayed(cs, play);
-        Assert.True(glam.UsedThisCombat);
         Assert.Equal(EnchantmentStatus.Disabled, glam.Status);
         Assert.Equal(2, card.GetEnchantedReplayCount());
         var plain = MakeIn(cs, PileType.Hand, DefendIronclad.CardId);
         CardCmd.Enchant(new ReplayEnchantment(), plain, 1m);
         Assert.Equal(5, plain.GetEnchantedReplayCount(), "EnchantPlayCount receives BaseReplayCount");
+    }
+
+    public static void Test_CardKernel_SownAndSwiftDisableAfterTheCardPlayNotOnPlay()
+    {
+        // v0.113.0 Sown.cs / Swift.cs: the status flips in AfterCardPlayed, so a replayed card triggers on every play.
+        var cs = NewCombat(energy: 0);
+        AddMonster(cs);
+        var card = MakeIn(cs, PileType.Hand, StrikeIronclad.CardId);
+        var sown = (Sown)Assert.NotNull(CardCmd.Enchant(new Sown(), card, 1m));
+        var play = new CardPlay(cs, card, null);
+        sown.OnPlay(cs, play);
+        sown.OnPlay(cs, play);
+        Assert.Equal(2, cs.Player.Energy, "both plays of one CardPlay gain energy");
+        sown.AfterCardPlayed(cs, new CardPlay(cs, MakeIn(cs, PileType.Hand, DefendIronclad.CardId), null));
+        Assert.Equal(EnchantmentStatus.Normal, sown.Status, "another card's play does not disable Sown");
+        sown.AfterCardPlayed(cs, play);
+        Assert.Equal(EnchantmentStatus.Disabled, sown.Status);
+        sown.OnPlay(cs, play);
+        Assert.Equal(2, cs.Player.Energy, "disabled Sown gains nothing");
+
+        var other = MakeIn(cs, PileType.Hand, DefendIronclad.CardId);
+        var swift = (Swift)Assert.NotNull(CardCmd.Enchant(new Swift(), other, 1m));
+        var play2 = new CardPlay(cs, other, null);
+        swift.OnPlay(cs, play2);
+        Assert.Equal(EnchantmentStatus.Normal, swift.Status, "Swift stays Normal until the play ends");
+        swift.AfterCardPlayed(cs, play2);
+        Assert.Equal(EnchantmentStatus.Disabled, swift.Status);
     }
 
     public static void Test_CardKernel_AfflictionBaseRulesAndTheAmountSetterRecalculatesCardValues()

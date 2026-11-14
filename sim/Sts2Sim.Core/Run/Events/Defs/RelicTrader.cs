@@ -44,7 +44,8 @@ public sealed class RelicTrader : EventModel
             var ids = new List<string>(TradeCount);
             for (int i = 0; i < TradeCount; i++)
             {
-                ids.Add(RelicFactory.PullNextRelicFromFront(rs, owner).Id);
+                // v0.113.0 RelicTrader.cs NewRelics: the rarity roll uses the event's Rng (was the player's relic rng).
+                ids.Add(RelicFactory.PullNextRelicFromFront(rs, owner, Rng!).Id);
             }
             _newRelics = ids;
         }

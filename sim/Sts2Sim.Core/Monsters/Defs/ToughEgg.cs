@@ -18,6 +18,8 @@ public sealed class ToughEggExtraState : MonsterExtraState
 
 public sealed class ToughEgg : MonsterDef
 {
+    private const string ImpaledPowerId = "IMPALED_POWER";
+
     public const string MonsterIdEntry = "TOUGH_EGG";
     public const string HatchMoveId = "HATCH_MOVE";
     public const string NibbleMoveId = "NIBBLE_MOVE";
@@ -84,7 +86,9 @@ public sealed class ToughEgg : MonsterDef
         var powers = new List<PowerModel>();
         for (int i = 0; i < self.Powers.Count; i++)
         {
-            if (self.Powers[i] is not MinionPower)
+            // v0.113.0 ToughEgg.cs HatchMove: Impaled is not carried over either. ImpaledPower is a new v0.113.0 power
+            // (ported by the powers batch); matched by id so this file does not depend on that class.
+            if (self.Powers[i] is not MinionPower && self.Powers[i].Id != ImpaledPowerId)
             {
                 powers.Add(self.Powers[i]);
             }

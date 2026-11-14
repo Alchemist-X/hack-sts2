@@ -35,6 +35,10 @@ public sealed class GasBomb : MonsterDef
     private static void ExplodeMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
     {
         DamageCmd.Attack(cs, ExplodeDamage(cs)).FromMonster(self).Execute();
-        CreatureCmd.Kill(cs, self);
+        // v0.113.0 GasBomb.cs ExplodeMove: Kill only when the explosion did not already kill it.
+        if (!self.IsDead)
+        {
+            CreatureCmd.Kill(cs, self);
+        }
     }
 }

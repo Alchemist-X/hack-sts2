@@ -2,6 +2,7 @@ namespace Sts2Sim.Core.Run;
 
 public sealed class RoundTeaParty : EventModel
 {
+    // v0.113.0 RoundTeaParty.cs: relic pulls roll their rarity on the event Rng (PullNextRelicFromFront(owner, Rng)).
     public const string EventId = "ROUND_TEA_PARTY";
 
     public const string RoyalPoisonId = "ROYAL_POISON";
@@ -43,7 +44,7 @@ public sealed class RoundTeaParty : EventModel
     {
         var owner = Owner!;
         Events121Support.Damage(rs, owner, Damage, Events121Support.HpLossProps);
-        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner), owner);
+        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner, Rng!), owner);
         SetEventFinished("ROUND_TEA_PARTY.pages.CONTINUE_FIGHT.description");
     }
 }

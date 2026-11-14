@@ -4,7 +4,7 @@ public sealed class InfestedPrism : MonsterDef
 {
     public const string MonsterIdEntry = "INFESTED_PRISM";
     public const string JabMoveId = "JAB_MOVE";
-    public const string RadiateMoveId = "RADIATE_MOVE";
+    public const string Jab2MoveId = "JAB_MOVE_2";
     public const string WhirlwindMoveId = "WHIRLWIND_MOVE";
     public const string PulsateMoveId = "PULSATE_MOVE";
 
@@ -16,12 +16,6 @@ public sealed class InfestedPrism : MonsterDef
     public const int VitalSparkAmountDeadly = 3;
     public const int PulsateDamageBase = 8;
     public const int PulsateDamageDeadly = 10;
-    public const int PulsateBlockBase = 20;
-    public const int PulsateBlockTough = 22;
-    public const int RadiateDamageBase = 11;
-    public const int RadiateDamageDeadly = 13;
-    public const int RadiateBlockBase = 11;
-    public const int RadiateBlockDeadly = 13;
     public const int WhirlwindDamageBase = 5;
     public const int WhirlwindDamageDeadly = 6;
     public const int WhirlwindRepeat = 3;
@@ -41,12 +35,6 @@ public sealed class InfestedPrism : MonsterDef
 
     public static int PulsateDamage(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, PulsateDamageDeadly, PulsateDamageBase);
 
-    public static int PulsateBlock(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.ToughEnemies, PulsateBlockTough, PulsateBlockBase);
-
-    public static int RadiateDamage(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, RadiateDamageDeadly, RadiateDamageBase);
-
-    public static int RadiateBlock(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, RadiateBlockDeadly, RadiateBlockBase);
-
     public static int WhirlwindDamage(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, WhirlwindDamageDeadly, WhirlwindDamageBase);
 
     public override void AfterAddedToRoom(CombatState cs, MonsterState self)
@@ -54,28 +42,24 @@ public sealed class InfestedPrism : MonsterDef
         PowerCmd.Apply<VitalSparkPower>(cs, self, VitalSparkAmount(cs), self, null);
     }
 
+    // v0.113.0 InfestedPrism.cs:415-429: RADIATE_MOVE removed; second slot is JAB_MOVE_2 (same Jab); PULSATE now
+    // attacks, applies 1 Vulnerable to the targets and gains Vital Spark (no block), intents Attack+Debuff+Buff.
     public override MonsterMoveStateMachineDef GenerateMoveStateMachine(CombatState cs, MonsterState self)
     {
         var jab = new MoveStateDef(JabMoveId, JabMove, new SingleAttackIntent(JabDamage(cs)));
-        var radiate = new MoveStateDef(RadiateMoveId, RadiateMove, new SingleAttackIntent(RadiateDamage(cs)), Intents.Defend);
+        var jab2 = new MoveStateDef(Jab2MoveId, JabMove, new SingleAttackIntent(JabDamage(cs)));
         var whirlwind = new MoveStateDef(WhirlwindMoveId, WhirlwindMove, new MultiAttackIntent(WhirlwindDamage(cs), WhirlwindRepeat));
-        var pulsate = new MoveStateDef(PulsateMoveId, PulsateMove, new SingleAttackIntent(PulsateDamage(cs)), Intents.Buff, Intents.Defend);
-        jab.FollowUpState = radiate;
-        radiate.FollowUpState = whirlwind;
+        var pulsate = new MoveStateDef(PulsateMoveId, PulsateMove, new SingleAttackIntent(PulsateDamage(cs)), new DebuffIntent(), Intents.Buff);
+        jab.FollowUpState = jab2;
+        jab2.FollowUpState = whirlwind;
         whirlwind.FollowUpState = pulsate;
         pulsate.FollowUpState = jab;
-        return new MonsterMoveStateMachineDef(new AiStateDef[] { jab, radiate, whirlwind, pulsate }, jab);
+        return new MonsterMoveStateMachineDef(new AiStateDef[] { jab, jab2, whirlwind, pulsate }, jab);
     }
 
     private static void JabMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
     {
         DamageCmd.Attack(cs, JabDamage(cs)).FromMonster(self).Execute();
-    }
-
-    private static void RadiateMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
-    {
-        DamageCmd.Attack(cs, RadiateDamage(cs)).FromMonster(self).Execute();
-        CreatureCmd.GainBlock(cs, self, RadiateBlock(cs), ValueProp.Move, null);
     }
 
     private static void WhirlwindMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
@@ -86,7 +70,7 @@ public sealed class InfestedPrism : MonsterDef
     private static void PulsateMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
     {
         DamageCmd.Attack(cs, PulsateDamage(cs)).FromMonster(self).Execute();
-        CreatureCmd.GainBlock(cs, self, PulsateBlock(cs), ValueProp.Move, null);
+        PowerCmd.Apply<VulnerablePower>(cs, targets, 1m, self, null);
         PowerCmd.Apply<VitalSparkPower>(cs, self, VitalSparkAmount(cs), self, null);
     }
 }

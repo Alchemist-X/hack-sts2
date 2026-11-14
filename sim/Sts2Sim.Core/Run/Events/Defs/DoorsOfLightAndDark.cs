@@ -4,8 +4,6 @@ public sealed class DoorsOfLightAndDark : EventModel
 {
     public const string EventId = "DOORS_OF_LIGHT_AND_DARK";
 
-    public const int Cards = 2;
-
     public override string Id => EventId;
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions(RunState rs) => new[]
@@ -14,14 +12,16 @@ public sealed class DoorsOfLightAndDark : EventModel
         new EventOption("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.DARK", Dark)
     };
 
+    // v0.113.0 DoorsOfLightAndDark.cs Light: the player picks one card to upgrade (was 2 random upgradable cards on
+    // the event Rng); the CardsVar(2) is gone.
     private void Light(RunState rs)
     {
         var owner = EventKit3456.OwnerOf(this);
-        var upgradable = owner.Deck.Where(c => c.IsUpgradable).ToList();
-        var picked = upgradable.StableShuffle(EventKit3456.RngOf(this), CardPileCmd.CompareForShuffle).Take(Cards).ToList();
-        for (int i = 0; i < picked.Count; i++)
+        var picked = EventKit3456.FromDeckForUpgrade(rs, owner, new CardSelectorPrefs(CardSelectorPrefs.UpgradeSelectionPrompt, 1), "DoorsOfLightAndDark.Light", Id);
+        var card = picked.FirstOrDefault();
+        if (card != null)
         {
-            CardCmd.Upgrade(null, picked[i]);
+            CardCmd.Upgrade(null, card);
         }
         SetEventFinished("DOORS_OF_LIGHT_AND_DARK.pages.LIGHT.description");
     }

@@ -83,9 +83,7 @@ public sealed class Orobas : AncientEventModel
         var pool1 = Pool(OptionPool1Ids);
         EventOption extra = rng.NextFloat() < PrismaticOdds ? AncientRelicOption(PrismaticGemId) : SeaGlassOption(seaGlassCharacter);
         pool1.Add(extra);
-        var first = rng.NextItem((IEnumerable<EventOption>)pool1)!;
-        var second = rng.NextItem((IEnumerable<EventOption>)Pool(OptionPool2Ids))!;
-        var third = rng.NextItem((IEnumerable<EventOption>)OptionPool3(rs))!;
-        return new[] { first, second, third };
+        // v0.113.0 Orobas.cs GenerateInitialOptions: GetOptionsFromThreePools (allowed relics only, backfilled).
+        return AncientOptionPools.GetOptionsFromThreePools(rs, rng, pool1, Pool(OptionPool2Ids), OptionPool3(rs));
     }
 }

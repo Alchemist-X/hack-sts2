@@ -36,6 +36,29 @@ public sealed class Underdocks : ActModel
         "WATERLOGGED_SCRIPTORIUM"
     };
 
+    // v0.113.0 Models.Acts/Underdocks.cs:26-40: + Waterfall of Obvious Secrets (before Waterlogged Scriptorium), + Wuppy in
+    // Trouble (last). Music options (2 now) are presentation only.
+    private static readonly string[] EventIdsV0113 =
+    {
+        "ABYSSAL_BATHS",
+        "DROWNING_BEACON",
+        "ENDLESS_CONVEYOR",
+        "PUNCH_OFF",
+        "SPIRALING_WHIRLPOOL",
+        "SUNKEN_STATUE",
+        "SUNKEN_TREASURY",
+        "DOORS_OF_LIGHT_AND_DARK",
+        "TRASH_HEAP",
+        "WATERFALL_OF_OBVIOUS_SECRETS",
+        "WATERLOGGED_SCRIPTORIUM",
+        "WUPPY_IN_TROUBLE"
+    };
+
+    // v0.113.0 event lists apply when the process runs the v0.113.0 rules (GameVersions.Default, the version the registries
+    // are built for: the new events are [VersionExclusive("0.113.0")]); v0.111.0 keeps its list and draw order.
+    private static readonly bool UseV0113EventIds = Version.Parse(GameVersions.Default) >= new Version(0, 113, 0);
+
+
     private static readonly string[] EncounterIds =
     {
         "CORPSE_SLUGS_NORMAL",
@@ -74,7 +97,7 @@ public sealed class Underdocks : ActModel
 
     public override IEnumerable<string> AllAncientIds => AncientIds;
 
-    public override IEnumerable<string> AllEventIds => EventIds;
+    public override IEnumerable<string> AllEventIds => UseV0113EventIds ? EventIdsV0113 : EventIds;
 
     public override IEnumerable<EncounterDef> GenerateAllEncounters() => EncounterIds.Where(EncounterRegistry.Defs.Contains).Select(EncounterRegistry.Get).ToArray();
 
