@@ -192,6 +192,53 @@ v0.111.0 → v0.113.0 首波内容移植原地改了 102 个文件，旧规则 1
    （两套构建逐步重放基线动作，报首个不同步、在场内容与规范字节差；基线树需拷入调试用 `sim/Sts2Sim.Vec/DebugCanonical.cs`）
    → 两套 schema 的 `card_static` 在旧规则下逐行比对（模型每步都读）。
 
+### Outcome of the v0.111.0 gating (2026-11-14, branch env/v0113-gates)
+
+**How the old rules are kept.** The process rules version is one switch, `GameVersions.ProcessDefault`
+(`sim/Sts2Sim.Core/Registry/Registries.cs`). It reads `STS2_GAME_VERSION` and, as a second accepted name, `STS2SIM_GAME_VERSION`
+(the name the model/v0113-effects scripts use); a leading `v` is accepted, an unknown version or two different values fail
+loudly. Unset means `GameVersions.Default` (v0.113.0). Inside a process, `GameVersions.Use(...)` and `RunConfig.GameVersion`
+still override it (tests: `[RulesVersion("0.111.0")]`). Old content is selected in two ways, both keyed on the current version:
+inline branches (`cs.IsV0113`, `rs.IsV0113`, `GameVersions.CurrentIsV0113`) and frozen 06a2c25 copies under `Defs/V0111/`
+marked `[RulesUntil(GameVersions.V0111)]` (cards DOWSING, ENLIGHTENMENT, EXPECT_A_FIGHT, MEMENTO_MORI; enchantments SOWN,
+SWIFT; powers DRAW_CARDS_NEXT_TURN_POWER, JUGGLING_POWER, PHANTOM_BLADES_POWER, SIC_EM_POWER). Every gated model has a
+`[RulesVersion("0.111.0")]` test with the old expectation (`V0111GatesTests.cs`, `V0111GatesCardsTests.cs`,
+`V0111RelicGatesTests.cs`, `V0111GatesGroupCTests.cs`). No in-place edit of the first wave turned out to be a port fix: every
+one matched a real game change between the v0.111.0 and v0.113.0 decompiles, so all were gated.
+
+**The gate (acceptance).** 128-game dev evaluation of `student-k20-u4440.pt` on old rules, compared per seed with the
+pre-migration simulator (06a2c25): **128 of 128 identical** in actions, result, progress, floor, fights and final state hash
+(mean progress 0.489506578125 on both). New rules: the same evaluation without the variable is identical per seed to the
+evaluation at 8a47aa3 (128 of 128, mean progress 0.542365390625 on both). `RecordingParityTests` against the real v0.113.0
+recordings passes with no DIFFERENT item. The SelfConsistency F2 seed-4 golden is back at its 06a2c25 pin
+(`4:400:BE4777CCA5361B81`); no other golden was re-pinned for v0.113.0 content on the v0.111.0 path.
+
+**Commands** (from the worktree; heavy commands through the memory guard):
+```
+# old rules: evaluation, then per-seed comparison with the 06a2c25 baseline run directory
+STS2_GAME_VERSION=0.111.0 sim/tools/train/.venv/bin/sts2train eval --seedset silent-a10-dev-s128 --checkpoint CKPT \
+  --out OUT_V111 --threads 5 --device cpu --loop-breaker off --macros all --policy greedy
+python3 scripts/analysis/eval_seed_diff.py BASE_V111 OUT_V111            # must print identical 128
+# new rules: the same without STS2_GAME_VERSION, compared with the run from the commit before the change
+python3 scripts/analysis/eval_seed_diff.py BEFORE_V113 OUT_V113          # must print identical 128
+# while seeds differ: first divergent step, decoded observation and content in play
+python3 scripts/analysis/drift_finder.py --base-wt BASE_WT --new-wt NEW_WT --run-dir BASE_V111 --out DRIFT \
+  --seeds $(python3 scripts/analysis/eval_seed_diff.py BASE_V111 OUT_V111 --list nonidentical)
+# parity with the real v0.113.0 recordings (never committed)
+STS2SIM_V0113_RECORDINGS=DIR dotnet sim/Sts2Sim.Tests/bin/Release/net9.0/Sts2Sim.Tests.dll RecordingParityTests
+```
+
+**Parity tool and the Fool guard.** The recordings are Fool runs, so their profile reveals `FOOL1_EPOCH`, which
+`UnlockProfile.EnsureSupported` refuses on v0.113.0 rules. `RecordingParity.GenerateRunStart` therefore builds the proxy run
+with the Fool locked and puts the recorded profile back for the Neow check only. Kaleidoscope, NeowsBones and Neow's
+KALEIDOSCOPE case now count unlocked characters instead of character card pools (the game defines the pools as
+`Characters.Select(c => c.CardPool)`, `Unlocks/UnlockState.cs:77`, so the two counts are always equal for every profile the
+simulator accepts); that form also answers for a Fool-unlocked profile without the unported Fool pool.
+
+**Known leftovers.** `sim/Sts2Sim.Core/Choice/PromptSites.g.cs` is stale (the generator would add the v0.113.0 event
+WUPPY_IN_TROUBLE and move line numbers); it was already stale on env/v0113-next and was left as is so that the v0.113.0
+behaviour stays bit-identical. Regenerate it in a separate, separately evaluated change.
+
 ## 已知陷阱（历史教训）
 
 - **RNG 种子算法可整体更换**（v0.107.1 HashOld 相加 → v0.110+ XXH64）：
