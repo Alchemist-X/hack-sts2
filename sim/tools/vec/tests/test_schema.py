@@ -101,7 +101,7 @@ def test_vocab_reverse_maps(schema):
         assert lst.index_of("") == 0 and lst.index_of(None) == 0 and lst.index_of("NOT_AN_ID_XYZ") == 1
         assert lst.name(len(lst) + 5) == f"<{len(lst) + 5}>"
     assert schema.vocab.cards.index_of("NOT_A_CARD") == 1
-    assert len(schema.vocab.characters) == 7  # "", "?" + 5 characters
+    assert len(schema.vocab.characters) == 8  # "", "?" + 5 characters + FOOL (v0.113.0, pinned, not playable in the sim)
     k = schema.vocab.enum("RunActionKind")
     assert k.index_of("PlayCard") == 0 and k.index_of("EndTurn") == 1 and k.name(1) == "EndTurn"
     with pytest.raises(KeyError):
@@ -167,8 +167,9 @@ def test_buffer_sizes_and_pointer_order(schema):
     assert [raw[i] for i in range(len(BUFFER_ORDER))] == bufs.pointers()
     assert bufs.nbytes == n * schema.bytes_per_env
     # changes only with a schema change (26,710 + 4 aux columns in E3 train-smoke + 4,216 for the six appended buffers
-    # + 1,600 for reward_choices + 2,520 for map_routes)
-    assert schema.bytes_per_env == 35_062
+    # + 1,600 for reward_choices + 2,520 for map_routes; + 1,452 for the v0.113.0 pinned vocabularies: 3 pile-count
+    # buffers x 2 x 121 new card ids x int16)
+    assert schema.bytes_per_env == 36_514
     with pytest.raises(ValueError):
         schema.allocate(0)
 

@@ -11,12 +11,12 @@ namespace Sts2Sim.Tests;
 /// <summary>
 /// The static card table (schema append 2026-11-04, <c>CardStatic</c>): published in the schema JSON, one row per cards
 /// vocab id; checked against the game's own card constructors and OnUpgrade bodies as the committed knowledge export
-/// records them (knowledge/source/v0.111.0/cards.jsonl: <c>source.base_constructor</c>, <c>source.upgrade_source</c>).
+/// records them (knowledge/source/v0.113.0/cards.jsonl since the v0.113.0 migration: <c>source.base_constructor</c>, <c>source.upgrade_source</c>).
 /// </summary>
 public static unsafe partial class VecTests
 {
     private static string KnowledgeCards([CallerFilePath] string source = "")
-        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "knowledge", "source", "v0.111.0", "cards.jsonl"));
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "knowledge", "source", "v0.113.0", "cards.jsonl"));
 
     private static int Sum(Regex re, string text) => re.Matches(text).Sum(m => int.Parse(m.Groups[1].Value));
 
