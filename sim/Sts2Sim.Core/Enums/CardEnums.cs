@@ -70,7 +70,12 @@ public enum CardTag
     Defend,
     Minion,
     OstyAttack,
-    Shiv
+    Shiv,
+    // v0.113.0 Entities.Cards/CardTag.cs:11-14 (Fool cards).
+    Wah,
+    Cho,
+    Ki,
+    Shoot
 }
 
 [Flags]

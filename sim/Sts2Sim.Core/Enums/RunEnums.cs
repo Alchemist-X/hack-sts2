@@ -34,7 +34,10 @@ public enum RewardType
     Potion,
     Relic,
     RemoveCard,
-    SpecialCard
+    SpecialCard,
+    // v0.113.0 Rewards/RewardType.cs:11 inserts UpgradeCard before SpecialCard; the sim appends it (ids are encoder vocabulary).
+    // Only Blitz (Models.Blitz/BlitzRunModel.cs, Hook.TryReplaceDefaultRoomRewards) creates it: no Standard reward uses it.
+    UpgradeCard
 }
 
 public enum GoldLossType
@@ -52,7 +55,10 @@ public enum CardRarityOddsType
     EliteEncounter,
     BossEncounter,
     Shop,
-    Uniform
+    Uniform,
+    // v0.113.0 Runs/CardRarityOddsType.cs:11-12 (Blitz mode only; Odds/CardRarityOdds.cs:159-172 base odds not ported).
+    Blitz,
+    BlitzNeow
 }
 
 public enum EncounterTag

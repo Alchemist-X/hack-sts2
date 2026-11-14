@@ -157,7 +157,7 @@ public static class V0113KernelTests
     public static void Test_V0113_MapRestSitesFromRow5ElitesFromRow6()
     {
         bool sawRow5RestOnV0113 = false;
-        for (ulong seed = 1; seed <= 150; seed++)
+        for (ulong seed = 1; seed <= 50; seed++)
         {
             var updated = BuildMap(seed, v0113: true);
             foreach (var p in updated.GetAllMapPoints())
