@@ -39,7 +39,7 @@ public sealed class ThermaeNonupeipe : EventModel
     {
         if (rs.Players.All(p => p.Gold > MinGoldExclusive && p.CurrentHp <= p.MaxHp * MaxHpFraction))
         {
-            return !string.Equals(rs.Act.Rooms.AncientId, Nonupeipe.EventId, StringComparison.Ordinal);
+            return !string.Equals(EventsV0113Support.CurrentAncientId(rs), Nonupeipe.EventId, StringComparison.Ordinal);
         }
         return false;
     }

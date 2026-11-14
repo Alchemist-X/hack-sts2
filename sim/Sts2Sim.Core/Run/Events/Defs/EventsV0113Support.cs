@@ -50,6 +50,10 @@ internal static class EventsV0113Support
         property.SetValue(relic, value);
     }
 
+    /// <summary>The current act's ancient id (null for a run without acts, e.g. a standalone test run).</summary>
+    public static string? CurrentAncientId(RunState rs)
+        => rs.CurrentActIndex >= 0 && rs.CurrentActIndex < rs.Acts.Count ? rs.Act.Rooms.AncientId : null;
+
     public static bool HasEventPet(PlayerState player)
     {
         // Models/Player.cs:669 (v0.113.0): any relic that AddsPet, or a Byrdonis Egg in the deck.

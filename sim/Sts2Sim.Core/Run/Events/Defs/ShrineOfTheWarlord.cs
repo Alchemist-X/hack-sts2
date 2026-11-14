@@ -18,7 +18,7 @@ public sealed class ShrineOfTheWarlord : EventModel
 
     public override string Id => EventId;
 
-    public override bool IsAllowed(RunState rs) => !string.Equals(rs.Act.Rooms.AncientId, Tanx.EventId, StringComparison.Ordinal);
+    public override bool IsAllowed(RunState rs) => !string.Equals(EventsV0113Support.CurrentAncientId(rs), Tanx.EventId, StringComparison.Ordinal);
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions(RunState rs) => new[]
     {
