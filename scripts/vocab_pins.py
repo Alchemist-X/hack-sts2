@@ -13,6 +13,9 @@ Blocks:
 
   python3 scripts/vocab_pins.py --schema-v0111 S.json --delta-manifest M.json [--add card_vars=X,Y] \
       [--out sim/Sts2Sim.Vec/VocabPins.g.cs]
+
+Ids the delta manifest does not carry (no model of their own) must be passed with --add on every regeneration:
+  --add RestOption=EVOLVE,RESTORE   (v0.113.0 Entities.RestSite/EvolveRestSiteOption.cs, RestoreRestSiteOption.cs)
 """
 from __future__ import annotations
 

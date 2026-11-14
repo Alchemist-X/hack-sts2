@@ -73,6 +73,7 @@ public static class VocabPins
             ["RestOption"] = new[]
             {
                 new[] { "CLONE", "COOK", "DIG", "HATCH", "HEAL", "KINDLE", "LIFT", "MEND", "SMITH" },
+                new[] { "EVOLVE", "RESTORE" },
             },
             ["CardRewardAlt"] = new[]
             {

@@ -93,10 +93,14 @@ public sealed class WuppyInTrouble : EventModel
         SetEventFinished("WUPPY_IN_TROUBLE.pages.IGNORE.description");
     }
 
-    // WuppyInTrouble.cs: (Wuppy)ModelDb.Relic<Wuppy>().ToMutable(); wuppy.MaxHp = ...; RelicCmd.Obtain. The Wuppy relic is
-    // ported by the relics batch; its MaxHp is set by name until this file can reference the class.
+    // WuppyInTrouble.cs (HelpImmediately / BeCautious state machines): (Wuppy)ModelDb.Relic<Wuppy>().ToMutable();
+    // wuppy.MaxHp = ImmediateWuppyHp / CautiousWuppyHp; RelicCmd.Obtain (Wuppy.AfterObtained then sets CurrentHp = MaxHp).
     private static void ObtainWuppy(RunState rs, PlayerState owner, int maxHp)
-        => EventsV0113Support.ObtainRelic(rs, WuppyRelicId, owner, relic => EventsV0113Support.SetIntProperty(rs, relic, "MaxHp", maxHp));
+    {
+        var wuppy = (Sts2Sim.Core.Relics.Wuppy)RelicRegistry.Create(WuppyRelicId);
+        wuppy.MaxHp = maxHp;
+        RelicCmd.Obtain(rs, wuppy, owner);
+    }
 
     protected override void WriteEventFields(CanonicalWriter w)
     {
