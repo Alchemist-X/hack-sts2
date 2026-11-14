@@ -419,6 +419,12 @@ class Policy(nn.Module):
         self.sync_effects_spec()
         self.register_load_state_dict_post_hook(Policy._after_load)
 
+    @property
+    def zero_outlets(self) -> tuple:
+        """The zero-initialised residual input paths besides V2_OUTLETS (diagnostics.find_outlets): the effect
+        outlets when the model reads effect descriptors."""
+        return EFFECT_OUTLETS if self.inputs_effects else ()
+
     def effects_record(self) -> dict:
         """The spec record of the tables this model holds (its buffers): the layout, and per kind rows and hash."""
         rec = {k: v for k, v in (self.spec.effects or {}).items() if k != "kinds"}

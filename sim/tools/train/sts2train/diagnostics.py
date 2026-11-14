@@ -291,6 +291,8 @@ def param_group(name: str, outlets) -> str:
         return f"in.{top}"
     if top.startswith("v2_"):
         return "in.v2_inner"
+    if top.startswith("eff_"):          # the effect-descriptor encoder (eff_enc; outlets eff_out_* are listed above)
+        return "in.eff_inner"
     if top == "value_head":
         return "value"
     if top in ("win_head", "combat_head"):
@@ -403,7 +405,9 @@ class OutletProbe:
     rows whose input is non-zero / mean row norm of the base) and inputs.<outlet>.active_frac."""
 
     def __init__(self, model, outlets):
-        self.model, self.outlets = model, [o for o in outlets if o != "v2_static"]
+        # v2_static and the effect outlets act on id tables (rows = vocabulary ids, not samples): their ratios come from
+        # static_outlet_ratio / effect_outlet_ratios
+        self.model, self.outlets = model, [o for o in outlets if o != "v2_static" and not o.startswith("eff_out")]
         self.acc: dict[str, list[float]] = {}
         self.handles = []
         mods = dict(model.named_modules())
@@ -466,6 +470,40 @@ def static_outlet_ratio(model) -> dict:
         dlt = (E - W)[1:]
         return {"inputs.v2_static.out_ratio": float(dlt.norm(dim=-1).mean() / W[1:].norm(dim=-1).mean().clamp_min(1e-12)),
                 "inputs.v2_static.active_frac": 1.0}
+
+
+def effect_outlet_ratios(model) -> dict:
+    """The effect-descriptor outlets (model.EFFECT_OUTLETS: eff_out_<kind> adds a residual to that kind's id table,
+    eff_out_item_<kind> to item_emb's rows of that kind): inputs.<outlet>.out_ratio = mean row norm of the residual /
+    mean row norm of the table it is added to, over the ids >= 1; inputs.<outlet>.active_frac = share of those ids
+    whose descriptor row is not empty (has_def or has_text). {} without effect descriptors."""
+    if not getattr(model, "inputs_effects", False):
+        return {}
+    from .model import ID_EMBEDDINGS, ITEM_KINDS_EFF
+    from .effects import EFFECT_KINDS
+
+    out = {}
+    with torch.no_grad():
+        res = model._effect_residuals()
+        T = model.id_tables()
+        fields = list((model.spec.effects or {}).get("fields") or [])
+        for k in EFFECT_KINDS:
+            rows = getattr(model, f"eff_rows_{k}")
+            cols = [fields.index(c) for c in ("has_def", "has_text") if c in fields]
+            act = (rows[1:, cols] != 0).any(-1) if cols else (rows[1:] != 0).any(-1)
+            frac = float(act.float().mean()) if act.numel() else None
+            base = (model.card_table() if (k == "cards" and getattr(model, "inputs_v2", False))
+                    else getattr(model, ID_EMBEDDINGS[k]).weight).float()[1:]
+            r = res[k].float()[1:]
+            out[f"inputs.eff_out_{k}.out_ratio"] = float(r.norm(dim=-1).mean() / base.norm(dim=-1).mean().clamp_min(1e-12))
+            out[f"inputs.eff_out_{k}.active_frac"] = frac
+            if k in ITEM_KINDS_EFF and f"item_{k}" in T:
+                ri = res[f"item_{k}"].float()[1:]
+                bi = model.item_emb.weight.float()[1:ri.shape[0] + 1]
+                out[f"inputs.eff_out_item_{k}.out_ratio"] = float(ri.norm(dim=-1).mean()
+                                                                   / bi.norm(dim=-1).mean().clamp_min(1e-12))
+                out[f"inputs.eff_out_item_{k}.active_frac"] = frac
+    return out
 
 
 @contextmanager

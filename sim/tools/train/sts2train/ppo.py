@@ -2211,11 +2211,6 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             if cfg.inputs_effects:
                 log("effect descriptors: the checkpoint's tables are kept; "
                     + ("; ".join(effects_report(model)) or "they equal the library's current tables"))
-        elif cfg.inputs_effects:
-            eff = model.spec.effects
-            log(f"effect descriptors: {eff['game_version']} descriptor version {eff['descriptor_version']} from "
-                f"{eff.get('source')}; table hashes "
-                + ", ".join(f"{k} {v['rows']} rows {v['hash']}" for k, v in eff["kinds"].items()))
             ck_cfg = resume.get("config") or {}
             ck_sample = ck_cfg.get("sample_seed")
             ck_sample = int(ck_cfg.get("seed", 0) or 0) if ck_sample is None else int(ck_sample)
@@ -2231,6 +2226,11 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             log(f"resumed from {resume_path} at update {upd0:,} ({c['env_steps']:,} env steps, session {c['sessions']})"
                 + (f"; widened {describe_widened(compat['widened_enums'])}" if compat["widened_enums"] else "")
                 + f"; rng {rng_restored}; best_eval from {best_src['source']}")
+        elif cfg.inputs_effects:
+            eff = model.spec.effects
+            log(f"effect descriptors: {eff['game_version']} descriptor version {eff['descriptor_version']} from "
+                f"{eff.get('source')}; table hashes "
+                + ", ".join(f"{k} {v['rows']} rows {v['hash']}" for k, v in eff["kinds"].items()))
         adam_step = optimizer_step(opt)
         updater = MinibatchUpdater(model, opt, cfg, amp, device)
         runner = InferenceRunner(model, amp, cfg.compile, device, static=static)

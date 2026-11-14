@@ -207,6 +207,80 @@ def test_update_size_and_ablation():
     assert torch.equal(m.v2_new.weight, w0)
 
 
+def test_effect_outlets_in_group_e():
+    """Group E lists the effect-descriptor outlets next to the v2 ones; w_norm, out_ratio and the ablation work on them
+    (the ablation is undone exactly, and the residual cache of the effect path follows it)."""
+    import copy as _copy
+
+    from sts2vec import load, schema_of
+
+    from sts2train import effects as E
+    from sts2train.bench import random_obs
+    from sts2train.features import ModelSpec, bind_spec, obs_to_torch
+    from sts2train.model import EFFECT_OUTLETS, V2_OUTLETS, Policy
+
+    lib = ModelSpec.from_schema(schema_of(load()))
+    bind_spec(lib)
+    spec = ModelSpec.from_json(_copy.deepcopy(lib.to_json()))
+    tables = E.load_tables()
+    spec.effects = E.spec_record(tables, {k: spec.vocab[k] for k in E.EFFECT_KINDS})
+    torch.manual_seed(0)
+    m = Policy(spec, **ARCH, inputs_effects=True).eval()
+    outs = D.find_outlets(m)
+    assert outs[:len(V2_OUTLETS)] == list(V2_OUTLETS) and outs[len(V2_OUTLETS):] == list(EFFECT_OUTLETS)
+    us = D.UpdateSize(m, set(outs))
+    assert {f"in.{o}" for o in EFFECT_OUTLETS} | {"in.eff_inner", "in.v2_inner"} <= set(us.group_names)
+    norms = D.outlet_weight_norms(m, outs)
+    assert all(norms[f"inputs.{o}.w_norm"] == 0.0 for o in EFFECT_OUTLETS)
+    r0 = D.effect_outlet_ratios(m)
+    assert set(r0) == {f"inputs.{o}.{f}" for o in EFFECT_OUTLETS for f in ("out_ratio", "active_frac")}
+    assert all(r0[f"inputs.{o}.out_ratio"] == 0.0 for o in EFFECT_OUTLETS)
+    assert 0 < r0["inputs.eff_out_cards.active_frac"] <= 1
+    with torch.no_grad():
+        for o in EFFECT_OUTLETS:
+            getattr(m, o).weight.normal_(0, 0.3)
+    r1 = D.effect_outlet_ratios(m)
+    assert all(r1[f"inputs.{o}.out_ratio"] > 0 for o in EFFECT_OUTLETS)
+    # the probe's forward hooks skip the id-table outlets (their rows are ids, not samples)
+    probe = D.OutletProbe(m, outs)
+    assert not any(o.startswith("eff_out") for o in probe.outlets)
+    probe.close()
+    bufs = m.input_buffers
+    x = obs_to_torch(random_obs(spec, 6, np.random.default_rng(0), max_cand=16, max_prompt=16, buffers=bufs), "cpu",
+                     buffers=bufs)
+    with torch.no_grad():
+        base_l, base_v = m(x)
+        for o in EFFECT_OUTLETS:
+            w0 = getattr(m, o).weight.detach().clone()
+            with D.ablated(m, o):
+                assert D.effect_outlet_ratios(m)[f"inputs.{o}.out_ratio"] == 0.0
+                al, av = m(x)
+                m.eff_cache_enabled = False
+                al2, av2 = m(x)
+                m.eff_cache_enabled = True
+                assert torch.equal(al, al2) and torch.equal(av, av2), o     # the cache followed the ablation
+            assert torch.equal(getattr(m, o).weight, w0), o
+            l2, v2 = m(x)
+            assert torch.equal(l2, base_l) and torch.equal(v2, base_v), o
+        ab_l, _ = None, None
+        with D.ablated(m, "eff_out_cards"):
+            ab_l, _ = m(x)
+        assert not torch.equal(ab_l, base_l)                                # the cards outlet is live
+
+
+def test_effect_outlets_in_a_monitored_run(tmp_path):
+    on = MonitorConfig(by_type=True, adv=False, ref=False, update=True, inputs=True, plasticity=False, sys=False,
+                       alerts=False, wandb=False, probe_every=1, diag_every=1, ablate_states=32)
+    s, rows = _run(tmp_path / "eff", on, updates=2, extra={"inputs_effects": True})
+    r = rows[-1]
+    assert "diag_error" not in r, r.get("diag_error")
+    for o in ("eff_out_cards", "eff_out_relics", "eff_out_powers", "eff_out_item_potions"):
+        for f in ("w_norm", "ablate_kl", "ablate_dv", "out_ratio", "active_frac"):
+            assert f"inputs.{o}.{f}" in r and r[f"inputs.{o}.{f}"] is not None, (o, f)
+    assert "inputs.v2_route.ablate_kl" in r
+    assert r["upd.in.eff_inner.delta_norm"] is not None and r["upd.in.eff_out_cards.delta_norm"] > 0
+
+
 # ------------------------------------------------------------------------------------------------ (d) alerts
 
 

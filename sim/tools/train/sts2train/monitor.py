@@ -298,6 +298,7 @@ class Monitor:
         if do_in:
             out.update(probe.ratios())
             out.update(D.static_outlet_ratio(self.model))
+            out.update(D.effect_outlet_ratios(self.model))
             sub = D.stratified_sample(s_types, sample, mc.ablate_states, self.rng)
             spos = np.searchsorted(sample, sub)
             base_lp, base_v = lp[torch.from_numpy(spos).to(lp.device)], v[torch.from_numpy(spos).to(v.device)]
