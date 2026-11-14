@@ -10,6 +10,8 @@ using Sts2Sim.Diff.V2;
 
 namespace Sts2Sim.Tests;
 
+// Synthetic "v0.111.0" recordings: recorded and replayed under the v0.111.0 rules.
+[RulesVersion("0.111.0")]
 public static class DiffV2Tests
 {
     private const string EncounterId = "NIBBITS_WEAK";
