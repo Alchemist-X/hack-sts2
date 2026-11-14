@@ -216,4 +216,21 @@ public static class Content_v0113_batch3_p7Tests
         power.AfterAutoPostPlayPhaseEntered(cs, cs.Player);
         Assert.Equal(0, cs.Player.Hand.Cards.Count, "Amount 2: the other cost-1 card, then the cost-2 card");
     }
+
+    public static void Test_V0113B3P7_ChoBarbsGrantsThornsUntilTheEnemyTurnEnds()
+    {
+        Assert.Equal("CHO_BARBS_POWER", DeterministicHash.Slugify(nameof(ChoBarbsPower)));
+        Assert.False(GameVersions.IsIncluded(typeof(ChoBarbsPower), GameVersions.Default));
+        var cs = NewCombat();
+        PowerCmd.Apply<ThornsPower>(cs, cs.Player, 2m, cs.Player, null);
+        var barbs = Assert.NotNull(PowerCmd.Apply<ChoBarbsPower>(cs, cs.Player, 3m, cs.Player, null));
+        Assert.Equal(5, cs.Player.GetPowerAmount<ThornsPower>(), "2 own + 3 temporary");
+        PowerCmd.Apply<ChoBarbsPower>(cs, cs.Player, 1m, cs.Player, null);
+        Assert.Equal(6, cs.Player.GetPowerAmount<ThornsPower>(), "stacking mirrors into Thorns");
+        barbs.AfterSideTurnEnd(cs, CombatSide.Player, new CreatureState[] { cs.Player });
+        Assert.Equal(4, cs.Player.GetPowerAmount<ChoBarbsPower>(), "own side's turn end: kept");
+        barbs.AfterSideTurnEnd(cs, CombatSide.Enemy, new CreatureState[] { cs.Monsters[0] });
+        Assert.False(cs.Player.HasPower<ChoBarbsPower>(), "enemy turn end: removed");
+        Assert.Equal(2, cs.Player.GetPowerAmount<ThornsPower>(), "the temporary 4 Thorns are taken back");
+    }
 }

@@ -25,6 +25,9 @@ Works the batch-3 list from the bottom; the batch owner's index is `v0113-batch3
 - SIMPLETON_POWER — Models.Powers/SimpletonPower.cs — Counter buff (source SIMPLETON monster). AfterAutoPostPlayPhaseEntered of
   its owner, Amount times: among non-Unplayable hand cards grouped by resolved cost (X cost = 999999999), the cheapest group,
   one card picked with Rng.CombatCardSelection, auto-played without a target.
+- TEMPORARY_THORNS_POWER (abstract) / CHO_BARBS_POWER — Models.Powers/TemporaryThornsPower.cs, ChoBarbsPower.cs — mirrors
+  its amount into THORNS_POWER (silent), like TemporaryDexterityPower; at the end of the other side's turn removes itself and
+  takes the Amount back from Thorns with ModifyAmount (applier owner) if Thorns is still there. Origin CHO_BARBS (batch 2).
 
 ## Checked, no sim change on this branch (rename / kernel-side only)
 
@@ -49,5 +52,8 @@ Works the batch-3 list from the bottom; the batch owner's index is `v0113-batch3
 - WUPPY (+ WUPPYS_LOYALTY_POWER) — needs the new `ModifyPreBlockDamageTarget` hook (Hooks/Hook.cs, CreatureCmd.cs) and
   `RestoreRestSiteOption` (Entities.RestSite, batch 1).
 - STORYTELLER, SONG_BOW, WHITTLING_KNIFE, TWINE (+ AIM_POWER) — need `ValueProp.FromArrow` / arrow hooks (kernel) and HEAVY_SHOT.
+- TUNE, VIOLENT_CHORD, MOTIF, LOST_LUTE, CONDUCTORS_BATON (+ power) — need MelodyCmd / CardTag.Wah/Cho/Ki (kernel).
+- MYTHIC_FORM_POWER — needs TarotCards.All + CardModel.IsAllowedInRun (kernel / batch 2).
+- SHOW_OFF_POWER — calls the SHOW_OFF card's IncreaseAim (batch 2) and is arrow/aim content.
 - OCARINA — the melody-tag card filter (`_melodyTags`, static ctor InitializeArray, "OpCode not supported") is not readable in
   the decompile: needs the IL.
