@@ -33,6 +33,7 @@ def render_template(t: str) -> tuple[str, str]:
         for _ in range(4):
             s = _IFUPG_RE.sub(lambda m: m.group(1) if upgraded else (m.group(2) or ''), s)
             s = _PLURAL_RE.sub(_pick_plural, s)
+            s = re.sub(r'\b(gain|every) \{energyPrefix:energyIcons\((\d+)\)\}', r'\1 \2 energy', s)   # v4: the icon count
             s = re.sub(r'\{(\w+):energyIcons\(\d*\)\}', lambda m: ('energy' if m.group(1) == 'energyPrefix' else '{' + m.group(1) + '} energy'), s)
             s = re.sub(r'\{(\w+):starIcons\(\)\}', r'{\1} stars', s)
             s = s.replace('{singleStarIcon}', 'star')
@@ -227,7 +228,7 @@ FILTER_WORDS = {'attack': 'attack', 'attacks': 'attack', 'skill': 'skill', 'skil
 # effect rules: (regex, effect, amount group index or None, extras)
 EFFECT_RULES = [
     (r'shuffle all your cards into|shuffle (?:it|this|your discard pile) into', 'shuffle_into_draw', None, {'scope': 'cards'}),
-    (r'(?:an? |\w+ )?(?:attack|skill|power|card)s? hits? all enemies|shivs (?:now )?hit all enemies', 'hit_all', None, {'scope': 'all_enemies'}),
+    (r'(?:an? |\w+ )?(?:attack|skill|power|card)s? hits? all enemies|shivs (?:now )?hit all enemies|now hits all enemies|now deals damage to all enemies', 'hit_all', None, {'scope': 'all_enemies'}),
     (r'gain (?:an additional |additional )?' + NUM + r' block from', 'block_mod', 1, {'scope': 'self'}),
     (r'must be played before', 'play_restriction', None, {'scope': 'cards'}),
     (r'^end your turn\b', 'end_turn', None, {'scope': 'self'}),          # v3 (Void Form: an effect, not a trigger)

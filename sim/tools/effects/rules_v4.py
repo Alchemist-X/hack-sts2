@@ -165,6 +165,84 @@ def _rule_twice(made, low):
                 c.scope = 'one_enemy'
 
 
+# ------------------------------------------------------------------------------------------------ rule 3: holder frame
+
+_HOLDER_RE = re.compile(r"\b(?:this enemy|this creature)(?:'s)? (?:loses?|gains?|takes?|deals?)\b|"
+                        r"\bto this (?:enemy|creature)\b")
+
+
+def _rule_holder_frame(made, low, item_kind):
+    """A power row is described from its holder's side: "self" is the creature holding the power. In a power's text
+    "this enemy" / "this creature" is the holder ("Whenever you play a card this turn, this enemy loses N HP":
+    Strangle, held by the enemy -> lose_hp TO self), and "a random enemy loses" is a random enemy."""
+    for pos, c in made:
+        if c.effect == 'lose_hp' and c.scope == 'one_enemy' and re.search(r'\ba random enemy loses\b', low):
+            c.scope = 'random_enemy'
+    if item_kind != 'power':
+        return
+    for pos, c in made:
+        if c.scope in ('one_enemy', 'all_enemies', 'random_enemy') and c.effect in (
+                'lose_hp', 'apply_power', 'block', 'damage', 'self_damage', 'heal', 'stun', 'damage_mod') \
+                and _HOLDER_RE.search(low) and not re.search(r'\b(?:all |a random |another )?enem(?:y|ies)\b',
+                                                              _HOLDER_RE.sub(' ', low)):
+            c.scope = 'self'
+            c.holder_self = True
+
+
+# ------------------------------------------------------------------------------------------------ rule 5: filters
+
+_MOD_EFFECTS = {'damage_mod', 'block_mod', 'cost_change', 'hit_all', 'replay', 'autoplay', 'retain', 'afflict',
+                'play_restriction'}
+_SUBJECT = re.compile(r"(?:^|, )(?:your |all |the )?((?:0 ?energy |zerocost |\d+ ?energy )?(?:ethereal |non-\w+ )?"
+                      r"(?:attacks?|skills?|powers?|shivs?|cards?)(?: or (?:attacks?|skills?|powers?))?)"
+                      r"(?: in your hand)? (?:now )?(?:deal|cost|gain|are|hit|is)")
+
+
+def _rule_filters(made, low, trig, lex):
+    """Filters the text names that defaulted to "any": the cards a modifier is about ("Next turn, Attacks deal double
+    damage": attack), a card named as the subject ("Sovereign Blade deals double damage": card_id; "Sovereign Blade
+    now gains N Block": when it is played, trig_card), the card a trigger names ("Whenever you play a Soul":
+    trig_card) and the status a trigger names ("Whenever you apply Poison", "The first time you gain Strength":
+    trig_power)."""
+    sm = _SUBJECT.search(low)
+    fl = _filters(sm.group(1)) if sm else ()
+    for _p, c in made:
+        if fl and c.effect in _MOD_EFFECTS and not [f for f in c.filters if f != 'any'] and c.trig_filter == 'any' \
+                and not c.card:
+            c.filters, c.trig_filter = fl, fl[0]
+    if lex is None:
+        return
+    if lex.card_re is not None:
+        cm = re.match(r"([a-z][a-z' ]+?) (?:now )?(deals?|gains?|hits?|is|are)\b", low)
+        cid = lex.card_titles.get(cm.group(1)) if cm and lex.card_re.fullmatch(cm.group(1)) else None
+        if cid:
+            for _p, c in made:
+                if c.effect in ('block', 'apply_power', 'heal', 'energy', 'draw') and cm.group(2).startswith('gain') \
+                        and c.trigger in ('passive', 'on_play'):
+                    c.trigger, c.trig_card, c.scope = 'card_played', cid, 'self'   # "Sovereign Blade now gains N Block"
+                elif c.effect not in ('forge', 'unknown') and not c.card:
+                    c.card = cid                   # the modifier's object card
+        tm = re.search(r"\b(?:whenever|every time|each time|the first time) you play (?:a |an )?([a-z][a-z' ]+?)(?:,| each| this|$)",
+                       low)
+        tid = lex.card_titles.get(tm.group(1)) if tm and lex.card_re.fullmatch(tm.group(1)) else None
+        if tid and tm.group(1).rstrip('s') not in ('shiv', 'strike', 'defend', 'attack', 'skill', 'power', 'card'):
+            for _p, c in made:
+                if c.trigger == 'card_played' and not c.trig_card:
+                    c.trig_card = tid
+    if lex.power_re is not None:
+        names = lex.power_re.pattern[3:-3]
+        pm = re.search(r"\b(?:whenever|every time|each time|the first time) you (apply|gain) (" + names + r")\b", low)
+        if pm:
+            pid = lex.power_titles.get(pm.group(2), '')
+            for _p, c in made:
+                if c.effect == 'unknown':
+                    continue
+                if c.trigger in ('passive', 'power_applied'):
+                    c.trigger, c.trig_power = 'power_applied', pid
+                if c.effect == 'double' and not c.power and re.search(r'double the amount gained', low):
+                    c.power = pid                  # Ruined Helmet: the Strength gained is doubled
+
+
 # ------------------------------------------------------------------------------------------------ entry points
 
 def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
@@ -173,6 +251,8 @@ def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
     _rule_free(made, low)
     _rule_named_cards(made, low, lex, vars_get, item_kind, resolve)
     _rule_twice(made, low)
+    _rule_holder_frame(made, low, item_kind)
+    _rule_filters(made, low, trig, lex)
 
 
 # ------------------------------------------------------------------------------------------------ rule 2: IfUpgraded
@@ -236,7 +316,7 @@ def _pair(bcl, ucl):
 
 
 _V4_FIELDS = ('freq_n_kind', 'freq_upg', 'freq_n_upg', 'amount_kind_upg', 'obj_upg', 'duration_upg', 'duration_n_upg',
-              'trig_power', 'room')
+              'trig_power', 'trig_card', 'room')
 
 
 def merge_text_v4(m: Clause, t: Clause) -> None:
@@ -253,9 +333,29 @@ def merge_text_v4(m: Clause, t: Clause) -> None:
         m.amount, m.amount_upg, m.amount_kind, m.count_of = t.amount, t.amount_upg, 'x_cost', 'none'
     if t.repeat == -1 and m.repeat == 0:
         m.repeat, m.repeat_upg = -1, None
+    if getattr(t, 'holder_self', False):
+        m.scope = 'self'                           # the power's holder (rule 3)
     if t.effect == 'other' and t.orb and t.scope == 'one_enemy':
         m.scope = 'one_enemy'                      # "Trigger all Lightning against the enemy"
     m.sent = t.sent
+
+
+# who holds each power, from the cards / relics / potions that apply it (filled while those kinds are described;
+# gen_effects describes cards, relics and potions before powers)
+APPLIED_TO: dict = {}
+_ENEMY_SCOPES = {'one_enemy', 'all_enemies', 'random_enemy'}
+_PLAYER_ONLY = {'summon', 'draw', 'energy', 'stars', 'forge', 'channel_orb', 'evoke_orb'}
+
+
+def holder_of(pid: str, text: str) -> str:
+    """'enemy' when every item that applies the power applies it to enemies, or the text names the holder as "this
+    enemy"; 'player' when an item gives it to the player; '' when unknown."""
+    sc = APPLIED_TO.get(pid, set())
+    if sc and sc <= _ENEMY_SCOPES:
+        return 'enemy'
+    if 'self' in sc:
+        return 'player'
+    return 'enemy' if re.search(r'\bthis enemy\b', text.lower()) else ''
 
 
 def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
@@ -263,6 +363,15 @@ def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
     cl = list(item.clauses)
     cl = _alt_x_plus_n(item, cl, tmpl)
     cl = _alt_plus_var(item, cl, tmpl, cb, cd)
+    if item.kind != 'power':
+        for c in cl + list(code):
+            if c.effect == 'apply_power' and c.power and c.scope != 'none':
+                APPLIED_TO.setdefault(c.power, set()).add(c.scope)
+    elif holder_of(item.id, item.text) == 'enemy':
+        for c in cl:                               # rule 3: the player's own actions, seen from the enemy holding it
+            if c.effect in _PLAYER_ONLY and c.scope == 'self':
+                c.scope = 'one_enemy'
+                item.notes.append('v4: power held by an enemy: the player\'s action is the holder\'s opponent')
     return cl
 
 

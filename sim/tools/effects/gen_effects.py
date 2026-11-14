@@ -431,7 +431,7 @@ def encode_item(item: ItemDesc, vocabs) -> list[int]:
         row[p + 'filter_mask'] = sum(1 << CARD_FILTERS.index(f) for f in set(fl))
         row[p + 'unknown'] = int(bool(c.unknown))
         encode_clause_v3(row, p, c)
-        encode_clause_v4(row, p, c, pidx)
+        encode_clause_v4(row, p, c, pidx, cidx)
     for c in item.clauses:
         row['trig:' + c.trigger] = 1 if c.trigger != 'none' else 0
         if c.effect != 'none':

@@ -233,9 +233,11 @@ CLAUSE_FIELDS_V3 = ['obj_mask', 'repeat_upg', 'orb', 'enchant', 'duration', 'dur
 #                  clause other than create_card / add_curse / card_reward
 #   trig_power     powers-vocab id of the status a trigger is limited to ("Whenever you apply Poison", "The first time
 #                  you gain Strength"); 0 = any
+#   trig_card      cards-vocab id of the card a trigger is limited to ("Whenever you play a Soul", "Sovereign Blade now
+#                  gains N Block": when Sovereign Blade is played); 0 = any (the type filters stay in filter_mask)
 #   room           ROOMS member a trigger / effect is limited to ("Whenever you enter a ? room")
 CLAUSE_FIELDS_V4 = ['freq_n_kind', 'freq_upg', 'freq_n_upg', 'amount_kind_upg', 'obj_mask_upg', 'duration_upg',
-                    'duration_n_upg', 'pile_to', 'trig_power', 'room']
+                    'duration_n_upg', 'pile_to', 'trig_power', 'trig_card', 'room']
 
 ENUM_OF_FIELD = {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                  'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES, 'amount_kind': AMOUNT_KINDS,
@@ -353,6 +355,7 @@ class Clause:
     duration_n_upg: int = None
     pile_to: str = 'none'       # PILES member: destination of moved / created cards
     trig_power: str = ''        # power id the trigger is limited to
+    trig_card: str = ''         # card id the trigger is limited to
     room: str = 'none'          # ROOMS member
     sent: int = -1              # index of the text sentence the clause came from (not encoded; IfUpgraded pairing)
 
@@ -369,6 +372,8 @@ class Clause:
             trig += f'#{self.trig_n}'
         if self.trig_power:
             trig += f'<{self.trig_power}>'
+        if self.trig_card:
+            trig += f'<{self.trig_card}>'
         if self.room != 'none':
             trig += f'@{self.room}'
         parts = [f'WHEN {trig}']
@@ -459,8 +464,9 @@ def encode_clause_v3(row: dict, p: str, c: Clause) -> None:
     row[p + 'duration_n'] = int(c.duration_n)
 
 
-def encode_clause_v4(row: dict, p: str, c: Clause, pidx: dict) -> None:
-    """The v4 per-clause columns of clause c into row (prefix p = 'c{k}.'); pidx = powers vocab -> index."""
+def encode_clause_v4(row: dict, p: str, c: Clause, pidx: dict, cidx: dict) -> None:
+    """The v4 per-clause columns of clause c into row (prefix p = 'c{k}.'); pidx / cidx = powers / cards vocab ->
+    index."""
     def same(v, base):
         return base if v is None else v
     row[p + 'freq_n_kind'] = AMOUNT_KINDS.index(c.freq_n_kind if c.freq_n else 'none')
@@ -473,4 +479,5 @@ def encode_clause_v4(row: dict, p: str, c: Clause, pidx: dict) -> None:
     row[p + 'duration_n_upg'] = int(same(c.duration_n_upg, c.duration_n))
     row[p + 'pile_to'] = PILES.index(c.pile_to)
     row[p + 'trig_power'] = pidx.get(c.trig_power, 1) if c.trig_power else 0
+    row[p + 'trig_card'] = cidx.get(c.trig_card, 1) if c.trig_card else 0
     row[p + 'room'] = ROOMS.index(c.room)
