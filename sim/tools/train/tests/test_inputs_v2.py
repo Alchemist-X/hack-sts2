@@ -34,6 +34,7 @@ from sts2train.runlog import read_jsonl
 ARCH = {"d": 32, "s": 64, "depth": 1, "heads": 2, "ff_mult": 2, "aux_heads": True, "deck_counts": True}
 CATS = ("combat", "rewards_macro", "card_reward", "map", "shop_remove", "rest_smith", "event", "prompt")
 PER_CAT = 16
+OPTIONAL = ("card_reward",)     # the opened card screen: reached only after a REROLL (Driftwood) or from a save
 RUN = {"envs": 8, "threads": 2, "rollout": 8, "minibatch": 32, "epochs": 1, "eval_every": 0, "ckpt_every": 1,
        "ckpt_every_min": 0, "keep_ckpts": 3, "log_every": 100, "max_hours": 0.5, "torch_threads": 1,
        "characters": ("SILENT",), "ascension": 10, "start_mode": "stream", "seed": 5, "macros": "rest,shop,prompt"}
@@ -102,15 +103,15 @@ def batches(lib):
                 for c in cs:
                     if len(got[c]) < PER_CAT:
                         got[c].append({b: np.array(obs[b][i]) for b in bufs})
-            if all(len(v) >= PER_CAT for v in got.values()):
+            if all(len(v) >= PER_CAT for c, v in got.items() if c not in OPTIONAL):
                 break
             obs, *_ = env.step(random_actions(rng, obs["cand_n"]))
     finally:
         env.close()
     print({c: len(v) for c, v in got.items()})
-    missing = [c for c, v in got.items() if not v]
+    missing = [c for c, v in got.items() if not v and c not in OPTIONAL]
     assert not missing, f"random play reached no {missing} decision"
-    return {c: {b: np.stack([r[b] for r in rows]) for b in bufs} for c, rows in got.items()}
+    return {c: {b: np.stack([r[b] for r in rows]) for b in bufs} for c, rows in got.items() if rows}
 
 
 def _x(batch, bufs):
@@ -191,6 +192,8 @@ def test_transplant_record_and_optimizer(pair):
 @pytest.mark.parametrize("cat", CATS)
 def test_transplant_equal_on_real_decisions(pair, batches, cat):
     old, new, *_ = pair
+    if cat not in batches:
+        pytest.skip(f"random play reached no {cat} decision")
     b = batches[cat]
     with torch.no_grad():
         l1, v1, h1 = old(_x(b, old.input_buffers), aux=True)
