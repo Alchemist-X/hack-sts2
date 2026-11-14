@@ -71,7 +71,14 @@ public sealed class Neow : AncientEventModel
 
     private int ModifierCount { get; set; }
 
-    private EventOption NeowRelicOption(string relicId, string donePage) => AncientRelicOption(relicId, InitialPageKey, donePage);
+    // v0.113.0 Models/AncientEventModel.cs:307-342 drops RelicOption's customDonePage (every ancient finishes on
+    // "<ID>.pages.DONE.description") and Models.Events/Neow.cs:204-243 builds every relic option with RelicOption<T>(), so the
+    // POSITIVE / CURSED done pages are v0.111.0 only. Gated like the act event lists: v0.113.0 rules when the process runs
+    // GameVersions.Default >= 0.113.0.
+    private static readonly bool UseV0113DonePage = Version.Parse(GameVersions.Default) >= new Version(0, 113, 0);
+
+    private EventOption NeowRelicOption(string relicId, string donePage)
+        => AncientRelicOption(relicId, InitialPageKey, UseV0113DonePage ? null : donePage);
 
     private List<EventOption> CurseOptions()
     {
@@ -99,6 +106,9 @@ public sealed class Neow : AncientEventModel
         var player = Owner ?? throw new InvalidOperationException("Neow has no owner.");
         var rng = Rng ?? throw new InvalidOperationException("Neow has no rng.");
         ModifierCount = rs.Modifiers.Count;
+        // v0.113.0 Models.Events/Neow.cs:354-357: a run with a BlitzRunModel offers only the BLITZ option
+        // (OnBlitzOptionSelected -> BlitzRunModel.GiveNeowRewards). Blitz is not ported (batch 1 triage), so never here.
+        // The Standard path below (:358-426) is unchanged from v0.111.0, draw order included.
         if (rs.Modifiers.Count > 0)
         {
             throw new NotImplementedException("W2 R5: Neow modifier options (Models.Events/Neow.cs:365-387) — ModifierModel.GenerateNeowOption is not ported");

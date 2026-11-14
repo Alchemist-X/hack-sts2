@@ -8,6 +8,9 @@ public sealed class TheArchitect : EventModel
 
     public const string DialogueDroppedSite = "TheArchitect: dialogue pages (Models.Events/TheArchitect.cs:1042-1064) collapsed into the single PROCEED option";
 
+    // v0.113.0 Models.Events/TheArchitect.cs:258-259, :1025-1026: the end-of-run attack VFX shuffle and DivideWildly split now
+    // draw from Rng.Chaotic instead of the event rng; both are presentation after the run is won, which the sim collapses
+    // into PROCEED, so no sim change. Fool dialogue / FoolPronounGuess are text only.
     public override string Id => EventId;
 
     public override EventLayoutType LayoutType => EventLayoutType.Combat;
