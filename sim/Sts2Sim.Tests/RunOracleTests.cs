@@ -6,6 +6,8 @@ using Sts2Sim.Diff.Run;
 
 namespace Sts2Sim.Tests;
 
+// v0.111.0 fixture save / run histories: replayed under the v0.111.0 rules they were recorded with.
+[RulesVersion("0.111.0")]
 public static class RunOracleTests
 {
     private const string FixtureName = "run_save_a8_silent_boss1.save";

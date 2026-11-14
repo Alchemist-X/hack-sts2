@@ -40,6 +40,8 @@ public static class SelfConsistencyTests
 
     private const string PinnedRunStreams = "1:136:5F70FE94F60BE08F 2:114:064C282C22EA469C 3:160:CC4B958FA4D42499 4:400:BE4777CCA5361B81";
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_SelfConsistency_F2_CombatHashStreamsArePinnedAndRepeatable()
     {
         var first = CombatStreams.Select(s => CombatStream(s.Encounter, s.Seed)).ToArray();
@@ -52,6 +54,8 @@ public static class SelfConsistencyTests
         Assert.Equal(PinnedCombatStreams, actual, "combat hash streams (pinned from Release; Debug must match)");
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_SelfConsistency_F2_RunHashStreamsArePinnedAndRepeatable()
     {
         var seeds = WalkSeeds.Take(4).ToArray();
