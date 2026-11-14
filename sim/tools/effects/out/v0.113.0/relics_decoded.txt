@@ -423,7 +423,7 @@ HAPPY_FLOWER [full] kw=[] slots=['combat']
 HEFTY_TABLET [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, choose 1 of {Cards} Rare cards to add to your Deck, and add 1 Injury to your Deck.'
   - WHEN pickup FREQ one_shot DO create_card CHOOSE-OF 3->deck 1 TO cards OBJ rare  (src 2)
-  - WHEN pickup FREQ one_shot DO create_card INJURY CHOOSE-OF 3->deck 1 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card INJURY->deck 1 TO cards  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 HELICAL_DART [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a Shiv, gain {DexterityPower} Dexterity this turn.'

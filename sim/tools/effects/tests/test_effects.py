@@ -924,6 +924,8 @@ class V6AuditRules(unittest.TestCase):
                          (1, 'draw', 'hand', 3, 4, 0))
         self.none_('cards', 'KI_CHANT', effect='unknown')
         self.assertEqual(self.one('relics', 'TOOLBOX', effect='create_card').choose_from, 3)
+        self.assertEqual(self.one('relics', 'HEFTY_TABLET', card='INJURY').choose_from, 0)        # added, not chosen
+        self.assertEqual(self.one('relics', 'HEFTY_TABLET', obj=('rare',)).choose_from, 3)
 
     def test_which_card(self):
         c = self.one('cards', 'CHO_FIRM', cond='has_arrow')

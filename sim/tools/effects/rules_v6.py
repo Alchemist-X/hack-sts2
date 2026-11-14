@@ -215,8 +215,9 @@ def post_rules(item, get, lex=None, tmpl: str = '') -> list:
             if k and n and k[2] == n[2] == 'flat':
                 for c in cls:
                     if c.effect in ('create_card', 'select_to_hand') and c.amount_kind == 'flat' and c.amount == k[0] \
-                            and not c.choose_from:
+                            and not c.choose_from and not c.card:      # a named card ("add 1 Injury") is not chosen
                         c.choose_from, c.choose_from_upg = int(n[0]), int(n[1])
+                        break                                          # the one clause the choice makes
         # "<gain Block | deal damage> an additional time" (under the sentence's condition)
         mm = re.search(r'\b(gain block|deal damage) an additional time\b', low)
         if mm:
