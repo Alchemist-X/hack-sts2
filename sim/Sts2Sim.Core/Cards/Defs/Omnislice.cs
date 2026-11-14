@@ -42,7 +42,11 @@ public sealed class Omnislice : CardDef
         }
         if (splashTargets.Count != 0)
         {
-            var splash = CreatureCmd.Damage(cs, splashTargets, damageResult.TotalDamage + damageResult.OverkillDamage, ValueProp.Unpowered | ValueProp.Move, omnislice.Owner, omnislice, play);
+            // v0.113.0 Models.Cards/Omnislice.cs:142: the splash is a powered Move hit that only Cap modifiers touch
+            // (ModifyDamageHookType.Cap). v0.111.0 (old Omnislice.cs:144): Unpowered | Move with every modifier type.
+            var splash = cs.IsV0113
+                ? CreatureCmd.Damage(cs, splashTargets, damageResult.TotalDamage + damageResult.OverkillDamage, ValueProp.Move, omnislice.Owner, omnislice, play, ModifyDamageHookType.Cap)
+                : CreatureCmd.Damage(cs, splashTargets, damageResult.TotalDamage + damageResult.OverkillDamage, ValueProp.Unpowered | ValueProp.Move, omnislice.Owner, omnislice, play);
             context.AddHit(splash);
         }
     }

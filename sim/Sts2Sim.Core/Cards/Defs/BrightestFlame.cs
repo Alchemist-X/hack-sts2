@@ -28,7 +28,9 @@ public sealed class BrightestFlame : CardDef
         var owner = card.Owner;
         PlayerCmd.GainEnergy(cs, card.Vars.Energy.IntValue, owner);
         CardPileCmd.Draw(cs, card.Vars.Cards.BaseValue, owner);
-        CreatureCmd.LoseMaxHp(cs, owner, card.Vars.MaxHp.BaseValue, isFromCard: true);
+        // v0.113.0 Models.Cards/BrightestFlame.cs:94 passes the card (dealer = owner, cardSource = card); CreatureCmd.LoseMaxHp
+        // keeps v0.111.0's null source on old runs.
+        CreatureCmd.LoseMaxHp(cs, owner, card.Vars.MaxHp.BaseValue, card);
     }
 
     public override void OnUpgrade(CardInstance card)

@@ -5,6 +5,7 @@ using Sts2Sim.Core.Monsters;
 using Sts2Sim.Core.Powers;
 using Sts2Sim.Core.Random;
 using Sts2Sim.Core.Registry;
+using Sts2Sim.Core.Run;
 using Sts2Sim.Core.State;
 
 namespace Sts2Sim.Tests;
@@ -127,7 +128,140 @@ public static class V0113DamagePathTests
         Assert.Equal(PlayerHp - 7, cs.Player.CurrentHp);
     }
 
+    // ---- CMD-02: Omnislice splash (ModifyDamageHookType.Cap) and ThornsPower ----
+
+    public static void Test_V0113DamagePath_OmnisliceSplashIsPoweredButOnlyCapsApply()
+    {
+        var cs = NewCombat();
+        var target = AddMonster(cs, 5);
+        var other = AddMonster(cs, 40);
+        Assert.NotNull(PowerCmd.Apply<StrengthPower>(cs, cs.Player, 3m, cs.Player, null));
+        Assert.NotNull(PowerCmd.Apply<VulnerablePower>(cs, other, 2m, cs.Player, null));
+        var spy = Attach(other, new PropsSpyPower());
+        PlayOmnislice(cs, target);
+        Assert.True(target.IsDead);
+        Assert.Equal(40 - 11, other.CurrentHp, "splash = TotalDamage 5 + Overkill 6 (8 + 3 Strength); Strength and Vulnerable do not touch it");
+        Assert.SequenceEqual(new[] { ValueProp.Move }, spy.Seen, "the v0.113.0 splash is a powered Move hit (Omnislice.cs:142)");
+    }
+
+    public static void Test_V0113DamagePath_OmnisliceSplashHonoursCaps()
+    {
+        var cs = NewCombat();
+        var target = AddMonster(cs, 5);
+        var other = AddMonster(cs, 40);
+        Assert.NotNull(PowerCmd.Apply<IntangiblePower>(cs, other, 1m, other, null));
+        PlayOmnislice(cs, target);
+        Assert.Equal(39, other.CurrentHp, "ModifyDamageHookType.Cap still runs the damage caps");
+    }
+
+    [RulesVersion("0.111.0")]
+    public static void Test_V0113DamagePath_V0111OmnisliceSplashIsUnpowered()
+    {
+        var cs = NewCombat();
+        var target = AddMonster(cs, 5);
+        var other = AddMonster(cs, 40);
+        Assert.NotNull(PowerCmd.Apply<StrengthPower>(cs, cs.Player, 3m, cs.Player, null));
+        Assert.NotNull(PowerCmd.Apply<VulnerablePower>(cs, other, 2m, cs.Player, null));
+        var spy = Attach(other, new PropsSpyPower());
+        PlayOmnislice(cs, target);
+        Assert.Equal(40 - 11, other.CurrentHp);
+        Assert.SequenceEqual(new[] { ValueProp.Unpowered | ValueProp.Move }, spy.Seen, "v0.111.0 (old Omnislice.cs:144) splashes Unpowered | Move");
+    }
+
+    public static void Test_V0113DamagePath_ThornsRetaliatesAgainstThePoweredOmnisliceSplash()
+    {
+        var cs = NewCombat();
+        var target = AddMonster(cs, 5);
+        var other = AddMonster(cs, 40);
+        Assert.NotNull(PowerCmd.Apply<ThornsPower>(cs, other, 2m, other, null));
+        PlayOmnislice(cs, target);
+        Assert.Equal(PlayerHp - 2, cs.Player.CurrentHp, "the v0.113.0 splash is powered, so Thorns answers it");
+        var omnislice = cs.CreateCard(CardRegistry.Get(Omnislice.CardId), cs.Player);
+        CreatureCmd.Damage(cs, other, 3m, ValueProp.Unpowered, cs.Player, omnislice, null);
+        Assert.Equal(PlayerHp - 2, cs.Player.CurrentHp, "v0.113.0 ThornsPower.cs:58 has no Omnislice clause: unpowered damage never triggers it");
+    }
+
+    [RulesVersion("0.111.0")]
+    public static void Test_V0113DamagePath_V0111ThornsAnswersAnyOmnisliceDamage()
+    {
+        var cs = NewCombat();
+        var target = AddMonster(cs, 5);
+        var other = AddMonster(cs, 40);
+        Assert.NotNull(PowerCmd.Apply<ThornsPower>(cs, other, 2m, other, null));
+        PlayOmnislice(cs, target);
+        Assert.Equal(PlayerHp - 2, cs.Player.CurrentHp, "v0.111.0: the unpowered splash triggers Thorns through the Omnislice clause");
+        var omnislice = cs.CreateCard(CardRegistry.Get(Omnislice.CardId), cs.Player);
+        CreatureCmd.Damage(cs, other, 3m, ValueProp.Unpowered, cs.Player, omnislice, null);
+        Assert.Equal(PlayerHp - 4, cs.Player.CurrentHp, "old ThornsPower.cs:61: powered attacks or any Omnislice damage");
+        var strike = cs.CreateCard(CardRegistry.Get(StrikeIronclad.CardId), cs.Player);
+        CreatureCmd.Damage(cs, other, 3m, ValueProp.Unpowered, cs.Player, strike, null);
+        Assert.Equal(PlayerHp - 4, cs.Player.CurrentHp, "other unpowered card damage does not");
+    }
+
+    // ---- CMD-03: LoseMaxHp passes its source card ----
+
+    public static void Test_V0113DamagePath_BrightestFlameHpLossIsDealtByTheOwnerWithTheCard()
+    {
+        var cs = NewCombat();
+        AddMonster(cs, 40);
+        var flame = cs.CreateCard(CardRegistry.Get(BrightestFlame.CardId), cs.Player);
+        cs.Player.Hand.AddInternal(flame);
+        CardCmd.AutoPlay(cs, flame, null);
+        Assert.Equal(PlayerHp - 2, cs.Player.MaxHp);
+        Assert.Equal(PlayerHp - 2, cs.Player.CurrentHp);
+        Assert.Equal(1, cs.History.DamageReceivedEntries.Count);
+        var entry = cs.History.DamageReceivedEntries[0];
+        Assert.Equal(cs.Player.CombatId, entry.DealerId, "v0.113.0 CreatureCmd.cs:3886-3893: dealer = cardSource.Owner.Creature");
+        Assert.Equal(BrightestFlame.CardId, entry.CardSourceId);
+        Assert.Equal(flame.InstanceId, entry.CardSourceInstanceId);
+    }
+
+    [RulesVersion("0.111.0")]
+    public static void Test_V0113DamagePath_V0111BrightestFlameHpLossHasNoDealerOrCard()
+    {
+        var cs = NewCombat();
+        AddMonster(cs, 40);
+        var flame = cs.CreateCard(CardRegistry.Get(BrightestFlame.CardId), cs.Player);
+        cs.Player.Hand.AddInternal(flame);
+        CardCmd.AutoPlay(cs, flame, null);
+        Assert.Equal(PlayerHp - 2, cs.Player.MaxHp);
+        Assert.Equal(PlayerHp - 2, cs.Player.CurrentHp);
+        Assert.Equal(1, cs.History.DamageReceivedEntries.Count);
+        var entry = cs.History.DamageReceivedEntries[0];
+        Assert.False(entry.HasDealer, "v0.111.0 LoseMaxHp(isFromCard: true) passed no card and no dealer");
+        Assert.Null(entry.CardSourceId);
+    }
+
+    public static void Test_V0113DamagePath_LoseMaxHpWithoutACardKeepsItsProps()
+    {
+        var cs = NewCombat();
+        var m = cs.Monsters[0];
+        var spy = Attach(m, new PropsSpyPower());
+        CreatureCmd.LoseMaxHp(cs, m, 10m, false);
+        Assert.Equal(40, m.MaxHp);
+        Assert.SequenceEqual(new[] { ValueProp.Unblockable | ValueProp.Unpowered }, spy.Seen);
+        Assert.Equal(1, cs.History.DamageReceivedEntries.Count);
+        var entry = cs.History.DamageReceivedEntries[0];
+        Assert.False(entry.HasDealer);
+    }
+
     // ---- helpers ----
+
+    private static void PlayOmnislice(CombatState cs, CreatureState target)
+    {
+        var card = cs.CreateCard(CardRegistry.Get(Omnislice.CardId), cs.Player);
+        cs.Player.Hand.AddInternal(card);
+        CardCmd.AutoPlay(cs, card, target);
+    }
+
+    private static MonsterState AddMonster(CombatState cs, int hp)
+    {
+        var monster = new MonsterState(cs.AllocateCreatureId(), new MonsterDouble("V0113_DAMAGE_PATH_MONSTER", hp), hp, hp, null, null);
+        var idle = new MoveStateDef("V0113_DAMAGE_PATH_IDLE", static (_, _, _) => { });
+        monster.InitAi(new MonsterAiRuntime(new MonsterMoveStateMachineDef(new AiStateDef[] { idle }, idle)));
+        cs.Monsters.Add(monster);
+        return monster;
+    }
 
     private static CombatState NewCombat(int monsterHp = 50)
     {
@@ -207,6 +341,27 @@ public static class V0113DamagePathTests
             return owner;
         }
 
+    }
+
+    private sealed class PropsSpyPower : PowerModel
+    {
+        public List<ValueProp> Seen { get; } = new();
+
+        public override string Id => "V0113_PROPS_SPY_POWER";
+
+        public override PowerType Type => PowerType.Buff;
+
+        public override PowerStackType StackType => PowerStackType.Single;
+
+        public override PowerInstanceType InstanceType => PowerInstanceType.Instanced;
+
+        public override void AfterDamageReceived(RunState rs, CreatureState target, DamageResult result, ValueProp props, CreatureState? dealer, CardInstance? cardSource)
+        {
+            if (ReferenceEquals(target, Owner))
+            {
+                Seen.Add(props);
+            }
+        }
     }
 
     private sealed class FoldProbePower : PowerModel

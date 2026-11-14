@@ -372,6 +372,18 @@ public static partial class CreatureCmd
     }
 
     public static void LoseMaxHp(CombatState cs, CreatureState creature, decimal amount, bool isFromCard)
+        => LoseMaxHp(cs, creature, amount, isFromCard, null);
+
+    // v0.113.0 Commands/CreatureCmd.cs:4392 (state machine :3347): LoseMaxHp takes the source card instead of isFromCard and
+    // passes it to Damage(choiceContext, creature, amount, props, cardSource, null) (:3886-3893), whose dealer is the card owner's
+    // creature. Only caller with a card: Models.Cards/BrightestFlame.cs:94. v0.111.0 passed cardSource null (so no dealer).
+    public static void LoseMaxHp(CombatState cs, CreatureState creature, decimal amount, CardInstance cardSource)
+    {
+        ArgumentNullException.ThrowIfNull(cardSource);
+        LoseMaxHp(cs, creature, amount, isFromCard: true, cardSource);
+    }
+
+    private static void LoseMaxHp(CombatState cs, CreatureState creature, decimal amount, bool isFromCard, CardInstance? cardSource)
     {
         if (amount < 0m)
         {
@@ -381,7 +393,7 @@ public static partial class CreatureCmd
         if (newMaxHp < creature.CurrentHp)
         {
             var props = isFromCard ? (ValueProp.Unblockable | ValueProp.Unpowered | ValueProp.Move) : (ValueProp.Unblockable | ValueProp.Unpowered);
-            Damage(cs, creature, creature.CurrentHp - newMaxHp, props, null, null);
+            Damage(cs, creature, creature.CurrentHp - newMaxHp, props, cs.IsV0113 ? cardSource : null, null);
         }
         SetMaxHp(cs, creature, Math.Max(1.0m, newMaxHp));
     }
