@@ -20,6 +20,8 @@ Works the batch-3 list from the bottom; the batch owner's index is `v0113-batch3
   block-gaining play and remembers the amount (:116-134); ModifyBlockAdditive +Amount on powered card/move block of the owner's
   cards, only for the claimed play, or for block outside any play (cardPlay null: bonus without spending) (:136-169);
   AfterCardPlayed of the claimed play spends the remembered amount if a bonus was given (:64-79).
+- YOU_ARE_MINE_POWER — Models.Powers/YouAreMinePower.cs — Single debuff (source QUEEN_DOMINION). AfterPlayerTurnStart of its
+  owner, turn >= 2: Weak, Vulnerable, Frail of Amount (applier null, in that order), then removes itself (state machine :80-150).
 
 ## Checked, no sim change on this branch (rename / kernel-side only)
 

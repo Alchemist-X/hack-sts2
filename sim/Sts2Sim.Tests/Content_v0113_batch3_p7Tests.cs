@@ -176,4 +176,22 @@ public static class Content_v0113_batch3_p7Tests
         Assert.Equal(6, cs.Player.GetPowerAmount<StretchPower>(), "no bonus block granted -> amount kept");
         Assert.Equal(6m, stretch.ModifyBlockAdditive(cs, cs.Player, 5m, ValueProp.Move, block, null), "block outside a play: bonus, not spent");
     }
+
+    public static void Test_V0113B3P7_YouAreMineDebuffsFromTurnTwoThenLeaves()
+    {
+        Assert.Equal("YOU_ARE_MINE_POWER", DeterministicHash.Slugify(nameof(YouAreMinePower)));
+        Assert.False(GameVersions.IsIncluded(typeof(YouAreMinePower), GameVersions.Default));
+        var cs = NewCombat();
+        var power = Assert.NotNull(PowerCmd.Apply<YouAreMinePower>(cs, cs.Player, 3m, cs.Monsters[0], null));
+        cs.Player.TurnNumber = 1;
+        power.AfterPlayerTurnStart(cs, cs.Player);
+        Assert.False(cs.Player.HasPower<WeakPower>(), "turn 1: nothing");
+        Assert.True(cs.Player.HasPower<YouAreMinePower>(), "turn 1: kept");
+        cs.Player.TurnNumber = 2;
+        power.AfterPlayerTurnStart(cs, cs.Player);
+        Assert.Equal(3, cs.Player.GetPowerAmount<WeakPower>());
+        Assert.Equal(3, cs.Player.GetPowerAmount<VulnerablePower>());
+        Assert.Equal(3, cs.Player.GetPowerAmount<FrailPower>());
+        Assert.False(cs.Player.HasPower<YouAreMinePower>(), "removed after triggering");
+    }
 }
