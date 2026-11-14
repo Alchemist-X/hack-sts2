@@ -10,7 +10,12 @@ public static class RelicFactory
 
     private static readonly Func<string, bool> AcceptAll = static _ => true;
 
-    public static RelicModel PullNextRelicFromFront(RunState rs, PlayerState player, Rng rng) => PullNextRelicFromFront(rs, player, RollRarity(rng), AcceptAll);
+    /// <summary>
+    /// v0.113.0 events roll the rarity on their own <paramref name="rng"/> (RelicFactory.PullNextRelicFromFront(player, rng),
+    /// RelicFactory.cs of v0.113.0); a v0.111.0 run keeps the player's Rewards roll (PullNextRelicFromFront(player)).
+    /// </summary>
+    public static RelicModel PullNextRelicFromFront(RunState rs, PlayerState player, Rng rng)
+        => PullNextRelicFromFront(rs, player, rs.IsV0113 ? RollRarity(rng) : RollRarity(player), AcceptAll);
 
     public static RelicModel PullNextRelicFromFront(RunState rs, PlayerState player) => PullNextRelicFromFront(rs, player, RollRarity(player), AcceptAll);
 
