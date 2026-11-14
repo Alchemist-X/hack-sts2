@@ -301,9 +301,12 @@ def test_transplanted_run_learns_and_resumes(tmp_path):
     after = load_checkpoint(run / "checkpoints" / "ckpt-0000004.pt")[2]["model"]
     moved = {n: float((after[f"{n}.weight"] - before[f"{n}.weight"]).abs().max()) for n in V2_OUTLETS}
     print("outlet movement after 2 updates:", moved)
-    # every outlet whose input occurs in these short Silent runs moves (shop / event / rest may not be reached)
-    for n in ("v2_static", "v2_route", "v2_route_cur", "v2_rc_pool"):
+    # every outlet whose input occurs in these short Silent runs moves (shop / event / rest may not be reached; on the
+    # v0.113.0 library the 16 steps per env of this run reach the Neow event but no rewards screen, so v2_rc_pool may
+    # stay: one of the two must move)
+    for n in ("v2_static", "v2_route", "v2_route_cur"):
         assert moved[n] > 0, moved
+    assert moved["v2_rc_pool"] > 0 or moved["v2_event"] > 0, moved
     # resume again (plain PPO)
     cfg3, ck3, p3 = plan_run({"out": str(run), "max_updates": 5, "kick_coef": 0.0, "kick_value_coef": 0.0,
                               "teacher": "none"}, "auto", log=_quiet)

@@ -278,8 +278,12 @@ def test_padding_row_has_no_residual(pair):
         for n in EFFECT_OUTLETS:
             getattr(m, n).weight.normal_(0, 0.5)
         T = m.id_tables()
-    assert not T["cards"][0].any() and not T["relics"][0].any() and not T["powers"][0].any()
-    assert not T["item_relics"][0].any()
+        base = {"cards": m.card_table() if m.inputs_v2 else m.card_emb.weight, "relics": m.relic_emb.weight,
+                "potions": m.potion_emb.weight, "powers": m.power_emb.weight}
+    for k, w in base.items():
+        assert torch.equal(T[k][0], w[0]), k                   # row 0: no residual
+        assert not torch.equal(T[k][1:], w[1:]), k             # the other rows do get one
+    assert not T["item_relics"][0].any() and T["item_relics"][1:].any()
 
 
 # ------------------------------------------------------------------------------------------------ (d) tables

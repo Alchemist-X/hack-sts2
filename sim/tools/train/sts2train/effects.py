@@ -223,7 +223,8 @@ class EffectEncoder(nn.Module):
         clause_in = (len(self.cat) * CLAUSE_EMB + len(self.ref) * REF_DIM + sum(bit_w.values()) + 2 * len(self.num))
         self.clause_mlp = nn.Sequential(nn.Linear(clause_in, CLAUSE_H), nn.ReLU(), nn.Linear(CLAUSE_H, CLAUSE_H),
                                         nn.ReLU())
-        item = [n for n in layout["fields"] if not _CLAUSE_COL.match(n)]
+        # item-level columns in name order: the encoder's input order never depends on the columns' positions
+        item = sorted(n for n in layout["fields"] if not _CLAUSE_COL.match(n))
         self.multi = [n for n in item if ":" in n]
         self.item_cat = [n for n in item if ":" not in n and n in enums]
         self.item_num = [n for n in item if ":" not in n and n not in enums]
