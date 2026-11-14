@@ -69,6 +69,8 @@ public sealed class Darv : AncientEventModel
                 options.Add(AncientRelicOption(rng.NextItem((IReadOnlyList<string>)set.RelicIds)!));
             }
         }
+        // v0.113.0 Darv.cs GenerateInitialOptions: only allowed relic options are shuffled; Dusty Tome only if allowed.
+        options = AncientOptionPools.AllowedOptions(rs, options);
         options.UnstableShuffle(rng);
         List<EventOption> result;
         if (rng.NextBool())
@@ -79,7 +81,7 @@ public sealed class Darv : AncientEventModel
             {
                 SetupRelicForPlayer(rs, player, tome, DustyTomeId);
             }
-            result.Add(AncientRelicOption(DustyTomeId, tome));
+            result.AddRange(AncientOptionPools.AllowedOptions(rs, new[] { AncientRelicOption(DustyTomeId, tome) }));
         }
         else
         {

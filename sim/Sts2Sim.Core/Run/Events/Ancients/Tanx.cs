@@ -44,6 +44,8 @@ public sealed class Tanx : AncientEventModel
         {
             pool.Add(AncientRelicOption(TriBoomerangId));
         }
+        // v0.113.0 Tanx.cs GenerateInitialOptions: only allowed relic options are shuffled.
+        pool = AncientOptionPools.AllowedOptions(rs, pool);
         return pool.UnstableShuffle(rng).Take(3).ToList();
     }
 }

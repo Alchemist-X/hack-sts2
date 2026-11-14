@@ -31,7 +31,6 @@ public sealed class Pael : AncientEventModel
         {
             pool1.Add(AncientRelicOption(OptionPool1Ids[i]));
         }
-        var first = rng.NextItem((IEnumerable<EventOption>)pool1)!;
         var pool2 = new List<EventOption> { AncientRelicOption(PaelsWingId) };
         var deck = player.Deck;
         var goopy = EnchantmentRegistry.Create(Goopy.EnchantmentId);
@@ -58,7 +57,6 @@ public sealed class Pael : AncientEventModel
         }
         pool2.AddRange(pool2);
         pool2.Add(AncientRelicOption(PaelsGrowthId));
-        var second = rng.NextItem((IEnumerable<EventOption>)pool2)!;
         var pool3 = new List<EventOption>(OptionPool3Ids.Count + 1);
         for (int i = 0; i < OptionPool3Ids.Count; i++)
         {
@@ -68,8 +66,9 @@ public sealed class Pael : AncientEventModel
         {
             pool3.Add(AncientRelicOption(PaelsLegionId));
         }
-        var third = rng.NextItem((IEnumerable<EventOption>)pool3)!;
-        return new[] { first, second, third };
+        // v0.113.0 Pael.cs GenerateInitialOptions: the three pools are built first, then GetOptionsFromThreePools
+        // (allowed relics only, backfilled); v0.111.0 drew pool 1 before building pool 2.
+        return AncientOptionPools.GetOptionsFromThreePools(rs, rng, pool1, pool2, pool3);
     }
 
     private static bool HasEventPet(PlayerState player)

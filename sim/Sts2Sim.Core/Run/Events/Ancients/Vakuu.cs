@@ -28,9 +28,7 @@ public sealed class Vakuu : AncientEventModel
         var pool1 = Pool(Pool1Ids);
         var pool2 = Pool(Pool2Ids);
         var pool3 = Pool(Pool3Ids);
-        pool1.UnstableShuffle(rng);
-        pool2.UnstableShuffle(rng);
-        pool3.UnstableShuffle(rng);
-        return new[] { pool1[0], pool2[0], pool3[0] };
+        // v0.113.0 Vakuu.cs GenerateInitialOptions: GetOptionsFromThreePools (was: shuffle each pool, take the heads).
+        return AncientOptionPools.GetOptionsFromThreePools(rs, rng, pool1, pool2, pool3);
     }
 }
