@@ -123,4 +123,28 @@ statistics) would be the next test; not done here.
 
 ## Not verified here
 
-NOT_VERIFIED
+- The long end-to-end checks on the real student (equality on real decisions of every type, greedy dev-128 of the
+  original vs the transplant, a training smoke with gradient / movement of the new parameters, cost) are agent 2's
+  ("e2e"); not run here. The unit tests prove bit-equality on synthetic and random batches only.
+- GPU / autocast (bf16) behaviour of the encoder and of `torch.compile` with the encoder: not run (CPU only).
+- Teacher-guided start with a descriptor model as student or teacher; `--overlap double` with descriptors: not run.
+- The probe found no learned structure in the id rows (see above), so whether descriptors give a never-seen id a
+  useful embedding is untested.
+- Decoding quality of the v0.113.0 additions (121 cards, 17 relics, 3 potions, 41 powers) was not reviewed; 172 cards
+  parse only partially (mostly the new character's), 2 not at all (BEACON_OF_HOPE, JUDGEMENT).
+- `scripts/live/nn_twin` with a descriptor model: not exercised.
+
+## Size (the student, on the v0.113.0 library; raven job `model-wire-params`)
+
+| Model | Parameters |
+| --- | ---: |
+| student k20 u4440 as trained (v0.111.0 library) | 19,655,056 |
+| widened to the v0.113.0 library (pinned vocabularies + RewardType) | 19,666,848 |
+| + effect descriptors (`transplant-effects`) | 19,786,856 (+120,008) |
+| + inputs v2 (`transplant-inputs`) | 20,126,736 (+459,888) |
+| + inputs v2 + effect descriptors | 20,246,744 (+120,008) |
+
+The descriptor tables add 8 buffers (4 x int32 [V, 349] + 4 x float32 [V, 64]; about 2 MB) to each checkpoint.
+`refresh-effects` on the transplanted checkpoint reported every table unchanged (hashes cards d135e6d5c25f78fb,
+relics f56db3321de8905a, potions 340ea920525a4dd8, powers bbd058188eb8f3ba).
+
