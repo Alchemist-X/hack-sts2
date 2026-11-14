@@ -35,6 +35,9 @@ public static partial class CardPools
 
     public static CardPool Defect => Table.Value.Defect;
 
+    /// <summary>v0.113.0 Models.CardPools/FoolCardPool.cs (title "fool", :13). The Fool exists only under v0.113.0 rules.</summary>
+    public static CardPool Fool => Table.Value.Fool;
+
     public static CardPool Colorless => Table.Value.Colorless;
 
     public static CardPool Curse => Table.Value.Curse;
@@ -49,14 +52,19 @@ public static partial class CardPools
 
     public static CardPool Token => Table.Value.Token;
 
-    /// <summary>The Fool (v0.113.0 only). Its card pool, cards, relics, potions and powers are not ported yet, so it is
-    /// listed in <see cref="AllCharacterIdsFor"/> (ModelDb.AllCharacters) but has no entry in the pool table.</summary>
+    /// <summary>The Fool (v0.113.0 only, Models.Characters/Fool.cs): sixth in ModelDb.AllCharacters, card pool
+    /// <see cref="Fool"/>. A run sees the Fool pool through UnlockState only when FOOL1_EPOCH is revealed.</summary>
     public const string FoolCharacterId = "FOOL";
 
-    /// <summary>The characters whose card pools are ported (v0.111.0 ModelDb.AllCharacters, Fool excluded).</summary>
+    /// <summary>v0.111.0 ModelDb.AllCharacters (the five characters before the Fool); same as <c>AllCharacterIdsFor(false)</c>.</summary>
     public static IReadOnlyList<string> AllCharacterIds => Table.Value.CharacterIds;
 
+    /// <summary>v0.111.0 ModelDb.AllCharacterCardPools (five pools); see <see cref="AllCharacterCardPoolsFor"/>.</summary>
     public static IReadOnlyList<CardPool> AllCharacterCardPools => Table.Value.CharacterPools;
+
+    /// <summary>ModelDb.AllCharacterCardPools of the given rules version (v0.113.0 Models/ModelDb.cs:128: AllCharacters
+    /// mapped to their pools, the Fool pool last).</summary>
+    public static IReadOnlyList<CardPool> AllCharacterCardPoolsFor(bool isV0113) => isV0113 ? Table.Value.CharacterPoolsV0113 : Table.Value.CharacterPools;
 
     // v0.113.0 Models/ModelDb.cs:130-138: AllCharacters = Ironclad, Silent, Regent, Necrobinder, Defect, Fool (six, Fool
     // last; RNG picks index into this order). v0.111.0: the first five. AllCharacterCardPools (:128) maps the same list.
@@ -68,7 +76,7 @@ public static partial class CardPools
     /// <summary>ModelDb.AllCharacters of the given rules version, in the game's order (v0.113.0 appends FOOL).</summary>
     public static IReadOnlyList<string> AllCharacterIdsFor(bool isV0113) => isV0113 ? CharacterIdsV0113 : Table.Value.CharacterIds;
 
-    /// <summary>True when the character's card pool exists in the simulator (false for FOOL until the Fool content is ported).</summary>
+    /// <summary>True when the character's card pool exists in the simulator (all six characters, the Fool included).</summary>
     public static bool IsCharacterPoolPorted(string characterId) => TryGetForCharacter(characterId, out _);
 
     public static IReadOnlyList<CardPool> AllSharedCardPools => Table.Value.SharedPools;
@@ -78,14 +86,12 @@ public static partial class CardPools
     public static CardPool ForCharacter(string characterId)
         => TryGetForCharacter(characterId, out var pool)
             ? pool
-            : throw new KeyNotFoundException(string.Equals(characterId, FoolCharacterId, StringComparison.Ordinal)
-                ? "The Fool card pool (v0.113.0 FoolCardPool) is not ported yet; runs with the Fool unlocked are not supported"
-                : $"No card pool for character '{characterId}'");
+            : throw new KeyNotFoundException($"No card pool for character '{characterId}'");
 
     public static bool TryGetForCharacter(string characterId, out CardPool pool)
     {
-        var ids = Table.Value.CharacterIds;
-        var pools = Table.Value.CharacterPools;
+        var ids = CharacterIdsV0113;
+        var pools = Table.Value.CharacterPoolsV0113;
         for (int i = 0; i < ids.Count; i++)
         {
             if (string.Equals(ids[i], characterId, StringComparison.Ordinal))
@@ -152,6 +158,15 @@ public static partial class CardPools
             Gate("DEFECT5_EPOCH", "BARRAGE", "FLAK_CANNON", "SMOKESTACK"),
             Gate("DEFECT7_EPOCH", "TURBO", "SCAVENGE", "HELIX_DRILL"),
         });
+        // v0.113.0 Models.CardPools/FoolCardPool.cs:122-138 FilterThroughEpochs; the gated cards are the epochs' Cards lists
+        // (Timeline.Epochs/Fool2Epoch.cs, Fool5Epoch.cs, Fool7Epoch.cs: ARROW_STAB QUIVER BLOSSOM_SHOT / WAH_TOUCH KI_VERSE
+        // CHO_LIMBS / SORROWFUL_STRIKE ENNUI GROWTH). IsColorless false (:23).
+        var fool = new CardPool("FOOL_CARD_POOL", "fool", false, FoolIds, new[]
+        {
+            Gate("FOOL2_EPOCH", "ARROW_STAB", "QUIVER", "BLOSSOM_SHOT"),
+            Gate("FOOL5_EPOCH", "WAH_TOUCH", "KI_VERSE", "CHO_LIMBS"),
+            Gate("FOOL7_EPOCH", "SORROWFUL_STRIKE", "ENNUI", "GROWTH"),
+        });
         var colorless = new CardPool("COLORLESS_CARD_POOL", "colorless", true, ColorlessIds, new[]
         {
             Gate("COLORLESS1_EPOCH", "AUTOMATION", "ENTROPY", "CATASTROPHE"),
@@ -168,9 +183,11 @@ public static partial class CardPools
         var token = new CardPool("TOKEN_CARD_POOL", "token", true, TokenIds, noGates);
         var characterIds = Array.AsReadOnly(new[] { IroncladCharacterId, SilentCharacterId, RegentCharacterId, NecrobinderCharacterId, DefectCharacterId });
         var characterPools = Array.AsReadOnly(new[] { ironclad, silent, regent, necrobinder, defect });
+        var characterPoolsV0113 = Array.AsReadOnly(new[] { ironclad, silent, regent, necrobinder, defect, fool });
         var sharedPools = Array.AsReadOnly(new[] { colorless, curse, deprecated, eventPool, quest, status, token });
-        var allPools = Array.AsReadOnly(new[] { ironclad, silent, regent, necrobinder, defect, colorless, curse, deprecated, eventPool, quest, status, token });
-        return new PoolTable(ironclad, silent, regent, necrobinder, defect, colorless, curse, deprecated, eventPool, quest, status, token, characterIds, characterPools, sharedPools, allPools);
+        // v0.113.0 Models/ModelDb.cs:115: AllCardPools = AllCharacterCardPools (Fool last) then AllSharedCardPools
+        var allPools = Array.AsReadOnly(new[] { ironclad, silent, regent, necrobinder, defect, fool, colorless, curse, deprecated, eventPool, quest, status, token });
+        return new PoolTable(ironclad, silent, regent, necrobinder, defect, fool, colorless, curse, deprecated, eventPool, quest, status, token, characterIds, characterPools, characterPoolsV0113, sharedPools, allPools);
     }
 
     private sealed record PoolTable(
@@ -179,6 +196,7 @@ public static partial class CardPools
         CardPool Regent,
         CardPool Necrobinder,
         CardPool Defect,
+        CardPool Fool,
         CardPool Colorless,
         CardPool Curse,
         CardPool Deprecated,
@@ -188,6 +206,7 @@ public static partial class CardPools
         CardPool Token,
         ReadOnlyCollection<string> CharacterIds,
         ReadOnlyCollection<CardPool> CharacterPools,
+        ReadOnlyCollection<CardPool> CharacterPoolsV0113,
         ReadOnlyCollection<CardPool> SharedPools,
         ReadOnlyCollection<CardPool> AllPools);
 }

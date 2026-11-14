@@ -339,5 +339,9 @@ public static partial class RelicCatalog
         ("NECROBINDER6_EPOCH", new[] { "IVORY_TILE", "BIG_HAT", "BOOKMARK" }),
         ("DEFECT3_EPOCH", new[] { "DATA_DISK", "SYMBIOTIC_VIRUS", "METRONOME" }),
         ("DEFECT6_EPOCH", new[] { "GOLD_PLATED_CABLES", "EMOTION_CHIP", "POWER_CELL" }),
+        // v0.113.0 Models.RelicPools/FoolRelicPool.cs GetUnlockedRelics: removes Fool3Epoch.Relics / Fool6Epoch.Relics while
+        // the epoch is not revealed (Timeline.Epochs/Fool3Epoch.cs:17-21, Fool6Epoch.cs:17-21)
+        ("FOOL3_EPOCH", new[] { "EXERCISE_MAT", "FERTILIZER", "OCARINA" }),
+        ("FOOL6_EPOCH", new[] { "WHITTLING_KNIFE", "CONDUCTORS_BATON", "TWINE" }),
     };
 }

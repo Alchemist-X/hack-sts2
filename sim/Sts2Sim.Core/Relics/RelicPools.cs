@@ -27,6 +27,7 @@ public static class RelicPools
     public const string RegentRelicPool = "REGENT_RELIC_POOL";
     public const string NecrobinderRelicPool = "NECROBINDER_RELIC_POOL";
     public const string DefectRelicPool = "DEFECT_RELIC_POOL";
+    public const string FoolRelicPool = "FOOL_RELIC_POOL";
     public const string DeprecatedRelicPool = "DEPRECATED_RELIC_POOL";
     public const string EventRelicPool = "EVENT_RELIC_POOL";
     public const string FallbackRelicPool = "FALLBACK_RELIC_POOL";
@@ -58,6 +59,14 @@ public static class RelicPools
         {
             "CRACKED_CORE", "DATA_DISK", "EMOTION_CHIP", "GOLD_PLATED_CABLES", "POWER_CELL", "METRONOME",
             "RUNIC_CAPACITOR", "SYMBIOTIC_VIRUS"
+        }),
+        // v0.113.0 Models.RelicPools/FoolRelicPool.cs GenerateAllRelics (8, in this order); sixth character pool
+        // (Models/ModelDb.cs:203-205: AllRelicPools = CharacterRelicPools in AllCharacters order, then the shared pools).
+        // Epoch gates (FOOL3_EPOCH, FOOL6_EPOCH): RelicCatalog.EpochGateRows.
+        new(FoolRelicPool, new[]
+        {
+            "BIZARRE_LAMP", "CONDUCTORS_BATON", "EXERCISE_MAT", "FERTILIZER", "OCARINA", "SONG_BOW",
+            "TWINE", "WHITTLING_KNIFE"
         }),
         new(DeprecatedRelicPool, new[]
         {

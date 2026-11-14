@@ -142,9 +142,9 @@ public sealed partial class RunState : ICanonical
         ArgumentNullException.ThrowIfNull(seed);
         var rng = new RunRngSet(seed);
         var players = new List<PlayerState>(DefaultPlayerCapacity) { player };
-        var rs = new RunState(players, rng, unlocks ?? UnlockProfile.All, ascension, new List<ModifierModel>(), new ChoiceRuntime(), new FidelityLog());
-        // MODEL-01: refuse a v0.113.0 run whose profile unlocked the (unported) Fool.
-        rs.Unlocks.EnsureSupported(rs.GameVersion);
+        // A run as the Fool has FOOL1_EPOCH revealed (UnlockProfile.ForRunAs; v0.113.0 Unlocks/UnlockState.cs:52-55).
+        var profile = (unlocks ?? UnlockProfile.Default).ForRunAs(player.CharacterId, GameVersions.Current);
+        var rs = new RunState(players, rng, profile, ascension, new List<ModifierModel>(), new ChoiceRuntime(), new FidelityLog());
         for (int i = 0; i < acts.Count; i++)
         {
             rs.Acts.Add(new ActInstance(acts[i]));
@@ -277,7 +277,7 @@ public sealed partial class RunState : ICanonical
             player.AscensionEffectsApplied = true;
         }
         var players = new List<PlayerState>(DefaultPlayerCapacity) { player };
-        return new RunState(players, rng, unlocks ?? UnlockProfile.All, ascension, new List<ModifierModel>(), new ChoiceRuntime(), new FidelityLog());
+        return new RunState(players, rng, unlocks ?? UnlockProfile.Default, ascension, new List<ModifierModel>(), new ChoiceRuntime(), new FidelityLog());
     }
 
     public RunState DeepClone()
