@@ -95,6 +95,7 @@ public static class G3Report
                 ["dropped_duplicate_proceeds"] = r.Counters.DroppedDuplicateProceeds,
                 ["lagging_relic_lists"] = r.Counters.LaggingRelicLists,
                 ["lagging_event_proceeds"] = r.Counters.LaggingEventProceeds,
+                ["post_purchase_removal_snapshots"] = r.Counters.PostPurchaseRemovalSnapshots,
                 ["truncated_at"] = r.Prepared?.TruncatedAt,
                 ["truncation_reason"] = r.Prepared?.TruncationReason,
                 ["error"] = r.Error,
