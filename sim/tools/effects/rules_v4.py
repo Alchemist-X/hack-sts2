@@ -145,7 +145,9 @@ def _rule_named_cards(made, low, lex, vars_get, item_kind, resolve):
                                                                             r'x(?:\+\d+)?\b', seg):
             c.amount, c.amount_upg, c.amount_kind = 1, 1, 'x_cost'   # "Add X Souls", "Channel X Lightning"
             c.var, c.count_of = '', 'none'
-        if c.effect in ('evoke_orb', 'channel_orb', 'other', 'autoplay') and c.repeat in (0, 1) \
+        if c.effect == 'evoke_orb' and c.amount_kind in ('none', 'flat') and re.search(r'\bevoke all (?:of )?your orbs\b', seg):
+            c.amount, c.amount_upg, c.amount_kind = 1, 1, 'all'   # "Evoke all of your Orbs"
+        if c.effect in ('evoke_orb', 'channel_orb', 'other', 'autoplay', 'summon') and c.repeat in (0, 1) \
                 and re.search(r'\bx(?:\+\d+)? times\b', seg):
             c.repeat, c.repeat_upg = -1, None      # "Evoke your rightmost Orb X times"
 
@@ -271,6 +273,8 @@ def _rule_piles(made, low, vars_get, item_kind, resolve):
             c.pile_text = True
             if re.search(r'\b(?:put|return) this(?: card)? (?:on|into|to)\b', low):
                 c.scope = 'this_card'              # "Put this card on top of your Draw Pile", "put this into your Hand"
+            if re.search(r'\bput (?:all|every)\b', low) and c.amount_kind in ('none', 'flat', 'per_count'):
+                c.amount, c.amount_upg, c.amount_kind, c.count_of = 1, 1, 'all', 'none'   # "Put ALL 0-cost cards ..."
             if c.amount_kind in ('none', 'per_count') and c.amount == 0:
                 am = re.search(r'\b(?:put|return) (an?|one|\d+|\{\w+\}) ', low)
                 r = resolve(am.group(1), vars_get, item_kind) if am else None
@@ -371,6 +375,7 @@ def _rule_more(made, low, lex):
             q = Clause(trigger=base.trigger, trig_filter=base.trig_filter, freq=base.freq, freq_n=base.freq_n,
                        cond=base.cond, cond_n=base.cond_n, effect='apply_power', power=pid, scope='self',
                        amount=-1, amount_upg=-1, amount_kind='all', source=2, sent=base.sent)
+            q.same_moment = True                   # its trigger is the other clause's (set after the merge)
             made.append((lm.start(), q))
     gk = re.search(r'^(?:they|it) gains? (?:ethereal|innate|sly)\b|\bapply (?:ethereal|sly) to (?:them|it)\b', low)
     if gk:                                         # the keyword granted is no filter / object of the cards
@@ -521,6 +526,11 @@ def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
     cl = _alt_x_plus_n(item, cl, tmpl)
     cl = _alt_plus_var(item, cl, tmpl, cb, cd)
     cl = _rarity_split(item, cl)
+    for c in cl:                                   # "becomes Stunned and loses all its Strength": the same moment
+        if getattr(c, 'same_moment', False):
+            sib = next((o for o in cl if o is not c and o.sent == c.sent and not getattr(o, 'same_moment', False)), None)
+            if sib is not None:
+                c.trigger, c.trig_n, c.freq, c.freq_n = sib.trigger, sib.trig_n, sib.freq, sib.freq_n
     for prev, c in zip(cl, cl[1:]):                # "Add 1 random card ... They gain Ethereal.": that moment, those cards
         if getattr(c, 'refers_back', False) and c.trigger in ('on_play', 'passive') and prev.sent == c.sent - 1:
             c.trigger, c.freq, c.freq_n, c.obj = prev.trigger, prev.freq, prev.freq_n, tuple(prev.obj)

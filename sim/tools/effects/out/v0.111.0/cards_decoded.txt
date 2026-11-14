@@ -52,7 +52,7 @@ ALIGNMENT [full] kw=[] slots=['combat']
 ALL_FOR_ONE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nPut ALL 0energy cards from your Discard Pile into your Hand.'
   - WHEN on_play DO damage 10/14 TO one_enemy  (src 3)
-  - WHEN on_play DO select_to_hand->discard=>hand 1 TO cards OBJ zero_cost  (src 3)
+  - WHEN on_play DO select_to_hand->discard=>hand ALL TO cards OBJ zero_cost  (src 3)
 ANGER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nAdd a copy of this card into your Discard Pile.'
   - WHEN on_play DO damage 6/8 TO one_enemy  (src 3)
@@ -643,7 +643,7 @@ DEVOUR_LIFE [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power DEVOUR_LIFE_POWER 1/2 TO self  (src 1)
 DIRGE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Summon {Summon} X times.\nAdd X Souls into your Draw Pile.'
-  - WHEN on_play DO summon 3/4 TO self  (src 3)
+  - WHEN on_play DO summon 3/4 xX TO self  (src 3)
   - WHEN on_play DO create_card SOUL->draw 1xX TO cards UPG{obj=upgraded}  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 DISCOVERY [full] kw=['exhaust'] slots=['combat']
@@ -1296,7 +1296,7 @@ MAD_SCIENCE [partial] kw=[] slots=['combat']
 MAKE_IT_SO [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nEvery {Cards} Skills you play in a turn, put this into your Hand.'
   - WHEN on_play DO damage 6/9 TO one_enemy  (src 3)
-  - WHEN card_played[skill] FREQ every_n(3) DO select_to_hand=>hand 1 TO this_card  (src 3)
+  - WHEN card_played[skill] FREQ every_n_in_turn(3) DO select_to_hand=>hand 1 TO this_card  (src 3)
 MALAISE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Enemy loses X Strength. Apply X Weak.'
   - WHEN on_play DO apply_power STRENGTH_POWER -1xX TO one_enemy  (src 3)
@@ -1896,7 +1896,7 @@ SHARED_FATE [full] kw=['exhaust'] slots=['combat']
 SHATTER [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nEvoke all of your Orbs twice.'
   - WHEN on_play DO damage 7/11 TO all_enemies  (src 3)
-  - WHEN on_play DO evoke_orb x2 TO self  (src 3)
+  - WHEN on_play DO evoke_orb ALL x2 TO self  (src 3)
 SHINING_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nGain {Stars} stars.\nPut this card on top of your Draw Pile.'
   - WHEN on_play DO damage 8/11 TO one_enemy  (src 3)

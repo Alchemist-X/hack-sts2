@@ -151,7 +151,7 @@ FREQ_RULES = [
     (r'once per turn', 'once_per_turn'),
     (r'upon first being hit', 'once_per_combat'),
     (r'if you play (\{\w+\}|\d+) more cards', 'every_n'),
-    (r'every time you play (\{\w+\}|\d+) [^.,]*?in a single turn', 'every_n_in_turn'),   # v3 (Kunai, Panache)
+    (r'every (?:time you play )?(\{\w+\}|\d+) [^.,]*?in a (?:single )?turn', 'every_n_in_turn'),   # v3 (Kunai, Panache); v4 "in a turn"
     (r'every other combat', 'every_other_combat'),
     (r'every other turn', 'every_n_turns'),
     (r'every (\{\w+\}|\d+)(?:th)? turns?', 'every_n_turns'),

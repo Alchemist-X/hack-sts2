@@ -543,7 +543,7 @@ PLATING_POWER [full] kw=[] slots=['combat']
 PLOW_POWER [full] kw=[] slots=['combat']
   TEXT: "The first time this creature's HP reaches {Amount} or below, it becomes Stunned and loses all its Strength."
   - WHEN hp_lost FREQ limited_uses(1) IF hp_at_or_below DO stun TO self  (src 3)
-  - WHEN passive FREQ limited_uses(1) IF hp_at_or_below DO apply_power STRENGTH_POWER -ALL TO self  (src 2)
+  - WHEN hp_lost FREQ limited_uses(1) IF hp_at_or_below DO apply_power STRENGTH_POWER -ALL TO self  (src 2)
 POISON_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, lose {Amount} HP, then reduce Poison by 1.'
   - WHEN turn_start DO lose_hp 1xStacks TO self  (src 3)
