@@ -1,5 +1,5 @@
 {
- "descriptor_version": 2,
+ "descriptor_version": 4,
  "game_version": "v0.111.0",
  "max_clauses": 6,
  "clause_fields": [
@@ -26,6 +26,27 @@
   "count_of",
   "filter_mask",
   "unknown"
+ ],
+ "clause_fields_v3": [
+  "obj_mask",
+  "repeat_upg",
+  "orb",
+  "enchant",
+  "duration",
+  "duration_n"
+ ],
+ "clause_fields_v4": [
+  "freq_n_kind",
+  "freq_upg",
+  "freq_n_upg",
+  "amount_kind_upg",
+  "obj_mask_upg",
+  "duration_upg",
+  "duration_n_upg",
+  "pile_to",
+  "trig_power",
+  "trig_card",
+  "room"
  ],
  "fields": [
   "has_def",
@@ -376,7 +397,118 @@
   "freq:next_n_turns",
   "freq:after_n_turns",
   "freq:after_n_combats",
-  "freq:every_n_combats"
+  "freq:every_n_combats",
+  "c0.obj_mask",
+  "c0.repeat_upg",
+  "c0.orb",
+  "c0.enchant",
+  "c0.duration",
+  "c0.duration_n",
+  "c1.obj_mask",
+  "c1.repeat_upg",
+  "c1.orb",
+  "c1.enchant",
+  "c1.duration",
+  "c1.duration_n",
+  "c2.obj_mask",
+  "c2.repeat_upg",
+  "c2.orb",
+  "c2.enchant",
+  "c2.duration",
+  "c2.duration_n",
+  "c3.obj_mask",
+  "c3.repeat_upg",
+  "c3.orb",
+  "c3.enchant",
+  "c3.duration",
+  "c3.duration_n",
+  "c4.obj_mask",
+  "c4.repeat_upg",
+  "c4.orb",
+  "c4.enchant",
+  "c4.duration",
+  "c4.duration_n",
+  "c5.obj_mask",
+  "c5.repeat_upg",
+  "c5.orb",
+  "c5.enchant",
+  "c5.duration",
+  "c5.duration_n",
+  "trig:on_chosen_self",
+  "eff:self_damage",
+  "cond:x_at_least",
+  "cond:exhausted_this_turn",
+  "cond:exhaust_pile_at_least",
+  "cond:applied_power_this_turn",
+  "cond:doom_at_least_hp",
+  "scope:this_card",
+  "freq:every_n_in_turn",
+  "c0.freq_n_kind",
+  "c0.freq_upg",
+  "c0.freq_n_upg",
+  "c0.amount_kind_upg",
+  "c0.obj_mask_upg",
+  "c0.duration_upg",
+  "c0.duration_n_upg",
+  "c0.pile_to",
+  "c0.trig_power",
+  "c0.trig_card",
+  "c0.room",
+  "c1.freq_n_kind",
+  "c1.freq_upg",
+  "c1.freq_n_upg",
+  "c1.amount_kind_upg",
+  "c1.obj_mask_upg",
+  "c1.duration_upg",
+  "c1.duration_n_upg",
+  "c1.pile_to",
+  "c1.trig_power",
+  "c1.trig_card",
+  "c1.room",
+  "c2.freq_n_kind",
+  "c2.freq_upg",
+  "c2.freq_n_upg",
+  "c2.amount_kind_upg",
+  "c2.obj_mask_upg",
+  "c2.duration_upg",
+  "c2.duration_n_upg",
+  "c2.pile_to",
+  "c2.trig_power",
+  "c2.trig_card",
+  "c2.room",
+  "c3.freq_n_kind",
+  "c3.freq_upg",
+  "c3.freq_n_upg",
+  "c3.amount_kind_upg",
+  "c3.obj_mask_upg",
+  "c3.duration_upg",
+  "c3.duration_n_upg",
+  "c3.pile_to",
+  "c3.trig_power",
+  "c3.trig_card",
+  "c3.room",
+  "c4.freq_n_kind",
+  "c4.freq_upg",
+  "c4.freq_n_upg",
+  "c4.amount_kind_upg",
+  "c4.obj_mask_upg",
+  "c4.duration_upg",
+  "c4.duration_n_upg",
+  "c4.pile_to",
+  "c4.trig_power",
+  "c4.trig_card",
+  "c4.room",
+  "c5.freq_n_kind",
+  "c5.freq_upg",
+  "c5.freq_n_upg",
+  "c5.amount_kind_upg",
+  "c5.obj_mask_upg",
+  "c5.duration_upg",
+  "c5.duration_n_upg",
+  "c5.pile_to",
+  "c5.trig_power",
+  "c5.trig_card",
+  "c5.room"
  ],
  "text_dim": 64,
  "enums": {
@@ -418,7 +550,8 @@
    "gold_gained",
    "room_entered",
    "death_self",
-   "unknown"
+   "unknown",
+   "on_chosen_self"
   ],
   "trig_filter": [
    "any",
@@ -444,7 +577,9 @@
    "rare",
    "common",
    "colorless",
-   "from_hand"
+   "from_hand",
+   "random",
+   "uncommon"
   ],
   "freq": [
    "none",
@@ -464,7 +599,8 @@
    "next_n_turns",
    "after_n_turns",
    "after_n_combats",
-   "every_n_combats"
+   "every_n_combats",
+   "every_n_in_turn"
   ],
   "cond": [
    "none",
@@ -515,7 +651,12 @@
    "holder_ally_alive",
    "hp_at_or_below",
    "no_gold_spent_shop",
-   "first_hit_this_turn"
+   "first_hit_this_turn",
+   "x_at_least",
+   "exhausted_this_turn",
+   "exhaust_pile_at_least",
+   "applied_power_this_turn",
+   "doom_at_least_hp"
   ],
   "effect": [
    "none",
@@ -580,7 +721,8 @@
    "other",
    "unknown",
    "hit_all",
-   "die"
+   "die",
+   "self_damage"
   ],
   "scope": [
    "none",
@@ -591,7 +733,8 @@
    "everyone",
    "attacker",
    "ally",
-   "cards"
+   "cards",
+   "this_card"
   ],
   "family": [
    "none",
@@ -641,7 +784,8 @@
    "times",
    "all",
    "until_full",
-   "percent_stack"
+   "percent_stack",
+   "set_to"
   ],
   "count_of": [
    "none",
@@ -673,7 +817,10 @@
    "stacks",
    "other",
    "cards_in_exhaust_pile",
-   "doom_on_enemy"
+   "doom_on_enemy",
+   "unique_orbs",
+   "cards_exhausted_this_combat",
+   "ethereal_cards_played_this_combat"
   ],
   "parse_status": [
    "empty",
@@ -698,6 +845,60 @@
    "sly",
    "unplayable",
    "eternal"
+  ],
+  "duration": [
+   "none",
+   "this_turn",
+   "next_turn",
+   "n_turns",
+   "this_combat",
+   "until_played",
+   "until_other",
+   "permanent"
+  ],
+  "orb": [
+   "",
+   "?",
+   "DARK_ORB",
+   "FROST_ORB",
+   "GLASS_ORB",
+   "LIGHTNING_ORB",
+   "PLASMA_ORB"
+  ],
+  "enchant": [
+   "",
+   "?",
+   "ADROIT",
+   "CLONE",
+   "CORRUPTED",
+   "GLAM",
+   "GOOPY",
+   "IMBUED",
+   "INKY",
+   "INSTINCT",
+   "MOMENTUM",
+   "NIMBLE",
+   "PERFECT_FIT",
+   "ROYALLY_APPROVED",
+   "SHARP",
+   "SLITHER",
+   "SOULS_POWER",
+   "SOWN",
+   "SPIRAL",
+   "STEADY",
+   "SWIFT",
+   "TEZCATARAS_EMBER",
+   "VIGOROUS"
+  ],
+  "room": [
+   "none",
+   "question_room",
+   "monster",
+   "elite",
+   "boss",
+   "rest_site",
+   "shop",
+   "treasure"
   ]
  },
  "source_bits": {
@@ -709,34 +910,34 @@
  "tables": {
   "cards": {
    "rows": 598,
-   "cols": 349,
+   "cols": 460,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [598, 349], row = vocab id",
+   "bin_format": "little-endian int32 [598, 460], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
    "rows": 299,
-   "cols": 349,
+   "cols": 460,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [299, 349], row = vocab id",
+   "bin_format": "little-endian int32 [299, 460], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
    "rows": 66,
-   "cols": 349,
+   "cols": 460,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [66, 349], row = vocab id",
+   "bin_format": "little-endian int32 [66, 460], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
    "rows": 245,
-   "cols": 349,
+   "cols": 460,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [245, 349], row = vocab id",
+   "bin_format": "little-endian int32 [245, 460], row = vocab id",
    "text": "powers_text.json"
   }
  }

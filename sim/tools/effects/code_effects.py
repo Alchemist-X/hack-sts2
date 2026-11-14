@@ -300,6 +300,10 @@ def classify_target(expr: str, body: str, item_kind: str, target_type: str) -> s
                 return 'random_enemy' if not re.search(r'card', rhs, re.I) else 'cards'
             if re.search(r'\bOwner\b|Player\b|owner\b', rhs):
                 return 'self'
+        # v3: a list filled from the opponents (Brimstone: `targets.Add(opponents[i])`, opponents = GetOpponentsOf)
+        add = re.search(re.escape(name) + r'\.Add\(\s*(\w+)', body)
+        if add and re.search(r'\b' + re.escape(add.group(1)) + r'\s*=\s*[^;]*(?:Opponents|Enemies|Hittable)', body):
+            return 'all_enemies'
         fe = re.search(r'foreach\s*\(\s*(?:var|\w+)\s+' + re.escape(name) + r'\s+in\s+([^)]+)\)', body)
         if fe:
             src = fe.group(1)
@@ -345,6 +349,21 @@ def amount_of(cb, cd, expr: str, vt: VarTable, item_kind: str):
     if re.search(r'XValue|xValue|ResolveEnergyXValue', e):
         return 1, 1, 'x_cost', ''
     return 0, 0, 'per_count', ''
+
+
+def _unblockable(cd, amt: str, args: str) -> bool:
+    """Is a self-damage call HP loss (Unblockable props, or an HpLoss var)?"""
+    if 'Unblockable' in args or 'HpLoss' in amt:
+        return True
+    for ident in re.findall(r'\b([A-Z]\w*Props?)\b', args):
+        if re.search(r'\b' + ident + r'\s*=\s*[^;]*Unblockable', cd.text):
+            return True
+    vm = re.search(r'Vars\.(\w+)', amt)
+    if vm:
+        decl = re.search(r'new\s+' + vm.group(1) + r'Var\s*\(([^;]*?)\)\s*[,}\n]', cd.text)
+        if decl and 'Unblockable' in decl.group(1):
+            return True
+    return False
 
 
 def enclosing_loop_count(body: str, pos: int, cb, cd, vt):
@@ -468,6 +487,7 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
                 if hm:
                     hb = amount_of(cb, cd, hm.group(1), vt, item_kind)
                     c.repeat = int(hb[0]) if hb[2] == 'flat' else 0
+                    c.repeat_upg = int(hb[1]) if hb[2] == 'flat' else 0
             elif (cmd, meth) in CMD_ARGS:
                 ti, ai = CMD_ARGS[(cmd, meth)]
                 tgt = args_wo_cs[ti - 1] if ti is not None and len(args_wo_cs) >= ti else ''
@@ -480,7 +500,9 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
                     c.scope = 'self'
                 c.amount, c.amount_upg, c.amount_kind, c.var = amount_of(cb, cd, amt, vt, item_kind)
                 if eff == 'damage' and c.scope == 'self':
-                    c.effect = 'lose_hp'
+                    # v3: damage to yourself is HP loss only when it is Unblockable (or an HpLoss var); otherwise Block
+                    # absorbs it ("take 2 damage": Burn's DamageVar is Unpowered | Move)
+                    c.effect = 'lose_hp' if _unblockable(cd, amt, ' '.join(args)) else 'self_damage'
             else:
                 c.scope = 'cards' if eff in ('upgrade', 'transform', 'enchant', 'afflict', 'discard', 'exhaust', 'retain',
                                              'remove_card', 'autoplay', 'create_card', 'add_curse', 'shuffle_into_draw') else 'self'
@@ -498,7 +520,7 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
             if loop and c.amount_kind in ('none', 'per_count') and eff in ('create_card', 'channel_orb', 'upgrade', 'transform', 'gain_potion', 'gain_relic', 'card_reward', 'add_curse', 'remove_card', 'autoplay', 'exhaust', 'discard'):
                 c.amount, c.amount_upg, c.amount_kind, c.var = loop
             elif loop and loop[2] == 'flat' and eff in ('damage', 'apply_power') and loop[0] > 1:
-                c.repeat = int(loop[0])
+                c.repeat = c.repeat_upg = int(loop[0])
             if c.amount_kind == 'none' and eff in ('create_card', 'upgrade', 'transform', 'channel_orb', 'gain_potion', 'gain_relic', 'card_reward', 'add_curse', 'remove_card'):
                 c.amount, c.amount_upg, c.amount_kind = 1, 1, 'flat'
             if upgrade_only:

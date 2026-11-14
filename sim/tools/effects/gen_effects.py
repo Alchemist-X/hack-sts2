@@ -35,7 +35,10 @@ from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CLAUSE_FIELDS
                         DESCRIPTOR_VERSION, EFFECTS,
                         FAMILIES, FAMILY_OF_POWER, FREQS, KEYWORDS, MAX_CLAUSES, PARSE_STATUS, PILES, SCOPES, SLOTS,
                         TRIGGERS, Clause, ItemDesc, row_fields)
+from descriptor import CLAUSE_FIELDS_V3, DURATIONS, ENCHANT_IDS, ORB_IDS, encode_clause_v3  # noqa: E402
+from descriptor import CLAUSE_FIELDS_V4, ROOMS, encode_clause_v4  # noqa: E402
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
+import rules_v3  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 KINDS = ['cards', 'relics', 'potions', 'powers']
@@ -225,7 +228,7 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         if t.scope in ('all_enemies', 'random_enemy') and m.scope == 'one_enemy':
             m.scope = t.scope
         if (t.scope in ('one_enemy', 'all_enemies', 'random_enemy', 'ally') and m.scope == 'self'
-                and t.effect in ('stun', 'apply_power', 'lose_hp', 'block')) or t.scope == 'ally':
+                and t.effect in ('stun', 'apply_power', 'lose_hp', 'block', 'kill', 'double')) or t.scope == 'ally':
             m.scope = t.scope
         if not m.power and t.power:
             m.power = t.power
@@ -234,7 +237,8 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         if m.pile == 'none' and t.pile != 'none':
             m.pile = t.pile
         if t.repeat and (not m.repeat or t.repeat < 0):
-            m.repeat = t.repeat
+            m.repeat, m.repeat_upg = t.repeat, t.repeat_upg
+        rules_v3.merge_text_v3(m, t)        # v3 columns (object type, orb, enchantment, duration, this-card scope)
         merged.append(m)
     text_trigs = {t.trigger for t in text}
     dropped_code = []
@@ -251,9 +255,10 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         else:
             dropped_code.append(c)
     # an unknown marker whose sentence a surviving code clause explains is no longer needed
-    if any(c.source & 1 and not c.source & 2 for c in merged):
-        merged = [c for c in merged if c.effect != 'unknown'] if sum(1 for c in merged if c.effect == 'unknown') <= sum(
-            1 for c in merged if c.source == 1) else merged
+    code_only = [c for c in merged if c.source & 9 and not c.source & 2 and not keep(c)]   # (v3: a Power card's
+    if code_only:                                                                          # own power explains nothing)
+        merged = [c for c in merged if c.effect != 'unknown'] if sum(1 for c in merged if c.effect == 'unknown') <= len(
+            code_only) else merged
     return merged, dropped_code
 
 
@@ -369,6 +374,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
     if re.search(r'\{HasRider:|\{\w+:choose\([^)]*\|[^)]*\|[^)]*\):[^{}]*(?:Deal|Gain)', tmpl or ''):
         item.notes.append('variant text (a menu of alternatives): one unknown clause instead of the union')
         item.clauses = [Clause(trigger='on_play', effect='unknown', unknown=1, source=2)]
+    item.clauses = rules_v3.post_rules(item, cb, cd, meta, code, tmpl)
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
         kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())
@@ -377,7 +383,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
             item.clauses.append(Clause(trigger='on_discard_self', cond='during_your_turn', effect='autoplay',
                                        scope='cards', source=1))
     # parse status
-    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.var not in ('free', '')
+    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.var not in ('free', '', 'upgrade_only')
                   and c.effect not in ('upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'retain', 'other')]
     if not item.has_text and not item.clauses:
         item.status = 'empty'
@@ -459,6 +465,8 @@ def encode_item(item: ItemDesc, vocabs) -> list[int]:
         fl = [f for f in (c.filters or (c.trig_filter,)) if f != 'any']
         row[p + 'filter_mask'] = sum(1 << CARD_FILTERS.index(f) for f in set(fl))
         row[p + 'unknown'] = int(bool(c.unknown))
+        encode_clause_v3(row, p, c)
+        encode_clause_v4(row, p, c, pidx, cidx)
     for c in item.clauses:
         row['trig:' + c.trigger] = 1 if c.trigger != 'none' else 0
         if c.effect != 'none':
@@ -672,12 +680,15 @@ def write_tables(results, vocabs, args, out_dir):
     power_cache = None
     fields = row_fields()
     manifest = {'descriptor_version': DESCRIPTOR_VERSION, 'game_version': args.version, 'max_clauses': MAX_CLAUSES,
-                'clause_fields': CLAUSE_FIELDS, 'clause_fields_v2': CLAUSE_FIELDS_V2, 'fields': fields,
+                'clause_fields': CLAUSE_FIELDS, 'clause_fields_v2': CLAUSE_FIELDS_V2, 'clause_fields_v3': CLAUSE_FIELDS_V3,
+                'clause_fields_v4': CLAUSE_FIELDS_V4,
+                'fields': fields,
                 'text_dim': args.text_dim, 'vocab_order': getattr(args, 'vocab_order', 'sorted'),
                 'enums': {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                           'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES,
                           'amount_kind': AMOUNT_KINDS, 'count_of': COUNTS, 'parse_status': PARSE_STATUS,
-                          'slots': SLOTS, 'keywords': KEYWORDS},
+                          'slots': SLOTS, 'keywords': KEYWORDS, 'duration': DURATIONS, 'orb': ORB_IDS,
+                          'enchant': ENCHANT_IDS, 'room': ROOMS},
                 'source_bits': {'code': 1, 'text': 2, 'override': 4, 'inherited_from_power': 8},
                 'tables': {}}
     for kind in KINDS:

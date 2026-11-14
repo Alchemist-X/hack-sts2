@@ -1,8 +1,8 @@
 {
  "version": "v0.111.0",
- "descriptor_version": 2,
- "rule": "right = trigger, effect, amounts, target (and filters / conditions the text states) as the text says; incomplete = nothing false, a part missing or an explicit unknown marker; wrong = something false",
- "procedure": "every review-set item printed with gen_effects.py --explain (text with values next to the decoding); first pass on the 0eba2f6 tables (judgements_before.json); after the rule fixes every item whose decoding changed was re-judged, unchanged decodings keep their first-pass verdict. One reviewer, who also wrote the rules: the after-numbers are on the set the rules were tuned on, not a fresh sample.",
+ "descriptor_version": 4,
+ "rule": "strict (the 2026-11-14 auditor's standard): right = every element of the official text that changes what the item does is encoded; incomplete = something is missing but nothing encoded is false (an explicit unknown marker counts as missing); wrong = anything encoded is false",
+ "procedure": "descriptor v3 tables (gen_effects.py --explain) read against the official text with values, every one of the 658 review-set items judged again under the strict rule (not only changed items); items found wrong were fixed by general rules (each with a unit test) and the changed items re-judged; the final verdicts are on the committed v3 tables. One reviewer, who also wrote the v3 rules: not independent.",
  "counts": {
   "cards": {
    "n": 201,
@@ -11,9 +11,19 @@
     "wrong": 20,
     "incomplete": 36
    },
-   "after": {
+   "v2_lenient": {
     "right": 198,
     "incomplete": 3
+   },
+   "strict_v3": {
+    "right": 184,
+    "incomplete": 17,
+    "wrong": 0
+   },
+   "strict_v4": {
+    "right": 187,
+    "incomplete": 14,
+    "wrong": 0
    }
   },
   "relics": {
@@ -23,9 +33,19 @@
     "incomplete": 50,
     "wrong": 28
    },
-   "after": {
+   "v2_lenient": {
     "right": 252,
     "incomplete": 13
+   },
+   "strict_v3": {
+    "right": 214,
+    "incomplete": 51,
+    "wrong": 0
+   },
+   "strict_v4": {
+    "right": 217,
+    "incomplete": 48,
+    "wrong": 0
    }
   },
   "potions": {
@@ -35,9 +55,19 @@
     "right": 45,
     "wrong": 9
    },
-   "after": {
+   "v2_lenient": {
     "right": 62,
     "incomplete": 2
+   },
+   "strict_v3": {
+    "right": 61,
+    "incomplete": 3,
+    "wrong": 0
+   },
+   "strict_v4": {
+    "right": 58,
+    "incomplete": 6,
+    "wrong": 0
    }
   },
   "powers": {
@@ -47,9 +77,19 @@
     "wrong": 19,
     "incomplete": 47
    },
-   "after": {
+   "v2_lenient": {
     "right": 121,
     "incomplete": 7
+   },
+   "strict_v3": {
+    "right": 93,
+    "incomplete": 35,
+    "wrong": 0
+   },
+   "strict_v4": {
+    "right": 99,
+    "incomplete": 29,
+    "wrong": 0
    }
   }
  },
@@ -58,3316 +98,4544 @@
    "ABRASIVE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ABUNDANCE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "ACCELERANT": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "Poison re-trigger has no effect member: an explicit unknown marker next to the card's own power",
+    "basis": "strict v3 pass; wrong at the start of the pass (inherited power_mod +N Poison (reads as more Poison applied); now an explicit unknown), fixed by a rule"
    },
    "ACCURACY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ACROBATICS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ADRENALINE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "AFTERIMAGE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ALCHEMIZE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ANOINTED": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "ANTICIPATE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "APOTHEOSIS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "APPARITION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ASCENDERS_BANE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ASSASSINATE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "AUTOMATION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BACKFLIP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BACKSTAB": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BAD_LUCK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BEAT_DOWN": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BECKON": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLADE_DANCE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLADE_OF_INK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLUR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BOLAS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "BOUNCING_FLASK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BRIGHTEST_FLAME": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BUBBLE_BUBBLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BULLET_TIME": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'You cannot draw additional cards' is a play_restriction without its object (drawing)",
+    "basis": "v4 re-judge (row changed)"
    },
    "BURN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BURST": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "BYRD_SWOOP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CALAMITY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CALCULATED_GAMBLE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CALTROPS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CATASTROPHE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CLASH": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CLOAK_AND_DAGGER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CLUMSY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CORROSIVE_WAVE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CURSE_OF_THE_BELL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DAGGER_SPRAY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DAGGER_THROW": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DARK_SHACKLES": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DASH": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DAZED": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DEADLY_POISON": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DEBRIS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DEBT": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DECAY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DEFEND_SILENT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DEFLECT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DISCOVERY": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "DISTRACTION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "DODGE_AND_ROLL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DOUBT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DOWSING": {
-    "verdict": "incomplete",
-    "note": "count of ? rooms (5) missing",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "DRAMATIC_ENTRANCE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DUAL_WIELD": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "that the created cards are copies of the chosen card is not encoded (their type attack|power and the count 1/2 are)",
+    "basis": "v4 re-judge (row changed)"
    },
    "ECHOING_SLASH": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ENLIGHTENMENT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "ENTHRALLED": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ENTRENCH": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ENTROPY": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ENVENOM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "EQUILIBRIUM": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ESCAPE_PLAN": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ETERNAL_ARMOR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "EXPERTISE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "which cards gain Retain (the ones just drawn) is not encoded",
+    "basis": "strict v3 pass"
    },
    "EXPOSE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "EXTERMINATE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAN_OF_KNIVES": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FASTEN": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FEEDING_FRENZY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FINESSE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FINISHER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FISTICUFFS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FLASH_OF_STEEL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FLECHETTES": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FLICK_FLACK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FOLLY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FOOTWORK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FRANTIC_ESCAPE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'Increase Sandpit by 1' names no holder (scope none; the Sandpit is the enemy's); 'Get farther away' not encoded",
+    "basis": "strict v3 pass; wrong at the start of the pass ('Increase Sandpit by 1' scoped self (the Sandpit is the enemy's); now no holder), fixed by a rule"
    },
    "GOLD_AXE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "GRAND_FINALE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "GREED": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "GUILTY": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "HAND_OF_GREED": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "HAND_TRICK": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the keyword granted (Sly) is not encoded (afflict without the keyword)",
+    "basis": "strict v3 pass"
    },
    "HAZE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "HELLO_WORLD": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "HIDDEN_DAGGERS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "HIDDEN_GEM": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'a random card without Replay' filters are not encoded",
+    "basis": "strict v3 pass"
    },
    "IMPATIENCE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "INFECTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "INFINITE_BLADES": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "INJURY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "JACKPOT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "JACK_OF_ALL_TRADES": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "KNIFE_TRAP": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "LEADING_STRIKE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LEG_SWEEP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LUMINESCE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MAD_SCIENCE": {
     "verdict": "incomplete",
-    "note": "variant card (menu of riders): one explicit unknown clause",
-    "basis": "re-judged (decoding changed)"
+    "note": "variant card (a menu of riders): one explicit unknown clause",
+    "basis": "strict v3 pass"
    },
    "MALAISE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass; wrong at the start of the pass (upgraded X+1 encoded as X; now an upgrade-only +1 clause per status), fixed by a rule"
    },
    "MASTER_OF_STRATEGY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MASTER_PLANNER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the keyword granted (Sly) is not encoded",
+    "basis": "strict v3 pass"
    },
    "MAUL": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MAYHEM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MEMENTO_MORI": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "METAMORPHOSIS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "MIND_BLAST": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MIRAGE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MURDER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "NEOWS_FURY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "NEUTRALIZE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "NIGHTMARE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the copies are of the chosen card: which card is not encoded",
+    "basis": "strict v3 pass"
    },
    "NORMALITY": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "NOSTALGIA": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "NOXIOUS_FUMES": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "OMNISLICE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "OUTBREAK": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "OUTMANEUVER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PANACHE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PANIC_BUTTON": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the restriction's object (gaining Block from cards) is not encoded",
+    "basis": "strict v3 pass"
    },
    "PECK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PHANTOM_BLADES": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PIERCING_WAIL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PINPOINT": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "POISONED_STAB": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POOR_SLEEP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POUNCE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "PRECISE_CUT": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PREDATOR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PREPARED": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PREP_TIME": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PRODUCTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PROLONG": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PROWESS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PURITY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "REBOUND": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "REFLEX": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "REGRET": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RELAX": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "REND": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RESTLESSNESS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "RICOCHET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "RIP_AND_TEAR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ROLLING_BOULDER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'increase this damage by 5' is a damage_mod on cards; that it is the power's own damage is not encoded",
+    "basis": "strict v3 pass"
    },
    "SALVO": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SCRAWL": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SECRET_TECHNIQUE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SECRET_WEAPON": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SEEKER_STRIKE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SERPENT_FORM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHADOWMELD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass; wrong at the start of the pass ('Double your Block gain this turn' encoded as block x2 (doubles current Block, Entrench); now block_mod x2 this turn), fixed by a rule"
    },
    "SHADOW_STEP": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SHAME": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHIV": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHOCKWAVE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SIDESTEP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SKEWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SLICE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SLIMED": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SNAKEBITE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SOOT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SOUL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SPEEDSTER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SPLASH": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'from another character' is not encoded",
+    "basis": "v4 re-judge (row changed)"
    },
    "SPORE_MIND": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SQUASH": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STACK": {
-    "verdict": "incomplete",
-    "note": "upgraded '+3' Block not encoded",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "STORM_OF_STEEL": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRANGLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STRATAGEM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRIKE_SILENT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SUCKER_PUNCH": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SUPPRESS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SURVIVOR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TACTICIAN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "THE_BOMB": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "THE_GAMBIT": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the trigger is any unblocked HP loss: 'attack' damage is not encoded",
+    "basis": "strict v3 pass"
    },
    "THE_HUNT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "THINKING_AHEAD": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "THRUMMING_HATCHET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "TOOLS_OF_THE_TRADE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TORIC_TOUGHNESS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TOXIC": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TRACKING": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ULTIMATE_DEFEND": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ULTIMATE_STRIKE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "UNTOUCHABLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "UP_MY_SLEEVE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "VOID": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "VOLLEY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WELL_LAID_PLANS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WHISTLE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WISH": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "WITHER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WOUND": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WRAITH_FORM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WRITHE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    }
   },
   "relics": {
    "AKABEKO": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ALCHEMICAL_COFFER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "AMETHYST_AUBERGINE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ANCHOR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ARCANE_SCROLL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ARCHAIC_TOOTH": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'a starter card' and 'an ancient version' are not encoded",
+    "basis": "strict v3 pass"
    },
    "ART_OF_WAR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ASTROLABE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BAG_OF_MARBLES": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BAG_OF_PREPARATION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BEATING_REMNANT": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "a per-turn cap ('cannot lose more than 20 in a single turn') is an hp_loss_mod 20 without cap / per-turn meaning",
+    "basis": "strict v3 pass"
    },
    "BEAUTIFUL_BRACELET": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the enchantment level (Swift 2) is not encoded",
+    "basis": "strict v3 pass"
    },
    "BELLOWS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass; wrong at the start of the pass ('the first Hand you draw is Upgraded' as upgrade 1 card; now ALL in hand), fixed by a rule"
    },
    "BELT_BUCKLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BIG_MUSHROOM": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BIIIG_HUG": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BING_BONG": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'one additional copy' of the added card: the copy relation is not encoded",
+    "basis": "strict v3 pass"
    },
    "BLACK_BLOOD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLACK_STAR": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "BLESSED_ANTLER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLOOD_SOAKED_ROSE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLOOD_VIAL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BONE_TEA": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass; wrong at the start of the pass ('Upgrade your starting hand' as upgrade 1 card; now ALL in hand), fixed by a rule"
    },
    "BOOK_OF_FIVE_RINGS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BOOMING_CONCH": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BOWLER_HAT": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BREAD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BRILLIANT_SCARF": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "BRONZE_SCALES": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BURNING_STICKS": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the created card is a copy of the exhausted Skill: not encoded",
+    "basis": "strict v3 pass"
    },
    "BYRDPIP": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "what is summoned (a Byrdpip) is not encoded",
+    "basis": "strict v3 pass"
    },
    "CALLING_BELL": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CANDELABRA": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CAPTAINS_WHEEL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CAULDRON": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CENTENNIAL_PUZZLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CHANDELIER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CHEMICAL_X": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CHOICES_PARADOX": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CHOSEN_CHEESE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CIRCLET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CLAWS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "CLOAK_CLASP": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CROSSBOW": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "CURSED_PEARL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DARKSTONE_PERIAPT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DAUGHTER_OF_THE_WIND": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DELICATE_FROND": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DIAMOND_DIADEM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DINGY_RUG": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DISTINGUISHED_CAPE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DIVINE_DESTINY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DOLLYS_MIRROR": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the created card is a copy of a chosen deck card: not encoded",
+    "basis": "strict v3 pass"
    },
    "DOWSING_ROD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DRAGON_FRUIT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DREAM_CATCHER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DRIFTWOOD": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "reroll each card reward once: reward_mod without what changes",
+    "basis": "strict v3 pass"
    },
    "DUSTY_TOME": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'an Ancient card' is not encoded",
+    "basis": "strict v3 pass"
    },
    "ECTOPLASM": {
     "verdict": "incomplete",
     "note": "restriction encoded without what it restricts (gaining Gold)",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ELECTRIC_SHRYMP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "EMBER_TEA": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "EMPTY_CAGE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ETERNAL_FEATHER": {
     "verdict": "incomplete",
     "note": "'for every 5 cards in your Deck' read as every_n(5) without the deck count",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FAKE_ANCHOR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_BLOOD_VIAL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_HAPPY_FLOWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FAKE_LEES_WAFFLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_MANGO": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_MERCHANTS_RUG": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_ORICHALCUM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_SNECKO_EYE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_STRIKE_DUMMY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAKE_VENERABLE_TEA_SET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FESTIVE_POPPER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FIDDLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FISHING_ROD": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "FORGOTTEN_SOUL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FRAGRANT_MUSHROOM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FRESNEL_LENS": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the enchantment level (Nimble 2) is not encoded",
+    "basis": "strict v3 pass"
    },
    "FROZEN_EGG": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FUR_COAT": {
     "verdict": "incomplete",
     "note": "'Enemies in those rooms have 1 HP' is an unknown clause",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "GAMBLING_CHIP": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "GAME_PIECE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "GHOST_SEED": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the keyword granted (Ethereal) is not encoded",
+    "basis": "strict v3 pass"
    },
    "GIRYA": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the rest-site action added (gain Strength) is not encoded",
+    "basis": "strict v3 pass"
    },
    "GLASS_EYE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "GLITTER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "GNARLED_HAMMER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the enchantment level (Sharp 3) is not encoded",
+    "basis": "strict v3 pass"
    },
    "GOLDEN_COMPASS": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the map change (a single special path for Act 2) is map_mod without detail",
+    "basis": "strict v3 pass"
    },
    "GOLDEN_PEARL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "GORGET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "GREMLIN_HORN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "HAND_DRILL": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "HAPPY_FLOWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "HEFTY_TABLET": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "HELICAL_DART": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "HISTORY_COURSE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "HORN_CLEAT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ICE_CREAM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "INFUSED_CORE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "INTIMIDATING_HELMET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "IRON_CLUB": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "JEWELED_MASK": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "JEWELRY_BOX": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "JOSS_PAPER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "JUZU_BRACELET": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "what changes in ? rooms (no regular combats) is map_mod without detail",
+    "basis": "v4 re-judge (row changed)"
    },
    "KALEIDOSCOPE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'from other characters' is not encoded",
+    "basis": "strict v3 pass"
    },
    "KIFUDA": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "KUNAI": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "KUSARIGAMA": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LANTERN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LARGE_CAPSULE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "LASTING_CANDY": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "LAVA_LAMP": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "LAVA_ROCK": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'the Act 1 Boss' (act) is not encoded",
+    "basis": "v4 re-judge (row changed)"
    },
    "LEAD_PAPERWEIGHT": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "LEAFY_POULTICE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "LEES_WAFFLE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "LETTER_OPENER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LIZARD_TAIL": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "LOOMING_FRUIT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LORDS_PARASOL": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'obtain everything he sells' is price_mod without amount",
+    "basis": "strict v3 pass"
    },
    "LOST_COFFER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LOST_WISP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LUCKY_FYSH": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MANGO": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MAW_BANK": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MEAL_TICKET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MEAT_CLEAVER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the rest-site action (Cook) is not encoded",
+    "basis": "strict v3 pass"
    },
    "MEAT_ON_THE_BONE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MEMBERSHIP_CARD": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MERCURY_HOURGLASS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MINIATURE_CANNON": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MINIATURE_TENT": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'any number of options' is rest_mod without detail",
+    "basis": "strict v3 pass"
    },
    "MOLTEN_EGG": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MR_STRUGGLES": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MUMMIFIED_HAND": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "MUSIC_BOX": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MYSTIC_LIGHTER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "NEOWS_BONES": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'Neow' relics (which pool) is not encoded",
+    "basis": "strict v3 pass"
    },
    "NEOWS_SACRIFICE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the potion (Ambergris) has no id column",
+    "basis": "strict v3 pass"
    },
    "NEOWS_TALISMAN": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "NEOWS_TORMENT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "NEW_LEAF": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "NINJA_SCROLL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "NUNCHAKU": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "NUTRITIOUS_OYSTER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "NUTRITIOUS_SOUP": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ODDLY_SMOOTH_STONE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "OLD_COIN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ORICHALCUM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ORNAMENTAL_FAN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ORRERY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PAELS_BLOOD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PAELS_CLAW": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the enchantment is not encoded (the template's placeholder renders as 0)",
+    "basis": "strict v3 pass"
    },
    "PAELS_EYE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PAELS_FLESH": {
     "verdict": "incomplete",
     "note": "'and every turn after that' missing",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PAELS_GROWTH": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the enchantment is not encoded (the template's placeholder renders as 0)",
+    "basis": "strict v3 pass"
    },
    "PAELS_HORN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PAELS_LEGION": {
     "verdict": "incomplete",
-    "note": "Block filter and sleep 2 turns missing",
-    "basis": "unchanged decoding, first-pass verdict"
+    "note": "Block filter and sleep 2 turns missing (double without what)",
+    "basis": "strict v3 pass"
    },
    "PAELS_TEARS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PAELS_TOOTH": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'add one of the removed cards back' is not encoded",
+    "basis": "strict v3 pass"
    },
    "PAELS_WING": {
     "verdict": "incomplete",
     "note": "'every 2 sacrifices' trigger is passive every_n without the sacrifice event",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PANDORAS_BOX": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PANTOGRAPH": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PAPER_KRANE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PARRYING_SHIELD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PEAR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PENDULUM": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PEN_NIB": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PERMAFROST": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PETRIFIED_TOAD": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the potion (Potion-Shaped Rock) has no id column",
+    "basis": "strict v3 pass"
    },
    "PHIAL_HOLSTER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PHILOSOPHERS_STONE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PHYLACTERY_UNBOUND": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PLANISPHERE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "POCKETWATCH": {
     "verdict": "incomplete",
     "note": "trigger / 3-card count imprecise",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POLLINOUS_CORE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "POMANDER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POTION_BELT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PRAYER_WHEEL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "PRECARIOUS_SHEARS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PRECISE_SCISSORS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PRESERVED_FOG": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PRISMATIC_GEM": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'cards from other colors' is not encoded",
+    "basis": "strict v3 pass"
    },
    "PUMPKIN_CANDLE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "Kindle at Rest Sites is rest_mod without detail",
+    "basis": "strict v3 pass"
    },
    "PUNCH_DAGGER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the enchantment level (Momentum 5) is not encoded",
+    "basis": "strict v3 pass"
    },
    "RADIANT_PEARL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "RAINBOW_RING": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RAZOR_TOOTH": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RED_MASK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "REGAL_PILLOW": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "REPTILE_TRINKET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "RINGING_TRIANGLE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RING_OF_THE_DRAKE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "RING_OF_THE_SNAKE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "RIPPLE_BASIN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ROYAL_POISON": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ROYAL_STAMP": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the enchantment is not encoded (the template's placeholder renders as 0)",
+    "basis": "strict v3 pass"
    },
    "RUNIC_PYRAMID": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SAI": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SAND_CASTLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SCREAMING_FLAGON": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SCROLL_BOXES": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "a pack of cards: how many is an explicit unknown",
+    "basis": "strict v3 pass; wrong at the start of the pass (a pack of cards as create 1 card; now an explicit unknown count), fixed by a rule"
    },
    "SEAL_OF_GOLD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SEA_GLASS": {
     "verdict": "incomplete",
     "note": "whole text is an unknown clause",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SERE_TALON": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHOVEL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHURIKEN": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SIGNET_RING": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SILKEN_TRESS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "SILVER_CRUCIBLE": {
     "verdict": "incomplete",
-    "note": "'first 3 card rewards' / 'first chest is empty' limits missing",
-    "basis": "re-judged (decoding changed)"
+    "note": "'the first chest is empty' is reward_mod (treasure, once) without its direction",
+    "basis": "v4 re-judge (row changed)"
    },
    "SLING_OF_COURAGE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SMALL_CAPSULE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SNECKO_EYE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SNECKO_SKULL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "SOZU": {
     "verdict": "incomplete",
     "note": "restriction encoded without what it restricts (obtaining potions)",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SPARKLING_ROUGE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SPIKED_GAUNTLETS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "STONE_CALENDAR": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "STONE_CRACKER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STONE_HUMIDIFIER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STORYBOOK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STRAWBERRY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STRIKE_DUMMY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STURDY_CLAMP": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SWORD_OF_JADE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SWORD_OF_STONE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TANXS_WHISTLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TEA_OF_DISCOURTESY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "THE_ABACUS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "THE_BOOT": {
     "verdict": "incomplete",
-    "note": "'4 or less' threshold missing",
-    "basis": "re-judged (decoding changed)"
+    "note": "the '4 or less' threshold is missing (the =5 set_to amount is right)",
+    "basis": "strict v3 pass; wrong at the start of the pass ('increase it to 5' as +5 damage; now set_to 5), fixed by a rule"
    },
    "THE_COURIER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'the merchant no longer runs out' is not encoded",
+    "basis": "strict v3 pass; wrong at the start of the pass ('prices are reduced by 20%' as price_mod +20 flat; now -20 percent), fixed by a rule"
    },
    "THROWING_AXE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TINGSHA": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TINY_MAILBOX": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TOASTY_MITTENS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TOOLBOX": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TOUCH_OF_OROBAS": {
     "verdict": "incomplete",
-    "note": "unknown clause (replace starter relic)",
-    "basis": "re-judged (decoding changed)"
+    "note": "unknown clause (replace the starter relic)",
+    "basis": "strict v3 pass"
    },
    "TOUGH_BANDAGES": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TOXIC_EGG": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TOY_BOX": {
     "verdict": "incomplete",
     "note": "'left-most Wax Relic melts away' is an unknown clause",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TRI_BOOMERANG": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TUNGSTEN_ROD": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TUNING_FORK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TWISTED_FUNNEL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "UNCEASING_TOP": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "UNSETTLING_LAMP": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'double its effect' is a double without what is doubled",
+    "basis": "strict v3 pass"
    },
    "VAJRA": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "VAMBRACE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the 'from a card' filter on the Block gain is not encoded",
+    "basis": "strict v3 pass"
    },
    "VELVET_CHOKER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "VENERABLE_TEA_SET": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "VERY_HOT_COCOA": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "VEXING_PUZZLEBOX": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "WAR_HAMMER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WAR_PAINT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WHETSTONE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WHISPERING_EARRING": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WHITE_BEAST_STATUE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WHITE_STAR": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "WINGED_BOOTS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WING_CHARM": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "WONGOS_MYSTERY_TICKET": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WONGO_CUSTOMER_APPRECIATION_BADGE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "YUMMY_COOKIE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    }
   },
   "potions": {
    "AMBERGRIS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ASHWATER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "ATTACK_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "BEETLE_JUICE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass; wrong at the start of the pass (a one-enemy potion's modifier scoped all enemies; now one_enemy), fixed by a rule"
    },
    "BLESSING_OF_THE_FORGE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BLOCK_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLOOD_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BONE_BREW": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BOTTLED_POTENTIAL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "CLARITY": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "COLORLESS_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "COSMIC_CONCOCTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CUNNING_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CURE_ALL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DEXTERITY_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DISTILLED_CHAOS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DROPLET_OF_PRECOGNITION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "DUPLICATOR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "ENERGY_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ENTROPIC_BREW": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ESSENCE_OF_DARKNESS": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "EXPLOSIVE_AMPOULE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FAIRY_IN_A_BOTTLE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FIRE_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FLEX_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FOCUS_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FORTIFIER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FOUL_POTION": {
     "verdict": "incomplete",
     "note": "merchant alternative read as gold on use",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FRUIT_JUICE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FYSH_OIL": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "GAMBLERS_BREW": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "GHOST_IN_A_JAR": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "GIGANTIFICATION_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "GLOWWATER_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "HEART_OF_IRON": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "KINGS_COURAGE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LIQUID_BRONZE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "LIQUID_MEMORIES": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "LUCKY_TONIC": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "MAZALETHS_GIFT": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "OROBIC_ACID": {
-    "verdict": "incomplete",
-    "note": "one card instead of an Attack, a Skill and a Power",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed)"
    },
    "POISON_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POTION_OF_BINDING": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POTION_OF_CAPACITY": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POTION_OF_DOOM": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POTION_SHAPED_ROCK": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POT_OF_GHOULS": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "POWDERED_DEMISE": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "POWER_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "RADIANT_TINCTURE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the energy on the next 3 turns is given only as the Radiance power it applies",
+    "basis": "strict v3 pass"
    },
    "REGEN_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHACKLING_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHIP_IN_A_BOTTLE": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SKILL_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SNECKO_OIL": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'randomize the cost' is a cost_change without amount",
+    "basis": "strict v3 pass"
    },
    "SOLDIERS_STEW": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SPEED_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STABLE_SERUM": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "STAR_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "STRENGTH_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SWIFT_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TOUCH_OF_INSANITY": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the count (one chosen card) has no column (pile hand and free this combat are encoded)",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "VULNERABLE_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WEAK_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    }
   },
   "powers": {
    "ACCELERANT_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "Poison re-trigger has no effect member: 'other' on Poison",
+    "basis": "strict v3 pass; wrong at the start of the pass (power_mod +N Poison; now 'other' on Poison (override corrected)), fixed by a rule"
    },
    "ACCURACY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ADAPTABLE_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'revives even stronger': the stronger part is not encoded",
+    "basis": "strict v3 pass"
    },
    "AFTERIMAGE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "AMBERGRIS_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ANTICIPATE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ARTIFACT_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'negates debuffs' is a power_mod without the debuff kind",
+    "basis": "strict v3 pass"
    },
    "ASLEEP_POWER": {
     "verdict": "incomplete",
     "note": "effect as other",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "AUTOMATION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BACK_ATTACK_LEFT_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BACK_ATTACK_RIGHT_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BLOCK_NEXT_TURN_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "BLUR_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BUFFER_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "BURROWED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "BURST_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "CALAMITY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CHAINS_OF_BINDING_POWER": {
     "verdict": "incomplete",
-    "note": "first N cards drawn as once_per_turn",
-    "basis": "unchanged decoding, first-pass verdict"
+    "note": "the affliction (Bound) is not named (the first-N count per stack is encoded)",
+    "basis": "v4 re-judge (row changed)"
    },
    "CLARITY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CONFUSED_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "random cost 0..3: an explicit unknown amount",
+    "basis": "strict v3 pass; wrong at the start of the pass (random cost 0..3 as cost_change +3; now an explicit unknown amount (override corrected)), fixed by a rule"
    },
    "CORROSIVE_WAVE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "CRAB_RAGE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CURIOUS_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "CURL_UP_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DAMPEN_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the affliction (Downgraded) is not named",
+    "basis": "strict v3 pass"
    },
    "DARK_SHACKLES_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "DEMISE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DEXTERITY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DOOM_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the HP threshold equals the stacks: not encoded (cond_n 0)",
+    "basis": "strict v3 pass"
    },
    "DOUBLE_DAMAGE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "DRAW_CARDS_NEXT_TURN_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "DUPLICATION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "ENERGY_NEXT_TURN_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "ENRAGE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ENTROPY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ENVENOM_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ESCAPE_ARTIST_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'tries to escape after N turns' is other",
+    "basis": "strict v3 pass"
    },
    "FAN_OF_KNIVES_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "FASTEN_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FEEDING_FRENZY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FLEX_POTION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FLUTTER_POWER": {
     "verdict": "incomplete",
     "note": "'deal attack damage N times to Stun it' count missing",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FOCUS_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'effectiveness of Orbs' is other",
+    "basis": "strict v3 pass"
    },
    "FRAIL_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "FREE_SKILL_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "GALVANIC_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the affliction placeholder is unresolved",
+    "basis": "strict v3 pass"
    },
    "GIGANTIFICATION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "HARDENED_SHELL_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "a per-turn cap is an hp_loss_mod per stack without cap meaning",
+    "basis": "strict v3 pass"
    },
    "HARD_TO_KILL_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'to {Amount}': a per-stack set_to is not expressible",
+    "basis": "strict v3 pass"
    },
    "HELICAL_DART_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "HELLO_WORLD_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "HEX_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the affliction (Ethereal) is not named",
+    "basis": "strict v3 pass"
    },
    "IMBALANCED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "IMPROVEMENT_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "INFESTED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "INFINITE_BLADES_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "INTANGIBLE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "MASTER_PLANNER_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the keyword granted (Sly) is not encoded",
+    "basis": "strict v3 pass"
    },
    "MAYHEM_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the number of cards played (stacks) is missing",
+    "basis": "strict v3 pass"
    },
    "MINION_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'minions abandon combat' is other",
+    "basis": "strict v3 pass"
    },
    "NEMESIS_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "NIGHTMARE_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the {Card} placeholder is unresolved",
+    "basis": "strict v3 pass"
    },
    "NOSTALGIA_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "NOXIOUS_FUMES_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "NO_BLOCK_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the restriction's object (Block from cards) is not encoded",
+    "basis": "strict v3 pass"
    },
    "NO_DRAW_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "the restriction's object (drawing) is not encoded",
+    "basis": "strict v3 pass"
    },
    "PAINFUL_STABS_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PANACHE_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'if you play N more cards this turn' read as every_n(5) without the per-turn reset",
+    "basis": "strict v3 pass"
    },
    "PAPER_CUTS_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PERSONAL_HIVE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "PHANTOM_BLADES_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PIERCING_WAIL_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PLATING_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PLOW_POWER": {
-    "verdict": "incomplete",
-    "note": "'loses all its Strength' missing",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "POISON_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "POSSESS_SPEED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "POSSESS_STRENGTH_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "PREP_TIME_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "RADIANCE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RAMPART_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "REBOUND_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "REGEN_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "REPTILE_TRINKET_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RETAIN_HAND_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RINGING_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "RITUAL_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "ROLLING_BOULDER_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "'increase this damage' is a damage_mod on cards, not the power's own damage",
+    "basis": "strict v3 pass"
    },
    "SANDPIT_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SERPENT_FORM_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SHACKLING_POTION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SHADOWMELD_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "verdict": "incomplete",
+    "note": "'{Amount} times' (repeated doubling) is not encoded",
+    "basis": "strict v3 pass; wrong at the start of the pass (same as the card), fixed by a rule"
    },
    "SHADOW_STEP_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SHRIEK_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SHRINK_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SKITTISH_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SLIPPERY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "SLOW_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SLUMBER_POWER": {
     "verdict": "incomplete",
     "note": "effect as other",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SMOGGY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SOAR_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SPEEDSTER_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SPEED_POTION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "STEAM_ERUPTION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "STOCK_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "STRANGLE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRATAGEM_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRENGTH_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SUCK_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "SURROUNDED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "SWIPE_POWER": {
     "verdict": "incomplete",
     "note": "'the stolen card is returned' as other",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TAINTED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TANGLED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TENDER_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TERRITORIAL_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "THE_BOMB_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "THE_GAMBIT_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the trigger is any unblocked HP loss: 'attack' damage is not encoded",
+    "basis": "strict v3 pass"
    },
    "THE_HUNT_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "THORNS_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TOOLS_OF_THE_TRADE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "TORIC_TOUGHNESS_POWER": {
     "verdict": "incomplete",
     "note": "Block amount is set by the card (placeholder unresolved, marked unknown)",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "TRACKING_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "VIGOR_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "VITAL_SPARK_POWER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "re-judged (decoding changed)"
+    "verdict": "incomplete",
+    "note": "the affliction (Tainted) is not named",
+    "basis": "strict v3 pass"
    },
    "VULNERABLE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WEAK_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WELL_LAID_PLANS_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "re-judged (decoding changed)"
+    "basis": "strict v3 pass"
    },
    "WITHERING_PRESENCE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    },
    "WRAITH_FORM_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "strict v3 pass"
    }
   }
  },
- "out_of_set_check": {
-  "sample": "30 items with text outside the review set, random.Random(20261115), judged once on the tables after the review fixes and before the follow-up rule fixes it prompted",
-  "right": 16,
-  "incomplete": 12,
-  "wrong": 2,
-  "wrong_items": {
-   "power:NEUROSURGE_POWER": "'apply Doom to yourself' scoped one_enemy (fixed: 'to yourself' -> self)",
-   "card:FLATTEN": "'if Osty has attacked this turn' read as osty_alive (fixed: unruled conditions -> unknown marker)"
+ "strict_pass_wrong_fixed": {
+  "card:SHADOWMELD": "'Double your Block gain this turn' encoded as block x2 (doubles current Block, Entrench); now block_mod x2 this turn",
+  "power:SHADOWMELD_POWER": "same as the card",
+  "card:MALAISE": "upgraded X+1 encoded as X; now an upgrade-only +1 clause per status",
+  "card:ACCELERANT": "inherited power_mod +N Poison (reads as more Poison applied); now an explicit unknown",
+  "power:ACCELERANT_POWER": "power_mod +N Poison; now 'other' on Poison (override corrected)",
+  "card:FRANTIC_ESCAPE": "'Increase Sandpit by 1' scoped self (the Sandpit is the enemy's); now no holder",
+  "relic:BELLOWS": "'the first Hand you draw is Upgraded' as upgrade 1 card; now ALL in hand",
+  "relic:BONE_TEA": "'Upgrade your starting hand' as upgrade 1 card; now ALL in hand",
+  "relic:SCROLL_BOXES": "a pack of cards as create 1 card; now an explicit unknown count",
+  "relic:THE_COURIER": "'prices are reduced by 20%' as price_mod +20 flat; now -20 percent",
+  "relic:THE_BOOT": "'increase it to 5' as +5 damage; now set_to 5",
+  "potion:BEETLE_JUICE": "a one-enemy potion's modifier scoped all enemies; now one_enemy",
+  "potion:OROBIC_ACID": "'a random Attack, Skill, and Power' as 1 card; now 3",
+  "power:CONFUSED_POWER": "random cost 0..3 as cost_change +3; now an explicit unknown amount (override corrected)",
+  "power:STRATAGEM_POWER": "'choose {Amount} cards' as 1 card; now per stack"
+ },
+ "audit_resample": {
+  "silent": {
+   "seed": 9173,
+   "n": 60,
+   "audit_on_v2": {
+    "right": 44,
+    "incomplete": 15,
+    "wrong": 1
+   },
+   "strict_v3": {
+    "right": 53,
+    "incomplete": 7,
+    "wrong": 0
+   }
   },
-  "incomplete_patterns": [
-   "multiplayer texts (5)",
-   "what a per-count / equal-to amount counts (exhaust pile, Doom; fixed)",
-   "trigger filters on a status (Shroud: apply Doom)",
-   "Osty-specific scopes",
-   "orb counts"
-  ]
- }
+  "other": {
+   "seed": 44017,
+   "n": 40,
+   "audit_on_v2": {
+    "right": 13,
+    "incomplete": 20,
+    "wrong": 7
+   },
+   "strict_v3": {
+    "right": 25,
+    "incomplete": 15,
+    "wrong": 0
+   },
+   "right": [
+    "card:CLAW",
+    "card:COLLISION_COURSE",
+    "card:CONFLAGRATION",
+    "card:COOLHEADED",
+    "card:DEFEND_IRONCLAD",
+    "card:ECHO_FORM",
+    "card:EVIL_EYE",
+    "card:FALLING_STAR",
+    "card:FLAME_BARRIER",
+    "card:GLASSWORK",
+    "card:HEAVENLY_DRILL",
+    "card:MACHINE_LEARNING",
+    "card:MIND_ROT",
+    "card:MOLTEN_FIST",
+    "card:OBLIVION",
+    "card:OFFERING",
+    "card:QUADCAST",
+    "card:STRIKE_DEFECT",
+    "card:SWORD_BOOMERANG",
+    "card:SYNCHRONIZE",
+    "power:ARSENAL_POWER",
+    "power:ONE_TWO_PUNCH_POWER",
+    "relic:BRIMSTONE",
+    "relic:BURNING_BLOOD",
+    "relic:FENCING_MANUAL"
+   ],
+   "incomplete": {
+    "card:BEACON_OF_HOPE": "multiplayer-only; unparsed",
+    "card:FTL": "few_cards_played without its threshold 3/4",
+    "card:IGNITION": "multiplayer-only; explicit unknown",
+    "card:INTERCEPT": "multiplayer-only; Block unresolved, redirect unknown",
+    "card:LARGESSE": "multiplayer-only; explicit unknown",
+    "card:LEGION_OF_BONE": "multiplayer-only; Summon amount unresolved",
+    "card:LIFT": "multiplayer-only; Block amount unresolved",
+    "card:MIDNIGHT": "multiplayer-only; damage unresolved (the self-cost is now right)",
+    "card:ONE_FOR_ALL": "multiplayer-only; amount unresolved, 0-cost filter missing",
+    "card:TAG_TEAM": "multiplayer-only; damage unresolved",
+    "card:THE_BALL": "multiplayer-only; amounts unresolved, 'give it to a random ally' missing",
+    "card:VOID_FORM": "'the first 2 cards' count missing (End your turn is now encoded)",
+    "power:HATCH_POWER": "'Hatches after N turns' -> passive other",
+    "power:RAVENOUS_POWER": "the Strength gain is missing",
+    "power:VOID_FORM_POWER": "'first {Amount} cards' count missing"
+   }
+  }
+ },
+ "v2_review": {
+  "rule": "right = trigger, effect, amounts, target (and filters / conditions the text states) as the text says; incomplete = nothing false, a part missing or an explicit unknown marker; wrong = something false",
+  "procedure": "every review-set item printed with gen_effects.py --explain (text with values next to the decoding); first pass on the 0eba2f6 tables (judgements_before.json); after the rule fixes every item whose decoding changed was re-judged, unchanged decodings keep their first-pass verdict. One reviewer, who also wrote the rules: the after-numbers are on the set the rules were tuned on, not a fresh sample.",
+  "out_of_set_check": {
+   "sample": "30 items with text outside the review set, random.Random(20261115), judged once on the tables after the review fixes and before the follow-up rule fixes it prompted",
+   "right": 16,
+   "incomplete": 12,
+   "wrong": 2,
+   "wrong_items": {
+    "power:NEUROSURGE_POWER": "'apply Doom to yourself' scoped one_enemy (fixed: 'to yourself' -> self)",
+    "card:FLATTEN": "'if Osty has attacked this turn' read as osty_alive (fixed: unruled conditions -> unknown marker)"
+   },
+   "incomplete_patterns": [
+    "multiplayer texts (5)",
+    "what a per-count / equal-to amount counts (exhaust pile, Doom; fixed)",
+    "trigger filters on a status (Shroud: apply Doom)",
+    "Osty-specific scopes",
+    "orb counts"
+   ]
+  }
+ },
+ "v4_changed_outside_set": {
+  "card:ADAPTIVE_STRIKE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:AGGRESSION": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ALL_FOR_ONE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ANGER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ARMAMENTS": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:BEGONE": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; the upgraded result Minion Strike+ has no column (explicit unknown marker)"
+  },
+  "card:BUFFER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:CALL_OF_THE_VOID": {
+   "verdict": "incomplete",
+   "note": "the keyword granted (Ethereal) has no column: afflict without the keyword"
+  },
+  "card:COMPACT": {
+   "verdict": "incomplete",
+   "note": "the upgraded result Fuel+ has no column (explicit unknown marker)"
+  },
+  "card:CONQUEROR": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:CORRUPTION": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:COSMIC_INDIFFERENCE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:CRUELTY": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DARKNESS": {
+   "verdict": "incomplete",
+   "note": "'trigger the passive ability' has no effect member ('other'); twice on upgrade is encoded"
+  },
+  "card:DEVOUR_LIFE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DIRGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DREDGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DUALCAST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:FERAL": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:FLATTEN": {
+   "verdict": "incomplete",
+   "note": "that Osty deals the damage; the condition 'if Osty has attacked this turn' is an unknown marker"
+  },
+  "card:FOREGONE_CONCLUSION": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:GLIMMER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:GRAVEBLAST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:GUARDS": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; 'any number of cards' and the upgraded result Minion Sacrifice+ are unknown markers"
+  },
+  "card:HAUNT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:HEADBUTT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:HEIRLOOM_HAMMER": {
+   "verdict": "incomplete",
+   "note": "that the created card is a copy of the chosen Colorless card is not encoded"
+  },
+  "card:HOLOGRAM": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:IMITATION_LEARNING": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; explicit unknown markers"
+  },
+  "card:INFERNAL_BLADE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:KNOCKDOWN": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; damage unresolved, 'from other players' not encoded (double / triple is)"
+  },
+  "card:MAKE_IT_SO": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:MULTI_CAST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ONE_TWO_PUNCH": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PARRY": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PARTICLE_WALL": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PHOTON_CUT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PRIMAL_FORCE": {
+   "verdict": "incomplete",
+   "note": "the upgraded result Giant Rock+ has no column (explicit unknown marker)"
+  },
+  "card:QUASAR": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:REAVE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:REBOOT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:RIGHT_HAND_HAND": {
+   "verdict": "incomplete",
+   "note": "that Osty deals the damage is not encoded"
+  },
+  "card:SCRAPE": {
+   "verdict": "incomplete",
+   "note": "the discard's filter (cards drawn that do not cost 0) has no column: explicit unknown marker"
+  },
+  "card:SEANCE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SEEKING_EDGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SHATTER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SHINING_STRIKE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SHROUD": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SIGNAL_BOOST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:STOKE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SUBROUTINE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SUMMON_FORTH": {
+   "verdict": "incomplete",
+   "note": "'from anywhere' (any pile) has no pile value"
+  },
+  "card:SWORD_SAGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SYNTHESIS": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:TAG_TEAM": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; damage unresolved, 'another player plays' not encoded"
+  },
+  "card:TEMPEST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:TESLA_COIL": {
+   "verdict": "incomplete",
+   "note": "'trigger all Lightning' has no effect member ('other'); twice on upgrade is encoded"
+  },
+  "card:TRUE_GRIT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:UNDEATH": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:UNRELENTING": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:VEILPIERCER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:VICIOUS": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:VOID_FORM": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:WHITE_NOISE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:AGGRESSION_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:CALL_OF_THE_VOID_POWER": {
+   "verdict": "incomplete",
+   "note": "the keyword granted (Ethereal) has no column: afflict without the keyword"
+  },
+  "power:CONQUEROR_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:CORRUPTION_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:CRUELTY_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:DEBILITATE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:DEVOUR_LIFE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:ECHO_FORM_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FERAL_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FOREGONE_CONCLUSION_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FREE_ATTACK_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FREE_POWER_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:HAUNT_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:NECRO_MASTERY_POWER": {
+   "verdict": "incomplete",
+   "note": "explicit unknown marker (HP loss mirrored from Osty)"
+  },
+  "power:ONE_TWO_PUNCH_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:PARRY_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SEEKING_EDGE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SHROUD_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SIC_EM_POWER": {
+   "verdict": "incomplete",
+   "note": "'Osty hits' (only Osty's attacks trigger it) is not encoded"
+  },
+  "power:SIGNAL_BOOST_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SWORD_SAGE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:THIEVERY_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:UNMOVABLE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:VEILPIERCER_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:VICIOUS_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:VOID_FORM_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "relic:BOOKMARK": {
+   "verdict": "right",
+   "note": ""
+  },
+  "relic:BOOK_REPAIR_KNIFE": {
+   "verdict": "incomplete",
+   "note": "the 'non-Minion' condition is not encoded (dies to Doom is)"
+  },
+  "relic:METRONOME": {
+   "verdict": "right",
+   "note": ""
+  },
+  "relic:RUINED_HELMET": {
+   "verdict": "right",
+   "note": ""
+  }
+ },
+ "audit3_resample": {
+  "silent": {
+   "seed": 31337,
+   "n": 80,
+   "audit3_on_v3": {
+    "right": 60,
+    "incomplete": 18,
+    "wrong": 2
+   },
+   "v4": {
+    "right": 73,
+    "incomplete": 7,
+    "wrong": 0
+   },
+   "items": {
+    "relic:LOST_WISP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:STRIKE_SILENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:FREE_SKILL_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:SNECKO_SKULL": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:DUAL_WIELD": {
+     "verdict": "incomplete",
+     "note": "that the created cards are copies of the chosen card is not encoded (their type attack|power and the count 1/2 are)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "potion:BONE_BREW": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:TOOLS_OF_THE_TRADE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:MASTER_PLANNER_POWER": {
+     "verdict": "incomplete",
+     "note": "card_played[skill] afflict: the keyword granted (Sly) is not encoded",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:METAMORPHOSIS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "right"
+    },
+    "relic:PLANISPHERE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:CLOAK_CLASP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:SHURIKEN": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PIERCING_WAIL_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PREP_TIME_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SHADOW_STEP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:AFTERIMAGE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:GOLD_AXE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:CHAINS_OF_BINDING_POWER": {
+     "verdict": "incomplete",
+     "note": "the affliction (Bound) is not named (the first-N count per stack is encoded)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "relic:PRECISE_SCISSORS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:LAVA_LAMP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:VERY_HOT_COCOA": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:UP_MY_SLEEVE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:AUTOMATION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SIDESTEP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:FUR_COAT": {
+     "verdict": "incomplete",
+     "note": "pickup map_mod 8 right; '1 HP enemies' is an explicit unknown clause",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:THINKING_AHEAD": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:LANTERN": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SLICE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:NEMESIS_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:SKITTISH_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:VOLLEY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PLOW_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:POLLINOUS_CORE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SERPENT_FORM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SOUL": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PHANTOM_BLADES_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:ECHOING_SLASH": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DAUGHTER_OF_THE_WIND": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DREAM_CATCHER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:STRANGLE_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "relic:BELT_BUCKLE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:FOLLY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:MEAT_ON_THE_BONE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:LUCKY_FYSH": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:INJURY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:BAG_OF_PREPARATION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:HELICAL_DART": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:POISON_POTION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:GLASS_EYE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:ABUNDANCE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "right"
+    },
+    "card:POUNCE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "potion:POWDERED_DEMISE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:ENLIGHTENMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:ACCURACY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DISTRACTION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "right"
+    },
+    "relic:OLD_COIN": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:STAR_POTION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SPEEDSTER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:SILKEN_TRESS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:DAGGER_SPRAY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:LUCKY_TONIC": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:POSSESS_STRENGTH_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:BACK_ATTACK_RIGHT_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:STRATAGEM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:NEOWS_TORMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:SWORD_OF_STONE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DIAMOND_DIADEM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DEBT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:SMOGGY_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:HELLO_WORLD": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:LOST_COFFER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:MAD_SCIENCE": {
+     "verdict": "incomplete",
+     "note": "variant card: one explicit unknown clause",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:PINPOINT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:TOUCH_OF_INSANITY": {
+     "verdict": "incomplete",
+     "note": "the count (one chosen card) has no column (pile hand and free this combat are encoded)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "power:CONFUSED_POWER": {
+     "verdict": "incomplete",
+     "note": "random cost on draw: explicit unknown amount",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "potion:ESSENCE_OF_DARKNESS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DIVINE_DESTINY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:STRAWBERRY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:VELVET_CHOKER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DRAMATIC_ENTRANCE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    }
+   }
+  },
+  "other": {
+   "seed": 271828,
+   "n": 40,
+   "audit3_on_v3": {
+    "right": 22,
+    "incomplete": 16,
+    "wrong": 2
+   },
+   "v4": {
+    "right": 37,
+    "incomplete": 3,
+    "wrong": 0
+   },
+   "items": {
+    "card:VOID_FORM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "power:MIND_ROT_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:CRUELTY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:BOOK_REPAIR_KNIFE": {
+     "verdict": "incomplete",
+     "note": "the 'non-Minion' condition is not encoded (dies to Doom is)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:CHAOS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:METEOR_STRIKE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PARRY_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:BOOKMARK": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:BLIGHT_STRIKE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:UNRELENTING": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:COMPILE_DRIVER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:SENTRY_MODE_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:FERAL": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:ALIGNMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DEFRAGMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:ARMAMENTS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "card:SHINING_STRIKE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:DUALCAST": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:GLOW": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:STAR_NEXT_TURN_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:TURBO": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:BRIMSTONE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SOW": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:MANGLE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:FEEL_NO_PAIN_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DEFEND_REGENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SUBROUTINE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:RUINED_HELMET": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:LEAP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:GRAVEBLAST": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:CALL_OF_THE_VOID": {
+     "verdict": "incomplete",
+     "note": "the keyword granted (Ethereal) has no column: afflict without the keyword",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:METRONOME": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:REAVE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "power:NEUROSURGE_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SNAP": {
+     "verdict": "incomplete",
+     "note": "7/10 damage + Retain on a hand card; that Osty deals the damage is not encoded",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:CONQUEROR": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:PAGESTORM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:IMPERVIOUS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:HYPERBEAM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:FUNERARY_MASK": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    }
+   }
+  }
+ },
+ "v4_procedure": "descriptor v4 rules (sim/tools/effects/rules_v4.py) written by the same engineer who judges them: every item whose row changed against the v3 tables (171 of 1,200 ids: the 394 v3 columns, the v4 columns beyond their base defaults, or the text vector) re-judged under the strict standard; the third audit's 120 sample items (seeds 31337 / 271828) re-judged where their row changed, the auditor's verdict kept where it did not. Not independent."
 }

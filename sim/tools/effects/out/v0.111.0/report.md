@@ -2,19 +2,19 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 596 | 595 | 514 | 68 | 1 | 13 | 1003 | 0 |
-| relics | 297 | 294 | 289 | 8 | 0 | 0 | 355 | 0 |
+| cards | 596 | 595 | 524 | 58 | 1 | 13 | 1011 | 0 |
+| relics | 297 | 294 | 290 | 7 | 0 | 0 | 356 | 0 |
 | potions | 64 | 64 | 62 | 2 | 0 | 0 | 85 | 0 |
-| powers | 243 | 242 | 229 | 13 | 1 | 0 | 281 | 0 |
+| powers | 243 | 242 | 230 | 12 | 1 | 0 | 283 | 0 |
 
 ## Code view vs text view
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 537 | 329 | 0.749 | 700 | 679 | 131 |
-| relics | 285 | 194 | 0.732 | 254 | 203 | 109 |
+| cards | 538 | 330 | 0.751 | 705 | 684 | 129 |
+| relics | 285 | 195 | 0.733 | 254 | 203 | 110 |
 | potions | 62 | 41 | 0.785 | 67 | 62 | 14 |
-| powers | 198 | 139 | 0.745 | 165 | 129 | 69 |
+| powers | 198 | 138 | 0.742 | 165 | 129 | 69 |
 
 ## Unparsed (text present, no clause)
 
@@ -25,10 +25,10 @@
 
 ## Partial
 
-- cards (68): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BUFFER, BYRDONIS_EGG, CACOPHONY, CALL_OF_THE_VOID, CHARGE, CONCOCT, CONSTELLATION, CONVERGENCE, COORDINATE, DARK_EMBRACE, DEBILITATE, DELAY, DEMONIC_SHIELD, DEPRECATED_CARD, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, EXPECT_A_FIGHT, FADE, FERAL, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HIGH_FIVE, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, ORBIT, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPINNER, SPITE, SPOILS_MAP, SPUR, SUBROUTINE, TAG_TEAM, TEAR_ASUNDER, TESLA_COIL, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR, VOID_FORM
-- relics (8): BING_BONG, FUR_COAT, PAELS_TOOTH, PAELS_WING, SEA_GLASS, SILVER_CRUCIBLE, TOUCH_OF_OROBAS, TOY_BOX
+- cards (58): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BYRDONIS_EGG, CACOPHONY, CHARGE, CONCOCT, CONSTELLATION, COORDINATE, DEATHS_DOOR, DEBILITATE, DEMONIC_SHIELD, DEPRECATED_CARD, DISMANTLE, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, EXPECT_A_FIGHT, FADE, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPITE, SPOILS_MAP, SPUR, TAG_TEAM, TEAR_ASUNDER, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR
+- relics (7): BING_BONG, FUR_COAT, PAELS_TOOTH, PAELS_WING, SEA_GLASS, TOUCH_OF_OROBAS, TOY_BOX
 - potions (2): FOUL_POTION, RADIANT_TINCTURE
-- powers (13): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRAB_RAGE_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HIBERNATE_POWER, INFERNO_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, REFLECT_POWER, SEEKING_EDGE_POWER, SURPRISE_POWER, TORIC_TOUGHNESS_POWER
+- powers (12): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRAB_RAGE_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HIBERNATE_POWER, INFERNO_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, REFLECT_POWER, SURPRISE_POWER, TORIC_TOUGHNESS_POWER
 
 ## Hand check sample
 
@@ -40,7 +40,7 @@
 
 ### card STAMPEDE [full]
 - text: 'At the end of your turn, {Power} random Attacks in your Hand are played against random enemies.'
-- `WHEN turn_end DO autoplay 0xCount TO cards`
+- `WHEN turn_end DO autoplay->hand 0xCount TO cards OBJ attack|random`
 - `WHEN on_play DO apply_power STAMPEDE_POWER 1 TO self`
 - verdict: TODO
 
@@ -63,12 +63,12 @@
 ### card HIBERNATE [partial]
 - text: 'This turn, your Frost grants ALL allies Block.\nChannel {Repeat} Frost.'
 - `WHEN unknown FREQ this_turn DO unknown [UNKNOWN PART]`
-- `WHEN on_play DO channel_orb 0 TO self`
+- `WHEN on_play DO channel_orb 0 TO self ORB FROST_ORB`
 - verdict: TODO
 
 ### power FREE_ATTACK_POWER [full]
 - text: 'Your next {Amount} Attacks cost 0 energy.'
-- `WHEN passive[attack] DO cost_change 0 TO cards`
+- `WHEN passive[attack] FREQ limited_uses(1xStacks) DO cost_change =0 TO cards FOR until_played`
 - verdict: TODO
 
 ### card BLUDGEON [full]
@@ -78,7 +78,7 @@
 
 ### potion DROPLET_OF_PRECOGNITION [full]
 - text: 'Choose a card in your Draw Pile and add it into your Hand.'
-- `WHEN on_play DO select_to_hand->hand 1 TO cards`
+- `WHEN on_play DO select_to_hand->draw=>hand 1 TO cards`
 - verdict: TODO
 
 ### card SPIRIT_OF_ASH [full]
@@ -97,13 +97,15 @@
 - text: 'Enemy loses X Strength. Apply X Weak.'
 - `WHEN on_play DO apply_power STRENGTH_POWER -1xX TO one_enemy`
 - `WHEN on_play DO apply_power WEAK_POWER 1xX TO one_enemy`
+- `WHEN on_play DO apply_power STRENGTH_POWER 0/-1 TO one_enemy`
+- `WHEN on_play DO apply_power WEAK_POWER 0/1 TO one_enemy`
 - keywords: ['exhaust']
 - verdict: TODO
 
 ### card BOLAS [full]
 - text: 'Deal {Damage} damage.\nAt the start of your next turn, return this to your Hand.'
 - `WHEN on_play DO damage 3/4 TO one_enemy`
-- `WHEN turn_start FREQ next_turn DO select_to_hand->hand 1 TO cards`
+- `WHEN turn_start FREQ next_turn DO select_to_hand=>hand 1 TO this_card`
 - verdict: TODO
 
 ### relic UNSETTLING_LAMP [full]
@@ -113,7 +115,7 @@
 
 ### power SHADOW_STEP_POWER [full]
 - text: 'For the next {Amount} turns after this one, Attacks deal double damage.'
-- `WHEN passive FREQ next_n_turns DO damage_mod x2 TO self`
+- `WHEN passive[attack] FREQ next_n_turns DO damage_mod x2 TO self FOR n_turns`
 - verdict: TODO
 
 ### relic PERMAFROST [full]
@@ -133,7 +135,7 @@
 
 ### card SHADOWMELD [full]
 - text: 'Double your Block gain this turn.'
-- `WHEN on_play FREQ this_turn DO block x2 TO self`
+- `WHEN on_play FREQ this_turn DO block_mod x2 TO self FOR this_turn`
 - verdict: TODO
 
 ### card SPUR [partial]
@@ -161,7 +163,7 @@
 
 ### power VEILPIERCER_POWER [full]
 - text: 'The next {Amount} Ethereal cards you play cost 0.'
-- `WHEN passive DO cost_change 0 TO cards`
+- `WHEN passive[ethereal] FREQ limited_uses(1xStacks) DO cost_change =0 TO cards FOR until_played`
 - verdict: TODO
 
 ### card RUPTURE [full]
@@ -183,12 +185,12 @@
 
 ### relic RUINED_HELMET [full]
 - text: 'The first time you gain Strength each combat, double the amount gained.'
-- `WHEN passive FREQ once_per_combat DO double TO self`
+- `WHEN power_applied<STRENGTH_POWER> FREQ once_per_combat DO double STRENGTH_POWER TO self`
 - verdict: TODO
 
 ### power CRUELTY_POWER [full]
 - text: 'Vulnerable enemies take an additional {Amount}% damage.'
-- `WHEN passive IF enemy_has_vulnerable DO damage_mod 1xStacks TO all_enemies`
+- `WHEN passive IF enemy_has_vulnerable DO damage_mod 1%xStacks TO all_enemies`
 - verdict: TODO
 
 ### relic BELT_BUCKLE [full]
@@ -206,12 +208,12 @@
 - text: 'Deal {Damage} damage.\nDraw {Cards} cards.\nPut 1 card from your Hand on top of your Draw Pile.'
 - `WHEN on_play DO damage 10/13 TO one_enemy`
 - `WHEN on_play DO draw 1/2 TO self`
-- `WHEN on_play DO select_to_hand->draw 1 TO cards`
+- `WHEN on_play DO select_to_hand->hand=>draw 1 TO cards`
 - verdict: TODO
 
 ### power TRASH_TO_TREASURE_POWER [full]
 - text: 'Whenever you create a Status, Channel {Amount} random Orbs.'
-- `WHEN card_created[status] DO channel_orb 1xStacks TO self`
+- `WHEN card_created[status] DO channel_orb 1xStacks TO self OBJ random`
 - verdict: TODO
 
 ### relic MEAT_ON_THE_BONE [full]
@@ -239,7 +241,7 @@
 ### card I_AM_INVINCIBLE [full]
 - text: 'Gain {Block} Block.\nAt the end of your turn, if this is on top of your Draw Pile, play it.'
 - `WHEN on_play DO block 10/13 TO self`
-- `WHEN turn_end IF unknown DO autoplay TO cards [UNKNOWN PART]`
+- `WHEN turn_end IF unknown DO autoplay->draw TO cards [UNKNOWN PART]`
 - verdict: TODO
 
 ### card DEMONIC_SHIELD [partial]

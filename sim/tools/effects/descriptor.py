@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-DESCRIPTOR_VERSION = 2   # 2: appended per-clause count_of / filter_mask / unknown columns, kw_upg:* (2026-11-14 review)
+DESCRIPTOR_VERSION = 4   # 2: appended per-clause count_of / filter_mask / unknown columns, kw_upg:* (2026-11-14 review)
+                         # 3: appended per-clause obj_mask / repeat_upg / orb / enchant / duration / duration_n, summary v3
+                         # 4: appended per-clause freq_n_kind, the upgraded freq / freq_n / amount_kind / obj_mask /
+                         #    duration / duration_n, pile_to, trig_power, room; summary v4 (enum members after v3)
 
 TRIGGERS = [
     'none',
@@ -49,6 +52,8 @@ TRIGGERS = [
     'death_self',         # the holder dies (enemy powers, Osty)
     # v2 (appended)
     'unknown',            # the text names a trigger the parser cannot decode (explicit marker, never a guess)
+    # v3 (appended)
+    'on_chosen_self',     # this card is chosen from an offered set (Knowledge Demon's Mind Rot / Sloth / Waste Away)
 ]
 
 EFFECTS = [
@@ -71,16 +76,24 @@ EFFECTS = [
     'unknown',            # a clause the parser cannot decode correctly (explicit marker, never a guess)
     'hit_all',            # attacks of the filtered cards hit ALL enemies (Fan of Knives)
     'die',                # the holder dies (The Gambit, Sandpit)
+    # v3 (appended)
+    'self_damage',        # "take N damage": damage to yourself that Block absorbs (Burn, Decay); lose_hp = HP loss
 ]
 
-SCOPES = ['none', 'self', 'one_enemy', 'all_enemies', 'random_enemy', 'everyone', 'attacker', 'ally', 'cards']
+SCOPES = ['none', 'self', 'one_enemy', 'all_enemies', 'random_enemy', 'everyone', 'attacker', 'ally', 'cards',
+          # v3 (appended)
+          'this_card',      # the card itself ("Costs 1 less energy for each Skill played this turn": a property in hand)
+          ]
 
 PILES = ['none', 'hand', 'draw', 'discard', 'deck', 'exhaust', 'reward']
 
 CARD_FILTERS = ['any', 'attack', 'skill', 'power', 'status', 'curse', 'shiv', 'strike', 'zero_cost', 'upgraded',
                 'ethereal', 'retained', 'non_attack', 'block_card', 'x_cost', 'star_cost', 'osty',
                 # v2 (appended)
-                'defend', 'enchanted', 'debuff_card', 'rare', 'common', 'colorless', 'from_hand']
+                'defend', 'enchanted', 'debuff_card', 'rare', 'common', 'colorless', 'from_hand',
+                # v3 (appended)
+                'random',     # obj_mask only: the card(s) are picked at random ("Upgrade 2 random Skills")
+                'uncommon']
 
 FREQS = ['none', 'once_per_turn', 'once_per_combat', 'every_n', 'one_shot', 'first_n_turns', 'limited_uses',
          'next_n_combats', 'this_turn', 'next_turn', 'nth_turn', 'every_n_turns', 'every_other_combat', 'per_count',
@@ -89,6 +102,8 @@ FREQS = ['none', 'once_per_turn', 'once_per_combat', 'every_n', 'one_shot', 'fir
          'after_n_turns',     # once, when N turns have passed (freq_n = N): The Bomb, Stone Calendar's turn 7
          'after_n_combats',   # once, after N combats (freq_n = N): Guilty, Wongo's ticket, Pumpkin Candle
          'every_n_combats',   # every N combats (freq_n = N): Fishing Rod, Toy Box
+         # v3 (appended)
+         'every_n_in_turn',   # every N matching plays within a single turn; the count resets each turn (Kunai)
          ]
 
 CONDITIONS = [
@@ -112,6 +127,12 @@ CONDITIONS = [
     'hp_at_or_below',      # the holder's HP is at or below cond_n (absolute; Shriek, Plow, Doom)
     'no_gold_spent_shop',  # no Gold spent at the shop (Maw Bank)
     'first_hit_this_turn', # the first time the holder is hit (this turn / combat by freq)
+    # v3 (appended)
+    'x_at_least',          # the X of an X-cost card is at least cond_n (Heavenly Drill)
+    'exhausted_this_turn', # you have Exhausted a card this turn (Evil Eye)
+    'exhaust_pile_at_least',  # at least cond_n cards in your Exhaust Pile (Pact's End)
+    'applied_power_this_turn',  # you applied a named status this turn (Death's Door: Doom)
+    'doom_at_least_hp',    # the enemy has at least as much Doom as HP (End of Days)
 ]
 
 AMOUNT_KINDS = ['none', 'flat', 'per_stack', 'percent', 'x_cost', 'per_count', 'equal_to', 'times',
@@ -119,6 +140,8 @@ AMOUNT_KINDS = ['none', 'flat', 'per_stack', 'percent', 'x_cost', 'per_count', '
                 'all',             # every card / slot / HP the text names ("Upgrade ALL your cards", "heal all your HP")
                 'until_full',      # until a limit is reached ("draw until your Hand is full")
                 'percent_stack',   # percent x stacks (Vulnerable, Weak, Frail: fixed % for N turns -> percent here)
+                # v3 (appended)
+                'set_to',          # the value becomes amount ("increase it to 5", "reduce its cost to 0", "HP loss to 1")
                 ]
 
 # what a per_count / equal_to amount counts (v2, appended per-clause column c{k}.count_of)
@@ -127,7 +150,9 @@ COUNTS = ['none', 'cards_in_hand', 'other_cards_in_hand', 'skills_in_hand', 'att
           'cards_drawn_this_combat', 'cards_in_draw_pile', 'cards_in_discard_pile', 'cards_in_deck', 'current_block',
           'poison_on_enemies', 'debuffs_on_enemy', 'enemies_killed', 'turn_number', 'damage_dealt', 'orb_slots',
           'empty_potion_slots', 'cards_discarded', 'cards_exhausted', 'max_hp', 'missing_hp', 'stacks', 'other',
-          'cards_in_exhaust_pile', 'doom_on_enemy']
+          'cards_in_exhaust_pile', 'doom_on_enemy',
+          # v3 (appended)
+          'unique_orbs', 'cards_exhausted_this_combat', 'ethereal_cards_played_this_combat']
 
 FAMILIES = ['none', 'poison', 'weak', 'vulnerable', 'frail', 'strength', 'dexterity', 'vigor', 'thorns', 'artifact',
             'intangible', 'plating', 'regen', 'focus', 'doom', 'buffer', 'ritual', 'confused', 'block_next_turn',
@@ -145,6 +170,35 @@ FAMILY_OF_POWER = {
     'SHACKLED_POWER': 'shackled',
 }
 
+# v3: how long an effect lasts when the clause fields cannot say it (c{k}.duration, c{k}.duration_n)
+DURATIONS = ['none',
+             'this_turn',      # "this turn", "until the end of your turn"
+             'next_turn',      # lasts during your next turn ("Next turn, your Attacks deal double damage")
+             'n_turns',        # duration_n turns ("for 2 turns", "for the next 3 turns")
+             'this_combat',    # "this combat", "for the rest of combat"
+             'until_played',   # until this card is played ("reduce this card's cost by 1 until played")
+             'until_other',    # "until <an event the parser does not decode>" (Soar: "until it lands")
+             'permanent',      # "permanently" (outlasts the combat)
+             ]
+
+# v4: the kind of room a trigger or effect is limited to (c{k}.room); append-only
+ROOMS = ['none',
+         'question_room',  # "? room" (an unknown room on the map)
+         'monster',        # a normal combat room
+         'elite',
+         'boss',
+         'rest_site',
+         'shop',
+         'treasure',
+         ]
+
+# v3: orb ids in the vec binding's orbs vocabulary order (schema dump schema-v0111.json, vocab.orbs; append-only)
+ORB_IDS = ['', '?', 'DARK_ORB', 'FROST_ORB', 'GLASS_ORB', 'LIGHTNING_ORB', 'PLASMA_ORB']
+# v3: enchantment ids in the vec binding's enchantments vocabulary order (vocab.enchantments; append-only)
+ENCHANT_IDS = ['', '?', 'ADROIT', 'CLONE', 'CORRUPTED', 'GLAM', 'GOOPY', 'IMBUED', 'INKY', 'INSTINCT', 'MOMENTUM',
+               'NIMBLE', 'PERFECT_FIT', 'ROYALLY_APPROVED', 'SHARP', 'SLITHER', 'SOULS_POWER', 'SOWN', 'SPIRAL',
+               'STEADY', 'SWIFT', 'TEZCATARAS_EMBER', 'VIGOROUS']
+
 SLOTS = ['combat', 'rest_site', 'shop', 'rewards', 'map', 'events', 'pickup']
 
 KEYWORDS = ['exhaust', 'ethereal', 'innate', 'retain', 'sly', 'unplayable', 'eternal']
@@ -159,10 +213,38 @@ CLAUSE_FIELDS = ['trigger', 'trig_filter', 'trig_n', 'freq', 'freq_n', 'cond', '
                  'power_id', 'family', 'card_id', 'pile', 'amount', 'amount_upg', 'amount_kind', 'repeat', 'source']
 # v2: appended after the summary block (old columns keep their positions)
 CLAUSE_FIELDS_V2 = ['count_of', 'filter_mask', 'unknown']
+# v3: appended after the v2 summary block
+#   obj_mask   bits over CARD_FILTERS: the type / filter of the card(s) the clause creates, chooses, upgrades,
+#              transforms, enchants, exhausts, discards or changes ("2 random Skills" = skill|random); card_id stays
+#              the specific id when the text names one
+#   repeat_upg the upgraded card's repeat (Conflagration 4 -> 5 hits); equal to repeat when the upgrade keeps it
+#   orb        ORB_IDS index of the orb channeled / evoked / named by the condition (1 = an orb the parser cannot name)
+#   enchant    ENCHANT_IDS index of the enchantment applied (Kifuda: Adroit)
+#   duration, duration_n   DURATIONS member (and N for n_turns) of an effect that lasts
+CLAUSE_FIELDS_V3 = ['obj_mask', 'repeat_upg', 'orb', 'enchant', 'duration', 'duration_n']
+# v4: appended after the v3 summary block
+#   freq_n_kind    AMOUNT_KINDS member of freq_n: flat (freq_n is the count) or per_stack (count = freq_n x the power's
+#                  stacks: "The first {Amount} cards ... each turn" on a power); none when freq_n is 0
+#   freq_upg, freq_n_upg, amount_kind_upg, obj_mask_upg, duration_upg, duration_n_upg
+#                  the upgraded card's value of freq / freq_n / amount_kind / obj_mask / duration / duration_n (equal to
+#                  the base column unless the text's {IfUpgraded:show:A|B} alternative or the upgraded def changes it)
+#   pile_to        PILES member: where the clause puts the cards it moves or creates (select_to_hand: hand, or draw for
+#                  "on top of your Draw Pile"; create_card: the same as pile); `pile` is the SOURCE pile on every
+#                  clause other than create_card / add_curse / card_reward
+#   trig_power     powers-vocab id of the status a trigger is limited to ("Whenever you apply Poison", "The first time
+#                  you gain Strength"); 0 = any
+#   trig_card      cards-vocab id of the card a trigger is limited to ("Whenever you play a Soul", "Sovereign Blade now
+#                  gains N Block": when Sovereign Blade is played); 0 = any (the type filters stay in filter_mask)
+#   room           ROOMS member a trigger / effect is limited to ("Whenever you enter a ? room")
+CLAUSE_FIELDS_V4 = ['freq_n_kind', 'freq_upg', 'freq_n_upg', 'amount_kind_upg', 'obj_mask_upg', 'duration_upg',
+                    'duration_n_upg', 'pile_to', 'trig_power', 'trig_card', 'room']
 
 ENUM_OF_FIELD = {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                  'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES, 'amount_kind': AMOUNT_KINDS,
-                 'count_of': COUNTS}
+                 'count_of': COUNTS, 'duration': DURATIONS,
+                 # v4
+                 'freq_n_kind': AMOUNT_KINDS, 'freq_upg': FREQS, 'amount_kind_upg': AMOUNT_KINDS,
+                 'duration_upg': DURATIONS, 'pile_to': PILES, 'room': ROOMS}
 
 ITEM_FIELDS = ['has_def', 'has_text', 'parse_status', 'n_clauses', 'n_dropped']
 
@@ -171,6 +253,12 @@ ITEM_FIELDS = ['has_def', 'has_text', 'parse_status', 'n_clauses', 'n_dropped']
 # summary columns in the appended v2 block (so no existing column moves)
 V1_LEN = {'trigger': 37, 'effect': 60, 'cond': 36, 'family': 26, 'scope': 9, 'freq': 14, 'trig_filter': 17,
           'amount_kind': 8}
+# enum lengths of descriptor v2: the v2 summary block keeps exactly these columns
+V2_LEN = {'trigger': 38, 'effect': 63, 'cond': 49, 'family': 26, 'scope': 9, 'freq': 18, 'trig_filter': 24,
+          'amount_kind': 11}
+# enum lengths of descriptor v3: the v3 summary block keeps exactly these columns
+V3_LEN = {'trigger': 39, 'effect': 64, 'cond': 54, 'family': 26, 'scope': 10, 'freq': 19, 'trig_filter': 26,
+          'amount_kind': 12}
 
 
 def _summary(enums_from):
@@ -188,8 +276,18 @@ def summary_fields() -> list[str]:
 
 
 def summary_fields_v2() -> list[str]:
-    """Summary columns of enum members appended after v1 (multi-hot like the v1 block)."""
-    return _summary({k: (V1_LEN[k] - 1, None) for k in V1_LEN})
+    """Summary columns of enum members appended in v2 (multi-hot like the v1 block)."""
+    return _summary({k: (V1_LEN[k] - 1, V2_LEN[k] - 1) for k in V1_LEN})
+
+
+def summary_fields_v3() -> list[str]:
+    """Summary columns of enum members appended in v3."""
+    return _summary({k: (V2_LEN[k] - 1, V3_LEN[k] - 1) for k in V2_LEN})
+
+
+def summary_fields_v4() -> list[str]:
+    """Summary columns of enum members appended after v3."""
+    return _summary({k: (V3_LEN[k] - 1, None) for k in V3_LEN})
 
 
 def row_fields() -> list[str]:
@@ -204,6 +302,15 @@ def row_fields() -> list[str]:
         cols += [f'c{k}.{f}' for f in CLAUSE_FIELDS_V2]
     cols += [f'kw_upg:{k}' for k in KEYWORDS]
     cols += summary_fields_v2()
+    # v3 (appended): per-clause obj_mask / repeat_upg / orb / enchant / duration / duration_n, then the summary
+    # columns of enum members appended in v3
+    for k in range(MAX_CLAUSES):
+        cols += [f'c{k}.{f}' for f in CLAUSE_FIELDS_V3]
+    cols += summary_fields_v3()
+    # v4 (appended): per-clause freq_n_kind, upgraded values, pile_to, trig_power, room; summary of v4 enum members
+    for k in range(MAX_CLAUSES):
+        cols += [f'c{k}.{f}' for f in CLAUSE_FIELDS_V4]
+    cols += summary_fields_v4()
     return cols
 
 
@@ -231,6 +338,26 @@ class Clause:
     count_of: str = 'none'   # what a per_count / equal_to amount counts (COUNTS)
     filters: tuple = ()      # every card filter of the trigger (trig_filter is the first)
     unknown: int = 0         # 1 = part of this clause is not decoded (explicit marker)
+    # v3
+    obj: tuple = ()          # CARD_FILTERS members of the object card(s) (obj_mask)
+    repeat_upg: int = None   # upgraded repeat (None = same as repeat)
+    orb: str = ''            # ORB_IDS member ('?' = an orb the parser cannot name)
+    enchant: str = ''        # ENCHANT_IDS member
+    duration: str = 'none'   # DURATIONS member
+    duration_n: int = 0
+    # v4 (None = the same as the base field)
+    freq_n_kind: str = 'none'   # AMOUNT_KINDS member of freq_n (flat / per_stack)
+    freq_upg: str = None
+    freq_n_upg: int = None
+    amount_kind_upg: str = None
+    obj_upg: tuple = None
+    duration_upg: str = None
+    duration_n_upg: int = None
+    pile_to: str = 'none'       # PILES member: destination of moved / created cards
+    trig_power: str = ''        # power id the trigger is limited to
+    trig_card: str = ''         # card id the trigger is limited to
+    room: str = 'none'          # ROOMS member
+    sent: int = -1              # index of the text sentence the clause came from (not encoded; IfUpgraded pairing)
 
     def key(self):
         return (self.trigger, self.effect)
@@ -243,9 +370,19 @@ class Clause:
             trig += '[' + '|'.join(fl) + ']'
         if self.trig_n:
             trig += f'#{self.trig_n}'
+        if self.trig_power:
+            trig += f'<{self.trig_power}>'
+        if self.trig_card:
+            trig += f'<{self.trig_card}>'
+        if self.room != 'none':
+            trig += f'@{self.room}'
         parts = [f'WHEN {trig}']
         if self.freq != 'none':
-            parts.append(f'FREQ {self.freq}' + (f'({self.freq_n})' if self.freq_n else ''))
+            fn = (f'{self.freq_n}' + ('xStacks' if self.freq_n_kind == 'per_stack' else '')) if self.freq_n else ''
+            fu = self.freq_n if self.freq_n_upg is None else self.freq_n_upg
+            if fn and fu != self.freq_n:
+                fn += f'/{fu}'
+            parts.append(f'FREQ {self.freq}' + (f'({fn})' if fn else ''))
         if self.cond != 'none':
             parts.append(f'IF {self.cond}' + (f'({self.cond_n})' if self.cond_n else ''))
         eff = self.effect
@@ -255,6 +392,8 @@ class Clause:
             eff += f' {self.card}'
         if self.pile != 'none':
             eff += f'->{self.pile}'
+        if self.pile_to != 'none' and (self.pile_to != self.pile or self.effect not in ('create_card', 'add_curse')):
+            eff += f'=>{self.pile_to}'
         amt = ''
         if self.amount_kind != 'none':
             a = _fmt(self.amount)
@@ -263,11 +402,31 @@ class Clause:
             amt = {'flat': a, 'per_stack': f'{a}xStacks', 'percent': f'{a}%', 'x_cost': f'{a}xX',
                    'per_count': f'{a}xCount', 'equal_to': 'equal-to', 'times': f'x{a}',
                    'all': '-ALL' if self.amount < 0 else 'ALL',
-                   'until_full': 'until-full', 'percent_stack': f'{a}%xStacks'}.get(self.amount_kind, a)
+                   'until_full': 'until-full', 'percent_stack': f'{a}%xStacks', 'set_to': f'={a}'}.get(self.amount_kind, a)
             if self.count_of != 'none':
                 amt += f'({self.count_of})'
         parts.append(f'DO {eff}' + (f' {amt}' if amt else '') + (f' x{self.repeat}' if self.repeat > 1 else ' xX' if self.repeat < 0 else '')
+                     + (f'/{self.repeat_upg}' if self.repeat_upg is not None and self.repeat_upg != self.repeat else '')
                      + (f' TO {self.scope}' if self.scope != 'none' else ''))
+        if self.obj:
+            parts.append('OBJ ' + '|'.join(self.obj))
+        if self.orb:
+            parts.append('ORB ' + self.orb)
+        if self.enchant:
+            parts.append('ENCHANT ' + self.enchant)
+        if self.duration != 'none':
+            parts.append('FOR ' + self.duration + (f'({self.duration_n})' if self.duration_n else ''))
+        up = []
+        if self.freq_upg is not None and self.freq_upg != self.freq:
+            up.append(f'freq={self.freq_upg}')
+        if self.amount_kind_upg is not None and self.amount_kind_upg != self.amount_kind:
+            up.append(f'amount_kind={self.amount_kind_upg}')
+        if self.obj_upg is not None and tuple(self.obj_upg) != tuple(self.obj):
+            up.append('obj=' + ('|'.join(self.obj_upg) or '-'))
+        if self.duration_upg is not None and (self.duration_upg, self.duration_n_upg) != (self.duration, self.duration_n):
+            up.append(f'for={self.duration_upg}' + (f'({self.duration_n_upg})' if self.duration_n_upg else ''))
+        if up:
+            parts.append('UPG{' + ', '.join(up) + '}')
         if self.unknown:
             parts.append('[UNKNOWN PART]')
         return ' '.join(parts)
@@ -293,3 +452,32 @@ class ItemDesc:
     text: str = ''
     code_view: list = field(default_factory=list)
     text_view: list = field(default_factory=list)
+
+
+def encode_clause_v3(row: dict, p: str, c: Clause) -> None:
+    """The v3 per-clause columns of clause c into row (prefix p = 'c{k}.')."""
+    row[p + 'obj_mask'] = sum(1 << CARD_FILTERS.index(f) for f in set(c.obj) if f in CARD_FILTERS and f != 'any')
+    row[p + 'repeat_upg'] = int(c.repeat if c.repeat_upg is None else c.repeat_upg)
+    row[p + 'orb'] = (ORB_IDS.index(c.orb) if c.orb in ORB_IDS else 1) if c.orb else 0
+    row[p + 'enchant'] = (ENCHANT_IDS.index(c.enchant) if c.enchant in ENCHANT_IDS else 1) if c.enchant else 0
+    row[p + 'duration'] = DURATIONS.index(c.duration)
+    row[p + 'duration_n'] = int(c.duration_n)
+
+
+def encode_clause_v4(row: dict, p: str, c: Clause, pidx: dict, cidx: dict) -> None:
+    """The v4 per-clause columns of clause c into row (prefix p = 'c{k}.'); pidx / cidx = powers / cards vocab ->
+    index."""
+    def same(v, base):
+        return base if v is None else v
+    row[p + 'freq_n_kind'] = AMOUNT_KINDS.index(c.freq_n_kind if c.freq_n else 'none')
+    row[p + 'freq_upg'] = FREQS.index(same(c.freq_upg, c.freq))
+    row[p + 'freq_n_upg'] = int(same(c.freq_n_upg, c.freq_n))
+    row[p + 'amount_kind_upg'] = AMOUNT_KINDS.index(same(c.amount_kind_upg, c.amount_kind))
+    obj = same(c.obj_upg, c.obj)
+    row[p + 'obj_mask_upg'] = sum(1 << CARD_FILTERS.index(f) for f in set(obj) if f in CARD_FILTERS and f != 'any')
+    row[p + 'duration_upg'] = DURATIONS.index(same(c.duration_upg, c.duration))
+    row[p + 'duration_n_upg'] = int(same(c.duration_n_upg, c.duration_n))
+    row[p + 'pile_to'] = PILES.index(c.pile_to)
+    row[p + 'trig_power'] = pidx.get(c.trig_power, 1) if c.trig_power else 0
+    row[p + 'trig_card'] = cidx.get(c.trig_card, 1) if c.trig_card else 0
+    row[p + 'room'] = ROOMS.index(c.room)

@@ -137,7 +137,8 @@ class Relics(unittest.TestCase):
         self.assertEqual(find(item('relics', 'ANCHOR'), trigger='combat_start', effect='block')[0].amount, 10)
 
     def test_kunai_every_n(self):
-        c = find(item('relics', 'KUNAI'), trigger='card_played', trig_filter='attack', freq='every_n')[0]
+        # v3: "in a single turn" -> every_n_in_turn (the count resets each turn)
+        c = find(item('relics', 'KUNAI'), trigger='card_played', trig_filter='attack', freq='every_n_in_turn')[0]
         self.assertEqual((c.freq_n, c.power, c.amount), (3, 'DEXTERITY_POWER', 1))
 
     def test_tingsha_discard_trigger(self):
@@ -408,6 +409,346 @@ class ReviewRules(unittest.TestCase):
         from descriptor import CARD_FILTERS
         mask = row[fields.index('c0.filter_mask')]
         self.assertEqual(mask, sum(1 << CARD_FILTERS.index(f) for f in ('attack', 'skill', 'power')))
+
+
+class V3Rules(unittest.TestCase):
+    """Descriptor v3: one test per rule fixed after the 2026-11-14 independent audit (review/audit_2026-11-14.json),
+    plus the appended columns."""
+
+    def one(self, kind, iid, **kw):
+        cl = find(item(kind, iid), **kw)
+        self.assertTrue(cl, f'{iid}: no clause with {kw}: ' + ' | '.join(c.words() for c in item(kind, iid).clauses))
+        return cl[0]
+
+    def none_(self, kind, iid, **kw):
+        cl = find(item(kind, iid), **kw)
+        self.assertFalse(cl, f'{iid}: unexpected clause with {kw}: ' + ' | '.join(c.words() for c in cl))
+
+    def test_a1_self_cost_is_a_property_in_hand(self):
+        for iid, cnt in (('PINPOINT', 'skills_played_this_turn'), ('STOMP', 'attacks_played_this_turn'),
+                         ('MIDNIGHT', 'cards_exhausted_this_combat'),
+                         ('BANSHEES_CRY', 'ethereal_cards_played_this_combat')):
+            c = self.one('cards', iid, effect='cost_change')
+            self.assertEqual((c.trigger, c.scope, c.amount_kind, c.count_of), ('passive', 'this_card', 'per_count', cnt), iid)
+        self.assertEqual(self.one('cards', 'KINGLY_KICK', effect='cost_change').scope, 'this_card')
+        c = self.one('cards', 'ROCKET_PUNCH', effect='cost_change')
+        self.assertEqual((c.trigger, c.scope, c.duration), ('card_created', 'this_card', 'until_played'))
+
+    def test_a2_scope_per_call(self):
+        self.one('relics', 'BRIMSTONE', power='STRENGTH_POWER', scope='self', amount=2)
+        self.one('relics', 'BRIMSTONE', power='STRENGTH_POWER', scope='all_enemies', amount=1)
+        self.assertEqual(self.one('cards', 'MONARCHS_GAZE', power='STRENGTH_POWER').scope, 'one_enemy')
+
+    def test_a3_unconditional_clause_stays_unconditional(self):
+        self.one('cards', 'EVIL_EYE', effect='block', cond='none', amount=8)
+        self.one('cards', 'EVIL_EYE', effect='block', cond='exhausted_this_turn', amount=8)
+        self.one('cards', 'DISMANTLE', effect='damage', cond='none')
+        self.one('cards', 'DEATHS_DOOR', effect='block', cond='none')
+        self.one('cards', 'SPITE', effect='damage', cond='none')
+        self.one('cards', 'END_OF_DAYS', effect='apply_power', cond='none')
+        self.one('cards', 'END_OF_DAYS', effect='kill', cond='doom_at_least_hp', scope='all_enemies')
+        self.one('cards', 'CLASH', effect='damage', cond='all_hand_card_type')       # a restriction stays item-level
+
+    def test_a4_rider_is_its_own_clause(self):
+        self.one('cards', 'HEAVENLY_DRILL', effect='damage', cond='none', repeat=-1)
+        c = self.one('cards', 'HEAVENLY_DRILL', effect='x_mod')
+        self.assertEqual((c.cond, c.cond_n, c.amount, c.amount_kind), ('x_at_least', 4, 2, 'times'))
+        self.assertEqual(self.one('cards', 'PACTS_END', effect='damage').cond, 'exhaust_pile_at_least')
+
+    def test_a5_unplayable_cards_never_on_play(self):
+        self.assertEqual(self.one('cards', 'MIND_ROT', effect='draw_mod').trigger, 'on_chosen_self')
+        self.assertEqual(self.one('cards', 'SLOTH', effect='play_restriction').trigger, 'on_chosen_self')
+        c = self.one('cards', 'WASTE_AWAY', effect='energy_mod')
+        self.assertEqual((c.trigger, c.amount, c.duration), ('on_chosen_self', -1, 'this_combat'))
+        self.none_('cards', 'BURN', trigger='on_play')
+        self.one('cards', 'SLIMED', trigger='on_play', effect='draw')                 # a playable status keeps on_play
+
+    def test_a6_double_names_the_status_and_target(self):
+        c = self.one('cards', 'MOLTEN_FIST', effect='double')
+        self.assertEqual((c.power, c.scope, c.family), ('VULNERABLE_POWER', 'one_enemy', 'vulnerable'))
+
+    def test_a7_durations_counts_no_spurious_conditions(self):
+        c = self.one('cards', 'SYNCHRONIZE', power='FOCUS_POWER')
+        self.assertEqual((c.cond, c.duration, c.count_of), ('none', 'this_turn', 'unique_orbs'))
+        self.assertEqual(self.one('cards', 'COMPILE_DRIVER', effect='draw').cond, 'none')
+        self.assertEqual(self.one('cards', 'FEEDING_FRENZY', power='STRENGTH_POWER').duration, 'this_turn')
+        self.assertEqual(self.one('relics', 'STONE_CRACKER', effect='upgrade').duration, 'this_combat')
+        self.assertEqual(self.one('cards', 'THE_SCYTHE', effect='damage_mod').duration, 'permanent')
+        self.assertEqual(self.one('powers', 'SOAR_POWER', effect='damage_mod').duration, 'until_other')
+        # "this turn" inside a condition is no frequency; inside a trigger phrase it limits the trigger
+        self.assertEqual(self.one('cards', 'EVIL_EYE', cond='exhausted_this_turn').freq, 'none')
+        self.assertEqual(self.one('cards', 'RAGE', effect='block').freq, 'this_turn')
+
+    def test_a8_take_damage_is_blockable(self):
+        for iid in ('BURN', 'WITHER', 'DECAY', 'DISINTEGRATION'):
+            self.one('cards', iid, effect='self_damage', scope='self')
+        self.one('cards', 'OFFERING', effect='lose_hp')                              # "Lose 6 HP": HP loss
+        self.one('cards', 'BAD_LUCK', effect='lose_hp')
+
+    def test_b_object_type(self):
+        self.assertEqual(self.one('relics', 'WAR_PAINT', effect='upgrade').obj, ('skill', 'random'))
+        self.assertEqual(self.one('relics', 'WHETSTONE', effect='upgrade').obj, ('attack', 'random'))
+        self.assertEqual(self.one('relics', 'CROSSBOW', effect='create_card').obj, ('attack', 'random'))
+        self.assertEqual(self.one('potions', 'POWER_POTION', effect='create_card').obj, ('power', 'random'))
+        self.assertEqual(self.one('cards', 'SECOND_WIND', effect='exhaust').obj, ('non_attack',))
+        self.assertEqual(self.one('potions', 'OROBIC_ACID', effect='create_card').obj,
+                         ('attack', 'skill', 'power', 'random'))
+        self.assertEqual(self.one('cards', 'DISTRACTION', effect='cost_change').obj, ('skill', 'random'))
+        self.assertEqual(self.one('relics', 'STONE_CRACKER', effect='upgrade').pile, 'draw')
+        self.assertEqual(self.one('cards', 'HELLRAISER', effect='autoplay').obj, ())  # "a random enemy" is no object
+
+    def test_b_repeat_upg_orb_enchant(self):
+        c = self.one('cards', 'CONFLAGRATION', effect='damage')
+        self.assertEqual((c.repeat, c.repeat_upg), (4, 5))
+        self.assertEqual(self.one('cards', 'COOLHEADED', effect='channel_orb').orb, 'FROST_ORB')
+        self.assertEqual(self.one('cards', 'GLASSWORK', effect='channel_orb').orb, 'GLASS_ORB')
+        self.assertEqual(self.one('cards', 'QUADCAST', effect='evoke_orb').repeat, 4)
+        self.assertEqual(self.one('relics', 'KIFUDA', effect='enchant').enchant, 'ADROIT')
+        self.assertEqual(self.one('relics', 'NUTRITIOUS_SOUP', effect='enchant').enchant, 'TEZCATARAS_EMBER')
+
+    def test_v3_columns_are_appended(self):
+        man = _json(os.path.join(HERE, 'fixtures', 'manifest_v2_layout.json'))
+        fields = row_fields()
+        self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v2 column keeps its place
+        self.assertEqual(fields[349], 'c0.obj_mask')
+        self.assertEqual(fields[393], 'freq:every_n_in_turn')          # last v3 column (v4 appends after it)
+        import descriptor as d
+        cur = {'trigger': d.TRIGGERS, 'trig_filter': d.CARD_FILTERS, 'freq': d.FREQS, 'cond': d.CONDITIONS,
+               'effect': d.EFFECTS, 'scope': d.SCOPES, 'family': d.FAMILIES, 'pile': d.PILES,
+               'amount_kind': d.AMOUNT_KINDS, 'count_of': d.COUNTS, 'parse_status': d.PARSE_STATUS,
+               'slots': d.SLOTS, 'keywords': d.KEYWORDS}
+        for k, v in man['enums'].items():
+            self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
+        results()
+        t = _json(os.path.join(_CACHE['out'], 'relics.json'))
+        row = t['rows'][t['vocab'].index('WAR_PAINT')]
+        self.assertEqual(row[fields.index('c0.obj_mask')],
+                         (1 << d.CARD_FILTERS.index('skill')) | (1 << d.CARD_FILTERS.index('random')))
+        t = _json(os.path.join(_CACHE['out'], 'cards.json'))
+        row = t['rows'][t['vocab'].index('CONFLAGRATION')]
+        self.assertEqual((row[fields.index('c0.repeat')], row[fields.index('c0.repeat_upg')]), (4, 5))
+        row = t['rows'][t['vocab'].index('COOLHEADED')]
+        self.assertEqual(row[fields.index('c0.orb')], d.ORB_IDS.index('FROST_ORB'))
+        self.assertEqual(row[fields.index('scope:this_card')], 0)
+        row = t['rows'][t['vocab'].index('PINPOINT')]
+        self.assertEqual(row[fields.index('scope:this_card')], 1)
+
+    def test_orb_and_enchant_vocab_match_the_binding(self):
+        path = os.environ.get('STS2VEC_SCHEMA') or os.path.join(HERE, *(['..'] * 6), 'env-int', 'data', 'schema-v0111.json')
+        if not os.path.exists(path):
+            self.skipTest('no binding schema dump next to this worktree')
+        import descriptor as d
+        v = _json(path)['vocab']
+        self.assertEqual(v['orbs'], d.ORB_IDS)
+        self.assertEqual(v['enchantments'], d.ENCHANT_IDS)
+
+
+class StrictPassRules(unittest.TestCase):
+    """Rules the strict v3 pass over the Silent review set showed (review/judgements.json, 'strict_pass')."""
+
+    def one(self, kind, iid, **kw):
+        cl = find(item(kind, iid), **kw)
+        self.assertTrue(cl, f'{iid}: no clause with {kw}: ' + ' | '.join(c.words() for c in item(kind, iid).clauses))
+        return cl[0]
+
+    def test_wrong_items_of_the_strict_pass(self):
+        c = self.one('cards', 'SHADOWMELD', effect='block_mod')            # doubles Block gained, not current Block
+        self.assertEqual((c.amount, c.amount_kind, c.duration), (2, 'times', 'this_turn'))
+        for iid in ('BELLOWS', 'BONE_TEA'):                                   # the whole hand, not 1 card
+            c = self.one('relics', iid, effect='upgrade')
+            self.assertEqual((c.amount_kind, c.pile), ('all', 'hand'))
+        c = self.one('relics', 'THE_COURIER', effect='price_mod')
+        self.assertEqual((c.amount, c.amount_kind), (-20, 'percent'))
+        self.assertEqual(self.one('potions', 'BEETLE_JUICE', effect='damage_mod').scope, 'one_enemy')
+        self.assertEqual(self.one('potions', 'OROBIC_ACID', effect='create_card').amount, 3)
+        c = self.one('relics', 'SCROLL_BOXES', effect='create_card')            # a pack: count unknown, not 1 card
+        self.assertEqual((c.amount_kind, c.unknown), ('none', 1))
+        self.assertEqual(self.one('powers', 'STRATAGEM_POWER', effect='select_to_hand').amount_kind, 'per_stack')
+        self.assertEqual(self.one('powers', 'CONFUSED_POWER', effect='cost_change').unknown, 1)
+
+    def test_set_to_amounts(self):
+        c = self.one('relics', 'THE_BOOT', effect='damage_mod')
+        self.assertEqual((c.amount, c.amount_kind), (5, 'set_to'))
+        self.assertEqual(self.one('powers', 'INTANGIBLE_POWER', effect='hp_loss_mod').amount_kind, 'set_to')
+        self.assertEqual(self.one('cards', 'ENLIGHTENMENT', effect='cost_change').amount_kind, 'set_to')
+
+    def test_every_n_in_a_single_turn(self):
+        for iid in ('KUNAI', 'SHURIKEN', 'ORNAMENTAL_FAN', 'LETTER_OPENER', 'KUSARIGAMA'):
+            self.assertEqual(self.one('relics', iid, trigger='card_played').freq, 'every_n_in_turn', iid)
+        self.assertEqual(self.one('relics', 'IRON_CLUB', trigger='card_played').freq, 'every_n')
+
+    def test_x_plus_n_upgrade_and_named_cards(self):
+        self.one('cards', 'MALAISE', power='WEAK_POWER', amount_kind='x_cost')
+        c = self.one('cards', 'MALAISE', power='WEAK_POWER', amount_kind='flat')
+        self.assertEqual((c.amount, c.amount_upg), (0, 1))
+        self.assertEqual(self.one('cards', 'BLADE_OF_INK', effect='create_card').enchant, 'INKY')
+        self.assertEqual(self.one('potions', 'CUNNING_POTION', effect='create_card').obj, ('upgraded',))
+        self.assertEqual(self.one('relics', 'CURSED_PEARL', effect='add_curse').card, 'GREED')
+        self.assertEqual(self.one('cards', 'MAUL', effect='damage_mod').card, 'MAUL')
+        self.assertEqual(self.one('cards', 'BOLAS', effect='select_to_hand').scope, 'this_card')
+        self.assertEqual(self.one('relics', 'INFUSED_CORE', effect='damage_mod').orb, 'LIGHTNING_ORB')
+        self.assertEqual(self.one('relics', 'DINGY_RUG', effect='reward_mod').obj, ('colorless',))
+        c = self.one('cards', 'BOUNCING_FLASK', power='POISON_POWER')
+        self.assertEqual((c.repeat, c.repeat_upg), (3, 4))
+
+
+class V4Rules(unittest.TestCase):
+    """Descriptor v4: one test per rule written after the third independent audit (review/audit3_2026-11-14.json),
+    plus the appended columns (layout pinned against the v3 manifest)."""
+
+    def one(self, kind, iid, **kw):
+        cl = find(item(kind, iid), **kw)
+        self.assertTrue(cl, f'{iid}: no clause with {kw}: ' + ' | '.join(c.words() for c in item(kind, iid).clauses))
+        return cl[0]
+
+    def none_(self, kind, iid, **kw):
+        cl = find(item(kind, iid), **kw)
+        self.assertFalse(cl, f'{iid}: unexpected clause with {kw}: ' + ' | '.join(c.words() for c in cl))
+
+    def test_r1_first_n_and_next_n_counts(self):
+        c = self.one('powers', 'CHAINS_OF_BINDING_POWER', effect='afflict')
+        self.assertEqual((c.freq, c.freq_n, c.freq_n_kind), ('once_per_turn', 1, 'per_stack'))
+        c = self.one('cards', 'VOID_FORM', effect='cost_change')
+        self.assertEqual((c.freq, c.freq_n, c.freq_n_kind, c.amount_kind), ('once_per_turn', 2, 'flat', 'set_to'))
+        self.assertEqual(self.one('powers', 'VOID_FORM_POWER', effect='cost_change').freq_n_kind, 'per_stack')
+        c = self.one('cards', 'FERAL', effect='select_to_hand')
+        self.assertEqual((c.trigger, set(c.filters), c.freq_n), ('card_played', {'zero_cost', 'attack'}, 1))
+        self.assertEqual(self.one('powers', 'ECHO_FORM_POWER', effect='autoplay').trigger, 'card_played')
+        for kind, iid, n_kind in (('cards', 'POUNCE', 'flat'), ('cards', 'UNRELENTING', 'flat'),
+                                  ('powers', 'FREE_SKILL_POWER', 'per_stack')):
+            c = self.one(kind, iid, effect='cost_change')
+            self.assertEqual((c.freq, c.freq_n, c.freq_n_kind, c.duration, c.amount, c.amount_kind),
+                             ('limited_uses', 1, n_kind, 'until_played', 0, 'set_to'), iid)
+        c = self.one('cards', 'BURST', effect='autoplay')
+        self.assertEqual((c.freq, c.duration), ('limited_uses', 'this_turn'))
+        c = self.one('cards', 'BUFFER', effect='hp_loss_mod')
+        self.assertEqual((c.freq_n, c.freq_n_upg), (1, 2))
+        self.assertEqual(self.one('cards', 'VEILPIERCER', effect='cost_change').filters, ('ethereal',))
+        c = self.one('relics', 'SILVER_CRUCIBLE', effect='upgrade')
+        self.assertEqual((c.freq, c.freq_n, c.pile, c.amount_kind), ('limited_uses', 3, 'reward', 'all'))
+
+    def test_r2_if_upgraded_alternatives(self):
+        c = self.one('cards', 'ARMAMENTS', effect='upgrade')
+        self.assertEqual((c.amount_kind, c.amount_kind_upg), ('flat', 'all'))
+        c = self.one('cards', 'TRUE_GRIT', effect='exhaust')
+        self.assertEqual((c.obj, c.obj_upg), (('random',), ()))
+        self.assertEqual(self.one('cards', 'KNOCKDOWN', effect='damage_mod').amount_upg, 3)
+        c = self.one('cards', 'ENLIGHTENMENT', effect='cost_change')
+        self.assertEqual((c.duration, c.duration_upg, c.freq, c.freq_upg), ('this_turn', 'this_combat', 'this_turn', 'none'))
+        for iid in ('REAVE', 'HIDDEN_DAGGERS', 'STORM_OF_STEEL'):
+            self.assertEqual(self.one('cards', iid, effect='create_card').obj_upg, ('upgraded',), iid)
+        self.assertIn('upgraded', self.one('cards', 'QUASAR', effect='create_card').obj_upg)
+        self.assertEqual(self.one('cards', 'STOKE', effect='create_card').obj_upg, ('upgraded', 'random'))
+        for iid in ('DARKNESS', 'TESLA_COIL'):
+            c = self.one('cards', iid, effect='other')
+            self.assertEqual((c.repeat, c.repeat_upg), (1, 2), iid)
+        self.assertEqual(self.one('cards', 'TESLA_COIL', effect='other').scope, 'one_enemy')
+        self.one('cards', 'MULTI_CAST', effect='evoke_orb', repeat=-1)
+        c = self.one('cards', 'MULTI_CAST', effect='evoke_orb', repeat=0)
+        self.assertEqual((c.amount, c.amount_upg, c.amount_kind), (0, 1, 'flat'))
+        self.one('cards', 'TEMPEST', effect='channel_orb', amount_kind='x_cost')
+        self.one('cards', 'TEMPEST', effect='channel_orb', amount=0, amount_upg=1)
+        self.none_('cards', 'TEMPEST', effect='channel_orb', amount_kind='per_count')
+        self.one('cards', 'STACK', effect='block', amount=0, amount_upg=3, amount_kind='flat')
+        self.assertNotIn('IfUpgraded', item('cards', 'DUAL_WIELD').text)     # nested placeholder in a branch
+        c = self.one('cards', 'COMPACT', effect='transform')                    # "into Fuel+": no column says so
+        self.assertEqual((c.card, c.unknown), ('FUEL', 1))
+
+    def test_r3_holder_frame(self):
+        self.assertEqual(self.one('powers', 'STRANGLE_POWER', effect='lose_hp').scope, 'self')
+        self.assertEqual(self.one('powers', 'DEMISE_POWER', effect='lose_hp').scope, 'self')
+        self.assertEqual(self.one('powers', 'POISON_POWER', effect='lose_hp').scope, 'self')
+        self.assertEqual(self.one('powers', 'SIC_EM_POWER', effect='summon').scope, 'one_enemy')
+        self.assertEqual(self.one('powers', 'PAPER_CUTS_POWER', effect='lose_max_hp').scope, 'one_enemy')
+        self.assertEqual({c.scope for c in find(item('powers', 'DEBILITATE_POWER'), effect='power_mod')}, {'self'})
+        self.assertEqual(self.one('powers', 'THIEVERY_POWER', effect='lose_gold').scope, 'one_enemy')
+        self.assertEqual(self.one('powers', 'HAUNT_POWER', effect='lose_hp').scope, 'random_enemy')
+
+    def test_r4_pile_contract(self):
+        for kind, iid, src, dst in (('cards', 'STRATAGEM', 'draw', 'hand'), ('cards', 'GRAVEBLAST', 'discard', 'hand'),
+                                    ('cards', 'DREDGE', 'discard', 'hand'), ('cards', 'THINKING_AHEAD', 'hand', 'draw'),
+                                    ('cards', 'HEADBUTT', 'discard', 'draw'), ('cards', 'WISH', 'draw', 'hand'),
+                                    ('powers', 'STRATAGEM_POWER', 'draw', 'hand')):
+            c = self.one(kind, iid, effect='select_to_hand')
+            self.assertEqual((c.pile, c.pile_to), (src, dst), iid)
+        c = self.one('cards', 'SHINING_STRIKE', effect='select_to_hand')
+        self.assertEqual((c.scope, c.pile_to), ('this_card', 'draw'))
+        c = self.one('cards', 'BLADE_DANCE', effect='create_card')
+        self.assertEqual((c.pile, c.pile_to), ('hand', 'hand'))
+        c = self.one('cards', 'AGGRESSION', effect='upgrade')                   # "... into your Hand and Upgrade it"
+        self.assertEqual((c.pile, c.amount), ('hand', 1))
+
+    def test_r5_filters(self):
+        self.assertEqual(self.one('cards', 'SHADOW_STEP', effect='damage_mod').filters, ('attack',))
+        c = self.one('cards', 'SUBROUTINE', effect='energy')
+        self.assertEqual((c.trigger, c.trig_filter, c.amount), ('card_played', 'power', 1))
+        self.assertEqual(self.one('cards', 'CONQUEROR', effect='damage_mod').card, 'SOVEREIGN_BLADE')
+        self.assertEqual(self.one('relics', 'SNECKO_SKULL', effect='apply_power').trig_power, 'POISON_POWER')
+        c = self.one('relics', 'RUINED_HELMET', effect='double')
+        self.assertEqual((c.trigger, c.trig_power, c.power), ('power_applied', 'STRENGTH_POWER', 'STRENGTH_POWER'))
+        self.assertEqual(self.one('cards', 'HAUNT', effect='lose_hp').trig_card, 'SOUL')
+        c = self.one('powers', 'PARRY_POWER', effect='block')
+        self.assertEqual((c.trigger, c.trig_card, c.scope), ('card_played', 'SOVEREIGN_BLADE', 'self'))
+        self.assertEqual(self.one('relics', 'BOOK_REPAIR_KNIFE', effect='heal').trig_power, 'DOOM_POWER')
+
+    def test_r6_limits(self):
+        self.assertEqual(self.one('relics', 'PLANISPHERE', effect='heal').room, 'question_room')
+        self.assertEqual(self.one('relics', 'PRAYER_WHEEL', effect='card_reward').room, 'monster')
+        self.assertEqual(self.one('relics', 'LAVA_LAMP', effect='upgrade').pile, 'reward')
+        c = self.one('relics', 'SILKEN_TRESS', effect='enchant')
+        self.assertEqual((c.pile, c.freq, c.freq_n), ('reward', 'limited_uses', 1))
+        self.assertEqual(self.one('relics', 'METRONOME', effect='damage').trig_n, 7)
+        self.assertEqual(sorted((c.amount, c.obj) for c in find(item('relics', 'GLASS_EYE'), effect='create_card')),
+                         [(1, ('rare',)), (2, ('common',)), (2, ('uncommon',))])
+        self.assertEqual(self.one('cards', 'ANGER', effect='create_card').card, 'ANGER')
+        c = self.one('cards', 'DOWSING', effect='transform')
+        self.assertEqual((c.card, c.trig_n, c.room), ('ABUNDANCE', 5, 'question_room'))
+        self.assertEqual(self.one('cards', 'DUALCAST', effect='evoke_orb').repeat, 2)
+        self.assertEqual(self.one('relics', 'BOOKMARK', effect='cost_change').obj, ('retained', 'random'))
+        c = self.one('powers', 'PLOW_POWER', effect='apply_power', power='STRENGTH_POWER')
+        self.assertEqual((c.amount, c.amount_kind, c.freq), (-1, 'all', 'limited_uses'))
+
+    def test_r7_free_is_set_to_zero(self):
+        for kind in ('cards', 'relics', 'potions', 'powers'):
+            for it in results()[kind]:
+                for c in it.clauses:
+                    if c.effect == 'cost_change' and c.amount_kind == 'flat':
+                        self.assertFalse(c.amount == 0 and c.amount_upg == 0, f'{it.id}: {c.words()}')
+        self.none_('cards', 'SCRAPE', effect='cost_change')                    # "that do not cost 0": a filter
+        self.assertEqual(self.one('potions', 'TOUCH_OF_INSANITY', effect='cost_change').pile, 'hand')
+
+    def test_v4_columns_are_appended(self):
+        man = _json(os.path.join(HERE, 'fixtures', 'manifest_v3_layout.json'))
+        fields = row_fields()
+        self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v3 column keeps its place
+        self.assertEqual((len(man['fields']), fields[394], len(fields), fields[-1]),
+                         (394, 'c0.freq_n_kind', 460, 'c5.room'))
+        import descriptor as d
+        cur = {k: v for k, v in d.ENUM_OF_FIELD.items()}
+        cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
+                    'enchant': d.ENCHANT_IDS})
+        for k, v in man['enums'].items():
+            self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
+        results()
+        out = _CACHE['out']
+        self.assertEqual(_json(os.path.join(out, 'manifest.json'))['descriptor_version'], 4)
+        t = _json(os.path.join(out, 'relics.json'))
+        pv = _json(os.path.join(out, 'powers.json'))['vocab']
+        row = t['rows'][t['vocab'].index('SNECKO_SKULL')]
+        self.assertEqual(row[fields.index('c0.trig_power')], pv.index('POISON_POWER'))
+        row = t['rows'][t['vocab'].index('PLANISPHERE')]
+        self.assertEqual(row[fields.index('c0.room')], d.ROOMS.index('question_room'))
+        t = _json(os.path.join(out, 'cards.json'))
+        row = t['rows'][t['vocab'].index('THINKING_AHEAD')]
+        k = next(i for i in range(6) if row[fields.index(f'c{i}.effect')] == d.EFFECTS.index('select_to_hand'))
+        self.assertEqual((row[fields.index(f'c{k}.pile')], row[fields.index(f'c{k}.pile_to')]),
+                         (d.PILES.index('hand'), d.PILES.index('draw')))
+        row = t['rows'][t['vocab'].index('ARMAMENTS')]
+        k = next(i for i in range(6) if row[fields.index(f'c{i}.effect')] == d.EFFECTS.index('upgrade'))
+        self.assertEqual((row[fields.index(f'c{k}.amount_kind')], row[fields.index(f'c{k}.amount_kind_upg')]),
+                         (d.AMOUNT_KINDS.index('flat'), d.AMOUNT_KINDS.index('all')))
+        row = t['rows'][t['vocab'].index('NEUTRALIZE')]                           # unchanged values repeat the base
+        self.assertEqual(row[fields.index('c0.amount_kind_upg')], row[fields.index('c0.amount_kind')])
 
 
 if __name__ == '__main__':
