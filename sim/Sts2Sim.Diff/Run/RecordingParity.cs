@@ -225,7 +225,9 @@ public static class RecordingParity
         var shared = new RelicGrabBag(refreshAllowed: true);
         shared.Populate(RelicPools.Get(RelicPools.SharedRelicPool).AllRelicIds.Where(ContentFilter.All.AllowsRelic).ToList(), rng.UpFront);
         var pool = new List<string>(RelicCatalog.GetUnlockedRelics(RelicPools.SharedRelicPool, unlocks));
-        var fool = FoolRelicPool.Where(id => !FoolRelicGates.Any(g => !unlocks.IsEpochRevealed(g.Key) && g.Value.Contains(id))).ToList();
+        // The raw save list: UnlockProfile drops epoch ids the sim's epoch table does not know (FOOL*_EPOCH).
+        var revealed = new HashSet<string>(save.Players[0].UnlockState.UnlockedEpochs, StringComparer.Ordinal);
+        var fool = FoolRelicPool.Where(id => !FoolRelicGates.Any(g => !revealed.Contains(g.Key) && g.Value.Contains(id))).ToList();
         pool.AddRange(fool);
         pool.RemoveAll(r => Array.IndexOf(BagRarities, RelicCatalog.RarityOf(r)) < 0);
         var bag = new RelicGrabBag(refreshAllowed: false);
@@ -541,7 +543,7 @@ public static class RecordingParity
                 }
                 else if (room is MerchantRoom)
                 {
-                    items.Add(CheckShop(s, f, sim, where, nextSave?.Seq));
+                    items.AddRange(CheckShop(s, f, sim, where, nextSave?.Seq).ToList());
                 }
                 else if (room?.RoomType == RoomType.Event)
                 {
@@ -662,20 +664,96 @@ public static class RecordingParity
             "; the relic is pulled from the player grab bag, which holds Fool relics (comparable when the pull is a shared relic and the bag order matched)");
     }
 
-    public static Item CheckShop(Session s, SaveFile f, RunSim sim, string where, int? beforeSeq)
+    public static IEnumerable<Item> CheckShop(Session s, SaveFile f, RunSim sim, string where, int? beforeSeq)
     {
+        var room = RoomStack.CurrentRoom(sim.State) as MerchantRoom;
+        var entries = room?.Inventory?.AllEntries.ToList() ?? new List<MerchantEntry>();
+        string simShop = RunScreenProjector.Shop(sim.State, room).ToJsonString();
         var rec = StateAfter(s, f, st => st["shop"] is JsonObject, beforeSeq);
-        var simShop = RunScreenProjector.Shop(sim.State, RoomStack.CurrentRoom(sim.State) as MerchantRoom).ToJsonString();
-        if (rec == null)
+        if (rec?.Node["state"]?["shop"] is JsonObject shop && shop["section_error"] == null)
         {
-            return new Item("shop", where + " shop", GameVersions.V0113, NotComparable, "no recorded shop state; sim " + simShop);
+            yield return new Item("shop", where + " shop screen", GameVersions.V0113, NotComparable, "recorded " + shop.ToJsonString() + " ; sim " + simShop + " (screen comparison not automated)");
         }
-        var shop = rec.Node["state"]!["shop"]!.AsObject();
-        if (shop["section_error"] != null)
+        else if (rec != null)
         {
-            return new Item("shop", where + " shop", GameVersions.V0113, NotComparable, "recorder shop section failed: " + Str(shop["section_error"]) + "; sim " + simShop);
+            yield return new Item("shop", where + " shop screen", GameVersions.V0113, NotComparable, "recorder shop section failed: " + Str(rec.Node["state"]?["shop"]?["section_error"]));
         }
-        return new Item("shop", where + " shop", GameVersions.V0113, NotComparable, "recorded " + shop.ToJsonString() + " ; sim " + simShop + " (compare by hand: cards are Fool-pool)");
+        // The game's own floor history (floor_summary event = Runs.History player_stats) lists the offered relics, potions
+        // and cards of a merchant floor and what was bought; gold_spent prices the purchases.
+        var summary = s.Events.FirstOrDefault(e => e.Part == f.Part && e.Seq > f.Seq && (beforeSeq == null || e.Seq < beforeSeq) && Str(e.Node["entry"]) == "floor_summary");
+        var stats = summary?.Node["data"]?["player_stats"] is JsonArray { Count: > 0 } ps ? ps[0] as JsonObject : null;
+        if (stats == null)
+        {
+            yield return new Item("shop", where + " shop offers", GameVersions.V0113, NotComparable, "no floor_summary for the merchant floor; sim " + simShop);
+            yield break;
+        }
+        List<string> Ids(string key, string field) => (stats[key] as JsonArray ?? new JsonArray()).Select(x => StripCat(field.Length == 0 ? Str(x) : Str(x?[field]) ?? Str(x?["card"]?["id"]))).ToList();
+        var simRelics = entries.OfType<MerchantRelicEntry>().Select(e => e.Model?.Id ?? "?").ToList();
+        var simPotions = entries.OfType<MerchantPotionEntry>().Select(e => e.Model?.Id ?? "?").ToList();
+        var simColorless = entries.OfType<MerchantCardEntry>().Where(e => e.CreationResult != null && MerchantCardEntry.IsColorless(e.CreationResult.Card)).Select(e => e.CreationResult!.Card.Id).ToList();
+        var oRelics = Ids("relic_choices", "choice");
+        var oPotions = Ids("potion_choices", "choice");
+        var oCards = Ids("card_choices", "card");
+        var oColorless = oCards.Where(id => CardPools.PoolOf(id)?.IsColorless == true).ToList();
+        string order = " (history lists bought relics first: compared as sorted sets)";
+        yield return CmpList("shop", where + " shop relics", GameVersions.V0113, oRelics.OrderBy(x => x, StringComparer.Ordinal).ToList(), simRelics.OrderBy(x => x, StringComparer.Ordinal).ToList(),
+            order + $"; oracle order [{string.Join(",", oRelics)}] sim order [{string.Join(",", simRelics)}]; relics pull from the player grab bag (Fool-emulated order matched at run start)");
+        yield return CmpList("shop", where + " shop potions", GameVersions.V0113, oPotions, simPotions);
+        yield return CmpList("shop", where + " shop colorless cards", GameVersions.V0113, oColorless, simColorless,
+            $"; character cards not compared (Fool pool): oracle offered [{string.Join(",", oCards.Except(oColorless))}]");
+        // Prices: gold_spent against the sim prices of what was bought.
+        var bought = new List<string>();
+        int known = 0;
+        foreach (var id in Ids("bought_relics", ""))
+        {
+            var e = entries.OfType<MerchantRelicEntry>().FirstOrDefault(x => x.Model?.Id == id);
+            known += e?.GetCost(sim.State) ?? 0;
+            bought.Add($"{id} {(e == null ? "?" : e.GetCost(sim.State).ToString(System.Globalization.CultureInfo.InvariantCulture))}");
+        }
+        foreach (var id in Ids("bought_potions", ""))
+        {
+            var e = entries.OfType<MerchantPotionEntry>().FirstOrDefault(x => x.Model?.Id == id);
+            known += e?.GetCost(sim.State) ?? 0;
+            bought.Add($"{id} {(e == null ? "?" : e.GetCost(sim.State).ToString(System.Globalization.CultureInfo.InvariantCulture))}");
+        }
+        var removal = entries.OfType<MerchantCardRemovalEntry>().FirstOrDefault();
+        if ((stats["cards_removed"] as JsonArray)?.Count > 0 && removal != null)
+        {
+            known += removal.GetCost(sim.State);
+            bought.Add($"card removal {removal.GetCost(sim.State)}");
+        }
+        var gained = Ids("cards_gained", "id");
+        var unpriced = new List<string>();
+        foreach (var id in gained)
+        {
+            var e = entries.OfType<MerchantCardEntry>().FirstOrDefault(x => x.CreationResult?.Card.Id == id);
+            if (e != null)
+            {
+                known += e.GetCost(sim.State);
+                bought.Add($"{id} {e.GetCost(sim.State)}");
+            }
+            else
+            {
+                unpriced.Add(id);
+            }
+        }
+        int spent = Int(stats["gold_spent"]) ?? -1;
+        string what = where + " shop prices (gold_spent vs sim prices of the purchases)";
+        if (unpriced.Count == 0)
+        {
+            yield return Cmp("shop", what, GameVersions.V0113, spent.ToString(System.Globalization.CultureInfo.InvariantCulture), known.ToString(System.Globalization.CultureInfo.InvariantCulture), $" [{string.Join(", ", bought)}]");
+        }
+        else
+        {
+            var onSale = entries.OfType<MerchantCardEntry>().Where(e => e.IsOnSale && e.CreationResult != null).Select(e => e.GetCost(sim.State)).ToList();
+            yield return new Item("shop", what, GameVersions.V0113, NotComparable,
+                $"gold_spent {spent}; sim-priced purchases {known} [{string.Join(", ", bought)}]; residual {spent - known} for unported character cards [{string.Join(",", unpriced)}] (sim on-sale character slot price(s): {string.Join(",", onSale)})");
+        }
+        if (!((stats["cards_removed"] as JsonArray)?.Count > 0))
+        {
+            yield return new Item("shop", where + " shop card removal price", GameVersions.V0113, NotComparable,
+                $"not bought, so no recorded price; sim {removal?.GetCost(sim.State).ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}");
+        }
     }
 
     public static Item CheckEventOptions(Session s, SaveFile f, RunSim sim, string where, string proxyNote, int? beforeSeq)
@@ -719,6 +797,9 @@ public static class RecordingParity
             };
         }
         var o = oracle.Select(x => Render(x, true)).ToList();
+        var epochs = f.Save.Players[0].UnlockState.UnlockedEpochs;
+        string cid = f.Save.Players[0].CharacterId;
+        bool potionsComparable = CharacterPorted(cid) || !epochs.Contains(cid + "4_EPOCH");
         // The recorder's rewards snapshot can omit rows (v0.113.0 boss rewards: the 100-gold row is missing while
         // reward_taken records it); add taken offers of a type the snapshot lacks, before the next save.
         var next = s.Events.FirstOrDefault(e => e.Part == f.Part && e.Seq > f.Seq && Str(e.Node["entry"]) == "run_saved");
@@ -747,6 +828,11 @@ public static class RecordingParity
             proxyNote += $"; oracle rows from reward_taken (missing in the snapshot): {added}";
         }
         var m = simItems.Select(x => Render(x, false)).ToList();
+        if (!potionsComparable)
+        {
+            o = o.Select(x => x.StartsWith("potion ", StringComparison.Ordinal) ? "potion <" + cid + " pool unlocked: not compared>" : x).ToList();
+            m = m.Select(x => x.StartsWith("potion ", StringComparison.Ordinal) ? "potion <" + cid + " pool unlocked: not compared>" : x).ToList();
+        }
         yield return CmpList("rewards", what + " (gold / potion / relic; card offers not compared: Fool card pool)", GameVersions.V0113, o, m, proxyNote
             + $" (recorded state seq {rec.Seq}); a pre-finished combat save reloads into regenerated rewards");
     }
