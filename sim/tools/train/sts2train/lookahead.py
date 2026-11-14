@@ -332,7 +332,7 @@ class LookaheadPolicy:
         T["sync"] += time.perf_counter() - t0
         t0 = time.perf_counter()
         with torch.no_grad():                 # the greedy choice exactly as sts2train.evaluate.greedy_policy
-            logits, _ = self.model(obs_to_torch(obs, self.device, buffers=self.model.input_buffers))
+            logits, _ = self.model(obs_to_torch(obs, self.device, buffers=getattr(self.model, "input_buffers", USED_BUFFERS)))
         greedy = logits.argmax(-1).cpu().numpy().astype(np.int32)
         T["greedy"] += time.perf_counter() - t0
         a = greedy.copy()
@@ -418,7 +418,7 @@ class LookaheadPolicy:
             for c in range(0, len(uniq), FWD_CHUNK):
                 part = uniq[c:c + FWD_CHUNK]
                 t0 = time.perf_counter()
-                x = trim_padding(obs_to_torch(o, self.device, index=part, buffers=self.model.input_buffers),
+                x = trim_padding(obs_to_torch(o, self.device, index=part, buffers=getattr(self.model, "input_buffers", USED_BUFFERS)),
                                  self.spec)
                 t1 = time.perf_counter()
                 logits, value = self.model(x)

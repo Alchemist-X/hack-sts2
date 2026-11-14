@@ -63,7 +63,7 @@ from sts2vec.evaluate import FLOOR_STEP_CAP, STEP_CAP, replay  # noqa: F401  (re
 from sts2vec.evaluate import evaluate as vec_evaluate
 
 from .cycles import CycleDetector, sample_rng
-from .features import ModelSpec, bind_spec, check_spec_compat, describe_widened, obs_to_torch
+from .features import USED_BUFFERS, ModelSpec, bind_spec, check_spec_compat, describe_widened, obs_to_torch
 from .force import FORCE_MODES, ForcedChoice, parse_force, write_force_stats
 from .loopbreak import DEFAULT_K, LoopBreaker
 
@@ -80,9 +80,9 @@ def greedy_policy(model, device: str = "cpu", heads: "HeadLog | None" = None, br
     def act(obs: dict, ctx) -> np.ndarray:
         with torch.no_grad():
             if heads is None:
-                logits, _ = model(obs_to_torch(obs, device, buffers=model.input_buffers))
+                logits, _ = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)))
             else:
-                logits, _, h = model(obs_to_torch(obs, device, buffers=model.input_buffers), aux=True)
+                logits, _, h = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)), aux=True)
                 heads.record(obs, ctx, h)
         if force is not None:
             logits = force.apply(obs, logits, ctx.live, ctx.keys)
@@ -109,9 +109,9 @@ def sample_policy(model, device: str = "cpu", heads: "HeadLog | None" = None, br
             rngs.extend(sample_rng(seed, k, repeat) for k in ctx.keys)
         with torch.no_grad():
             if heads is None:
-                logits, _ = model(obs_to_torch(obs, device, buffers=model.input_buffers))
+                logits, _ = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)))
             else:
-                logits, _, h = model(obs_to_torch(obs, device, buffers=model.input_buffers), aux=True)
+                logits, _, h = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)), aux=True)
                 heads.record(obs, ctx, h)
         if force is not None:       # a forced decision keeps one live row: the draw takes it
             logits = force.apply(obs, logits, ctx.live, ctx.keys)
