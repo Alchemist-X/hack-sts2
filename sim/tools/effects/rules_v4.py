@@ -135,7 +135,7 @@ def _rule_named_cards(made, low, lex, vars_get, item_kind, resolve):
                 and not re.search(r'\bx\+', seg) and 'upgraded' not in c.obj:
             c.obj = tuple(c.obj) + ('upgraded',)
         if c.effect == 'transform' and not c.card and lex is not None and lex.card_re is not None:
-            tm = re.search(r"\binto ([a-z][a-z' ]+?)(\+)?(?:[.,;]|$)", seg)
+            tm = re.search(r"\binto (?:an? )?([a-z][a-z' ]+?)(\+)?(?:[.,;]|$)", seg)
             cm = lex.card_re.fullmatch(tm.group(1)) if tm else None
             if cm and lex.card_titles.get(cm.group(1)):
                 c.card = lex.card_titles[cm.group(1)]
@@ -296,6 +296,48 @@ def _rule_piles(made, low, vars_get, item_kind, resolve):
         prev = c
 
 
+# ------------------------------------------------------------------------------------------------ rule 6: limits
+
+_ROOM_WORDS = [(r'\? rooms?', 'question_room'), (r'\btreasure (?:chest|room)s?\b', 'treasure'),
+               (r'\b(?:normal|regular) (?:enemies|enemy combats?|combats?)\b', 'monster'), (r'\belites? drop\b', 'elite'),
+               (r'\bbosse?s? drops?\b', 'boss')]
+_REWARD_OBJ = re.compile(r'\b(?:upgrade|enchant|transform)\w* (?:all |each |every )?(?:cards in )?(?:your )?'
+                         r'(?:first (?:\d+ )?)?card rewards?\b|\bcard rewards? you see are upgraded\b|'
+                         r'\bcards? in (?:each|your first|every) card reward\b')
+_RARITY_PARTS = re.compile(r'(\d+) (common|uncommon|rare) cards?\b')
+
+
+def _rule_limits(made, low):
+    """Object and location limits a general phrase states: the room a trigger / effect is limited to ("Whenever you
+    enter a ? room", "Normal enemies drop", "The first Treasure Chest"); the cards of a card reward as the object
+    (pile reward: "Upgrade all card rewards", "Enchant all cards in your first card reward"); "the first <thing>"
+    without "each turn / combat" is one use; "Channel 7 Orbs" as the trigger's count (trig_n); "a copy of this card"
+    names the card itself (filled in post_rules); "2 Common, 2 Uncommon and 1 Rare card" is one clause per rarity."""
+    room = next((r for rx, r in _ROOM_WORDS if re.search(rx, low)), 'none')
+    for _p, c in made:
+        if room != 'none' and c.room == 'none' and c.effect != 'unknown':
+            c.room = room
+        if c.effect in ('upgrade', 'enchant', 'transform', 'reward_mod') and _REWARD_OBJ.search(low):
+            c.pile = 'reward'
+            if re.search(r'\bcard rewards? you see are upgraded\b', low) and c.amount_kind in ('none', 'flat'):
+                c.amount, c.amount_upg, c.amount_kind = 1, 1, 'all'   # every card of those rewards
+        if c.trigger == 'orb_event' and not c.trig_n:
+            om = re.search(r'\b(?:channel|evoke) (\d+) orbs\b', low)
+            if om:
+                c.trig_n = int(om.group(1))        # "The first time you Channel 7 Orbs each combat"
+        if c.trigger == 'map' and not c.trig_n:
+            om = re.search(r'\bafter entering (\d+) (?:more )?\? rooms\b', low)
+            if om:
+                c.trig_n, c.freq = int(om.group(1)), 'one_shot'   # Dowsing: after the 5th ? room
+        if re.search(r'\bcopy of this card\b', low) and c.effect == 'create_card' and not c.card:
+            c.copy_self = True
+    fm = re.search(r'\b(?:the|your) first (?!time\b|\d)(?:[\w-]+ ){0,2}?(card rewards?|treasure chests?)\b', low)
+    if fm and not re.search(r'\beach (?:turn|combat)\b', low):
+        for _p, c in made:
+            if c.effect != 'unknown' and c.freq == 'none' and c.trigger not in ('pickup',):
+                c.freq, c.freq_n, c.freq_n_kind = 'limited_uses', 1, 'flat'   # one use: "your first card reward"
+
+
 # ------------------------------------------------------------------------------------------------ entry points
 
 def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
@@ -308,6 +350,7 @@ def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
     _rule_holder_frame(made, low, item_kind)
     _rule_filters(made, low, trig, lex)
     _rule_piles(made, low, vars_get, item_kind, resolve)
+    _rule_limits(made, low)
 
 
 # ------------------------------------------------------------------------------------------------ rule 2: IfUpgraded
@@ -386,6 +429,8 @@ def merge_text_v4(m: Clause, t: Clause) -> None:
         m.pile_to = t.pile_to
     if getattr(t, 'pile_text', False):
         m.pile = t.pile                            # the text names the source pile (or none): the code's is a destination
+    if getattr(t, 'copy_self', False):
+        m.copy_self = True
     if t.scope == 'this_card':
         m.scope = 'this_card'
     if t.amount_kind == 'x_cost' and m.amount_kind in ('per_count', 'flat') and m.amount == 0:
@@ -422,6 +467,10 @@ def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
     cl = list(item.clauses)
     cl = _alt_x_plus_n(item, cl, tmpl)
     cl = _alt_plus_var(item, cl, tmpl, cb, cd)
+    cl = _rarity_split(item, cl)
+    for c in cl:                                   # rule 6: "a copy of this card" is the card itself
+        if getattr(c, 'copy_self', False) and not c.card and item.kind == 'card':
+            c.card = item.id
     for c in cl:                                   # rule 4: a created card's destination is its pile
         if c.effect in ('create_card', 'add_curse') and c.pile != 'none' and c.pile_to == 'none':
             c.pile_to = c.pile
@@ -434,6 +483,26 @@ def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
             if c.effect in _PLAYER_ONLY and c.scope == 'self':
                 c.scope = 'one_enemy'
                 item.notes.append('v4: power held by an enemy: the player\'s action is the holder\'s opponent')
+    return cl
+
+
+def _rarity_split(item, cl):
+    """"Obtain 2 Common cards, 2 Uncommon cards, and 1 Rare card": one create_card clause per rarity (rule 6; after the
+    duplicate removal, which does not compare object types)."""
+    parts = _RARITY_PARTS.findall(item.text.lower())
+    if len(parts) < 2:
+        return cl
+    for i, c in enumerate(cl):
+        if c.effect == 'create_card' and not c.card and set(c.obj) & {'common', 'uncommon', 'rare'}:
+            new = []
+            for n, rar in parts:
+                q = Clause(**{f: getattr(c, f) for f in c.__dataclass_fields__})
+                q.amount = q.amount_upg = int(n)
+                q.amount_kind = 'flat'
+                q.obj = tuple(f for f in c.obj if f not in ('common', 'uncommon', 'rare')) + (rar,)
+                new.append(q)
+            item.notes.append('v4: one clause per rarity')
+            return cl[:i] + new + cl[i + 1:]
     return cl
 
 

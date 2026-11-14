@@ -247,6 +247,7 @@ EFFECT_RULES = [
     (r'(?:, |^)(?:you will be eaten and )?die\b|\bit dies\b', 'die', None, {'scope': 'self'}),
     (r'no longer (?:gain gold|obtain potions)|can no longer (?:gain gold|obtain potions)', 'play_restriction', None, {'scope': 'self'}),
     (r'you may reroll|reroll each card reward', 'reward_mod', None, {'scope': 'self'}),
+    (r'(?:chest|reward)s? you open (?:is|are) empty', 'reward_mod', None, {'scope': 'none'}),   # v4 (Silver Crucible)
     (r'(?:obtain|gain) ' + NUM + r' card rewards?', 'card_reward', 1, {'scope': 'self'}),
     (r'reduce (?:the )?(\w+) by ' + NUM + r'|(\w+) is reduced by ' + NUM, 'decay', None, {'scope': 'self'}),
     (r'remove all (\w+) and block from', 'strip', None, {'scope': 'one_enemy'}),
