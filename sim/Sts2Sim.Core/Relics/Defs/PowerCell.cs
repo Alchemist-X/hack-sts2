@@ -19,6 +19,18 @@ public sealed class PowerCell : RelicModel
         {
             return;
         }
+        if (!cs.IsV0113)
+        {
+            // v0.111.0 Models.Relics/PowerCell.cs:59: one shuffle of all zero-cost cards
+            var oldCards = Owner.DrawPile.Cards
+                .Where(c => !c.EnergyCost.CostsX && c.EnergyCost.GetWithModifiers(CostModifiers.Local) == 0)
+                .ToList()
+                .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.ShuffleOrder(cs))
+                .Take(DynamicVars.Cards.IntValue)
+                .ToList();
+            CardPileCmd.Add(cs, oldCards, PileType.Hand);
+            return;
+        }
         // v0.113.0: Models.Relics/PowerCell.cs:59-60 shuffles the non-Innate zero-cost cards first, then the Innate ones
         // (two shuffles, in that order), and takes from that concatenation, so Innate cards are picked last.
         var zeroCost = Owner.DrawPile.Cards

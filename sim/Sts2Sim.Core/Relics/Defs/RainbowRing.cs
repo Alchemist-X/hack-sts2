@@ -52,6 +52,14 @@ public sealed class RainbowRing : RelicModel
         _powersPlayedThisTurn += card.Type == CardType.Power ? 1 : 0;
         if (_attacksPlayedThisTurn > 0 && _skillsPlayedThisTurn > 0 && _powersPlayedThisTurn > 0)
         {
+            if (!cs.IsV0113)
+            {
+                // v0.111.0 Models.Relics/RainbowRing.cs:84-110: the powers first, then the count
+                PowerCmd.Apply<StrengthPower>(cs, Owner, DynamicVars.Strength.BaseValue, Owner, null);
+                PowerCmd.Apply<DexterityPower>(cs, Owner, DynamicVars.Dexterity.BaseValue, Owner, null);
+                ActivationCountThisTurn++;
+                return;
+            }
             // v0.113.0: count before the powers (Models.Relics/RainbowRing.cs:85; was after)
             ActivationCountThisTurn++;
             PowerCmd.Apply<StrengthPower>(cs, Owner, DynamicVars.Strength.BaseValue, Owner, null);

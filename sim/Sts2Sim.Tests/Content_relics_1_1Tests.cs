@@ -122,6 +122,33 @@ public static class Content_relics_1_1Tests
         Assert.Equal(44, monster.CurrentHp, "the counter resets at the owner's turn end");
     }
 
+    // 06a2c25 test restored for the v0.111.0 rules path (v0.111.0 Models.Relics/BrilliantScarf.cs:34 CardsVar(5)).
+    [RulesVersion("0.111.0")]
+    public static void Test_Content_relics_1_1_BrilliantScarfMakesTheFifthCardFree()
+    {
+        var cs = NewCombat();
+        var relic = Equip(cs, new BrilliantScarf());
+        var def = new CardDouble("RELICS_1_1_SKILL", CardType.Skill);
+        var inHand = AddCard(cs, cs.Player.Hand, def);
+        var inDiscard = AddCard(cs, cs.Player.DiscardPile, def);
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.False(relic.TryModifyEnergyCostInCombatLate(cs, inHand, 1m, out _), $"card {i + 1} is not free");
+            relic.AfterCardPlayed(cs, new CardPlay(cs, inHand, null));
+        }
+        Assert.Equal(RelicStatus.Active, relic.Status);
+        Assert.True(relic.TryModifyEnergyCostInCombatLate(cs, inHand, 1m, out var cost));
+        Assert.Equal(0m, cost);
+        Assert.True(relic.TryModifyStarCost(cs, inHand, 2m, out var stars));
+        Assert.Equal(0m, stars);
+        Assert.False(relic.TryModifyEnergyCostInCombatLate(cs, inDiscard, 1m, out _), "only hand or play pile cards");
+        var auto = new CardPlay(cs, inHand, null) { IsAutoPlay = true };
+        relic.AfterCardPlayed(cs, auto);
+        Assert.True(relic.TryModifyEnergyCostInCombatLate(cs, inHand, 1m, out _), "auto-plays do not count");
+        relic.BeforeSideTurnStart(cs, CombatSide.Player, new CreatureState[] { cs.Player });
+        Assert.False(relic.TryModifyEnergyCostInCombatLate(cs, inHand, 1m, out _));
+    }
+
     public static void Test_Content_relics_1_1_BrilliantScarfMakesTheSixthCardFree()
     {
         var cs = NewCombat();

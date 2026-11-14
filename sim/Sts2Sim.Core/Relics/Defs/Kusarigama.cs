@@ -108,8 +108,11 @@ public sealed class Kusarigama : RelicModel
     {
         Status = RelicStatus.Normal;
         IsActivating = false;
-        // v0.113.0: Models.Relics/Kusarigama.cs:287
-        AttacksPlayedThisTurn = 0;
+        // v0.113.0: Models.Relics/Kusarigama.cs:287 (v0.111.0 :281-287 keeps the count)
+        if (rs.IsV0113)
+        {
+            AttacksPlayedThisTurn = 0;
+        }
     }
 
     private static List<CreatureState> HittableEnemies(CombatState cs)

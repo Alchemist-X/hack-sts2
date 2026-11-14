@@ -90,6 +90,13 @@ public sealed class JossPaper : RelicModel
             return;
         }
         DoActivateVisuals();
+        if (!cs.IsV0113)
+        {
+            // v0.111.0 Models.Relics/JossPaper.cs:278,291: draw first, then reduce the counter
+            CardPileCmd.Draw(cs, (int)(CardsExhausted / exhaustAmount), Owner);
+            CardsExhausted %= DynamicVars[ExhaustAmountKey].IntValue;
+            return;
+        }
         // v0.113.0: the counter is reduced before the draw (Models.Relics/JossPaper.cs:278-280; was after)
         int cardsExhausted = CardsExhausted;
         CardsExhausted %= DynamicVars[ExhaustAmountKey].IntValue;
