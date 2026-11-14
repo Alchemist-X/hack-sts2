@@ -10,11 +10,25 @@ public enum SavePoint : byte
 
 public sealed class SavedRun
 {
+    /// <summary>Run save schema of v0.111.0.</summary>
     public const int SupportedSchemaVersion = 20;
+
+    /// <summary>Run save schema of v0.113.0 (<c>Saves.Migrations.SerializableRuns/SerializableRunV20ToV21.cs</c>: adds <c>is_custom_game</c>).</summary>
+    public const int V0113SchemaVersion = 21;
 
     public const string StandardGameMode = "standard";
 
+    public static bool IsSupportedSchema(int schemaVersion) => schemaVersion == SupportedSchemaVersion || schemaVersion == V0113SchemaVersion;
+
+    /// <summary>Game version whose rules a save of <paramref name="schemaVersion"/> follows (20 = v0.111.0, 21 = v0.113.0).</summary>
+    public static string GameVersionForSchema(int schemaVersion) => schemaVersion >= V0113SchemaVersion ? GameVersions.V0113 : GameVersions.V0111;
+
+    public static int SchemaVersionFor(string gameVersion) => GameVersions.IsV0113(gameVersion) ? V0113SchemaVersion : SupportedSchemaVersion;
+
     public int SchemaVersion { get; init; }
+
+    /// <summary>v0.113.0 <c>Saves/SerializableRun.cs:255-263</c> <c>is_custom_game</c> (v20 "custom" game_mode migrates to standard + true).</summary>
+    public bool IsCustomGame { get; init; }
 
     public string Json { get; init; } = string.Empty;
 

@@ -65,6 +65,9 @@ public sealed class CombatState : ICanonical
 
     public RunState Run { get; }
 
+    /// <summary>True when the run follows the v0.113.0 rules (<see cref="RunState.GameVersion"/>).</summary>
+    public bool IsV0113 => Run?.IsV0113 ?? GameVersions.DefaultIsV0113;
+
     public PlayerState Player { get; }
 
     public List<MonsterState> Monsters { get; }

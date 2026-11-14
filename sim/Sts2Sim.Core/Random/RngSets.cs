@@ -87,6 +87,16 @@ public sealed class RunRngSet : ICanonical
         _rngs[(int)rngType] = new Rng(seed);
     }
 
+    /// <summary>Sets every stream's shuffle scheme for <paramref name="gameVersion"/> (see <see cref="Rng.ReseededShuffle"/>).</summary>
+    public RunRngSet ApplyGameVersion(string gameVersion)
+    {
+        for (int i = 0; i < _rngs.Length; i++)
+        {
+            _rngs[i].ForGameVersion(gameVersion);
+        }
+        return this;
+    }
+
     /// <summary>
     /// Determinization only: replaces the hashed run seed (the root of every lazily derived stream: act maps, event,
     /// monster and encounter RNGs) and restarts every distinct stream object in place, so aliases stay aliases.
@@ -128,6 +138,7 @@ public sealed class RunRngSet : ICanonical
         {
             runRngSet._rngs[(int)entry.Key] = new Rng(entry.Value);
         }
+        // v0.113.0 Runs/RunRngSet.cs:158-165 fills streams missing from the save; the constructor above already created all of them.
         return runRngSet;
     }
 
@@ -224,6 +235,11 @@ public sealed class PlayerRngSet : ICanonical
 
     private readonly Rng[] _rngs;
 
+    /// <summary>Streams of v0.111.0 (<c>Rewards</c>, <c>Shops</c>, <c>Transformations</c>); v0.113.0 appends <c>NonCombatGeneration</c>.</summary>
+    public const int V0111StreamCount = 3;
+
+    private int _activeStreams;
+
     public PlayerRngSet(ulong seed)
     {
         Seed = seed;
@@ -232,13 +248,32 @@ public sealed class PlayerRngSet : ICanonical
         {
             _rngs[i] = new Rng(unchecked(seed + StreamNameHashes[i]));
         }
+        _activeStreams = GameVersions.DefaultIsV0113 ? _rngs.Length : V0111StreamCount;
     }
 
-    private PlayerRngSet(ulong seed, Rng[] rngs)
+    private PlayerRngSet(ulong seed, Rng[] rngs, int activeStreams)
     {
         Seed = seed;
         _rngs = rngs;
+        _activeStreams = activeStreams;
     }
+
+    /// <summary>
+    /// Sets every stream's shuffle scheme and the streams the set reports (snapshot, canonical bytes, determinization) for
+    /// <paramref name="gameVersion"/>: v0.111.0 keeps its three streams so its state hashes are unchanged; v0.113.0 adds
+    /// <c>NonCombatGeneration</c> (v0.113.0 <c>Random/PlayerRngSet.cs:20</c>).
+    /// </summary>
+    public PlayerRngSet ApplyGameVersion(string gameVersion)
+    {
+        _activeStreams = GameVersions.IsV0113(gameVersion) ? _rngs.Length : V0111StreamCount;
+        for (int i = 0; i < _rngs.Length; i++)
+        {
+            _rngs[i].ForGameVersion(gameVersion);
+        }
+        return this;
+    }
+
+    public int ActiveStreamCount => _activeStreams;
 
     public static PlayerRngSet ForPlayer(string runStringSeed, int playerSlotIndex)
     {
@@ -257,7 +292,7 @@ public sealed class PlayerRngSet : ICanonical
     internal void Determinize(Func<ulong> next, HashSet<Rng> seen)
     {
         Seed = next();
-        for (int i = 0; i < _rngs.Length; i++)
+        for (int i = 0; i < _activeStreams; i++)
         {
             ulong value = next();
             if (seen.Add(_rngs[i]))
@@ -275,13 +310,15 @@ public sealed class PlayerRngSet : ICanonical
 
     public Rng Transformations => Get(PlayerRngType.Transformations);
 
+    public Rng NonCombatGeneration => Get(PlayerRngType.NonCombatGeneration);
+
     public PlayerRngSetSnapshot ToSnapshot()
     {
         PlayerRngSetSnapshot snapshot = new PlayerRngSetSnapshot
         {
             Seed = Seed
         };
-        for (int i = 0; i < _rngs.Length; i++)
+        for (int i = 0; i < _activeStreams; i++)
         {
             snapshot.Rngs[(PlayerRngType)i] = _rngs[i].ToSnapshot();
         }
@@ -295,6 +332,7 @@ public sealed class PlayerRngSet : ICanonical
         {
             playerRngSet._rngs[(int)entry.Key] = new Rng(entry.Value);
         }
+        // v0.113.0 Random/PlayerRngSet.cs:99-106 fills streams missing from the save; the constructor above already created all of them.
         return playerRngSet;
     }
 
@@ -317,15 +355,15 @@ public sealed class PlayerRngSet : ICanonical
         {
             clones[i] = _rngs[i].DeepClone();
         }
-        return new PlayerRngSet(Seed, clones);
+        return new PlayerRngSet(Seed, clones, _activeStreams);
     }
 
     public void WriteCanonical(CanonicalWriter w)
     {
         w.WriteTag(RngCanonicalTags.PlayerRngSet);
         w.WriteUInt64(Seed);
-        w.WriteCount(_rngs.Length);
-        for (int i = 0; i < _rngs.Length; i++)
+        w.WriteCount(_activeStreams);
+        for (int i = 0; i < _activeStreams; i++)
         {
             _rngs[i].WriteCanonical(w);
         }

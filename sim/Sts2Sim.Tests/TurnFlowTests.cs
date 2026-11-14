@@ -477,6 +477,29 @@ public static class TurnFlowTests
         Assert.True(p.IsActiveForHooks);
     }
 
+    public static void Test_TurnFlow_V0113SlyTriggersOnlyFromHand()
+    {
+        // v0.113.0 Commands/CardCmd.cs:835-839: a Sly card discarded from outside the hand is not auto-played.
+        var targets = new List<int>();
+        var sim = Create(41UL, Repeat(Defend, 10), new Dummy("TURN_FLOW_DUMMY_A", 60));
+        var cs = sim.State;
+        var p = cs.Player;
+        cs.Run.Config = new RunConfig("SLYV0113", "IRONCLAD", 0) { GameVersion = GameVersions.V0113 };
+        CardInstance NewSly() => cs.CreateCard(new ProbeCard("TURN_FLOW_SLY_STRIKE", CardType.Attack, TargetType.AnyEnemy, 1, new[] { CardKeyword.Sly }, (state, play) =>
+        {
+            targets.Add(play.Target!.CombatId);
+        }), p);
+        var fromDraw = NewSly();
+        CardPileCmd.AddGeneratedCardToCombat(cs, fromDraw, PileType.Draw);
+        CardCmd.Discard(cs, fromDraw);
+        Assert.Equal(0, targets.Count, "v0.113.0: discarded from the draw pile, no Sly play");
+        Assert.Equal(PileType.Discard, fromDraw.GetPileType(cs));
+        var fromHand = NewSly();
+        CardPileCmd.AddGeneratedCardToCombat(cs, fromHand, PileType.Hand);
+        CardCmd.Discard(cs, fromHand);
+        Assert.Equal(1, targets.Count, "v0.113.0: discarded from the hand, Sly plays");
+    }
+
     public static void Test_TurnFlow_SlyDiscardAutoPlaysTheCard()
     {
         var log = new List<string>();

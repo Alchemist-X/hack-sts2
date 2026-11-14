@@ -31,7 +31,7 @@ public static class RunSaveReader
             throw new FormatException("A run save is a JSON object.");
         }
         int schema = Int(root, "schema_version");
-        if (schema != SavedRun.SupportedSchemaVersion)
+        if (!SavedRun.IsSupportedSchema(schema))
         {
             return new SavedRun { SchemaVersion = schema, Json = json };
         }
@@ -53,6 +53,7 @@ public static class RunSaveReader
             MapPointHistory = Items(root, "map_point_history", act => ListOf(act, ReadHistoryEntry)),
             Ascension = Int(root, "ascension"),
             GameMode = String(root, "game_mode") ?? SavedRun.StandardGameMode,
+            IsCustomGame = root.TryGetProperty("is_custom_game", out var custom) && custom.ValueKind == JsonValueKind.True,
             ExtraFields = Optional(root, "extra_fields", ReadExtraRunFields) ?? new SavedExtraRunFields(),
             PlatformType = String(root, "platform_type")
         };

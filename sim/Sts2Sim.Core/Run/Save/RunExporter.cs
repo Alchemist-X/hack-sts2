@@ -41,7 +41,7 @@ public static class RunExporter
         }
         return new SavedRun
         {
-            SchemaVersion = SavedRun.SupportedSchemaVersion,
+            SchemaVersion = SavedRun.SchemaVersionFor(rs.GameVersion),
             Acts = acts,
             CurrentActIndex = rs.CurrentActIndex,
             EventsSeen = rs.VisitedEventIds.OrderBy(id => id, StringComparer.Ordinal).ToList(),

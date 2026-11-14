@@ -108,7 +108,9 @@ public static class PowerCmd
         {
             cs.History.AppendPowerReceived(cs, power, modifiedAmount, applier);
         }
-        if (target.Side == CombatSide.Player && power.Type == PowerType.Debuff)
+        // v0.113.0 Commands/PowerCmd.cs:476: a debuff on the player skips its next duration tick only when it lands during the
+        // enemy turn (CurrentSide == Enemy); v0.111.0 (:476) skipped for every debuff on the player.
+        if (target.Side == CombatSide.Player && power.Type == PowerType.Debuff && (!cs.IsV0113 || cs.CurrentSide == CombatSide.Enemy))
         {
             power.SkipNextDurationTick = true;
         }

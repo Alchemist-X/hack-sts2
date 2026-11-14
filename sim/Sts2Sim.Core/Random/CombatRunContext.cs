@@ -18,6 +18,9 @@ public readonly record struct CombatRunContext(int ActIndex, int TotalFloor, int
 
     public static CombatRunContext Default => new(DefaultActIndex, DefaultTotalFloor);
 
+    /// <summary>Shuffle scheme of the encounter / monster RNGs (<see cref="Rng.ReseededShuffle"/>): the run's game version.</summary>
+    public bool ReseededShuffle { get; init; } = GameVersions.DefaultIsV0113;
+
     public static CombatRunContext ForAct(int actNumber, int totalFloor, int? mapCol = null, int? mapRow = null, RngSeedingScheme seeding = RngSeedingScheme.Xxh64)
     {
         if (actNumber < 1)
@@ -63,7 +66,7 @@ public readonly record struct CombatRunContext(int ActIndex, int TotalFloor, int
         };
     }
 
-    public Rng CreateEncounterRng(ulong runSeed, string encounterIdEntry) => new(EncounterSeed(runSeed, encounterIdEntry));
+    public Rng CreateEncounterRng(ulong runSeed, string encounterIdEntry) => new(EncounterSeed(runSeed, encounterIdEntry)) { ReseededShuffle = ReseededShuffle };
 
-    public Rng CreateMonsterRng(ulong runSeed, int combatId) => new(MonsterSeed(runSeed, combatId));
+    public Rng CreateMonsterRng(ulong runSeed, int combatId) => new(MonsterSeed(runSeed, combatId)) { ReseededShuffle = ReseededShuffle };
 }

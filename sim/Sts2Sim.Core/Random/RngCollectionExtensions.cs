@@ -22,6 +22,12 @@ public static class RngCollectionExtensions
 
     public static List<T> UnstableShuffle<T>(this List<T> list, Rng rng)
     {
+        // v0.113.0 Extensions/ListExtensions.cs:23: one NextUnsignedLong from the caller's RNG seeds a fresh Rng that does the swaps
+        // (drawn even for lists of 0 or 1 element). v0.111.0 (ListExtensions.cs:21-36) swapped with the caller's RNG directly.
+        if (rng.ReseededShuffle)
+        {
+            rng = new Rng(rng.NextUnsignedLong());
+        }
         int num = list.Count;
         while (num > 1)
         {

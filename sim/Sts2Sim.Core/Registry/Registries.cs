@@ -24,6 +24,32 @@ public static class GameVersions
 {
     public const string Default = "0.111.0";
 
+    public const string V0111 = "0.111.0";
+
+    public const string V0113 = "0.113.0";
+
+    /// <summary>Game versions whose rules the sim implements (rule switches are keyed on these).</summary>
+    public static readonly IReadOnlyList<string> Known = new[] { V0111, V0113 };
+
+    /// <summary>
+    /// True when <see cref="Default"/> carries the v0.113.0 rules (ad-hoc RNGs and default arguments follow it). A constant so
+    /// it can be a default argument; flip it together with <see cref="Default"/> (V0113KernelTests checks they agree).
+    /// </summary>
+    public const bool DefaultIsV0113 = false;
+
+    public static bool IsKnown(string gameVersion) => Known.Contains(gameVersion, StringComparer.Ordinal);
+
+    /// <summary>Numeric dotted-version comparison ("0.113.0" &gt;= "0.111.0").</summary>
+    public static bool IsAtLeast(string gameVersion, string minimum)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(gameVersion);
+        ArgumentException.ThrowIfNullOrEmpty(minimum);
+        return System.Version.Parse(gameVersion).CompareTo(System.Version.Parse(minimum)) >= 0;
+    }
+
+    /// <summary>True for v0.113.0 rules (seeding, map generation, relic pool, shop and rest-site changes).</summary>
+    public static bool IsV0113(string gameVersion) => IsAtLeast(gameVersion, V0113);
+
     public static bool IsIncluded(Type type, string gameVersion)
     {
         var exclusive = type.GetCustomAttribute<VersionExclusiveAttribute>(false);

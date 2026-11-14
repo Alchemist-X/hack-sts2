@@ -55,7 +55,7 @@ public static class RunLoop
             }
             return given;
         }
-        var rng = new Rng(DeterministicHash.GetDeterministicHashCode(config.SeedText), ActSelectionRngName);
+        var rng = new Rng(DeterministicHash.GetDeterministicHashCode(config.SeedText), ActSelectionRngName).ForGameVersion(config.GameVersion);
         if (ActModel.ActsByIndex.Count == 0)
         {
             throw new NotImplementedException("W3 content: no ActModel defs are ported (Models.Acts/*)");
@@ -111,9 +111,11 @@ public static class RunLoop
             rs.Acts.Add(new ActInstance(acts[i]));
         }
         rs.Odds = new RunOddsSet(rs.Rng.UnknownMapPoint);
-        rs.SharedRelicGrabBag = new RelicGrabBag(refreshAllowed: true);
+        // v0.113.0 Runs/RunState.cs:578-580: the shared bag refreshes an empty rarity only in multiplayer (v0.111.0: always).
+        rs.SharedRelicGrabBag = new RelicGrabBag(refreshAllowed: !config.IsV0113 || rs.Players.Count > 1);
         player.PlayerRng = PlayerRngSet.ForPlayer(config.SeedText, SinglePlayerSlot);
         player.PlayerOdds = new PlayerOddsSet(player.PlayerRng, config.Ascension);
+        rs.ApplyGameVersionToRngs();
         InitializeNewRun(rs);
         GenerateRooms(rs);
         return rs;

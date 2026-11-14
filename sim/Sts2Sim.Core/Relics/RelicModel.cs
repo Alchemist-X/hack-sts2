@@ -112,6 +112,19 @@ public abstract class RelicModel : AbstractModel, ICanonical
 
     public virtual bool IsAllowedAtNeow(RunState rs, PlayerState player) => IsAllowed(rs);
 
+    /// <summary>
+    /// The stream out-of-combat relic effects draw from: v0.113.0 moved them from <c>Owner.RunState.Rng.Niche</c> to
+    /// <c>Owner.PlayerRng.NonCombatGeneration</c> (bulk edits B12/B49: BeautifulBracelet, FishingRod, FragrantMushroom,
+    /// Kaleidoscope, RoyalStamp, SandCastle, WarHammer, WarPaint, Whetstone, AlchemicalCoffer, Astrolabe, DelicateFrond,
+    /// DistinguishedCape, NewLeaf, NeowsBones, PhialHolster, ...). v0.111.0 runs keep <c>Niche</c>.
+    /// </summary>
+    protected Rng NonCombatGenerationRng(RunState rs)
+        => rs.IsV0113 ? Owner.PlayerRng!.NonCombatGeneration : rs.Rng.Niche;
+
+    // v0.113.0 Models/RelicModel.cs:533-565: IsAllowed is sealed (Blitz blacklist, then Helpers/RelicLists.cs notAllowedLateInAct3,
+    // then IsAllowedInternal) and IsLateInAct3 = TotalFloor >= 41 (38 multiplayer). notAllowedLateInAct3 holds exactly the 17
+    // relics whose v0.111.0 IsAllowed returned IsBeforeAct3TreasureChest (same floors), so Standard runs are unchanged and the
+    // per-relic overrides stay. Blitz is not ported.
     protected static bool IsBeforeAct3TreasureChest(RunState rs)
         => IsBeforeAct3TreasureChest(rs.Players.Count, rs.TotalFloor);
 

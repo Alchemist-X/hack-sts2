@@ -13,7 +13,7 @@ public static class RunImporter
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(options);
         var reasons = CheckSupported(save, options);
-        SavePoint? entry = save.SchemaVersion == SavedRun.SupportedSchemaVersion ? DetectEntryPoint(save) : null;
+        SavePoint? entry = SavedRun.IsSupportedSchema(save.SchemaVersion) ? DetectEntryPoint(save) : null;
         if (reasons.Count > 0)
         {
             return new RunImportResult(null, entry, reasons);
@@ -54,14 +54,18 @@ public static class RunImporter
                 reasons.Add(reason);
             }
         }
-        if (save.SchemaVersion != SavedRun.SupportedSchemaVersion)
+        if (!SavedRun.IsSupportedSchema(save.SchemaVersion))
         {
-            Add($"schema_version {save.SchemaVersion} is not supported (only {SavedRun.SupportedSchemaVersion}; older saves need the game's migrations)");
+            Add($"schema_version {save.SchemaVersion} is not supported (only {SavedRun.SupportedSchemaVersion} and {SavedRun.V0113SchemaVersion}; older saves need the game's migrations)");
             return reasons;
         }
         if (!string.Equals(save.GameMode, SavedRun.StandardGameMode, StringComparison.Ordinal))
         {
             Add($"game_mode {save.GameMode} is not standard");
+        }
+        if (save.IsCustomGame)
+        {
+            Add("custom games are not supported");
         }
         if (save.DailyTime != null)
         {
@@ -158,8 +162,10 @@ public static class RunImporter
             Act1 = save.Acts.Count > 0 ? save.Acts[0].Id : RunConfig.RandomAct1,
             Unlocks = unlocks,
             Progress = options.Progress,
-            Content = options.Content
+            Content = options.Content,
+            GameVersion = SavedRun.GameVersionForSchema(save.SchemaVersion)
         };
+        rs.ApplyGameVersionToRngs();
         rs.CurrentActIndex = save.CurrentActIndex;
         rs.VisitedMapCoords.AddRange(save.VisitedMapCoords);
         rs.VisitedEventIds.UnionWith(save.EventsSeen.Select(RunSaveReader.StripCategory));
@@ -569,7 +575,7 @@ public static class RunImporter
 
     private static void RequireSchema(SavedRun save)
     {
-        if (save.SchemaVersion != SavedRun.SupportedSchemaVersion)
+        if (!SavedRun.IsSupportedSchema(save.SchemaVersion))
         {
             throw new NotSupportedException($"Run save schema_version {save.SchemaVersion} is not supported.");
         }

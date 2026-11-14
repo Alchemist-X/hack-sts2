@@ -575,7 +575,7 @@ public static class RngTests
             Assert.Equal(runNames[i], RunRngSet.StreamName(type));
         }
 
-        string[] playerNames = { "rewards", "shops", "transformations" };
+        string[] playerNames = { "rewards", "shops", "transformations", "non_combat_generation" };
         Assert.Equal(playerNames.Length, PlayerRngSet.StreamCount);
         for (int i = 0; i < playerNames.Length; i++)
         {
@@ -838,7 +838,7 @@ public static class RngTests
         set.Shops.NextDouble();
         PlayerRngSetSnapshot snap = set.ToSnapshot();
         Assert.Equal(set.Seed, snap.Seed);
-        Assert.Equal(PlayerRngSet.StreamCount, snap.Rngs.Count);
+        Assert.Equal(set.ActiveStreamCount, snap.Rngs.Count);
 
         PlayerRngSet restored = PlayerRngSet.FromSnapshot(snap);
         var loaded = new PlayerRngSet(set.Seed);

@@ -234,6 +234,7 @@ not ported.
 | Helper | Rule | Citation |
 | --- | --- | --- |
 | `UnstableShuffle(list, rng)` | `n = Count; while (n > 1) { n--; j = rng.NextInt(n+1); swap(list[j], list[n]) }`; same draws and swaps as `Rng.Shuffle` | `ListExtensions.cs:21-36` |
+| `UnstableShuffle(list, rng)` (v0.113.0) | `rng2 = new Rng(rng.NextUnsignedLong())` (one draw from the caller, even for 0 or 1 element), then the same swaps drawing from `rng2`; `Rng.Shuffle` is removed. Sim: `Rng.ReseededShuffle`, set from `RunConfig.GameVersion` | v0.113.0 `Extensions/ListExtensions.cs:21-37`, `Random/Rng.cs` |
 | `StableShuffle(list, rng)` (`T : IComparable<T>`) | copy, `List.Sort()`, write back, then `UnstableShuffle` | `ListExtensions.cs:10-19` |
 | `TakeRandom(collection, count, rng)` | `ToList().UnstableShuffle(rng)` runs eagerly (consumes `n-1` draws regardless of `count`), then lazy `Take(count)` | `IEnumerableExtensions.cs:9-12` |
 
@@ -423,3 +424,15 @@ libm and are not correctly rounded everywhere. Integer gaussian results and coun
   `NMapCircleVfx`). All of them are `new Rng(seed[, name])` and can be built with the ported API.
 - `NextGaussianInt` is only used by map generation (`Models.Acts/Overgrowth.cs:136`,
   `Underdocks.cs:114`, `Hive.cs:119`, `Map/MapPointTypeCounts.cs:59`).
+
+### v0.113.0 seeding changes (game-version switch)
+
+- `RunConfig.GameVersion` ("0.111.0" default, "0.113.0") selects the rules; `RunState.ApplyGameVersionToRngs` sets every stream's
+  `Rng.ReseededShuffle`; ad-hoc RNGs of a run come from `RunState.NewRng` (act maps, events), encounter/monster RNGs from
+  `CombatRunContext.ReseededShuffle`, per-player-model RNGs follow the run set.
+- `PlayerRngType.NonCombatGeneration` (ord 3, `non_combat_generation`) is appended (v0.113.0 `Entities.Rngs/PlayerRngType.cs:8`,
+  `Random/PlayerRngSet.cs:20`). On v0.111.0 a `PlayerRngSet` reports three streams (snapshot, canonical bytes, determinization),
+  so v0.111.0 state hashes are unchanged. `RunRngSet`/`PlayerRngSet` deserialisation fills missing streams
+  (v0.113.0 `Runs/RunRngSet.cs:158-165`, `Random/PlayerRngSet.cs:99-106`; the sim constructors already create all).
+- Out-of-combat relic effects that drew from `RunState.Rng.Niche` draw from `PlayerRng.NonCombatGeneration`
+  (`RelicModel.NonCombatGenerationRng`); shop rarity, relic rarity and upgrade rolls draw from `PlayerRng.Shops`.

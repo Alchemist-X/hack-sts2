@@ -6,7 +6,12 @@ public static partial class CardFactory
 
     public static decimal UpgradedCardOddScaling(RunState rs) => rs.Ascension >= (int)AscensionLevel.Scarcity ? 0.125m : 0.25m;
 
-    public static CardCreationResult CreateForMerchant(RunState rs, PlayerState player, IEnumerable<CardDef> options, CardType type)
+    /// <summary>
+    /// v0.113.0 Factories/CardFactory.cs:30-54: the cards already in the shop (<paramref name="blacklist"/>) are removed after
+    /// the run filter, and the rarity roll and the upgrade roll draw from <c>PlayerRng.Shops</c> (v0.111.0: the rarity odds'
+    /// <c>Rewards</c> stream). v0.111.0 callers pass no blacklist (they removed the shop's cards before the hook).
+    /// </summary>
+    public static CardCreationResult CreateForMerchant(RunState rs, PlayerState player, IEnumerable<CardDef> options, CardType type, IEnumerable<CardDef>? blacklist = null)
     {
         ArgumentNullException.ThrowIfNull(rs);
         ArgumentNullException.ThrowIfNull(player);
@@ -14,9 +19,14 @@ public static partial class CardFactory
         options = Hook.ModifyMerchantCardPool(rs, player, options);
         options = options.Where(c => c.Rarity != CardRarity.Basic);
         options = FilterForPlayerCount(rs, options);
+        if (blacklist != null)
+        {
+            options = options.Except(blacklist);
+        }
         CardDef[] optionsArr = options.ToArray();
         var odds = RequireOdds(player);
-        CardRarity rarity = Hook.ModifyMerchantCardRarity(rs, player, odds.CardRarity.RollWithoutChangingFutureOdds(CardRarityOddsType.Shop));
+        Rng? shops = rs.IsV0113 ? RequireRng(player).Shops : null;
+        CardRarity rarity = Hook.ModifyMerchantCardRarity(rs, player, odds.CardRarity.RollWithoutChangingFutureOdds(CardRarityOddsType.Shop, shops));
         CardRarity rarity2 = GetNextAllowedRarity(rarity, r => optionsArr.Any(c => c.Rarity == r && c.Type == type));
         if (rarity2 == CardRarity.None)
         {
@@ -25,11 +35,12 @@ public static partial class CardFactory
         var items = optionsArr.Where(c => c.Rarity == rarity2 && c.Type == type).ToList();
         var rng = RequireRng(player);
         var cardModel = CreateRunCard(rs, rng.Shops.NextItem((IEnumerable<CardDef>)items), player);
-        RollForUpgrade(rs, player, cardModel, MerchantUpgradeBaseChance, rng.Rewards);
+        RollForUpgrade(rs, player, cardModel, MerchantUpgradeBaseChance, rs.IsV0113 ? rng.Shops : rng.Rewards);
         return new CardCreationResult(cardModel);
     }
 
-    public static CardCreationResult CreateForMerchant(RunState rs, PlayerState player, IEnumerable<CardDef> options, CardRarity rarity)
+    /// <summary>v0.113.0 Factories/CardFactory.cs:56-68 (see the card-type overload).</summary>
+    public static CardCreationResult CreateForMerchant(RunState rs, PlayerState player, IEnumerable<CardDef> options, CardRarity rarity, IEnumerable<CardDef>? blacklist = null)
     {
         ArgumentNullException.ThrowIfNull(rs);
         ArgumentNullException.ThrowIfNull(player);
@@ -37,12 +48,16 @@ public static partial class CardFactory
         options = Hook.ModifyMerchantCardPool(rs, player, options);
         options = options.Where(c => c.Rarity != CardRarity.Basic);
         options = FilterForPlayerCount(rs, options);
+        if (blacklist != null)
+        {
+            options = options.Except(blacklist);
+        }
         CardDef[] array = options.ToArray();
         CardRarity modifiedRarity = Hook.ModifyMerchantCardRarity(rs, player, rarity);
         var items = array.Where(c => c.Rarity == modifiedRarity);
         var rng = RequireRng(player);
         var cardModel = CreateRunCard(rs, rng.Shops.NextItem(items), player);
-        RollForUpgrade(rs, player, cardModel, MerchantUpgradeBaseChance, rng.Rewards);
+        RollForUpgrade(rs, player, cardModel, MerchantUpgradeBaseChance, rs.IsV0113 ? rng.Shops : rng.Rewards);
         return new CardCreationResult(cardModel);
     }
 
@@ -116,7 +131,8 @@ public static partial class CardFactory
         else
         {
             var allowedRarities = options2.Select(c => c.Rarity).ToHashSet();
-            selectedRarity = RollForRarity(player, options.RarityOdds, options.Source, allowedRarities, options.Flags.HasFlag(CardCreationFlags.ForceRarityOddsChange));
+            // v0.113.0 Factories/CardFactory.cs:199-218: the rarity roll also uses options.RngOverride.
+            selectedRarity = RollForRarity(player, options.RarityOdds, options.Source, allowedRarities, options.Flags.HasFlag(CardCreationFlags.ForceRarityOddsChange), rs.IsV0113 ? options.RngOverride : null);
             if (selectedRarity == CardRarity.None)
             {
                 throw new InvalidOperationException($"Tried to create a card for a reward, but we couldn't generate a valid rarity! Odds: {options.RarityOdds} Card pool: {string.Join(",", options2.Select(c => c.Id))}, blacklist: {string.Join(",", blacklist.Select(c => c.Id))}");
@@ -132,11 +148,11 @@ public static partial class CardFactory
         return CreateRunCard(rs, cardModel, player);
     }
 
-    private static CardRarity RollForRarity(PlayerState player, CardRarityOddsType rollMethod, CardCreationSource source, HashSet<CardRarity> allowedRarities, bool forceRarityOddsChange)
+    private static CardRarity RollForRarity(PlayerState player, CardRarityOddsType rollMethod, CardCreationSource source, HashSet<CardRarity> allowedRarities, bool forceRarityOddsChange, Rng? rngOverride = null)
     {
         bool flag2 = forceRarityOddsChange || (source == CardCreationSource.Encounter && (uint)(rollMethod - 1) <= 2u);
         var odds = RequireOdds(player).CardRarity;
-        CardRarity rarity = !flag2 ? odds.RollWithBaseOdds(rollMethod) : odds.Roll(rollMethod);
+        CardRarity rarity = !flag2 ? odds.RollWithBaseOdds(rollMethod, rngOverride) : odds.Roll(rollMethod, rngOverride);
         return GetNextAllowedRarity(rarity, allowedRarities.Contains);
     }
 

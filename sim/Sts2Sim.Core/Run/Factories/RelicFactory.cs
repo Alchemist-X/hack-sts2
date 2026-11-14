@@ -48,6 +48,19 @@ public static class RelicFactory
         return relicId;
     }
 
+    /// <summary>
+    /// Shop relic rarity: v0.113.0 Entities.Merchant/MerchantInventory.cs:205-210 and MerchantRelicEntry.cs:190 roll from
+    /// <c>PlayerRng.Shops</c>; v0.111.0 used <c>RollRarity(player)</c> (the <c>Rewards</c> stream).
+    /// </summary>
+    public static RelicRarity RollRarityForMerchant(RunState rs, PlayerState player)
+    {
+        ArgumentNullException.ThrowIfNull(rs);
+        ArgumentNullException.ThrowIfNull(player);
+        var rng = player.PlayerRng ?? throw new InvalidOperationException("RelicFactory.RollRarity needs the player's rng set.");
+        return RollRarity(rs.IsV0113 ? rng.Shops : rng.Rewards);
+    }
+
+    /// <summary>v0.113.0 name: <c>RollRarityForReward</c> (Factories/RelicFactory.cs:44-47), still the <c>Rewards</c> stream.</summary>
     public static RelicRarity RollRarity(PlayerState player)
     {
         ArgumentNullException.ThrowIfNull(player);

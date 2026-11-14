@@ -188,7 +188,9 @@ public static partial class CardCmd
         for (int i = 0; i < discardCards.Count; i++)
         {
             var card = discardCards[i];
-            if (CardPileCmd.IsSlyThisTurn(cs, card))
+            // v0.113.0 Commands/CardCmd.cs:835-839: Sly triggers only for a card discarded from the hand; v0.111.0 (:843) for any
+            // Sly card discarded.
+            if ((!cs.IsV0113 || card.GetPileType(cs) == PileType.Hand) && CardPileCmd.IsSlyThisTurn(cs, card))
             {
                 (slyCards ??= new List<CardInstance>(2)).Add(card);
             }
@@ -214,6 +216,11 @@ public static partial class CardCmd
         ArgumentNullException.ThrowIfNull(cs);
         ArgumentNullException.ThrowIfNull(card);
         if (CombatStatus.IsOverOrEnding(cs))
+        {
+            return null;
+        }
+        // v0.113.0 Commands/CardCmd.cs (Exhaust): nothing happens when the card's owner is dead (no pile move, history or hook).
+        if (cs.IsV0113 && CardPileCmd.OwnerOf(cs, card).IsDead)
         {
             return null;
         }

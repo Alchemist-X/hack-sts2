@@ -53,7 +53,7 @@ public abstract partial class EventModel : AbstractModel, ICanonical
         Owner = player;
         Content = rs.Config?.Content;
         int slot = rs.Players.IndexOf(player);
-        Rng = new Rng(RngSeeds.Event(rs.Rng.Seed, IsShared, slot, Id));
+        Rng = rs.NewRng(RngSeeds.Event(rs.Rng.Seed, IsShared, slot, Id));
         try
         {
             BeforeEventStarted(rs, isPreFinished);

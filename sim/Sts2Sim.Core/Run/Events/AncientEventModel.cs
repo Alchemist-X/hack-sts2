@@ -115,6 +115,69 @@ public abstract partial class AncientEventModel : EventModel
         Done();
     }
 
+    /// <summary>v0.113.0 Models/AncientEventModel.cs:352-355: options whose relic is not allowed in this run are dropped.</summary>
+    protected static List<EventOption> AllowedOptions(RunState rs, IEnumerable<EventOption> options)
+        => options.Where(o => o.RelicId == null || RelicCatalog.IsAllowed(o.RelicId, rs)).ToList();
+
+    private EventOption? TryChooseRandomAllowedOption(RunState rs, IEnumerable<EventOption> options)
+    {
+        // v0.113.0 Models/AncientEventModel.cs:357-365.
+        List<EventOption> allowed = AllowedOptions(rs, options);
+        if (allowed.Count != 0)
+        {
+            var rng = Rng ?? throw new InvalidOperationException($"{Id} has no rng.");
+            return rng.NextItem((IEnumerable<EventOption>)allowed);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// v0.113.0 Models/AncientEventModel.cs:367-433 (Vakuu, Tezcatara, Orobas, Pael): one random allowed option per pool,
+    /// then, while fewer than three, random allowed options from the three pools together (minus those taken). An empty
+    /// or short result is only logged by the game (Log.Error) and returned as is.
+    /// </summary>
+    protected List<EventOption> GetOptionsFromThreePools(RunState rs, List<EventOption> pool1, List<EventOption> pool2, List<EventOption> pool3)
+    {
+        var chosen = new List<EventOption>();
+        EventOption? first = TryChooseRandomAllowedOption(rs, pool1);
+        EventOption? second = TryChooseRandomAllowedOption(rs, pool2);
+        EventOption? third = TryChooseRandomAllowedOption(rs, pool3);
+        if (first != null)
+        {
+            chosen.Add(first);
+        }
+        if (second != null)
+        {
+            chosen.Add(second);
+        }
+        if (third != null)
+        {
+            chosen.Add(third);
+        }
+        if (chosen.Count < 3)
+        {
+            var rest = new List<EventOption>(pool1.Count + pool2.Count + pool3.Count);
+            rest.AddRange(pool1);
+            rest.AddRange(pool2);
+            rest.AddRange(pool3);
+            foreach (var option in chosen)
+            {
+                rest.Remove(option);
+            }
+            while (chosen.Count < 3)
+            {
+                EventOption? extra = TryChooseRandomAllowedOption(rs, rest);
+                if (extra == null)
+                {
+                    break;
+                }
+                chosen.Add(extra);
+                rest.Remove(extra);
+            }
+        }
+        return chosen;
+    }
+
     protected static bool SetupRelicForPlayer(RunState rs, PlayerState player, RelicModel? relic, string relicId)
     {
         if (relic is IEventRelicSetup setup)
