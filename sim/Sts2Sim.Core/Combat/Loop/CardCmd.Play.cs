@@ -112,11 +112,16 @@ public static partial class CardCmd
         {
             return;
         }
+        // v0.113.0 Models/CardModel.cs:1055-1059 (decompile-d009478a CardModel.cs:2055-2059): a TransformIntoAfterPlay set
+        // outside OnPlay is ignored (the game logs an error). Only v0.113.0 content sets it, so v0.111.0 never sees one.
+        card.TransformIntoAfterPlay = null;
         CombatLoop.BeginCardOrPotionEffect(cs, owner);
         bool deadExit;
+        // The card that goes to the result pile: this card, or its TransformIntoAfterPlay replacement (CardModel.cs:2061 card).
+        var resultCard = card;
         try
         {
-            deadExit = PlayLoop(cs, card, target, isAutoPlay, resources, resultLocation, playCount);
+            deadExit = PlayLoop(cs, card, target, isAutoPlay, resources, resultLocation, playCount, ref resultCard);
         }
         catch (ChoicePendingException)
         {
@@ -133,18 +138,21 @@ public static partial class CardCmd
             return;
         }
         var originalOwner = CardPileCmd.OwnerOf(cs, card);
-        if (originalOwner.PlayPile.Contains(card))
+        // decompile-d009478a CardModel.cs:2169-2183: the result-pile move acts on `card`, which is the replacement after a
+        // TransformIntoAfterPlay (the replacement took the original's place in the play pile); the cleanup below stays on
+        // this card (:2185-2195).
+        if (originalOwner.PlayPile.Contains(resultCard))
         {
             switch (resultLocation.PileType)
             {
                 case PileType.None:
-                    CardPileCmd.RemoveFromCombat(cs, card);
+                    CardPileCmd.RemoveFromCombat(cs, resultCard);
                     break;
                 case PileType.Exhaust:
-                    Exhaust(cs, card, causedByEthereal: false);
+                    Exhaust(cs, resultCard, causedByEthereal: false);
                     break;
                 default:
-                    CardPileCmd.Add(cs, card, resultLocation.PileType, resultLocation.Position);
+                    CardPileCmd.Add(cs, resultCard, resultLocation.PileType, resultLocation.Position);
                     break;
             }
         }
@@ -230,7 +238,7 @@ public static partial class CardCmd
         return result;
     }
 
-    private static bool PlayLoop(CombatState cs, CardInstance card, CreatureState? target, bool isAutoPlay, ResourceInfo resources, CardLocation resultLocation, int playCount)
+    private static bool PlayLoop(CombatState cs, CardInstance card, CreatureState? target, bool isAutoPlay, ResourceInfo resources, CardLocation resultLocation, int playCount, ref CardInstance resultCard)
     {
         for (int i = 0; i < playCount && !CombatStatus.IsOverOrEnding(cs); i++)
         {
@@ -281,6 +289,20 @@ public static partial class CardCmd
                 if (CardPileCmd.OwnerOf(cs, card).IsDead)
                 {
                     return true;
+                }
+            }
+            // v0.113.0 Models/CardModel.cs:792-800 (decompile-d009478a CardModel.cs:2140-2149): after AfterCardPlayed, a
+            // TransformIntoAfterPlay set by OnPlay transforms this card in place (play pile, same index); when the transform
+            // happened the field is cleared, the replacement becomes the result card and the remaining plays are skipped.
+            // When the combat is ending the transform does nothing and the loop goes on (and stops at its IsOverOrEnding check).
+            if (card.TransformIntoAfterPlay is { } replacement)
+            {
+                var transformed = Transform(cs, card, replacement);
+                if (transformed.HasValue)
+                {
+                    card.TransformIntoAfterPlay = null;
+                    resultCard = transformed.Value.CardAdded;
+                    break;
                 }
             }
         }

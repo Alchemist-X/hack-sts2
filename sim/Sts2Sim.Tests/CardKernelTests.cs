@@ -1086,7 +1086,8 @@ public static class CardKernelTests
     {
         int checkedDefs = 0;
         // v0.113.0: the Fool's basic cards are ported (registered) but the Fool's card pool is not modelled (no Fool runs)
-        var foolPool = new[] { "STRIKE_FOOL", "DEFEND_FOOL" };
+        // (the kernel examples FOOLISH_SHOT, MELODIC_SHOT, WAH_BLAST, CHO_LIMBS and KI_REST too, until the integrator models the Fool pool)
+        var foolPool = new[] { "STRIKE_FOOL", "DEFEND_FOOL", "FOOLISH_SHOT", "MELODIC_SHOT", "WAH_BLAST", "CHO_LIMBS", "KI_REST" };
         foreach (var id in CardRegistry.AllIds)
         {
             if (!CardCatalog.TryGet(id, out var entry))

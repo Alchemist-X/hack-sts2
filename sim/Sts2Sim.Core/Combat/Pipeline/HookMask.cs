@@ -193,16 +193,25 @@ public enum HookId : byte
     ShouldAllowFreeTravel,
 
     // Appended (v0.113.0 Models/AbstractModel.cs:878); keep new ids at the end and HookCount on the last one.
-    ModifyPreBlockDamageTarget
+    ModifyPreBlockDamageTarget,
+
+    // Appended (v0.113.0 Fool arrows, Models/AbstractModel.cs:200-212).
+    AfterArrowDislodged,
+    AfterArrowImpaled,
+    AfterArrowShot
 }
 
 public sealed class HookMask
 {
-    public const int HookCount = (int)HookId.ModifyPreBlockDamageTarget + 1;
+    public const int HookCount = (int)HookId.AfterArrowShot + 1;
 
     private const BindingFlags InstanceMethods = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     private static readonly Lazy<FrozenDictionary<string, HookId>> HooksByName = new(BuildHooksByName);
+
+    // The one hook declared as two virtual overloads that share one HookId: AfterDeath (the v0.113.0 card-source overload, see
+    // AbstractModel.AfterDeath). An override of either sets the bit (Compute maps by the base definition's name).
+    internal const string OverloadedHook = nameof(HookId.AfterDeath);
 
     private static readonly Lazy<FrozenDictionary<Type, HookMask>> CoreMasks = new(BuildCoreMasks);
 
@@ -316,7 +325,7 @@ public sealed class HookMask
             {
                 throw new InvalidOperationException($"AbstractModel.{method.Name} has no HookId.");
             }
-            if (!map.TryAdd(method.Name, hook))
+            if (!map.TryAdd(method.Name, hook) && !string.Equals(method.Name, OverloadedHook, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException($"AbstractModel declares {method.Name} more than once.");
             }

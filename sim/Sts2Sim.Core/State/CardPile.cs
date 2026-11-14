@@ -68,6 +68,18 @@ public sealed class CardPile : ICanonical
         }
     }
 
+    // v0.113.0 Entities.Cards/CardPile.cs:251-273 (decompiled-d009478a :90-112): the game's AddInternal also runs the Shoot-tag arrow
+    // slot rule when this is a combat pile and the combat is in progress (ArrowCmd.OnCardAddedToCombatPile). The sim pile does not
+    // know its combat, so the in-combat add paths call this overload; the 2-argument one is the setup / out-of-combat path.
+    public void AddInternal(CardInstance card, int index, CombatState? combat)
+    {
+        AddInternal(card, index);
+        if (combat != null)
+        {
+            ArrowCmd.OnCardAddedToCombatPile(combat, this, card);
+        }
+    }
+
     public bool RemoveInternal(CardInstance card)
     {
         int index = IndexOf(card);

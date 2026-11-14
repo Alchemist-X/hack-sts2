@@ -201,6 +201,7 @@ public sealed partial class PlayerState : CreatureState
         }
         OrbQueue = source.OrbQueue.CloneFor(this);
         PetIds = new List<int>(source.PetIds);
+        CopyArrowsFrom(source);
         CopyRunFieldsFrom(source);
     }
 
@@ -527,6 +528,7 @@ public sealed partial class PlayerState : CreatureState
         Stars = 0;
         OrbQueue.Clear();
         OrbQueue.AddCapacity(BaseOrbSlotCount);
+        ResetArrows(0);
     }
 
     public void CombatStateAfterCombatEnd()
@@ -537,6 +539,8 @@ public sealed partial class PlayerState : CreatureState
             piles[i].ClearInternal();
         }
         PetIds.Clear();
+        // v0.113.0: PlayerCombatState (and its arrows) is dropped at combat end.
+        ResetArrows(0);
     }
 
     public void LoseStars(decimal amount)
@@ -646,6 +650,7 @@ public sealed partial class PlayerState : CreatureState
         {
             w.WriteInt32(pets[i]);
         }
+        WriteArrowsCanonical(w);
         WriteRunCanonical(w);
     }
 }

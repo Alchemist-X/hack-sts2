@@ -47,6 +47,30 @@ public static class CardPreview
         return null;
     }
 
+    // The previewed hit count of the card's HitCountVar ("HitCount") or, failing that, of its first CalculatedHitCountVar,
+    // with the global hooks (Localization.DynamicVars/HitCountVar.cs:23-39, CalculatedHitCountVar.cs:14-17:
+    // Hook.ModifyAttackHitCount on a 0-damage attack from the card, cardPlay null). Null when the card has neither (the
+    // v0.111.0-era Repeat cards: PlayerView.HitCount). A CalculatedHitCountVar without a multiplier is skipped.
+    public static decimal? Hits(CombatState cs, CardInstance card, CreatureState? target)
+    {
+        ArgumentNullException.ThrowIfNull(cs);
+        ArgumentNullException.ThrowIfNull(card);
+        var vars = card.Vars;
+        if (vars.TryGet(HitCountVar.DefaultName) is HitCountVar hitCount)
+        {
+            return hitCount.PreviewValue(cs, card);
+        }
+        var all = vars.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i] is CalculatedHitCountVar calculated && calculated.HasMultiplier)
+            {
+                return calculated.PreviewValue(cs, card, target);
+            }
+        }
+        return null;
+    }
+
     // The previewed block of the card's block var (target: the card's target, used only by calculated block), or
     // null when the card has no block var.
     public static decimal? Block(CombatState cs, CardInstance card, CreatureState? target)

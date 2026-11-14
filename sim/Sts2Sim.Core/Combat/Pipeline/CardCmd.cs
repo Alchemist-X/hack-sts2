@@ -194,7 +194,7 @@ public static partial class CardCmd
             else
             {
                 var combat = current!;
-                pile!.AddInternal(replacement, index);
+                pile!.AddInternal(replacement, index, combat);
                 combat.History.AppendCardGenerated(combat, replacement, replacementOwner);
                 Hook.AfterCardEnteredCombat(combat, replacement);
             }
