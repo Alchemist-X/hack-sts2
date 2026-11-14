@@ -91,6 +91,7 @@ def read_vars(cb: CodeBase, cd: ClassDef) -> VarTable:
                     val = 0
                 vt.add(name, val)
     up = cd_methods_body(cb, cd, 'OnUpgrade')
+    upg_lines = up
     for m in re.finditer(r'Vars(?:\.(\w+)|\[([^\]]+)\])\.UpgradeValueBy\(([^)]*)\)', up):
         name = var_name(cb, cd, m.group(1), m.group(2))
         delta = cb.const(cd, m.group(3).strip())
@@ -101,6 +102,11 @@ def read_vars(cb: CodeBase, cd: ClassDef) -> VarTable:
         v = cb.const(cd, m.group(3).strip())
         if name in vt.base and isinstance(v, (int, float)):
             vt.upg[name] = v
+    # a calculated amount ({CalculatedDamage}, {CalculatedBlock}) is shown as its base before the multiplier applies
+    if 'CalculationBase' in vt.base:
+        for n in list(vt.base):
+            if n.startswith('Calculated') and not vt.base[n]:
+                vt.base[n], vt.upg[n] = vt.base['CalculationBase'], vt.upg['CalculationBase']
     return vt
 
 
@@ -546,9 +552,29 @@ def dedupe(cl):
 
 
 def keywords_of(cb: CodeBase, cd: ClassDef) -> set:
-    kws = set()
+    """The card's printed (canonical) keywords: the `Keywords = ...` / `CanonicalKeywords => ...` declaration only.
+
+    A `CardKeyword.X` elsewhere in the class is a check (`HasKeyword(CardKeyword.Unplayable)` in Beat Down) or an
+    upgrade change, not a keyword of the base card."""
+    return keywords_both(cb, cd)[0]
+
+
+def keywords_both(cb: CodeBase, cd: ClassDef):
+    """(base keywords, upgraded keywords): base from the canonical declaration; upgraded applies OnUpgrade's
+    AddKeyword / RemoveKeyword."""
+    base = set()
     for c in cb.chain(cd):
-        sec = _section(c.text, r'\bKeywords\s*=') or ''
-        for m in re.finditer(r'CardKeyword\.(\w+)', c.text):
-            kws.add(m.group(1).lower())
-    return kws
+        for marker in (r'\bKeywords\s*=(?!>)', r'\bCanonicalKeywords\s*=>'):
+            m = re.search(marker, c.text)
+            if not m:
+                continue
+            end = c.text.find(';', m.end())
+            decl = c.text[m.end():end if end > 0 else len(c.text)]
+            base |= {k.lower() for k in re.findall(r'CardKeyword\.(\w+)', decl)}
+        if base:
+            break
+    upg = set(base)
+    up = cd_methods_body(cb, cd, 'OnUpgrade')
+    upg |= {k.lower() for k in re.findall(r'AddKeyword\(\s*CardKeyword\.(\w+)', up)}
+    upg -= {k.lower() for k in re.findall(r'RemoveKeyword\(\s*CardKeyword\.(\w+)', up)}
+    return base, upg

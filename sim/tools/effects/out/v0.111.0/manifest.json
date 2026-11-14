@@ -1,5 +1,5 @@
 {
- "descriptor_version": 1,
+ "descriptor_version": 2,
  "game_version": "v0.111.0",
  "max_clauses": 6,
  "clause_fields": [
@@ -21,6 +21,11 @@
   "amount_kind",
   "repeat",
   "source"
+ ],
+ "clause_fields_v2": [
+  "count_of",
+  "filter_mask",
+  "unknown"
  ],
  "fields": [
   "has_def",
@@ -325,7 +330,53 @@
   "kw:retain",
   "kw:sly",
   "kw:unplayable",
-  "kw:eternal"
+  "kw:eternal",
+  "c0.count_of",
+  "c0.filter_mask",
+  "c0.unknown",
+  "c1.count_of",
+  "c1.filter_mask",
+  "c1.unknown",
+  "c2.count_of",
+  "c2.filter_mask",
+  "c2.unknown",
+  "c3.count_of",
+  "c3.filter_mask",
+  "c3.unknown",
+  "c4.count_of",
+  "c4.filter_mask",
+  "c4.unknown",
+  "c5.count_of",
+  "c5.filter_mask",
+  "c5.unknown",
+  "kw_upg:exhaust",
+  "kw_upg:ethereal",
+  "kw_upg:innate",
+  "kw_upg:retain",
+  "kw_upg:sly",
+  "kw_upg:unplayable",
+  "kw_upg:eternal",
+  "trig:unknown",
+  "eff:unknown",
+  "eff:hit_all",
+  "eff:die",
+  "cond:unknown",
+  "cond:drew_card_type",
+  "cond:no_card_type_in_hand",
+  "cond:all_hand_card_type",
+  "cond:in_combat",
+  "cond:no_damage_taken",
+  "cond:blocked_fully",
+  "cond:block_broken",
+  "cond:from_behind",
+  "cond:holder_ally_alive",
+  "cond:hp_at_or_below",
+  "cond:no_gold_spent_shop",
+  "cond:first_hit_this_turn",
+  "freq:next_n_turns",
+  "freq:after_n_turns",
+  "freq:after_n_combats",
+  "freq:every_n_combats"
  ],
  "text_dim": 64,
  "enums": {
@@ -366,7 +417,8 @@
    "orb_event",
    "gold_gained",
    "room_entered",
-   "death_self"
+   "death_self",
+   "unknown"
   ],
   "trig_filter": [
    "any",
@@ -385,7 +437,14 @@
    "block_card",
    "x_cost",
    "star_cost",
-   "osty"
+   "osty",
+   "defend",
+   "enchanted",
+   "debuff_card",
+   "rare",
+   "common",
+   "colorless",
+   "from_hand"
   ],
   "freq": [
    "none",
@@ -401,7 +460,11 @@
    "nth_turn",
    "every_n_turns",
    "every_other_combat",
-   "per_count"
+   "per_count",
+   "next_n_turns",
+   "after_n_turns",
+   "after_n_combats",
+   "every_n_combats"
   ],
   "cond": [
    "none",
@@ -439,7 +502,20 @@
    "card_type_in_hand",
    "during_your_turn",
    "not_played_this_turn",
-   "other"
+   "other",
+   "unknown",
+   "drew_card_type",
+   "no_card_type_in_hand",
+   "all_hand_card_type",
+   "in_combat",
+   "no_damage_taken",
+   "blocked_fully",
+   "block_broken",
+   "from_behind",
+   "holder_ally_alive",
+   "hp_at_or_below",
+   "no_gold_spent_shop",
+   "first_hit_this_turn"
   ],
   "effect": [
    "none",
@@ -501,7 +577,10 @@
    "double",
    "play_restriction",
    "power_mod",
-   "other"
+   "other",
+   "unknown",
+   "hit_all",
+   "die"
   ],
   "scope": [
    "none",
@@ -559,7 +638,40 @@
    "x_cost",
    "per_count",
    "equal_to",
-   "times"
+   "times",
+   "all",
+   "until_full",
+   "percent_stack"
+  ],
+  "count_of": [
+   "none",
+   "cards_in_hand",
+   "other_cards_in_hand",
+   "skills_in_hand",
+   "attacks_in_hand",
+   "attacks_played_this_turn",
+   "skills_played_this_turn",
+   "cards_played_this_turn",
+   "cards_played_this_combat",
+   "cards_discarded_this_turn",
+   "cards_drawn_this_combat",
+   "cards_in_draw_pile",
+   "cards_in_discard_pile",
+   "cards_in_deck",
+   "current_block",
+   "poison_on_enemies",
+   "debuffs_on_enemy",
+   "enemies_killed",
+   "turn_number",
+   "damage_dealt",
+   "orb_slots",
+   "empty_potion_slots",
+   "cards_discarded",
+   "cards_exhausted",
+   "max_hp",
+   "missing_hp",
+   "stacks",
+   "other"
   ],
   "parse_status": [
    "empty",
@@ -595,34 +707,34 @@
  "tables": {
   "cards": {
    "rows": 598,
-   "cols": 303,
+   "cols": 349,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [598, 303], row = vocab id",
+   "bin_format": "little-endian int32 [598, 349], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
    "rows": 299,
-   "cols": 303,
+   "cols": 349,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [299, 303], row = vocab id",
+   "bin_format": "little-endian int32 [299, 349], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
    "rows": 66,
-   "cols": 303,
+   "cols": 349,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [66, 303], row = vocab id",
+   "bin_format": "little-endian int32 [66, 349], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
    "rows": 245,
-   "cols": 303,
+   "cols": 349,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [245, 303], row = vocab id",
+   "bin_format": "little-endian int32 [245, 349], row = vocab id",
    "text": "powers_text.json"
   }
  }

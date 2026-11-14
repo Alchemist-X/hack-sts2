@@ -2,33 +2,33 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 596 | 586 | 487 | 86 | 10 | 13 | 991 | 1 |
-| relics | 297 | 294 | 281 | 16 | 0 | 0 | 367 | 0 |
-| potions | 64 | 64 | 58 | 6 | 0 | 0 | 89 | 0 |
-| powers | 243 | 241 | 223 | 18 | 2 | 0 | 295 | 0 |
+| cards | 596 | 587 | 500 | 74 | 9 | 13 | 992 | 1 |
+| relics | 297 | 294 | 282 | 15 | 0 | 0 | 360 | 0 |
+| potions | 64 | 64 | 60 | 4 | 0 | 0 | 86 | 0 |
+| powers | 243 | 241 | 221 | 20 | 2 | 0 | 299 | 0 |
 
 ## Code view vs text view
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 526 | 336 | 0.772 | 694 | 671 | 121 |
-| relics | 275 | 181 | 0.714 | 242 | 194 | 113 |
-| potions | 60 | 39 | 0.783 | 68 | 65 | 14 |
-| powers | 189 | 133 | 0.741 | 155 | 117 | 72 |
+| cards | 528 | 336 | 0.771 | 696 | 676 | 121 |
+| relics | 275 | 183 | 0.722 | 242 | 196 | 109 |
+| potions | 61 | 39 | 0.779 | 65 | 61 | 14 |
+| powers | 190 | 133 | 0.747 | 159 | 125 | 69 |
 
 ## Unparsed (text present, no clause)
 
-- cards (10): BEACON_OF_HOPE, BLADE_SYMPHONY, FLANKING, GLIMPSE_BEYOND, HAMMER_TIME, IGNITION, LARGESSE, SOULBOUND, TUTOR, UNDERWORLD
+- cards (9): BEACON_OF_HOPE, BLADE_SYMPHONY, GLIMPSE_BEYOND, HAMMER_TIME, IGNITION, LARGESSE, SOULBOUND, TUTOR, UNDERWORLD
 - relics (0): —
 - potions (0): —
 - powers (2): HIBERNATE_POWER, SEEKING_EDGE_POWER
 
 ## Partial
 
-- cards (86): ACCELERANT, ASHEN_STRIKE, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLAZE, BULLY, BYRDONIS_EGG, CACOPHONY, CALL_OF_THE_VOID, CHARGE, CONCOCT, CONSTELLATION, CONVERGENCE, COORDINATE, CRESCENT_SPEAR, DARK_EMBRACE, DEATH_MARCH, DEBILITATE, DELAY, DEMONIC_SHIELD, DEPRECATED_CARD, DOUBLE_ENERGY, DUAL_WIELD, ECHOING_SLASH, ENERGY_SURGE, EVIL_EYE, EXPECT_A_FIGHT, EXPOSE, FADE, FAN_OF_KNIVES, FERAL, FRANTIC_ESCAPE, GANG_UP, GUILTY, HAND_TRICK, HEAVENLY_DRILL, HEIRLOOM_HAMMER, HIBERNATE, HIGH_FIVE, HUDDLE_UP, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MEMENTO_MORI, METAMORPHOSIS, MIDNIGHT, MISERY, MURDER, NECRO_MASTERY, NIGHTMARE, OMNISLICE, ONE_FOR_ALL, ORBIT, OUTBREAK, OUTRAGE, PERFECTED_STRIKE, PLOT, PRECISE_CUT, PROTECTOR, RALLY, RATTLE, REFLECT, REND, SCULPTING_STRIKE, SNEAKY, SOUL_STORM, SPITE, SPOILS_MAP, SPUR, SQUEEZE, SUBROUTINE, SUPERMASSIVE, TAG_TEAM, TEAR_ASUNDER, TESLA_COIL, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, UNLEASH, UPROAR, VOID_FORM
-- relics (16): BING_BONG, BYRDPIP, FUR_COAT, GHOST_SEED, GOLDEN_COMPASS, JUZU_BRACELET, MAW_BANK, PAELS_TOOTH, PUMPKIN_CANDLE, SEA_GLASS, SILVER_CRUCIBLE, TOUCH_OF_OROBAS, TOY_BOX, TRI_BOOMERANG, WHISPERING_EARRING, WINGED_BOOTS
-- potions (6): FAIRY_IN_A_BOTTLE, FORTIFIER, FOUL_POTION, OROBIC_ACID, RADIANT_TINCTURE, TOUCH_OF_INSANITY
-- powers (18): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRAB_RAGE_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HARD_TO_KILL_POWER, INFERNO_POWER, INTANGIBLE_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, NEMESIS_POWER, PLATING_POWER, RADIANCE_POWER, REFLECT_POWER, SURPRISE_POWER, SURROUNDED_POWER, THE_BOMB_POWER, TORIC_TOUGHNESS_POWER
+- cards (74): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLAZE, BYRDONIS_EGG, CACOPHONY, CALL_OF_THE_VOID, CHARGE, CONCOCT, CONSTELLATION, CONVERGENCE, COORDINATE, CORRUPTION, DARK_EMBRACE, DEBILITATE, DELAY, DEMONIC_SHIELD, DEPRECATED_CARD, DOUBLE_ENERGY, DUAL_WIELD, ECHOING_SLASH, ENERGY_SURGE, EVIL_EYE, EXPECT_A_FIGHT, FADE, FERAL, FLATTEN, FRANTIC_ESCAPE, GANG_UP, HAND_TRICK, HEAVENLY_DRILL, HEIRLOOM_HAMMER, HIBERNATE, HIGH_FIVE, HUDDLE_UP, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, NIGHTMARE, ONE_FOR_ALL, ORBIT, OUTBREAK, OUTRAGE, PLOT, POUNCE, RALLY, RATTLE, REFLECT, SCRAPE, SCULPTING_STRIKE, SNEAKY, SPITE, SPOILS_MAP, SPUR, SUBROUTINE, SYNTHESIS, TAG_TEAM, TEAR_ASUNDER, TESLA_COIL, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, UNRELENTING, UPROAR, VEILPIERCER, VOID_FORM
+- relics (15): BING_BONG, BYRDPIP, FUR_COAT, GHOST_SEED, GOLDEN_COMPASS, JUZU_BRACELET, PAELS_TOOTH, PUMPKIN_CANDLE, SEA_GLASS, SILVER_CRUCIBLE, TOUCH_OF_OROBAS, TOY_BOX, TRI_BOOMERANG, WHISPERING_EARRING, WINGED_BOOTS
+- potions (4): FAIRY_IN_A_BOTTLE, FOUL_POTION, RADIANT_TINCTURE, TOUCH_OF_INSANITY
+- powers (20): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRAB_RAGE_POWER, CRIMSON_MANTLE_POWER, FREE_ATTACK_POWER, FREE_POWER_POWER, FREE_SKILL_POWER, HANG_POWER, HARD_TO_KILL_POWER, INFERNO_POWER, INTANGIBLE_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, PLATING_POWER, REFLECT_POWER, ROLLING_BOULDER_POWER, SURPRISE_POWER, SURROUNDED_POWER, THE_BOMB_POWER, TORIC_TOUGHNESS_POWER
 
 ## Hand check sample
 
@@ -57,7 +57,7 @@
 
 ### power HEX_POWER [full]
 - text: 'While Spectral Knight is alive, ALL your cards are Ethereal.'
-- `WHEN passive IF other DO afflict TO cards`
+- `WHEN passive IF holder_ally_alive DO afflict TO cards`
 - verdict: TODO
 
 ### card HIBERNATE [partial]
@@ -65,9 +65,9 @@
 - `WHEN on_play DO channel_orb TO self`
 - verdict: TODO
 
-### power FREE_ATTACK_POWER [full]
+### power FREE_ATTACK_POWER [partial]
 - text: 'Your next {Amount} Attacks cost 0 energy.'
-- `WHEN passive DO cost_change TO cards`
+- `WHEN passive[attack] DO cost_change 0 TO cards`
 - verdict: TODO
 
 ### card BLUDGEON [full]
@@ -89,7 +89,7 @@
 ### potion AMBERGRIS [full]
 - text: 'Heal for {HealPercent}% of your Max HP. If used in combat, take an extra turn.'
 - `WHEN on_play DO heal 50% TO self`
-- `WHEN on_play IF other DO extra_turn TO self`
+- `WHEN on_play IF in_combat DO extra_turn TO self`
 - verdict: TODO
 
 ### card MALAISE [full]
@@ -112,7 +112,7 @@
 
 ### power SHADOW_STEP_POWER [full]
 - text: 'For the next {Amount} turns after this one, Attacks deal double damage.'
-- `WHEN passive DO damage_mod TO self`
+- `WHEN passive FREQ next_n_turns DO damage_mod x2 TO self`
 - verdict: TODO
 
 ### relic PERMAFROST [full]
@@ -160,7 +160,7 @@
 
 ### power VEILPIERCER_POWER [full]
 - text: 'The next {Amount} Ethereal cards you play cost 0.'
-- `WHEN passive DO cost_change TO cards`
+- `WHEN passive DO cost_change 0 TO cards`
 - verdict: TODO
 
 ### card RUPTURE [full]
@@ -174,9 +174,9 @@
 - `WHEN combat_start DO apply_power DEXTERITY_POWER 1 TO self`
 - verdict: TODO
 
-### card PROTECTOR [partial]
+### card PROTECTOR [full]
 - text: "Osty deals {CalculatedDamage} damage.\nDeals additional damage equal to Osty's Max HP."
-- `WHEN on_play DO damage 0 TO one_enemy`
+- `WHEN on_play DO damage 10/15 TO one_enemy`
 - `WHEN on_play DO damage equal-to TO one_enemy`
 - verdict: TODO
 
@@ -243,7 +243,7 @@
 ### card DEMONIC_SHIELD [partial]
 - text: 'Lose {HpLoss} HP.\nGive another player Block equal to your Block.'
 - `WHEN on_play DO lose_hp 0 TO self`
-- `WHEN on_play DO block equal-to TO self`
+- `WHEN on_play DO block equal-to(current_block) TO self`
 - verdict: TODO
 
 ### card SEVEN_STARS [full]

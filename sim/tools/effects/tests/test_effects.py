@@ -88,7 +88,10 @@ class SilentCards(unittest.TestCase):
     def test_tingsha_style_discard_payoff_card(self):
         # Sneaky-style discard payoff on a Silent card: Memento Mori scales with cards discarded this turn
         it = item('cards', 'MEMENTO_MORI')
-        self.assertTrue(find(it, effect='damage', freq='this_turn'))
+        base = find(it, effect='damage', amount_kind='flat')
+        self.assertEqual((base[0].amount, base[0].amount_upg), (9, 11))      # {CalculatedDamage} shows its base
+        per = find(it, effect='damage', amount_kind='per_count', count_of='cards_discarded_this_turn')
+        self.assertEqual((per[0].amount, per[0].amount_upg), (4, 5))
 
     def test_sly_cards(self):
         for cid in ('REFLEX', 'TACTICIAN', 'UNTOUCHABLE', 'FLICK_FLACK'):
@@ -120,7 +123,8 @@ class SilentCards(unittest.TestCase):
     def test_afterimage(self):
         it = item('cards', 'AFTERIMAGE')
         self.assertTrue(find(it, trigger='card_played', effect='block', amount=1))
-        self.assertIn('innate', it.keywords)
+        self.assertNotIn('innate', it.keywords)          # Innate is added by the upgrade only
+        self.assertIn('innate', it.keywords_upg)
 
 
 class Relics(unittest.TestCase):

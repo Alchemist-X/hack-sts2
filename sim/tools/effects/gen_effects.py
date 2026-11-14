@@ -25,8 +25,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from csharp_scan import CodeBase  # noqa: E402
-from code_effects import VarTable, code_clauses, keywords_of, read_vars  # noqa: E402
-from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CONDITIONS, DESCRIPTOR_VERSION, EFFECTS,  # noqa: E402
+from code_effects import VarTable, code_clauses, keywords_both, keywords_of, read_vars  # noqa: E402
+from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CLAUSE_FIELDS_V2, CONDITIONS, COUNTS,  # noqa: E402
+                        DESCRIPTOR_VERSION, EFFECTS,
                         FAMILIES, FAMILY_OF_POWER, FREQS, KEYWORDS, MAX_CLAUSES, PARSE_STATUS, PILES, SCOPES, SLOTS,
                         TRIGGERS, Clause, ItemDesc, row_fields)
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
@@ -130,12 +131,25 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         for f in ('freq_n', 'cond_n', 'trig_n'):
             if getattr(t, f) and not getattr(m, f):
                 setattr(m, f, getattr(t, f))
-        if t.amount_kind != 'none' and (m.amount_kind in ('none', 'per_count') or (m.amount == 0 and m.amount_kind == 'flat')
-                                        or (t.var and not m.var and t.amount)):
-            m.amount, m.amount_upg, m.amount_kind, m.var = t.amount, t.amount_upg, t.amount_kind, t.var
+        # the text's amount wins whenever the text resolved one (literal, placeholder, %, ALL, xN, "free"); the code
+        # amount stays only where the text's placeholder is unresolved or the text names no amount
+        t_resolved = t.amount_kind != 'none' and not (t.amount_kind == 'flat' and t.amount == 0 and t.var != 'free')
+        if t_resolved or (t.amount_kind != 'none' and (m.amount_kind in ('none', 'per_count')
+                                                       or (m.amount == 0 and m.amount_kind == 'flat'))):
+            if not (t.amount_kind == 'per_stack' and m.amount_kind == 'per_stack' and m.amount < 0 < t.amount):
+                m.amount, m.amount_upg, m.amount_kind, m.var = t.amount, t.amount_upg, t.amount_kind, t.var
+        if t.count_of != 'none':
+            m.count_of = t.count_of
+        if t.filters:
+            m.filters = t.filters
+        if t.unknown:
+            m.unknown = 1
         if m.scope == 'none' and t.scope != 'none':
             m.scope = t.scope
         if t.scope in ('all_enemies', 'random_enemy') and m.scope == 'one_enemy':
+            m.scope = t.scope
+        if t.scope in ('one_enemy', 'all_enemies', 'random_enemy', 'ally') and m.scope == 'self' \
+                and t.effect in ('stun', 'apply_power', 'lose_hp', 'block'):
             m.scope = t.scope
         if not m.power and t.power:
             m.power = t.power
@@ -217,6 +231,11 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
         r = vt.get(lowmap.get(name.lower(), name))
         if r is None and name.lower().startswith('calculated'):
             r = vt.get('CalculationBase')
+        if r is None and cd is not None:          # a const of the def named like the placeholder (DamageIncrease)
+            cm = re.search(r'\bconst\s+\w+\s+(' + re.escape(name) + r')\s*=', cd.text, re.I)
+            v = cb.const(cd, cm.group(1)) if cm else None
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                r = (v, v)
         return r
     text, info = text_clauses(tmpl, k1, lex, get, target_type, meta.get('type', ''))
     item.code_view = code
@@ -228,13 +247,14 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
     item.clauses = merged
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
-        item.keywords = (keywords_of(cb, cd) if cd is not None else set()) & set(KEYWORDS)
+        kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())
+        item.keywords, item.keywords_upg = kb & set(KEYWORDS), ku & set(KEYWORDS)
         if 'sly' in item.keywords and not any(c.trigger == 'on_discard_self' for c in item.clauses):
             item.clauses.append(Clause(trigger='on_discard_self', cond='during_your_turn', effect='autoplay',
                                        scope='cards', source=1))
     # parse status
-    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.effect not in (
-        'upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'retain', 'other')]
+    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.var != 'free'
+                  and c.effect not in ('upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'retain', 'other')]
     if not item.has_text and not item.clauses:
         item.status = 'empty'
     elif not item.clauses:
@@ -311,6 +331,10 @@ def encode_item(item: ItemDesc, vocabs) -> list[int]:
         row[p + 'amount_kind'] = AMOUNT_KINDS.index(c.amount_kind)
         row[p + 'repeat'] = int(c.repeat)
         row[p + 'source'] = int(c.source)
+        row[p + 'count_of'] = COUNTS.index(c.count_of)
+        fl = [f for f in (c.filters or (c.trig_filter,)) if f != 'any']
+        row[p + 'filter_mask'] = sum(1 << CARD_FILTERS.index(f) for f in set(fl))
+        row[p + 'unknown'] = int(bool(c.unknown))
     for c in item.clauses:
         row['trig:' + c.trigger] = 1 if c.trigger != 'none' else 0
         if c.effect != 'none':
@@ -328,6 +352,9 @@ def encode_item(item: ItemDesc, vocabs) -> list[int]:
     for kw in item.keywords:
         if 'kw:' + kw in row:
             row['kw:' + kw] = 1
+    for kw in item.keywords_upg:
+        if 'kw_upg:' + kw in row:
+            row['kw_upg:' + kw] = 1
     row.pop('trig:none', None)
     return [row[f] for f in fields]
 
@@ -423,8 +450,9 @@ def explain_item(it) -> str:
         L.append('  - (beyond 6, not encoded) ' + c.words())
     if not it.clauses:
         L.append('  - (no clause)')
-    if it.keywords:
-        L.append('  kw: ' + ','.join(sorted(it.keywords)))
+    if it.keywords or it.keywords_upg:
+        L.append('  kw: ' + ','.join(sorted(it.keywords))
+                 + (f'  (upgraded: {",".join(sorted(it.keywords_upg))})' if it.keywords_upg != it.keywords else ''))
     return '\n'.join(L)
 
 
@@ -437,6 +465,8 @@ def _with_values(it) -> str:
 
     def sub(m):
         name = m.group(1).split('.')[0]
+        if name.endswith(('__pm', '__pl')):
+            return m.group(0)
         got = vt.get(low.get(name.lower(), name))
         if got is None:
             return m.group(0)
@@ -505,11 +535,12 @@ def write_tables(results, vocabs, args, out_dir):
     power_cache = None
     fields = row_fields()
     manifest = {'descriptor_version': DESCRIPTOR_VERSION, 'game_version': args.version, 'max_clauses': MAX_CLAUSES,
-                'clause_fields': CLAUSE_FIELDS, 'fields': fields, 'text_dim': args.text_dim,
+                'clause_fields': CLAUSE_FIELDS, 'clause_fields_v2': CLAUSE_FIELDS_V2, 'fields': fields,
+                'text_dim': args.text_dim,
                 'enums': {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                           'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES,
-                          'amount_kind': AMOUNT_KINDS, 'parse_status': PARSE_STATUS, 'slots': SLOTS,
-                          'keywords': KEYWORDS},
+                          'amount_kind': AMOUNT_KINDS, 'count_of': COUNTS, 'parse_status': PARSE_STATUS,
+                          'slots': SLOTS, 'keywords': KEYWORDS},
                 'source_bits': {'code': 1, 'text': 2, 'override': 4, 'inherited_from_power': 8},
                 'tables': {}}
     for kind in KINDS:

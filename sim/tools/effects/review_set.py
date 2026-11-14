@@ -5,8 +5,9 @@
     python3 sim/tools/effects/review_set.py --explain       # also prints every member's descriptor in words
 
 Membership (read-only from sim/Sts2Sim.Core):
-- cards: CardPools.Data.cs SilentIds, ColorlessIds, EventIds (colorless event cards), CurseIds, StatusIds, plus the
-  cards that members create (Shiv, ...), closed transitively;
+- cards: CardPools.Data.cs SilentIds, ColorlessIds, EventIds (colorless event cards), CurseIds, StatusIds, minus the
+  cards CardCatalog.Data.cs marks MultiplayerOnly (CardPool.GetUnlockedCards drops them in a single-player run), plus
+  the cards that members create (Shiv, ...), closed transitively;
 - relics: RelicPools.cs SILENT, SHARED, EVENT (event, Neow and Ancient relics) and FALLBACK pools;
 - potions: every potion def;
 - powers: the powers that member cards / relics / potions apply (code or text view), the powers the monsters of the
@@ -39,6 +40,12 @@ def _string_array(src, name):
 def card_groups(core):
     src = open(os.path.join(core, 'Cards', 'Pools', 'CardPools.Data.cs'), encoding='utf-8').read()
     return {g: _string_array(src, g) for g in CARD_GROUPS}
+
+
+def multiplayer_only(core):
+    """Card ids the catalog marks MultiplayerOnly: CardPool.GetUnlockedCards removes them in a single-player run."""
+    src = open(os.path.join(core, 'Cards', 'Pools', 'CardCatalog.Data.cs'), encoding='utf-8').read()
+    return set(re.findall(r'new\("(\w+)",[^)]*CardMultiplayerConstraint\.MultiplayerOnly', src))
 
 
 def relic_pools(core):
@@ -114,10 +121,11 @@ def item_refs(it):
 def build_set(results, cb, defs, core):
     by = {k: {it.id: it for it in results[k]} for k in gen_effects.KINDS}
     groups = card_groups(core)
+    mp_only = multiplayer_only(core)
     cards = {}
     for g, ids in groups.items():
         for i in ids:
-            if i in by['cards']:
+            if i in by['cards'] and i not in mp_only:
                 cards.setdefault(i, g)
     pools = relic_pools(core)
     relics = {}
@@ -169,7 +177,8 @@ def build_set(results, cb, defs, core):
                 todo.append(q)
     return {'cards': dict(sorted(cards.items())), 'relics': dict(sorted(relics.items())),
             'potions': dict(sorted(potions.items())), 'powers': dict(sorted(powers.items())),
-            'acts': {a: len(e) for a, e in enc_ids.items()}, 'monsters': sorted(monsters)}
+            'acts': {a: len(e) for a, e in enc_ids.items()}, 'monsters': sorted(monsters),
+            'excluded_multiplayer_only': sorted(i for g in groups.values() for i in g if i in mp_only)}
 
 
 def main(argv=None):
