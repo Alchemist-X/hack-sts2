@@ -332,7 +332,7 @@ class LookaheadPolicy:
         T["sync"] += time.perf_counter() - t0
         t0 = time.perf_counter()
         with torch.no_grad():                 # the greedy choice exactly as sts2train.evaluate.greedy_policy
-            logits, _ = self.model(obs_to_torch(obs, self.device))
+            logits, _ = self.model(obs_to_torch(obs, self.device, buffers=self.model.input_buffers))
         greedy = logits.argmax(-1).cpu().numpy().astype(np.int32)
         T["greedy"] += time.perf_counter() - t0
         a = greedy.copy()
@@ -401,7 +401,7 @@ class LookaheadPolicy:
         t0 = time.perf_counter()
         if len(rows) > 1:
             mat = np.concatenate([np.ascontiguousarray(o[b][rows]).reshape(len(rows), -1).view(np.uint8)
-                                  for b in USED_BUFFERS], axis=1)
+                                  for b in getattr(self.model, "input_buffers", USED_BUFFERS)], axis=1)
             v = np.ascontiguousarray(mat).view(np.dtype((np.void, mat.shape[1]))).ravel()
             _, first, inv = np.unique(v, return_index=True, return_inverse=True)
             perm = np.argsort(first, kind="stable")          # unique rows in order of first appearance
@@ -418,7 +418,8 @@ class LookaheadPolicy:
             for c in range(0, len(uniq), FWD_CHUNK):
                 part = uniq[c:c + FWD_CHUNK]
                 t0 = time.perf_counter()
-                x = trim_padding(obs_to_torch(o, self.device, index=part), self.spec)
+                x = trim_padding(obs_to_torch(o, self.device, index=part, buffers=self.model.input_buffers),
+                                 self.spec)
                 t1 = time.perf_counter()
                 logits, value = self.model(x)
                 acts[c:c + len(part)] = logits.argmax(-1).cpu().numpy()
@@ -611,7 +612,8 @@ def _load(checkpoint, cfg: LookaheadConfig, dll=None, log=print):
     from .ppo import load_checkpoint
 
     model, spec, ck = load_checkpoint(checkpoint, cfg.device, library=ModelSpec.from_schema(schema_of(load(dll))))
-    compat = ck.get("spec_compat") or check_spec_compat(spec, ModelSpec.from_schema(schema_of(load(dll))))
+    compat = ck.get("spec_compat") or check_spec_compat(spec, ModelSpec.from_schema(schema_of(load(dll))),
+                                                        inputs_v2=model.inputs_v2)
     if compat["other_differences"] or compat.get("widened_enums"):
         log(f"note: checkpoint encoder_version {compat['checkpoint_encoder_version']}, library "
             f"{compat['library_encoder_version']}: model inputs {compat.get('model_inputs', 'identical')}"
