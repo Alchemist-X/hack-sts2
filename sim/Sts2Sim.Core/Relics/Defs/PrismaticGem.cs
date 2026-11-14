@@ -40,6 +40,7 @@ public sealed class PrismaticGem : RelicModel
         {
             return options;
         }
-        return options.WithCardPools(rs.Unlocks.CharacterCardPools.Union(options.CardPools));
+        // v0.113.0 Models.Relics/PrismaticGem.cs:47: UnlockState.CharacterCardPools (Fool pool included when unlocked).
+        return options.WithCardPools(rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Union(options.CardPools));
     }
 }

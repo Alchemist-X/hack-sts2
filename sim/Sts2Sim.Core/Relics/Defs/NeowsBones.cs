@@ -72,7 +72,8 @@ public sealed class NeowsBones : RelicModel, IRewardsSetContinuation
             case "SILVER_CRUCIBLE":
                 return rs.Players.Count == 1;
             case "KALEIDOSCOPE":
-                return rs.Unlocks.CharacterCardPools.Count == CardPools.AllCharacterIds.Count;
+                // v0.113.0 Models.Relics/Kaleidoscope.cs:120 (six characters on v0.113.0, five on v0.111.0).
+                return rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Count == CardPools.AllCharacterIdsFor(rs.IsV0113).Count;
             default:
                 return true;
         }

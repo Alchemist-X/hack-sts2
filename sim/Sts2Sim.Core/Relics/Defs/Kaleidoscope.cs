@@ -21,7 +21,9 @@ public sealed class Kaleidoscope : RelicModel
     {
         if (base.IsAllowedAtNeow(rs, player))
         {
-            return rs.Unlocks.CharacterCardPools.Count == CardPools.AllCharacterIds.Count;
+            // v0.113.0 Models.Relics/Kaleidoscope.cs:120: unlocked character pools == ModelDb.AllCharacters (six with the
+            // Fool, Models/ModelDb.cs:130-138), so with the Fool locked Neow never offers it on v0.113.0; v0.111.0: five.
+            return rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Count == CardPools.AllCharacterIdsFor(rs.IsV0113).Count;
         }
         return false;
     }
@@ -38,7 +40,8 @@ public sealed class Kaleidoscope : RelicModel
         for (int i = 0; i < DynamicVars.Cards.IntValue; i++)
         {
             var val2 = new List<CardInstance>();
-            var enumerable = rs.Unlocks.CharacterCardPools.Where(p => !ReferenceEquals(p, ownPool)).ToList()
+            // v0.113.0 Kaleidoscope.cs:56: UnlockState.CharacterCardPools (the Fool pool joins once the Fool is ported).
+            var enumerable = rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Where(p => !ReferenceEquals(p, ownPool)).ToList()
                 .StableShuffle(NonCombatGenerationRng(rs), ComparePools).Take(PoolsPerReward);
             foreach (var current in enumerable)
             {

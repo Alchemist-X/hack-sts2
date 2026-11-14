@@ -273,3 +273,31 @@ TODO：把 1–6 的可自动部分接进 `scripts/version_update.sh` 第 13 步
   （配置仍指向旧基线），这是附录 A 第 4–5 步的信号，不要改测试。
 - v0.113.0 progress.save schema 仍为 24（无新迁移）；`make_unlocked_save.py` 计数：6 角色、717 卡、316 遗物、
   69 药水、62 事件、66 纪元、17 FTUE（v0.111.0：5/596/299/66/57/57/15）。
+
+## 附录 D：unlock profile on v0.113.0（MODEL-01，2026-11-14）
+
+结论：**真实游戏必须用"愚者（Fool）锁定、其余全部解锁"的存档**，才与模拟器一致。
+
+- 游戏规则：v0.113.0 `ModelDb.AllCharacters`（`Models/ModelDb.cs:130-138`）变为 6 个角色，Fool 排最后；
+  `UnlockState.Characters` / `CharacterCardPools`（`Unlocks/UnlockState.cs:31-58,79`）在 `FOOL1_EPOCH` 未揭示时去掉 Fool。
+  依赖"全部角色 vs 已解锁角色"的规则点：Kaleidoscope 的 Neow 资格（`Models.Relics/Kaleidoscope.cs:120`，
+  已解锁角色卡池数 == AllCharacters 数，v0.113.0 为 6）、Orobas 海玻璃角色抽取（`Models.Events/Orobas.cs:226`）、
+  PrismaticGem（`:47`）、Splash（`:76`）、Kaleidoscope 奖励（`:56`）、ColorfulPhilosophers（`:110,117`）、
+  TheLovers（`:46`）、BottledSong（`Models.Potions/BottledSong.cs:85`，sim 未移植）、Ocarina（Fool 遗物池，sim 未移植）。
+  其余 `AllCharacters` 使用者（YummyCookie 图标、Dread 轮换、Blitz 商店、大厅随机角色、存档统计、Modifier）不影响标准单人模式。
+- 模拟器：`UnlockProfile.All`（所有运行的默认值）= v0.111.0 的 57 个纪元 = "Fool 锁定、其余全部解锁"；
+  `UnlockProfile.FoolUnlocked`（= `FOOL1_EPOCH` 已揭示）是显式开关，默认 false；`UnlockProfile.AllIncludingFool`
+  = 游戏的 `UnlockState.all`（66 纪元）。Fool 的卡池 / 卡牌 / 遗物 / 药水 / 能力尚未移植，所以 v0.113.0 运行若
+  `FoolUnlocked` 为真会在建局时抛 `NotSupportedException`（`RunLoop.CreateForNewRun`、`RunState.CreateForNewRun`、
+  `RunImporter`）。v0.111.0 没有 Fool 纪元，忽略该开关，行为不变。
+- 由此在 v0.113.0、Fool 锁定下：Neow **从不**提供 Kaleidoscope（5 != 6）；Orobas 海玻璃在 4 个其他角色中抽取；
+  PrismaticGem 等只看到 5 个角色卡池。
+- 其余 9 个改动的纪元文件只改 `EraPosition` / 时间线 UI（Darv、Defect1/2/5、Necrobinder2/4/7、Neow、Regent3、
+  Relic2、Silent1）；新增纪元 BLITZ / DREAD 只开菜单模式，FOOL2..FOOL7 只控制 Fool 自己的卡池 / 遗物池 / 药水池。
+  所以"除 Fool 外全部解锁"时，Silent 运行看到的卡牌、遗物、药水、事件、遭遇与模拟器假设一致（Boss 发现顺序
+  `ActModel.ApplyDiscoveryOrderModifications` 两版相同）。
+- **待办（考场）**：`scripts/bench/make_unlocked_save.py` 目前揭示全部纪元（v0.113.0：6 角色、66 纪元），即
+  Fool 已解锁，与模拟器不一致。考场存档必须不揭示 `FOOL1_EPOCH`（建议 FOOL1..FOOL7 都不揭示），否则 Neow
+  会提供 Kaleidoscope、Orobas / PrismaticGem 等会出现 Fool 内容。等 Fool 内容移植完成后，再把 `FOOL1_EPOCH`
+  加回默认 profile（只需补内容 + 在 `CardPools` 表登记 FOOL 卡池；各使用点已经走 `CharactersFor(rs.IsV0113)` /
+  `CharacterCardPoolsFor(rs.IsV0113)`）。

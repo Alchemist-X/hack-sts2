@@ -166,6 +166,8 @@ public static class RunImporter
             GameVersion = SavedRun.GameVersionForSchema(save.SchemaVersion)
         };
         rs.ApplyGameVersionToRngs();
+        // MODEL-01: a v0.113.0 save whose profile unlocked the Fool cannot be simulated until the Fool content is ported.
+        rs.Unlocks.EnsureSupported(rs.GameVersion);
         rs.CurrentActIndex = save.CurrentActIndex;
         rs.VisitedMapCoords.AddRange(save.VisitedMapCoords);
         rs.VisitedEventIds.UnionWith(save.EventsSeen.Select(RunSaveReader.StripCategory));

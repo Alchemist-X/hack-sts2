@@ -71,7 +71,9 @@ public sealed class Orobas : AncientEventModel
         var rng = Rng ?? throw new InvalidOperationException("Orobas has no rng.");
         string character = player.CharacterId;
         var others = new List<string>();
-        var characters = rs.Unlocks.Characters;
+        // v0.113.0 Models.Events/Orobas.cs:226: Rng.NextItem over UnlockState.Characters minus the player's (ModelDb order;
+        // the Fool is in the list only when FOOL1_EPOCH is revealed, which runs refuse until the Fool is ported).
+        var characters = rs.Unlocks.CharactersFor(rs.IsV0113);
         for (int i = 0; i < characters.Count; i++)
         {
             if (!string.Equals(characters[i], character, StringComparison.Ordinal))

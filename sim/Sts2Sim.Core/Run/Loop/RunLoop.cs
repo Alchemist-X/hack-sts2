@@ -89,6 +89,8 @@ public static class RunLoop
         var rng = new RunRngSet(config.SeedText);
         var rs = RunState.CreateStandalone(player, rng, config.Ascension, config.Unlocks);
         rs.Config = config;
+        // MODEL-01: a v0.113.0 run with the Fool unlocked needs the unported Fool content: refuse it loudly.
+        rs.Unlocks.EnsureSupported(rs.GameVersion);
         var deck = StartingDecks.ApplyAscensionEffectsToDeck(start.StartingDeck, config.Ascension);
         for (int i = 0; i < deck.Count; i++)
         {

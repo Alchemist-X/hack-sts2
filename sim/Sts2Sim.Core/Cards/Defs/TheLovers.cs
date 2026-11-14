@@ -25,7 +25,8 @@ public sealed class TheLovers : CardDef
         var theLovers = play.Card;
         var owner = theLovers.Owner;
         var rs = cs.Run;
-        var pools = rs.Unlocks.CharacterCardPools.ToList();
+        // v0.113.0 Models.Cards/TheLovers.cs:46: UnlockState.CharacterCardPools (Fool pool included when unlocked).
+        var pools = rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).ToList();
         if (pools.Count > 1)
         {
             pools.Remove(CardPools.ForCharacter(owner.CharacterId));

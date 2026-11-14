@@ -21,13 +21,14 @@ public sealed class ColorfulPhilosophers : EventModel
     public override string Id => EventId;
 
     // v0.113.0 ColorfulPhilosophers.cs:96-104: FoolCardPool joins the colour order (4th); IsAllowed does not count it.
-    // The Fool pool is ported by another batch: until it exists TryGetForCharacter skips it.
-    private const string FoolCharacterId = "FOOL";
+    // The Fool pool is not ported: until it exists TryGetForCharacter skips it (and runs refuse a Fool-unlocked profile).
+    private const string FoolCharacterId = CardPools.FoolCharacterId;
 
     public override bool IsAllowed(RunState runState)
     {
-        CardPools.TryGetForCharacter(FoolCharacterId, out var fool);
-        return runState.Unlocks.CharacterCardPools.Count(p => !ReferenceEquals(p, fool)) > 1;
+        // v0.113.0 ColorfulPhilosophers.cs:110: unlocked character pools other than the Fool's > 1 (counted on ids, so the
+        // unported Fool pool is never built).
+        return runState.Unlocks.CharactersFor(runState.IsV0113).Count(c => !string.Equals(c, FoolCharacterId, StringComparison.Ordinal)) > 1;
     }
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions(RunState rs)
@@ -36,7 +37,8 @@ public sealed class ColorfulPhilosophers : EventModel
         var rng = EventKit3456.RngOf(this);
         var options = new List<EventOption>();
         var characterPool = CardPools.ForCharacter(owner.CharacterId);
-        var unlocked = rs.Unlocks.CharacterCardPools;
+        // v0.113.0 ColorfulPhilosophers.cs:117: UnlockState.CharacterCardPools.
+        var unlocked = rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113);
         for (int i = 0; i < CardPoolColorOrder.Count; i++)
         {
             if (!CardPools.TryGetForCharacter(CardPoolColorOrder[i], out var pool))
