@@ -100,6 +100,8 @@ def _rule_counts(made, low, trig, item_kind, vars_get, resolve):
         for _p, c in made:
             if c.effect != 'unknown' and c.freq in ('none', 'limited_uses'):
                 _set_count(c, cnt, 'limited_uses')
+                if c.effect == 'hp_loss_mod' and re.search(r'\bprevent the next\b', low):
+                    c.amount, c.amount_upg, c.amount_kind, c.var = 0, 0, 'set_to', ''   # the HP loss becomes 0
 
 
 # ------------------------------------------------------------------------------------------------ rule 7: free

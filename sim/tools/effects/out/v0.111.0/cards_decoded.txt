@@ -265,7 +265,7 @@ BUBBLE_BUBBLE [full] kw=[] slots=['combat']
   - WHEN on_play IF enemy_has_poison DO apply_power POISON_POWER 9/12 TO one_enemy  (src 3)
 BUFFER [full] kw=[] slots=['combat']
   TEXT: 'Prevent the next {BufferPower} times you would lose HP.'
-  - WHEN hp_lost FREQ limited_uses(1/2) DO hp_loss_mod 1/2 TO self  (src 2)
+  - WHEN hp_lost FREQ limited_uses(1/2) DO hp_loss_mod =0 TO self  (src 2)
   - WHEN on_play DO apply_power BUFFER_POWER 1/2 TO self  (src 1)
 BULK_UP [full] kw=[] slots=['combat']
   TEXT: 'Lose {OrbSlots} Orb Slots.\nGain {StrengthPower} Strength.\nGain {DexterityPower} Dexterity.'
@@ -506,7 +506,7 @@ CRIMSON_MANTLE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO power_mod TO self
 CRUELTY [full] kw=[] slots=['combat']
   TEXT: 'Vulnerable enemies take an additional {CrueltyPower}% damage.'
-  - WHEN passive IF enemy_has_vulnerable DO damage_mod 25/50% TO all_enemies  (src 10)
+  - WHEN passive IF enemy_has_vulnerable DO damage_mod 25/50% TO all_enemies  (src 2)
   - WHEN on_play DO apply_power CRUELTY_POWER 25/50 TO self  (src 1)
 CRUSH_UNDER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies. All enemies lose {StrengthLoss} Strength this turn.'

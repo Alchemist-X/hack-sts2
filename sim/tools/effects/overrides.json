@@ -2,8 +2,6 @@
   "_doc": "Reviewed hand fixes for texts the parser cannot read. Key = '<kind>:<ID>'. 'clauses' replaces the item's clauses (mode 'append' adds); fields as in descriptor.Clause (power/card are ids). 'status' sets the parse status. Every entry says why. Keep this file small: fix the parser first.",
   "power:ACCELERANT_POWER": {"why": "'Poison is triggered N additional times' (no verb the parser knows; no effect member for a re-trigger, so 'other' on Poison: power_mod would say the Poison applied grows)",
     "clauses": [{"trigger": "passive", "effect": "other", "power": "POISON_POWER", "scope": "all_enemies", "amount": 1, "amount_kind": "per_stack"}]},
-  "power:CRUELTY_POWER": {"why": "'Vulnerable enemies take an additional N% damage'",
-    "clauses": [{"trigger": "passive", "cond": "enemy_has_vulnerable", "effect": "damage_mod", "scope": "all_enemies", "amount": 1, "amount_kind": "per_stack"}]},
   "power:DEBILITATE_POWER": {"why": "'Vulnerable and Weak are twice as effective for the next N turns' (v4 holder frame: the debilitated enemy holds it, its own Vulnerable / Weak are self)",
     "clauses": [{"trigger": "passive", "freq": "next_n_turns", "effect": "power_mod", "power": "VULNERABLE_POWER", "scope": "self", "amount": 2, "amount_kind": "times", "duration": "n_turns"},
                 {"trigger": "passive", "freq": "next_n_turns", "effect": "power_mod", "power": "WEAK_POWER", "scope": "self", "amount": 2, "amount_kind": "times", "duration": "n_turns"}]},

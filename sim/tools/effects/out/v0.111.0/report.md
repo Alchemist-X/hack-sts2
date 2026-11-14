@@ -11,7 +11,7 @@
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 538 | 330 | 0.752 | 706 | 685 | 129 |
+| cards | 538 | 330 | 0.751 | 705 | 684 | 129 |
 | relics | 285 | 195 | 0.733 | 254 | 203 | 110 |
 | potions | 62 | 41 | 0.785 | 67 | 62 | 14 |
 | powers | 198 | 138 | 0.742 | 165 | 129 | 69 |
@@ -190,7 +190,7 @@
 
 ### power CRUELTY_POWER [full]
 - text: 'Vulnerable enemies take an additional {Amount}% damage.'
-- `WHEN passive IF enemy_has_vulnerable DO damage_mod 1xStacks TO all_enemies`
+- `WHEN passive IF enemy_has_vulnerable DO damage_mod 1%xStacks TO all_enemies`
 - verdict: TODO
 
 ### relic BELT_BUCKLE [full]

@@ -72,7 +72,7 @@ BORROWED_TIME_POWER [full] kw=[] slots=['combat']
   - WHEN passive FREQ this_turn DO cost_change 1xStacks TO cards FOR this_turn  (src 3)
 BUFFER_POWER [full] kw=[] slots=['combat']
   TEXT: 'Prevent the next {Amount} times you would lose HP.'
-  - WHEN hp_lost FREQ limited_uses(1xStacks) DO hp_loss_mod 1xStacks TO self  (src 3)
+  - WHEN hp_lost FREQ limited_uses(1xStacks) DO hp_loss_mod =0 TO self  (src 3)
   # trigger text=hp_lost code=passive
 BURROWED_POWER [full] kw=[] slots=['combat']
   TEXT: "Block is not removed at the start of this creature's turn. Stunned if all Block is removed."
@@ -150,8 +150,7 @@ CRIMSON_MANTLE_POWER [partial] kw=[] slots=['combat']
   # unresolved placeholders: selfdamage
 CRUELTY_POWER [full] kw=[] slots=['combat']
   TEXT: 'Vulnerable enemies take an additional {Amount}% damage.'
-  - WHEN passive IF enemy_has_vulnerable DO damage_mod 1xStacks TO all_enemies  (src 4)
-  # override: 'Vulnerable enemies take an additional N% damage'
+  - WHEN passive IF enemy_has_vulnerable DO damage_mod 1%xStacks TO all_enemies  (src 2)
 CRUSH_UNDER_POWER [full] kw=[] slots=['combat']
   TEXT: ''
   - WHEN on_play DO apply_power STRENGTH_POWER -1xStacks TO self  (src 1)
