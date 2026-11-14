@@ -86,12 +86,13 @@ class SilentCards(unittest.TestCase):
         self.assertEqual((p[0].amount, p[0].amount_upg), (2, 3))
 
     def test_tingsha_style_discard_payoff_card(self):
-        # Sneaky-style discard payoff on a Silent card: Memento Mori scales with cards discarded this turn
+        # v0.113.0 rewrote Memento Mori (v0.111.0: 9/11 + 4/5 per card discarded this turn) into a Sly card: deal
+        # 19/23 to the lowest-HP enemy; discarded during your turn, it plays itself
         it = item('cards', 'MEMENTO_MORI')
         base = find(it, effect='damage', amount_kind='flat')
-        self.assertEqual((base[0].amount, base[0].amount_upg), (9, 11))      # {CalculatedDamage} shows its base
-        per = find(it, effect='damage', amount_kind='per_count', count_of='cards_discarded_this_turn')
-        self.assertEqual((per[0].amount, per[0].amount_upg), (4, 5))
+        self.assertEqual((base[0].amount, base[0].amount_upg), (19, 23))
+        self.assertIn('sly', it.keywords)
+        self.assertTrue(find(it, trigger='on_discard_self', effect='autoplay'))
 
     def test_sly_cards(self):
         for cid in ('REFLEX', 'TACTICIAN', 'UNTOUCHABLE', 'FLICK_FLACK'):
@@ -209,12 +210,19 @@ class Tables(unittest.TestCase):
         fields = row_fields()
         self.assertEqual(man['fields'], fields)
         self.assertEqual(fields[5 + len(CLAUSE_FIELDS) - 1], 'c0.source')
-        expect = {'cards': 598, 'relics': 299, 'potions': 66, 'powers': 245}   # sim/ENV_SPEC.md vocab sizes (v0.111.0)
-        for kind, n in expect.items():
+        # v0.113.0 vocab sizes; the first v0.111.0 ids (sim/ENV_SPEC.md: 598 / 299 / 66 / 245) are the pinned v0.111.0
+        # lists of encoder 3b73317739c650bd in their order (sorted), the v0.113.0 additions follow (sorted block)
+        expect = {'cards': (719, 598), 'relics': (316, 299), 'potions': (69, 66), 'powers': (286, 245)}
+        pins = gen_effects.read_vocab_pins(gen_effects.DEFAULT_PINS)
+        v0111 = _json(os.path.join(gen_effects.REPO, 'sim', 'specs', 'vocab',
+                                   'schema-3b73317739c650bd.vocab.json'))['vocab']
+        for kind, (n, n_old) in expect.items():
             t = _json(os.path.join(out, f'{kind}.json'))
             self.assertEqual(len(t['vocab']), n)
             self.assertEqual(t['vocab'][:2], ['', '?'])
-            self.assertEqual(t['vocab'][2:], sorted(t['vocab'][2:]))
+            self.assertEqual(t['vocab'][:n_old], v0111[kind])
+            self.assertEqual(t['vocab'][2:n_old], sorted(t['vocab'][2:n_old]))
+            self.assertEqual(t['vocab'][2:], [i for b in pins[kind] for i in b])
             self.assertEqual(len(t['rows']), n)
             self.assertEqual(t['rows'][0], [0] * len(fields))
             raw = _bytes(os.path.join(out, f'{kind}.bin'))
@@ -230,6 +238,21 @@ class Tables(unittest.TestCase):
             gen_effects.main(['--out', tmp, '--report-sample', '5'])
         for f in ('cards.bin', 'relics.json', 'powers_text.json'):
             self.assertEqual(_bytes(os.path.join(out1, f)), _bytes(os.path.join(tmp, f)), f)
+
+
+class PinnedVocab(unittest.TestCase):
+    def test_vocab_order(self):
+        # pinned blocks in order (each id once), then live ids no block pins, sorted; a pinned id with no live def
+        # keeps its index
+        v = gen_effects.vocab(['C', 'A', 'Z', 'B', '', '?'], [['B', 'X', 'A'], ['A', 'Y']])
+        self.assertEqual(v, ['', '?', 'B', 'X', 'A', 'Y', 'C', 'Z'])
+        self.assertEqual(gen_effects.vocab(['C', 'A']), ['', '?', 'A', 'C'])
+
+    def test_read_pins(self):
+        pins = gen_effects.read_vocab_pins(gen_effects.DEFAULT_PINS)
+        for k in ('cards', 'relics', 'potions', 'powers'):
+            self.assertEqual(len(pins[k]), 2, k)          # 0.111.0, then 0.113.0
+        self.assertIn('NEUTRALIZE', pins['cards'][0])
 
 
 class ReviewRules(unittest.TestCase):
