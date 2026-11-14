@@ -37,12 +37,15 @@ public sealed class HistoryCourse : RelicModel
 
     public const string LeftEveryPileSite = "HISTORY_COURSE: the last attack played has left every combat pile; the game dupes the CardModel kept in CardPlayFinishedEntry (Models.Relics/HistoryCourse.cs:58-62), the sim dupes a fresh card of the same id";
 
-    private static CardInstance CreateDupe(CombatState cs, CardInstance card)
+    public static CardInstance CreateDupe(CombatState cs, CardInstance card)
     {
         var dupe = cs.CloneCard(card);
         dupe.IsClone = true;
         dupe.ExhaustOnNextPlay = false;
         dupe.IsDupe = true;
+        // The game's dupe keeps the card it was made of (DupeOf = CloneOf, v0.113.0 Models/CardModel.cs:2192-2202,3825);
+        // a v0.113.0 clone of the dupe clones that card (CardInstance.CreateClone, CARD-03). Inert on v0.111.0.
+        dupe.DupeOfInstanceId = card.InstanceId;
         dupe.RemoveKeyword(CardKeyword.Exhaust);
         return dupe;
     }

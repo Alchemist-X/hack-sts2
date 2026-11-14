@@ -208,9 +208,47 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
 
     public bool HasKeyword(CardKeyword keyword) => (KeywordMask & CardKeywordSet.BitOf(keyword)) != 0;
 
-    public void AddKeyword(CardKeyword keyword) => KeywordMask |= CardKeywordSet.BitOf(keyword);
+    /// <summary>
+    /// Keywords added / removed by an effect rather than by OnUpgrade (v0.113.0 Models/CardModel.cs:1576-1580
+    /// _keywordsAddedFromOutside / _keywordsRemovedFromOutside, kept by AddKeyword / RemoveKeyword at :3151-3181 unless
+    /// _isUpgrading). Recorded on every version; only a v0.113.0 Downgrade reads them (CARD-02).
+    /// </summary>
+    public int KeywordsAddedFromOutside { get; private set; }
 
-    public void RemoveKeyword(CardKeyword keyword) => KeywordMask &= ~CardKeywordSet.BitOf(keyword);
+    public int KeywordsRemovedFromOutside { get; private set; }
+
+    private bool _isUpgrading;
+
+    public void AddKeyword(CardKeyword keyword)
+    {
+        int bit = CardKeywordSet.BitOf(keyword);
+        KeywordMask |= bit;
+        if (!_isUpgrading)
+        {
+            KeywordsAddedFromOutside |= bit;
+            KeywordsRemovedFromOutside &= ~bit;
+        }
+    }
+
+    public void RemoveKeyword(CardKeyword keyword)
+    {
+        int bit = CardKeywordSet.BitOf(keyword);
+        KeywordMask &= ~bit;
+        if (!_isUpgrading)
+        {
+            KeywordsRemovedFromOutside |= bit;
+            KeywordsAddedFromOutside &= ~bit;
+        }
+    }
+
+    /// <summary>No dupe source (<see cref="DupeOfInstanceId"/>).</summary>
+    public const int NoDupeSource = -1;
+
+    /// <summary>
+    /// For a dupe (<see cref="IsDupe"/>): the instance id of the card it dupes, the game's DupeOf = CloneOf
+    /// (v0.113.0 Models/CardModel.cs:2192-2202). A v0.113.0 <see cref="CreateClone"/> of a dupe clones that card (CARD-03).
+    /// </summary>
+    public int DupeOfInstanceId { get; set; } = NoDupeSource;
 
     public bool HasTag(CardTag tag) => Def.CanonicalTags.Contains(tag);
 
@@ -539,7 +577,16 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
     public void UpgradeInternal()
     {
         UpgradeLevel = _upgradeLevel + 1;
-        Def.OnUpgrade(this);
+        // v0.113.0 Models/CardModel.cs:3737-3745: keyword changes made by OnUpgrade are not "from outside".
+        _isUpgrading = true;
+        try
+        {
+            Def.OnUpgrade(this);
+        }
+        finally
+        {
+            _isUpgrading = false;
+        }
         Vars.RecalculateForUpgradeOrEnchant();
     }
 
@@ -560,7 +607,10 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         FinalizeUpgradeInternal();
     }
 
-    public void DowngradeInternal()
+    /// <summary>v0.111.0 rules (keywords reset to the canonical set); see <see cref="DowngradeInternal(bool)"/>.</summary>
+    public void DowngradeInternal() => DowngradeInternal(v0113: false);
+
+    public void DowngradeInternal(bool v0113)
     {
         UpgradeLevel = 0;
         Vars = Def.CreateVars();
@@ -570,6 +620,13 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         foreach (var keyword in Def.CanonicalKeywords)
         {
             keywords |= CardKeywordSet.BitOf(keyword);
+        }
+        if (v0113)
+        {
+            // v0.113.0 Models/CardModel.cs:3785-3786: canonical keywords UNION added-from-outside EXCEPT removed-from-outside.
+            // v0.111.0 reset to the canonical set, dropping every keyword an effect had added or removed.
+            keywords |= KeywordsAddedFromOutside;
+            keywords &= ~KeywordsRemovedFromOutside;
         }
         KeywordMask = keywords;
         Def.AfterDowngraded(this);
@@ -700,6 +757,7 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         }
         clone.CurrentTargetId = NoTarget;
         clone.CurrentPlayIndex = 0;
+        clone._isUpgrading = false; // v0.113.0 Models/CardModel.cs:3057 (AfterCloned); the outside-keyword masks are copied (:2999-3027)
         clone.DeckVersionId = NoDeckVersion;
         clone.HasBeenRemovedFromState = false;
         clone.Def.AfterCloned(clone);
@@ -714,10 +772,54 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         {
             throw new InvalidOperationException("Cannot create a clone of a card that is not in a combat pile.");
         }
-        var clone = cs.CloneCard(this);
+        var source = this;
+        bool cloneOfOriginal = cs.IsV0113 && IsDupe && DupeOfInstanceId != NoDupeSource;
+        if (cloneOfOriginal)
+        {
+            // v0.113.0 Models/CardModel.cs:3819-3825: the clone of a dupe is a clone of the card it dupes (DupeOf), so it is
+            // not a dupe and keeps the original's keywords (the dupe had Exhaust removed). v0.111.0 cloned the dupe itself.
+            var original = FindDupeSource(cs);
+            if (original != null)
+            {
+                source = original;
+            }
+            else
+            {
+                cs.Run?.Fidelity.Record(FidelityFlag.ApproximatedRule, DupeSourceGoneSite);
+            }
+        }
+        var clone = cs.CloneCard(source);
         clone.IsClone = true;
         clone.ExhaustOnNextPlay = false;
+        if (cloneOfOriginal)
+        {
+            // The original is never a dupe (HistoryCourse dupes only non-dupe plays), so neither is its clone; when the
+            // original is gone the sim's stand-in (a clone of the dupe) is made a non-dupe too.
+            clone.IsDupe = false;
+            clone.DupeOfInstanceId = NoDupeSource;
+        }
         return clone;
+    }
+
+    public const string DupeSourceGoneSite = "CARD_CLONE_OF_DUPE: the card a dupe was made of has left every combat pile; the game clones the CardModel the dupe still references (Models/CardModel.cs:3819-3825), the sim clones the dupe itself as a non-dupe (its keywords are the dupe's, so an Exhaust the dupe dropped stays dropped)";
+
+    private CardInstance? FindDupeSource(CombatState cs)
+    {
+        var owner = _owner ?? cs.Player;
+        var piles = owner.AllPiles;
+        for (int p = 0; p < piles.Count; p++)
+        {
+            var cards = piles[p].Cards;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var card = cards[i];
+                if (card.InstanceId == DupeOfInstanceId && !ReferenceEquals(card, this))
+                {
+                    return card;
+                }
+            }
+        }
+        return null;
     }
 
     public CardInstance CreateCloneForPlayer(CombatState cs, PlayerState player)
@@ -744,7 +846,22 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         return clone;
     }
 
-    public int CompareTo(CardInstance? other)
+    /// <summary>
+    /// The v0.111.0 order (id, then upgrade level). Rules code never sorts cards through this parameterless overload: it
+    /// passes the run's version through <see cref="CompareTo(CardInstance?, bool, CombatState?)"/>
+    /// (<see cref="CardPileCmd.ShuffleOrder(CombatState)"/> / <see cref="CardPileCmd.ShuffleOrder(RunState)"/>).
+    /// </summary>
+    public int CompareTo(CardInstance? other) => CompareTo(other, v0113: false, cs: null);
+
+    /// <summary>
+    /// CardModel.CompareTo. v0.113.0 Models/CardModel.cs:3894-3956: after the id and the upgrade level, ties are broken by
+    /// the enchantment id (null first), the affliction id (null first), the resolved energy cost, BaseReplayCount, then
+    /// the BaseValue of every dynamic var both cards have, keys in StringComparer.Ordinal order under the game's key names.
+    /// v0.111.0 stopped after the upgrade level. <paramref name="cs"/> supplies the in-combat cost hooks
+    /// (CardEnergyCost.GetResolved, Entities.Cards/CardEnergyCost.cs:125-132, applies them only to a card in a combat
+    /// pile); null outside combat.
+    /// </summary>
+    public int CompareTo(CardInstance? other, bool v0113, CombatState? cs)
     {
         if (ReferenceEquals(this, other))
         {
@@ -759,8 +876,115 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         {
             return byId;
         }
-        return _upgradeLevel.CompareTo(other._upgradeLevel);
+        int byLevel = _upgradeLevel.CompareTo(other._upgradeLevel);
+        if (byLevel != 0 || !v0113)
+        {
+            return byLevel;
+        }
+        int byEnchantment = CompareModelIds(_enchantment?.Id, other._enchantment?.Id);
+        if (byEnchantment != 0)
+        {
+            return byEnchantment;
+        }
+        int byAffliction = CompareModelIds(_affliction?.Id, other._affliction?.Id);
+        if (byAffliction != 0)
+        {
+            return byAffliction;
+        }
+        int byCost = ResolvedEnergyCost(cs).CompareTo(other.ResolvedEnergyCost(cs));
+        if (byCost != 0)
+        {
+            return byCost;
+        }
+        int byReplay = BaseReplayCount.CompareTo(other.BaseReplayCount);
+        if (byReplay != 0)
+        {
+            return byReplay;
+        }
+        return CompareVarBaseValues(other);
     }
+
+    private int ResolvedEnergyCost(CombatState? cs) => cs is null ? EnergyCost.GetResolved() : EnergyCost.GetResolved(cs, this);
+
+    /// <summary>
+    /// ModelId.Compare (v0.113.0 Models/ModelId.cs:71-91) for two ids of one category: null before non-null, then the entry
+    /// ordinal (the categories are equal, ENCHANTMENT or AFFLICTION).
+    /// </summary>
+    private static int CompareModelIds(string? a, string? b)
+    {
+        if (ReferenceEquals(a, b))
+        {
+            return 0;
+        }
+        if (a is null)
+        {
+            return -1;
+        }
+        if (b is null)
+        {
+            return 1;
+        }
+        return string.CompareOrdinal(a, b);
+    }
+
+    /// <summary>
+    /// v0.113.0 Models/CardModel.cs:3934-3951: for each key of this card's DynamicVars in ordinal order, when the other
+    /// card has that key, compare BaseValue. The sim keeps the v0.111.0 RepeatVar ("Repeat") on cards whose v0.113.0 class
+    /// declares HitCountVar ("HitCount"), so keys are mapped to the game's name before ordering (var-key audit, w2
+    /// cards-varkeys.md). Keys the sim does not carry (a constant HitCount on Uproar, Twin Strike, ...; Fiend Fire's
+    /// calculation vars) are equal on two copies of one card at one upgrade level, so leaving them out changes no order.
+    /// </summary>
+    private int CompareVarBaseValues(CardInstance other)
+    {
+        var mine = Vars.All;
+        int n = mine.Count;
+        if (n == 0)
+        {
+            return 0;
+        }
+        if (n == 1)
+        {
+            var only = other.Vars.TryGet(mine[0].Name);
+            return only is null ? 0 : mine[0].BaseValue.CompareTo(only.BaseValue);
+        }
+        bool repeatIsHitCount = RepeatVarIsGameHitCount.Contains(Def.Id);
+        var keys = new string[n];
+        var gameKeys = new string[n];
+        for (int i = 0; i < n; i++)
+        {
+            keys[i] = mine[i].Name;
+            gameKeys[i] = repeatIsHitCount && keys[i] == RepeatVar.DefaultName ? HitCountGameKey : keys[i];
+        }
+        Array.Sort(gameKeys, keys, StringComparer.Ordinal);
+        for (int i = 0; i < n; i++)
+        {
+            var theirs = other.Vars.TryGet(keys[i]);
+            if (theirs is null)
+            {
+                continue;
+            }
+            int byValue = Vars[keys[i]].BaseValue.CompareTo(theirs.BaseValue);
+            if (byValue != 0)
+            {
+                return byValue;
+            }
+        }
+        return 0;
+    }
+
+    /// <summary>v0.113.0 Localization.DynamicVars/HitCountVar.cs:11 defaultName.</summary>
+    public const string HitCountGameKey = "HitCount";
+
+    /// <summary>
+    /// Cards whose sim var "Repeat" is the v0.113.0 class's HitCountVar "HitCount" (var-key audit against
+    /// output/decompiled/v0.113.0 Models.Cards/*.cs CanonicalVars, 2026-11-14). REFRACT is not here: its game class has
+    /// both a RepeatVar "Repeat" and a HitCountVar, and the sim "Repeat" is the RepeatVar.
+    /// </summary>
+    public static readonly IReadOnlySet<string> RepeatVarIsGameHitCount = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CELESTIAL_MIGHT", "CONFLAGRATION", "EXTERMINATE", "FIGHT_ME", "GUNK_UP", "PECK", "RICOCHET", "SEVEN_STARS",
+        "SOVEREIGN_BLADE", "SPITE", "SWORD_BOOMERANG",
+    };
 
     public void WriteCanonical(CanonicalWriter w)
     {
@@ -812,7 +1036,19 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
             }
         }
         Extra?.WriteCanonical(w);
+        // v0.113.0 card identity (CARD-02 outside keywords, CARD-03 dupe source): written only under v0.113.0 rules and only
+        // when set, so v0.111.0 canonical bytes (and v0.113.0 bytes of cards without them) stay as they were.
+        if (GameVersions.CurrentIsV0113 && (KeywordsAddedFromOutside != 0 || KeywordsRemovedFromOutside != 0 || DupeOfInstanceId != NoDupeSource))
+        {
+            w.WriteTag(CardIdentityV0113Tag);
+            w.WriteInt32(KeywordsAddedFromOutside);
+            w.WriteInt32(KeywordsRemovedFromOutside);
+            w.WriteInt32(DupeOfInstanceId);
+        }
     }
+
+    /// <summary>Cards canonical range 0xCAxx (CardCanonicalTags); 0xCA11 is free.</summary>
+    private const ushort CardIdentityV0113Tag = 0xCA11;
 
     public override string ToString() => $"{Id}#{InstanceId}";
 

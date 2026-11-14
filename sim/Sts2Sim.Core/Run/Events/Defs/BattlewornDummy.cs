@@ -69,7 +69,7 @@ public sealed class BattlewornDummy : EventModel
         }
         else if (encounterId == V2EncounterId)
         {
-            var enumerable = owner.Deck.Where(c => c?.IsUpgradable ?? false).ToList().StableShuffle(Rng!).Take(UpgradeCount);
+            var enumerable = owner.Deck.Where(c => c?.IsUpgradable ?? false).ToList().StableShuffle(Rng!, CardPileCmd.ShuffleOrder(rs)).Take(UpgradeCount);
             foreach (var current in enumerable)
             {
                 CardCmd.Upgrade(null, current);

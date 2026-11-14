@@ -44,7 +44,9 @@ public static class CardPileCmd
         var cards = new List<CardInstance>(discardPile.Count + drawPile.Count);
         cards.AddRange(discardPile.Cards);
         cards.AddRange(drawPile.Cards);
-        cards.StableShuffle(cs.Rng.Shuffle, ShuffleSortOrder);
+        // v0.113.0 Commands/CardPileCmd.cs:2842 StableShuffle sorts with CardModel.CompareTo, whose v0.113.0 tie-breakers
+        // (Models/CardModel.cs:3894-3956) order copies of one card by enchantment, affliction, cost, replays and var values.
+        cards.StableShuffle(cs.Rng.Shuffle, ShuffleOrder(cs));
         Hook.ModifyShuffleOrder(cs, player, cards, isInitialShuffle: false);
         Add(cs, cards, drawPile, CardPilePosition.Bottom);
         if (!CombatStatus.IsOverOrEnding(cs))
@@ -347,19 +349,33 @@ public static class CardPileCmd
 
     public static void Exhaust(CombatState cs, CardInstance card, bool causedByEthereal = false) => CardCmd.Exhaust(cs, card, causedByEthereal);
 
-    public static int CompareForShuffle(CardInstance a, CardInstance b)
+    /// <summary>The v0.111.0 card order (id, then upgrade level). Version-aware callers use <see cref="ShuffleOrder(CombatState)"/>.</summary>
+    public static int CompareForShuffle(CardInstance a, CardInstance b) => a.CompareTo(b, v0113: false, cs: null);
+
+    /// <summary>CardModel.CompareTo under the given rules (<see cref="CardInstance.CompareTo(CardInstance?, bool, CombatState?)"/>).</summary>
+    public static int CompareForShuffle(CardInstance a, CardInstance b, bool v0113, CombatState? cs) => a.CompareTo(b, v0113, cs);
+
+    /// <summary>
+    /// The order every card StableShuffle sorts with in this combat (the discard reshuffle, Uproar, Catastrophe, SeekerStrike,
+    /// BeatDown, PowerCell, StoneCracker): v0.113.0 CardModel.CompareTo with the combat's cost hooks, or the v0.111.0 order.
+    /// </summary>
+    public static Comparison<CardInstance> ShuffleOrder(CombatState cs)
     {
-        if (ReferenceEquals(a, b))
-        {
-            return 0;
-        }
-        int byId = string.CompareOrdinal(a.Id, b.Id);
-        if (byId != 0)
-        {
-            return byId;
-        }
-        return a.UpgradeLevel.CompareTo(b.UpgradeLevel);
+        ArgumentNullException.ThrowIfNull(cs);
+        return cs.IsV0113 ? (a, b) => a.CompareTo(b, v0113: true, cs) : ShuffleSortOrder;
     }
+
+    /// <summary>
+    /// The card order of out-of-combat StableShuffles (Whetstone, WarHammer, WarPaint, SandCastle, FragrantMushroom,
+    /// BattlewornDummy): deck cards are in no combat pile, so the resolved cost has no in-combat hook (CardEnergyCost.cs:110).
+    /// </summary>
+    public static Comparison<CardInstance> ShuffleOrder(RunState rs)
+    {
+        ArgumentNullException.ThrowIfNull(rs);
+        return rs.IsV0113 ? ShuffleSortOrderV0113OutOfCombat : ShuffleSortOrder;
+    }
+
+    private static readonly Comparison<CardInstance> ShuffleSortOrderV0113OutOfCombat = static (a, b) => a.CompareTo(b, v0113: true, cs: null);
 
     public static PlayerState OwnerOf(CombatState cs, CardInstance card) => card.HasOwner ? card.Owner : cs.Player;
 

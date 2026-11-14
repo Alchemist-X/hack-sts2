@@ -18,7 +18,7 @@ public sealed class WarPaint : RelicModel
     public override void AfterObtained(RunState rs)
     {
         var candidates = Owner.Deck.Where(c => c != null && c.Type == CardType.Skill && c.IsUpgradable).ToList();
-        var chosen = candidates.StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.CompareForShuffle).Take(DynamicVars.Cards.IntValue);
+        var chosen = candidates.StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.ShuffleOrder(rs)).Take(DynamicVars.Cards.IntValue);
         foreach (var current in chosen)
         {
             CardCmd.Upgrade(rs.Combat, current);
