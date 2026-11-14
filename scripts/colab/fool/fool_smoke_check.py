@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""fool_smoke_check.py --smoke SMOKE_RUN --main RUN --line-env FILE [--expect-device cuda] [--expect-compile default]
+                       [--alert-dry] [--now EPOCH] [--dry-run]                       (stage 0 verdict, on the VM)
+
+Reads the stage-0 smoke (two short trainer sessions in SMOKE_RUN, the second resumed from the first) and the start's
+baseline evaluations (RUN/evals/baseline/{a0,a10}) and the CUDA load check (RUN/stage0-cuda.json), and decides whether
+the main run may spend time. Every check is listed with ok / FAIL / WARN; any FAIL fails stage 0.
+Writes RUN/stage0.json and exactly one of RUN/STAGE0_PASS, RUN/STAGE0_FAIL (the other is removed); exit 0 on pass.
+The checks (what never ran on a GPU before):
+  baseline_a0 / baseline_a10   the converted start evaluated on the device: 128 games, mean within BASE_TOL (0.03) of
+                               the CPU reference (0.3660 / 0.2618): the converted checkpoint plays the same on CUDA
+  cuda_load                    fool_cuda_check.py passed (arch, device placement, effect residual cache on the device)
+  config                       device, amp, compile as expected; the three input sets in the run's arch; Fool, A0
+  updates / finite             every update START+1 .. SMOKE_END logged; loss, approx_kl, grad_norm, entropy finite
+  compile_check                with compile on: train.log has the "compiled ... vs eager" lines and no MISMATCH
+  monitor                      inputs.fool_* (ablation KL), upd.in.fool_*, by_type.*, sys.* fields present
+  eval_a0 / eval_a10           in-training evaluation rows without error: periodic on fool-a0-dev-s128, the
+                               fixed-endpoint (eval-at) one on fool-a10-dev-s128 with its pinned checkpoint
+  alert                        the probe rule fired (alerts.jsonl) and fool_alert_push.py uploaded it (alerts-pushed.jsonl
+                               "uploaded"; "dry-run" accepted with --alert-dry)
+  resume                       two sessions; the second starts at the update after the first one's last
+  throughput                   seconds per update after the first row of each session, and the projected number of
+                               updates until the training deadline; FAIL under MIN_UPDATES (300)
+--dry-run: the same report, but no marker and no stage0.json is written.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fool_common as C  # noqa: E402
+
+FIELDS = ("loss", "policy_loss", "value_loss", "approx_kl", "grad_norm", "entropy")
+
+
+def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, expect_compile: str,
+          alert_dry: bool) -> dict:
+    out = []
+
+    def add(name, ok, detail="", warn=False):
+        out.append({"check": name, "ok": bool(ok), "warn_only": bool(warn), "detail": detail})
+
+    start = int(env.get("START_UPDATE", C.START_UPDATE))
+    end = int(env.get("SMOKE_END", start + 9))
+    tol = float(env.get("BASE_TOL", 0.03))
+    for tag, sset in (("a0", C.A0_SET), ("a10", C.A10_SET)):
+        ov = C.eval_overview(main / "evals" / "baseline" / tag)
+        if not ov:
+            add(f"baseline_{tag}", False, "no baseline evaluation")
+            continue
+        ref = C.CPU_REF[sset]
+        add(f"baseline_{tag}", ov["games"] == 128 and abs(ov["mean"] - ref) <= tol,
+            f"{ov['games']} games, mean {ov['mean']:.4f} (CPU reference {ref:.4f}, tolerance {tol})")
+    cj = C.read_json(main / "stage0-cuda.json", {}) or {}
+    add("cuda_load", bool(cj.get("ok")), f"weights hash {cj.get('weights_hash')}, "
+        + "; ".join(f"{c['check']}: {'ok' if c['ok'] else 'no'}" for c in cj.get("checks", [])[:9]))
+
+    cfg = C.read_json(smoke / "config.json", {}) or {}
+    cc, arch = cfg.get("config") or {}, cfg.get("arch") or {}
+    sessions = [s for s in cfg.get("sessions") or [] if int(s.get("update_start") or 0) >= start]
+    last_s = sessions[-1] if sessions else {}
+    dev_ok = str(last_s.get("device") or cc.get("device") or "").startswith(expect_device)
+    amp_ok = (not expect_device.startswith("cuda")) or bool(last_s.get("amp"))
+    comp_ok = (last_s.get("compile") or cc.get("compile")) == expect_compile
+    inp_ok = all(arch.get(k) for k in ("inputs_v2", "inputs_effects", "inputs_fool"))
+    char_ok = list(cc.get("characters") or []) == ["FOOL"] and int(cc.get("ascension", -1)) == 0
+    add("config", dev_ok and amp_ok and comp_ok and inp_ok and char_ok,
+        f"device {last_s.get('device')}, amp {last_s.get('amp')}, compile {last_s.get('compile')}, arch inputs "
+        f"{[k for k in ('inputs_v2', 'inputs_effects', 'inputs_fool') if arch.get(k)]}, characters "
+        f"{cc.get('characters')}, ascension {cc.get('ascension')}, cuda device {last_s.get('cuda_device')}")
+
+    rows = [r for r in C.read_jsonl(smoke / "metrics.jsonl") if int(r.get("update") or 0) > start]
+    ups = sorted({int(r["update"]) for r in rows})
+    add("updates", ups == list(range(start + 1, end + 1)), f"logged {ups[:3]}..{ups[-3:]} (want {start + 1}..{end})")
+    bad = [(r.get("update"), f) for r in rows for f in FIELDS if r.get(f) is not None and not C.finite(r.get(f))]
+    add("finite", rows and not bad, f"non-finite: {bad[:5]}" if bad else f"{len(rows)} rows finite")
+
+    log = ""
+    try:
+        log = (smoke / "train.log").read_text(errors="replace")
+    except OSError:
+        pass
+    comp_lines = [l for l in log.splitlines() if re.search(r"compiled .* vs eager", l)]
+    if expect_compile != "off":
+        add("compile_check", comp_lines and not any("MISMATCH" in l for l in comp_lines),
+            f"{len(comp_lines)} compile-check lines" + (f"; last: {comp_lines[-1][-160:]}" if comp_lines else ""))
+    else:
+        add("compile_check", True, "compile off: not applicable", warn=True)
+
+    keys = set().union(*[set(r) for r in rows]) if rows else set()
+    want = {"inputs.fool_*.ablate_kl": any(k.startswith("inputs.fool_") and k.endswith(".ablate_kl") for k in keys),
+            "upd.in.fool_*": any(k.startswith("upd.in.fool_") for k in keys),
+            "by_type.*": any(k.startswith("by_type.") for k in keys),
+            "sys.*": any(k.startswith("sys.") for k in keys),
+            "inputs.v2_* / effects": any(k.startswith("inputs.") and not k.startswith("inputs.fool_") for k in keys)}
+    add("monitor", all(want.values()), ", ".join(f"{k} {'yes' if v else 'NO'}" for k, v in want.items()))
+    if expect_device.startswith("cuda"):
+        add("monitor_gpu", "sys.gpu_util" in keys, "sys.gpu_util present" if "sys.gpu_util" in keys else
+            "no sys.gpu_util (pynvml / nvidia-smi reading failed)", warn=True)
+
+    a0 = C.eval_rows(smoke, C.A0_SET, eval_at=False)
+    add("eval_a0", len(a0) >= 2 and all(int(r.get("games") or 0) == 128 for r in a0),
+        "; ".join(f"u{r['update']} {C.num(r['progress_mean']):.4f} ({r.get('seconds')} s)" for r in a0) or "none")
+    a10 = C.eval_rows(smoke, C.A10_SET, eval_at=True)
+    pinned = [r for r in a10 if (smoke / str(r.get("checkpoint") or "-")).is_file()]
+    add("eval_a10", len(a10) >= 1 and len(pinned) == len(a10),
+        "; ".join(f"u{r['update']} {C.num(r['progress_mean']):.4f} pinned {r.get('checkpoint')}" for r in a10) or "none")
+    errs = [r for r in C.read_jsonl(smoke / "evals.jsonl") if r.get("error")]
+    if errs:
+        add("eval_errors", False, "; ".join(f"u{r.get('update')} {r.get('seedset')}: {r.get('error')}" for r in errs[:3]))
+
+    fired = [r for r in C.read_jsonl(smoke / "alerts.jsonl") if r.get("rule") == "stage0_probe"]
+    pushed = [r for r in C.read_jsonl(smoke / "alerts-pushed.jsonl") if r.get("rule") == "stage0_probe"]
+    good = [r for r in pushed if r.get("pushed") == "uploaded" or (alert_dry and r.get("pushed") == "dry-run")]
+    add("alert", bool(fired) and bool(good), f"fired {len(fired)}, pushed {[r.get('pushed') for r in pushed][:3]}, "
+        f"objects {[r.get('object') for r in good][:2]}")
+
+    by_s = {}
+    for r in rows:
+        by_s.setdefault(r.get("session"), []).append(int(r["update"]))
+    ss = sorted(by_s, key=lambda x: (str(type(x)), x))
+    res_ok = len(ss) >= 2 and min(by_s[ss[1]]) == max(by_s[ss[0]]) + 1
+    st = C.read_json(smoke / "status.json", {}) or {}
+    add("resume", res_ok and int(st.get("update") or 0) == end,
+        f"sessions {[(s, min(by_s[s]), max(by_s[s])) for s in ss]}, status update {st.get('update')}")
+
+    # throughput: drop each session's first row (compile, env pool fill)
+    first = {s: min(v) for s, v in by_s.items()}
+    tt = [C.num(r.get("t_total_s")) for r in rows if int(r["update"]) != first.get(r.get("session"))
+          and C.num(r.get("t_total_s"))]
+    spu = sorted(tt)[len(tt) // 2] if tt else None
+    b = C.budget(env)
+    left = max(0.0, b["train_deadline"] - now) if b["created"] else None
+    proj = int(left / spu) if (spu and left is not None) else None
+    min_u = int(env.get("MIN_UPDATES", 300))
+    add("throughput", spu is not None and (proj is None or proj >= min_u),
+        f"median {spu if spu is None else round(spu, 1)} s/update (rows after each session's first); projected "
+        f"{proj} updates until the training deadline (minimum {min_u})")
+    ok = all(c["ok"] or c["warn_only"] for c in out)
+    return {"pass": ok, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "s_per_update": spu,
+            "projected_updates": proj, "checks": out}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--smoke", required=True)
+    ap.add_argument("--main", required=True)
+    ap.add_argument("--line-env", required=True)
+    ap.add_argument("--expect-device", default="cuda")
+    ap.add_argument("--expect-compile", default="default")
+    ap.add_argument("--alert-dry", action="store_true", help="accept a dry-run alert push (stub / local tests)")
+    ap.add_argument("--now", type=float)
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    main_run = Path(a.main)
+    r = check(Path(a.smoke), main_run, C.read_env(a.line_env), a.now or time.time(), a.expect_device,
+              a.expect_compile, a.alert_dry)
+    for c in r["checks"]:
+        tag = "ok  " if c["ok"] else ("WARN" if c["warn_only"] else "FAIL")
+        print(f"{tag} {c['check']}: {c['detail']}")
+    print("stage 0:", "PASS" if r["pass"] else "FAIL")
+    if not a.dry_run:
+        C.write_json(main_run / "stage0.json", r)
+        for m in ("STAGE0_PASS", "STAGE0_FAIL"):
+            (main_run / m).unlink(missing_ok=True)
+        (main_run / ("STAGE0_PASS" if r["pass"] else "STAGE0_FAIL")).write_text(r["time"] + "\n")
+    return 0 if r["pass"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
