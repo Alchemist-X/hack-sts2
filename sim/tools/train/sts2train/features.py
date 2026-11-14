@@ -31,6 +31,7 @@ USED_BUFFERS = (
 # (event option items). docs/model-inputs-v2-2026-11-14.md.
 V2_BUFFERS = ("reward_choices", "map_routes", "event_option_values")
 V2_ENUMS = ("ItemKind",)
+V2_ONE_HOT_ENUMS = ("CardType", "CardRarity", "TargetType")    # sizes of the v2 static card features' one-hot columns
 
 
 def input_buffers(inputs_v2: bool = False) -> tuple[str, ...]:
@@ -209,6 +210,9 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
     if o.get("card_vars") != n.get("card_vars"):
         block.append(f"card_vars {o.get('card_vars')} -> {n.get('card_vars')}")
     if inputs_v2:
+        for k in sorted(set(widened) & set(V2_ONE_HOT_ENUMS)):
+            block.append(f"enum {k} widened {widened.pop(k)['from']} -> {ne.get(k)}: model inputs version 2 one-hots it "
+                         "in the static card features (widening that table is not implemented)")
         for k in V2_ENUMS:
             if k not in on or k not in nn_:
                 block.append(f"enum {k} members: {'absent' if k not in on else 'recorded'} -> "

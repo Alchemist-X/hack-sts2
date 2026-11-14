@@ -259,6 +259,12 @@ def test_compat_and_refusals(pair, lib, tmp_path):
     changed["card_static"][5] = [v + 1 for v in changed["card_static"][5]]
     rec = check_spec_compat(changed, lib, inputs_v2=True)
     assert rec["model_inputs"] == "identical" and any("card_static" in o for o in rec["other_differences"])
+    grown = copy.deepcopy(lib.to_json())          # an appended CardType member: v1 widens, v2 refuses
+    grown["enums"]["CardType"] += 1
+    grown["enum_names"]["CardType"] = grown["enum_names"]["CardType"] + ["NewType"]
+    assert check_spec_compat(ck1["spec"], grown)["widened_enums"]
+    with pytest.raises(SpecMismatch, match="CardType widened"):
+        check_spec_compat(ck2["spec"], grown, inputs_v2=True)
     with pytest.raises(ValueError, match="already has model inputs version 2"):
         transplant_checkpoint(d / "v2.pt", tmp_path / "again.pt", lib, log=_quiet)
     with pytest.raises(ValueError, match="transplant-inputs"):
