@@ -1,0 +1,141 @@
+#!/bin/bash
+# test_fool_chain.sh — stub test of fool_chain.sh / fool_go.sh (no torch, no GPU, no bucket, no network; bash >= 3.2 +
+# python3). The trainer, the evaluator and the CUDA check are tests/stubs.py; SYNC=0, so the alert push runs dry.
+# Scenarios:
+#   1 normal: stage 0 (transplant x3, CUDA check, two baselines, two smoke sessions, PASS) -> W -> M1 M2 M3 -> final
+#     evals, compares, Chinese report; one ": done" line, the last; a re-run trains nothing more and still ends done
+#   2 stage 0 fails (CUDA check): no main session, STAGE0_FAIL, last line "stage 0 failed ...: done"
+#   3 regression against the start: the guard stops training, the final stage runs, stop reason recorded
+#   4 non-finite loss twice: the first moves to the next learning-rate phase (lower lr), the second stops training
+#   5 throughput collapse: restart first, then stop
+#   6 training deadline already past: no main session, final stage; 7 hard end past: nothing runs, ends at once
+#   8 --dry-run of the chain and of fool_go.sh: nothing written
+#   9 fool_go.sh dead-man: a chain hanging past the hard end is killed and the log still ends in ": done"
+# Usage: bash scripts/colab/fool/tests/test_fool_chain.sh   (exit 0 = every check passed)
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FD="$(cd "$HERE/.." && pwd)"
+T=$(mktemp -d "${TMPDIR:-/tmp}/fool-test.XXXXXX"); [ -n "${KEEP:-}" ] && echo "keeping $T" || trap 'rm -rf "$T"' EXIT
+PASS=0; FAIL=0
+ok() { PASS=$((PASS + 1)); echo "  ok   $*"; }
+bad() { FAIL=$((FAIL + 1)); echo "  FAIL $*"; }
+check() { local w=$1; shift; if "$@"; then ok "$w"; else bad "$w"; fi; }
+not() { ! "$@"; }
+BUDGET_S=$(python3 -c 'print(int(60 / 6.7 * 3600))')
+mkspec() {   # NAME CREATED [extra KEY=VALUE lines...]
+  local n=$1 c=$2; shift 2
+  mkdir -p "$T/$n/sts" "$T/$n/bundle"; echo student > "$T/$n/student.pt"
+  { echo "BUNDLE=$T/$n/bundle"; echo "RUN=$T/$n/runs/r1"; echo "STUDENT=$T/$n/student.pt"; echo "CREATED=$c"
+    echo "STS=$T/$n/sts"; echo "SYNC=0"; echo "DEVICE=cpu"; echo "TAG=t"
+    echo "TRAIN=\"python3 $HERE/stubs.py train\""; echo "EV=\"python3 $HERE/stubs.py ev\""
+    echo "CUDA_CHECK=\"python3 $HERE/stubs.py cuda\""
+    echo "WD_POLL=1"; echo "STATUS_EVERY_S=1"; echo "SESSION_MAX=2"; echo "RECONT_H=0"; echo 'RETRY_SLEEPS="0"'
+    echo "START_MARGIN_S=0"; echo "EVAL_EVERY=20"; echo "EVAL_AT_EVERY=60"; echo "WARM_U=10"
+    for kv in "$@"; do echo "$kv"; done; } > "$T/$n/line.env"
+}
+runchain() { local n=$1; shift; (cd "$T" && env STUB_CALLS="$T/$n/calls" "$@" bash "$FD/fool_chain.sh" "$T/$n/line.env" > "$T/$n/log" 2>&1); }
+lastline() { tail -n 1 "$T/$1/log"; }
+ndone() { grep -c ": done$" "$T/$1/log"; }
+NOW=$(date +%s)
+
+echo "== 1 normal run + re-run"
+mkspec n1 $((NOW - 600))
+runchain n1
+R=$T/n1/runs/r1
+check "ends with done" test "$(lastline n1 | sed 's/.*fool-t: //')" = "done"
+check "exactly one done line" test "$(ndone n1)" = 1
+check "stage 0 passed" test -f "$R/STAGE0_PASS"
+check "start checkpoint made by 3 transplants" grep -q "transplant-inputstransplant-effectstransplant-fool" "$R/checkpoints/ckpt-0004440.pt"
+check "baselines" test -f "$R/evals/baseline/a0/report.json" -a -f "$R/evals/baseline/a10/report.json"
+check "smoke resumed to 4449" grep -q '"update": 4449' "$R-smoke/status.json"
+check "smoke alert pushed (dry-run)" grep -q '"pushed": "dry-run"' "$R-smoke/alerts-pushed.jsonl"
+check "phases W M1 M2 M3" test "$(python3 -c 'import json,sys; print(" ".join(json.loads(l)["name"] for l in open(sys.argv[1])))' "$R/phases.jsonl")" = "W M1 M2 M3"
+check "lr per phase" test "$(grep -o 'lr=[0-9e.-]*' "$T/n1/calls" | sort -u | tr '\n' ' ')" = "lr=1.25e-5 lr=1e-5 lr=2.5e-5 lr=5e-5 "
+check "W session targets 4450" grep -q "mu=4450 lr=1e-5" "$T/n1/calls"
+check "final evals" test -f "$R/evals/final/a0/report.json" -a -f "$R/evals/final/a10/report.json"
+check "compare files" test -f "$R/evals/final/compare-a0.json" -a -f "$R/evals/final/compare-a10.json"
+check "chinese report" grep -q "愚者（FOOL）训练结果" "$R/final/summary.md"
+check "report verdict higher" grep -q "高于起点" "$R/final/summary.md"
+check "status file" test -f "$R/fool-status.json"
+check "TRAINING_OVER" test -f "$R/TRAINING_OVER"
+n_before=$(wc -l < "$T/n1/calls")
+runchain n1
+check "re-run: no new trainer session" test "$(wc -l < "$T/n1/calls")" = "$n_before"
+check "re-run: ends with done" test "$(lastline n1 | sed 's/.*fool-t: //')" = "done"
+
+echo "== 2 stage 0 fails"
+mkspec n2 $((NOW - 600))
+runchain n2 STUB_CUDA_OK=0
+check "STAGE0_FAIL" test -f "$T/n2/runs/r1/STAGE0_FAIL"
+check "no main session" not grep -q "run=r1 " "$T/n2/calls"
+check "last line stage 0 failed" grep -q "stage 0 failed (smoke checks (see stage0.json)): done$" <(lastline n2)
+check "one done line" test "$(ndone n2)" = 1
+
+echo "== 3 regression against the start (a step down right after the warm-up)"
+mkspec n3 $((NOW - 600))
+runchain n3 STUB_SLOPE=0 STUB_STEP=-0.06
+check "guard stopped training" grep -q '"action": "stop_training", "rule": "regression_vs_start"' "$T/n3/runs/r1/guard.jsonl"
+check "no drop-from-best before it" not grep -q "drop_from_best" "$T/n3/runs/r1/guard.jsonl"
+check "stop reason" grep -q "regression_vs_start" "$T/n3/runs/r1/final/stop_reason.txt"
+check "final stage ran" test -f "$T/n3/runs/r1/final/summary.md"
+check "report says lower" grep -q "低于起点" "$T/n3/runs/r1/final/summary.md"
+check "ends done" test "$(lastline n3 | sed 's/.*fool-t: //')" = "done"
+echo "== 3b steady decline: drop from the best lowers the rate, then stops in the last phase"
+mkspec n3b $((NOW - 600))
+runchain n3b STUB_SLOPE=-0.0004
+check "next phase on the drop" grep -q '"action": "next_phase", "rule": "drop_from_best"' "$T/n3b/runs/r1/guard.jsonl"
+check "stop in the last phase" grep -q '"action": "stop_training", "rule": "drop_from_best"' "$T/n3b/runs/r1/guard.jsonl"
+check "ends done" test "$(lastline n3b | sed 's/.*fool-t: //')" = "done"
+
+echo "== 4 non-finite loss twice"
+mkspec n4 $((NOW - 600))
+runchain n4 STUB_NAN="4470 4545"
+G=$T/n4/runs/r1/guard.jsonl
+check "first: next phase" grep -q '"action": "next_phase", "rule": "nonfinite"' "$G"
+check "second: stop" grep -q '"action": "stop_training", "rule": "nonfinite"' "$G"
+check "M1 ended by the guard" grep -q '"name": "M1".*next phase: nonfinite' "$T/n4/runs/r1/phases.jsonl"
+check "M2 ran at 2.5e-5" grep -q "lr=2.5e-5" "$T/n4/calls"
+check "M3 never ran" not grep -q "lr=1.25e-5" "$T/n4/calls"
+check "ends done" test "$(lastline n4 | sed 's/.*fool-t: //')" = "done"
+
+echo "== 5 throughput collapse"
+mkspec n5 $((NOW - 600))
+runchain n5 STUB_N=60 STUB_COLLAPSE_AT=4520
+check "restart first" grep -q '"action": "restart", "rule": "throughput_collapse"' "$T/n5/runs/r1/guard.jsonl"
+check "then stop" grep -q '"action": "stop_training", "rule": "throughput_collapse"' "$T/n5/runs/r1/guard.jsonl"
+check "ends done" test "$(lastline n5 | sed 's/.*fool-t: //')" = "done"
+
+echo "== 6 training deadline past (restart after stage 0) / 6b no time for stage 0 / 7 hard end past"
+mkspec n6 $((NOW - BUDGET_S + 900 + 1800 - 120))
+mkdir -p "$T/n6/runs/r1/checkpoints"; echo x > "$T/n6/runs/r1/checkpoints/ckpt-0004440.pt"; date > "$T/n6/runs/r1/STAGE0_PASS"
+runchain n6
+check "6: no trainer session" test ! -f "$T/n6/calls"
+check "6: final evals" test -f "$T/n6/runs/r1/evals/final/a0/report.json"
+check "6: ends done" test "$(lastline n6 | sed 's/.*fool-t: //')" = "done"
+mkspec n6b $((NOW - BUDGET_S + 900 + 1800 - 120))
+runchain n6b
+check "6b: stage 0 fails on throughput (no training time)" grep -q "FAIL throughput" "$T/n6b/log"
+check "6b: no main session" not grep -q "run=r1 " "$T/n6b/calls"
+mkspec n7 $((NOW - BUDGET_S))
+runchain n7
+check "7: nothing ran" test ! -f "$T/n7/calls"
+check "7: budget exhausted" grep -q "budget exhausted before the start: done$" <(lastline n7)
+
+echo "== 8 dry-run"
+mkspec n8 $((NOW - 600))
+(bash "$FD/fool_chain.sh" "$T/n8/line.env" --dry-run > "$T/n8/log" 2>&1)
+check "chain dry-run ends done" grep -q "dry-run: done$" <(lastline n8)
+check "chain dry-run shows phases" grep -q "phase lr 1.25e-5 until" "$T/n8/log"
+check "chain dry-run wrote nothing" test ! -d "$T/n8/runs"
+(SPEC=$T/n8/line.env bash "$FD/fool_go.sh" --dry-run > "$T/n8/log2" 2>&1)
+check "go dry-run" grep -q "dead-man at" "$T/n8/log2"
+
+echo "== 9 dead-man"
+mkspec n9 $(( $(date +%s) - BUDGET_S + 900 + 4 ))
+(cd "$T" && SPEC=$T/n9/line.env DEADMAN_GRACE_S=2 DEADMAN_POLL=1 STUB_EV_HANG=1 bash "$FD/fool_go.sh" > "$T/n9/log" 2>&1)
+check "dead-man fired" grep -q "dead-man: the chain still runs" "$T/n9/log"
+check "log ends done" grep -q ": done$" <(lastline n9)
+check "no stub left" not pgrep -f "[s]tubs.py ev transplant"
+
+echo "passed $PASS, failed $FAIL"
+[ "$FAIL" = 0 ]

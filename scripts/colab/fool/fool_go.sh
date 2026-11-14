@@ -43,7 +43,7 @@ deadman() {
       echo "$(date -u '+%F %T') fool-$TAG: dead-man stop at the budget's hard end: done"
       return 0
     fi
-    sleep 30
+    sleep "${DEADMAN_POLL:-30}"
   done
 }
 deadman &
