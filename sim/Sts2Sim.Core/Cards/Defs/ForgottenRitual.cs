@@ -26,7 +26,18 @@ public sealed class ForgottenRitual : CardDef
     public override void OnPlay(CombatState cs, CardPlay play)
     {
         var forgottenRitual = play.Card;
+        // v0.113.0 (Models.Cards/ForgottenRitual.cs:73,134): energy only if the owner exhausted a card this turn
+        if (!WasCardExhaustedThisTurn(cs, forgottenRitual))
+        {
+            return;
+        }
         PlayerCmd.GainEnergy(cs, forgottenRitual.Vars.Energy.IntValue, forgottenRitual.Owner);
+    }
+
+    private static bool WasCardExhaustedThisTurn(CombatState cs, CardInstance card)
+    {
+        int ownerId = card.Owner.CombatId;
+        return cs.History.AnyThisTurn<CardExhaustedEntry>(cs, e => e.Stamp.ActorId == ownerId);
     }
 
     public override void OnUpgrade(CardInstance card)

@@ -488,7 +488,8 @@ All content queries (window: T = this turn, L = last player turn, C = whole comb
 | `Models.Cards/HelixDrill.cs:108` | EnergySpent | sum | T | own | energy computation |
 | `Models.Cards/LunarBlast.cs:100` | PlayFinished | count | T | Skill, own | hits multiplier |
 | `Models.Cards/MakeItSo.cs:58` | PlayFinished | count | T | Skill, own | every N-th skill returns it |
-| `Models.Cards/MementoMori.cs:97` | CardDiscarded | count | T | actor = owner | damage multiplier |
+| `Models.Cards/MementoMori.cs:97` | CardDiscarded | count | T | actor = owner | damage multiplier (v0.111.0 only; v0.113.0 rewrite reads no history) |
+| `Models.Cards/ForgottenRitual.cs:134` (v0.113.0) | CardExhausted | any | T | actor = owner | energy gate |
 | `Models.Cards/Midnight.cs:129` | CardExhausted | count | C | all | cost reduction on entering combat |
 | `Models.Cards/Murder.cs:97` | CardDrawn | count | C | actor = owner | damage multiplier |
 | `Models.Cards/Normality.cs:34` | PlayStarted | count | T | own | play limit |

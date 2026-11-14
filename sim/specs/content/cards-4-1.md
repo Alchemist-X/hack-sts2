@@ -18,7 +18,7 @@ All files under `sim/Sts2Sim.Core/Cards/Defs/`. Dropped everywhere: TriggerAnim,
 - LETHALITY — Models.Cards/Lethality.cs:15 — LETHALITY_POWER by id.
 - LUNAR_BLAST — Models.Cards/LunarBlast.cs:20 — none.
 - MAKE_IT_SO — Models.Cards/MakeItSo.cs:19 — listener AfterCardPlayedLate; null pile treated as not-in-hand (game would NRE).
-- MEMENTO_MORI — Models.Cards/MementoMori.cs:21 — none.
+- MEMENTO_MORI — Models.Cards/MementoMori.cs:21 — v0.113.0 rewrite (`MementoMori.cs:56-60,98-101`): cost 3, Sly, RandomEnemy, Damage 19 (+4) at the lowest-HP hittable enemy (`MinBy`, first on ties).
 - MURDER — Models.Cards/Murder.cs:21 — none.
 - NORMALITY — Models.Cards/Normality.cs:13 — listener ShouldPlay; empty OnPlay (Unplayable, game has none).
 - NOSTALGIA — Models.Cards/Nostalgia.cs:13 — NOSTALGIA_POWER by id.

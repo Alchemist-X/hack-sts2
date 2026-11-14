@@ -2,8 +2,8 @@
 
 Files: `sim/Sts2Sim.Core/Cards/Defs/<Class>.cs`. Decompile paths are relative to `MegaCrit.Sts2.Core.`. Dropped everywhere: TriggerAnim, SFX/VFX, hit FX, waits, hover tips, `CardCmd.Preview*`, `skipCardPileVisuals`.
 
-- EXPECT_A_FIGHT — Models.Cards/ExpectAFight.cs:18 — calculated block 15 + 5 x max(0, Strength); upgrade +1 / +3.
-- EXPERTISE — Models.Cards/Expertise.cs:15 — `CardPileCmd.Draw` returning the drawn cards -> `DrawCards`; each gets single-turn Retain.
+- EXPECT_A_FIGHT — Models.Cards/ExpectAFight.cs:18 — v0.113.0 (`ExpectAFight.cs:85-103`): Block 15 (+5), then non-X Attacks in hand `AddUntilPlayed(-Energy 1)`. (v0.111.0: calculated block 15 + 5 x max(0, Strength); upgrade +1 / +3.)
+- EXPERTISE — Models.Cards/Expertise.cs:15 — `CardPileCmd.Draw` -> `DrawCards`; v0.113.0 (`Expertise.cs:81`): then RETAIN_HAND_POWER 1 by id (v0.111.0: single-turn Retain on each drawn card).
 - FAN_OF_KNIVES — Models.Cards/FanOfKnives.cs:20 — power and Shiv by id (`FAN_OF_KNIVES_POWER`, `SHIV`); `Shiv.CreateInHand` inlined as a private helper (IsOverOrEnding check, CreateCard, AddGeneratedCardsToCombat Hand); OnEnqueuePlayVfx dropped.
 - FLAK_CANNON — Models.Cards/FlakCannon.cs:20 — statuses snapshotted (all piles except Exhaust, AllPiles order) and hit count computed before the exhausts; random-target attack.
 - FLECHETTES — Models.Cards/Flechettes.cs:18 — hits = Skills in hand at play time.
