@@ -157,6 +157,7 @@ public static class Program
                 version = v.GetString()!;
             }
             var bundle = BundleJson.Read(doc.RootElement, file);
+            using var rules = Sts2Sim.Core.Registry.GameVersions.Use(BundleRunner.RulesVersionFor(bundle.GameVersion));
             return BundleRunner.Run(bundle, includeIneligible);
         }
         catch (JsonException ex)

@@ -82,6 +82,17 @@ public sealed record CombatStartExtras(IReadOnlyList<KeyValuePair<int, string>> 
 
 public static class BundleRunner
 {
+    /// <summary>
+    /// The sim rules a recording replays under (2026-11-14, GameVersions.Default 0.113.0): a v0.113.0 recording under
+    /// v0.113.0, every older one (v0.111.0, v0.107.1 with its own seeding scheme) under the v0.111.0 rule path, as before.
+    /// Content rules ported as plain edits (cards, relics, monsters, events) apply to both: such recordings are
+    /// version-tainted where they touch that content (docs/version-migration-v0113-2026-11-14.md).
+    /// </summary>
+    public static string RulesVersionFor(string recordedGameVersion)
+        => Sts2Sim.Core.Registry.GameVersions.IsKnown(recordedGameVersion) && Sts2Sim.Core.Registry.GameVersions.IsV0113(recordedGameVersion)
+            ? Sts2Sim.Core.Registry.GameVersions.V0113
+            : Sts2Sim.Core.Registry.GameVersions.V0111;
+
     public const string UnknownVersion = "unknown";
 
     public static readonly IReadOnlySet<string> RelicWhitelist = new HashSet<string>(StringComparer.Ordinal)

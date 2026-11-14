@@ -375,6 +375,7 @@ public static class G3Replay
         {
             result.SegmentById[s.Id] = s;
         }
+        using var rules = Sts2Sim.Core.Registry.GameVersions.Use(BundleRunner.RulesVersionFor(run.GameVersion));
         result.Segments.AddRange(G3Loop.Run(run, result.Counters, resumeAtAnchors, result.Prepared.ChainBreakAfter, everyAnchor, saveCheck ? result.SaveCheck : null));
         return result;
     }

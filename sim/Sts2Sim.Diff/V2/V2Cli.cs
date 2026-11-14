@@ -171,6 +171,7 @@ public static class V2Cli
             {
                 unrecognized.Add(key);
             }
+            using var rules = Sts2Sim.Core.Registry.GameVersions.Use(BundleRunner.RulesVersionFor(run.GameVersion));
             return V2Runner.RunBundle(run, options);
         }
         catch (JsonException ex)
