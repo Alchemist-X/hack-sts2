@@ -23,15 +23,16 @@ namespace Sts2Recorder.Game;
 [ModInitializer("Initialize")]
 public static class RecorderMod
 {
-    public const string Version = "0.4.0";
+    public const string Version = "0.4.1";
     public const string HarmonyId = "alchemist-x.sts2recorder";
     private const string ConfigFileName = "Sts2Recorder.conf";
 
     /// <summary>
     /// Game versions this recorder was verified against (manifest untested flag);
-    /// v0.111.0 per the docs/hook-map.md drift addendum (2026-11-01).
+    /// v0.111.0 per the docs/hook-map.md drift addendum (2026-11-01); v0.113.0 per the
+    /// v0.113.0 addendum (2026-11-14, static + reflection checks; runtime check pending).
     /// </summary>
-    public static readonly IReadOnlyList<string> KnownGoodVersions = new[] { "v0.107.1", "v0.111.0" };
+    public static readonly IReadOnlyList<string> KnownGoodVersions = new[] { "v0.107.1", "v0.111.0", "v0.113.0" };
 
     private static readonly ConcurrentQueue<Action> _mainThreadQueue = new();
     private static readonly List<string> _startupDegradedHooks = new();

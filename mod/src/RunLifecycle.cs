@@ -193,8 +193,11 @@ public static class RunLifecycle
     }
 
     /// <summary>
-    /// v0.107.1: RunState carries a first-class GameMode enum (None/Standard/Daily/Custom,
-    /// Core/Runs/GameMode.cs); saves persist it as game_mode since SerializableRun v15.
+    /// v0.107.1: RunState carries a first-class GameMode enum; saves persist it as
+    /// game_mode since SerializableRun v15. v0.113.0: GameMode is None/Standard/Daily/
+    /// Dread/Blitz — GameMode.Custom is gone; a custom run is now GameMode.Standard with
+    /// RunState.IsCustomGame=true (NMainMenu maps "host_custom" to Standard). The label
+    /// "custom" is kept for such runs so recordings stay comparable across versions.
     /// GameMode.None falls back to the v0.99.1 mirror of RunManager's private GameMode.
     /// </summary>
     private static string ComputeGameMode(RunState state)
@@ -205,10 +208,16 @@ public static class RunLifecycle
             {
                 case GameMode.Daily:
                     return "daily";
-                case GameMode.Custom:
-                    return "custom";
+                case GameMode.Dread:
+                    return "dread";
+                case GameMode.Blitz:
+                    return "blitz";
                 case GameMode.Standard:
-                    return "standard";
+                    return state.IsCustomGame ? "custom" : "standard";
+            }
+            if (state.IsCustomGame)
+            {
+                return "custom";
             }
             if (state.Modifiers.Count > 0)
             {

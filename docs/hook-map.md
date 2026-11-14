@@ -11,6 +11,9 @@
 > **NOTE (2026-11-02):** recorder v0.4.0 adds decision capture (R6) — see the
 > "**Appendix: decision-capture hooks (recorder v0.4.0)**" after the v0.111.0 addendum. Those
 > `decision:`-prefixed hooks are checked by `scripts/RecorderContractCheck`, not by `hook_drift.py`.
+>
+> **NOTE (2026-11-14):** re-verified against **v0.113.0** (commit `16ac0fe3`) for recorder v0.4.1 —
+> see the "**v0.113.0 drift addendum**" at the very bottom (it wins over every earlier section).
 
 Definitive hook map for the Sts2Recorder mod. Every entry below was proposed by a
 static-analysis pass over the decompiled tree and then **adversarially re-verified against the
@@ -948,3 +951,96 @@ Read-only: it loads the built mod and the game assemblies by reflection, resolve
 `__state` prefix/postfix pairs above, and resolves the candidate fields. It never initializes
 Godot or the game, applies a patch, or touches saves. v0.111.0 (`41cef1ea`), 2026-11-02:
 `PASS: 55 decision-hook targets/signatures and 26 candidate fields resolve.`
+
+
+## v0.113.0 drift addendum
+
+2026-11-14, recorder v0.4.1. Evidence: the v0.113.0 decompile `output/decompiled/v0.113.0`
+(ilspycmd 9.1.0.7988, `-p`, `sts2.dll` alone, same settings as the v0.111.0 Linux tree; citations
+`<ns-dir>/<File>.cs:<line>` with the `MegaCrit.Sts2.Core.` prefix dropped) against the v0.111.0 tree
+`output/server-bootstrap/linux-decompiled`. Game build: macOS Steam build 26625880, `release_info.json`
+`v0.113.0` / `16ac0fe3` / 2026-11-12. Method: `scripts/hook_drift.py` over the new tree (116 targets: 5
+drifts, 11 moved lines, 100 ok), the Release build of the mod compiled against the v0.113.0 `sts2.dll`
+(frozen copy `output/game-backups/v0.113.0-build-as-of-2026-11-13`), and `scripts/RecorderContractCheck`
+(reflection only) against the same assemblies:
+`PASS: 54 decision-hook targets/signatures and 26 candidate fields resolve.` (55 on v0.111.0; the two
+merchant funnels became one). All 24 `%Node` names the state builder reads are still referenced by the
+v0.113.0 node classes.
+
+**Result: two hooks replaced by one, two compile breaks fixed, one signature drift with no effect;
+`RecorderMod.KnownGoodVersions` gains `v0.113.0`.** Not yet checked at runtime: the mod has not been
+loaded by v0.113.0 (see "Runtime check" below).
+
+### Drift found and fixed
+
+| Member | v0.111.0 | v0.113.0 | Recorder change |
+|---|---|---|---|
+| `MerchantEntry.OnTryPurchaseWrapper` | per-machine async wrapper, called by the local UI, AutoSlay, MCP, LordsParasol | **gone**. Shop purchases are synchronized: `NMerchantSlot` (`Nodes.Screens.Shops/NMerchantSlot.cs:139`) → `MerchantSynchronizer.PurchaseLocalEntry` (`Multiplayer.Game/MerchantSynchronizer.cs:196`, sends `MerchantEntryPurchasedMessage`) → `PurchaseEntry` → `MerchantInventory.TryPurchaseEntryWithIdUnsynchronized` (`Entities.Merchant/MerchantInventory.cs:271`) → `MerchantEntry.OnTryPurchaseUnsynchronized` (`Entities.Merchant/MerchantEntry.cs:326`). Remote players' purchases arrive by `HandleMerchantOptionPurchasedMessage` (:227) and run the same method; LordsParasol (`Models.Relics/LordsParasol.cs:317-603`) and AutoSlay call it directly | `patch:MerchantEntry.OnTryPurchaseUnsynchronized` (prefix + postfix, same `MerchantPurchasePrefix` / `MerchantPurchasePostfix`). The prefix now filters to the local player's entries (`MerchantEntry.Player`, new public property :187), because the method runs on every machine |
+| `MerchantCardRemovalEntry.OnTryPurchaseWrapper(MerchantInventory?, bool, bool cancelable)` (hiding overload) | separate entry point for the card-removal service | **gone**. Card removal is an `OnTryPurchaseInternal` override (`Entities.Merchant/MerchantCardRemovalEntry.cs:291`) reached through the base `OnTryPurchaseUnsynchronized`; cancelability is a field (`SetPurchaseUncancelable`) | covered by the single patch above; the postfix records kind `shop_card_removal` when `__instance is MerchantCardRemovalEntry`, else `shop_purchase`. Kinds and params unchanged; `source` is now `hook:MerchantEntry.OnTryPurchaseUnsynchronized` for both |
+| `MerchantRoom.GetLocalInventory()` / `Inventories` | on the room (`Rooms/MerchantRoom.cs`) | **gone**; the per-player inventories live in `RunManager.MerchantSynchronizer` (`Runs/RunManager.cs:3400`, created :3992), filled by `OnMerchantEntered` from `MerchantRoom.EnterInternal` (`Rooms/MerchantRoom.cs:79`); `MerchantSynchronizer.GetLocalInventory` (:185) | shop state builder reads `RunManager.Instance.MerchantSynchronizer.GetLocalInventory()` (compile break) |
+| `GameMode` enum | `None, Standard, Daily, Custom` | `None, Standard, Daily, Dread, Blitz` (`Runs/GameMode.cs`); a custom run is `Standard` + `RunState.IsCustomGame` (`Runs/RunState.cs:475`; `NMainMenu` maps `host_custom` to `Standard`, `Nodes.Screens.MainMenu/NMainMenu.cs:1302`) | `ComputeGameMode` maps Standard+IsCustomGame → `custom` (label kept), new `dread`, `blitz` (compile break) |
+| `RunManager.OnEnded` return type | `SerializableRun` | `PostRunProgressUpdateResult` (`Runs/RunManager.cs:5012`); a second call is now refused by `HasRunEnded` (:5019) and the victory-path kill checks `!HasRunEnded` first (`Commands/CreatureCmd.cs:2695`), so the v0.107.1/v0.111.0 double fire on victory no longer happens | none: the postfix binds only `isVictory`; the first-call latch stays (harmless) |
+| `RewardSynchronizer.SyncLocal*` callers | merchant card/relic/potion entries + `CrystalSphereCurse` | `CrystalSphereCurse` only (`Events.Custom.CrystalSphereEvent.CrystalSphereItems/CrystalSphereCurse.cs`) | none: the shop-context dedupe in those handlers now never triggers; the merchant funnel stays the single shop record |
+
+New surfaces noted (not wired): Blitz merchant (`BlitzMerchantEntry : MerchantEntry`, `NBlitzMerchantRoom`;
+its purchases pass the same funnel and fall to the `default` item label), `GameMode.Dread` / `Blitz`
+multiplayer modes (the recorder still disables itself in multiplayer).
+
+### Patched members (all verified)
+
+| Hook id | v0.113.0 target | v0.111.0 line | v0.113.0 line | Signature / parameters bound |
+|---|---|---|---|---|
+| `patch:RunManager.OnEnded` | `Runs/RunManager.cs` | 4684 | 5012 | `PostRunProgressUpdateResult OnEnded(bool isVictory)` |
+| `patch:RunHistoryUtilities.CreateRunHistoryEntry` | `Runs/RunHistoryUtilities.cs` | 18 | 18 | `(SerializableRun run, bool victory, bool isAbandoned, PlatformType platformType)` |
+| `patch:RunManager.CleanUp` (prefix + finalizer) | `Runs/RunManager.cs` | 4635 | 4962 | `void CleanUp(bool graceful = true)` |
+| `patch:RunHistorySaveManager.SaveHistory` | `Saves.Managers/RunHistorySaveManager.cs` | 49 | 49 | `void SaveHistory(RunHistory history)` |
+| `patch:CombatReplayWriter.WriteReplay` | `Multiplayer.Replay/CombatReplayWriter.cs` | 177 | 177 | `void WriteReplay(string filePath, bool stopRecording)` |
+| `patch:ActionQueueSynchronizer.RequestEnqueue` | `GameActions.Multiplayer/ActionQueueSynchronizer.cs` | 155 | 181 | `void RequestEnqueue(GameAction action)` |
+| `patch:EndPlayerTurnAction.ExecuteAction` | `GameActions/EndPlayerTurnAction.cs` | 27 | 27 | `Task ExecuteAction()` |
+| `patch:CardModel.TryManualPlay` | `Models/CardModel.cs` | 3387 | 3601 | `bool TryManualPlay(Creature? target)` |
+| `patch:NEndTurnButton.CallReleaseLogic` | `Nodes.Combat/NEndTurnButton.cs` | 486 | 486 | `void CallReleaseLogic()` |
+| `patch:NEndTurnButton.SecretEndTurnLogicViaFtue` | `Nodes.Combat/NEndTurnButton.cs` | 513 | 513 | `void SecretEndTurnLogicViaFtue()` |
+| `patch:PotionModel.EnqueueManualUse` | `Models/PotionModel.cs` | 601 | 602 | `void EnqueueManualUse(Creature? target)` |
+| `patch:NPotionPopup.OnDiscardButtonPressed` | `Nodes.Potions/NPotionPopup.cs` | 396 | 402 | `void OnDiscardButtonPressed(NButton _)` |
+| `patch:NMapScreen.OnMapPointSelectedLocally` | `Nodes.Screens.Map/NMapScreen.cs` | 1449 | 1505 | `void OnMapPointSelectedLocally(NMapPoint point)` |
+| `patch:TreasureRoomRelicSynchronizer.PickRelicLocally` | `Multiplayer.Game/TreasureRoomRelicSynchronizer.cs` | 210 | 231 | `void PickRelicLocally(int? index)` |
+| `patch:NEventRoom.OptionButtonClicked` | `Nodes.Rooms/NEventRoom.cs` | 428 | 432 | `void OptionButtonClicked(EventOption option, int index)` |
+| `patch:EventSynchronizer.SaveEventOptionToHistory` | `Multiplayer.Game/EventSynchronizer.cs` | 395 | 395 | `void SaveEventOptionToHistory(Player player, EventOption option)` |
+| `patch:MerchantEntry.OnTryPurchaseUnsynchronized` (**new**, replaces both `OnTryPurchaseWrapper` hooks) | `Entities.Merchant/MerchantEntry.cs` | — | 326 | `async Task<bool> OnTryPurchaseUnsynchronized(MerchantInventory? inventory, bool ignoreCost = false)` |
+| `patch:RewardsSetSynchronizer.SelectLocalReward` | `Multiplayer.Game/RewardsSetSynchronizer.cs` | 624 | 624 | `async Task<bool> SelectLocalReward(Reward reward)` |
+| `patch:Reward.SelectUnsynchronized` | `Rewards/Reward.cs` | 242 | 242 | `async Task<bool> SelectUnsynchronized()` |
+| `patch:RewardsSetSynchronizer.SkipLocalRewardsSet` | `Multiplayer.Game/RewardsSetSynchronizer.cs` | 650 | 650 | `void SkipLocalRewardsSet()` |
+| `patch:RewardSynchronizer.SyncLocal*` (8) | `Multiplayer.Game/RewardSynchronizer.cs` | 248-346 | unchanged | parameter names `card` / `relic` / `potion` / `goldAmount` / `goldLost` |
+| `patch:PlayerChoiceSynchronizer.SyncLocalChoice` | `GameActions.Multiplayer/PlayerChoiceSynchronizer.cs` | 222 | 222 | `void SyncLocalChoice(Player player, uint choiceId, PlayerChoiceResult result)` |
+| `patch:PlayerChoiceContext.PushModel` | `GameActions.Multiplayer/PlayerChoiceContext.cs` | 32 | 34 | `void PushModel(AbstractModel model)` |
+| `patch:NTreasureRoom.OnChestButtonReleased` | `Nodes.Rooms/NTreasureRoom.cs` | 578 | 560 | `void OnChestButtonReleased(NButton _)` |
+| `patch:CardReward.Reroll` | `Rewards/CardReward.cs` | 761 | 766 | `void Reroll()` |
+
+Events: `RunManager.RunStarted` (`Runs/RunManager.cs:3585`), `RoomEntered`/`RoomExited`/`ActEntered`
+(:3615/:3649/:3717), `SaveManager.Saved` (`Saves/SaveManager.cs:1029`), `CombatManager.PlayerEndedTurn`
+(`Combat/CombatManager.cs:6358`), `CombatSetUp`/`CombatEnded`/`CombatWon`/`TurnStarted`/`TurnEnded`
+(:6148/:6208/:6238/:6298/:6328), `CombatManager.Instance` (:6009), `CombatHistory.Changed`/`Entries`
+(`Combat.History/CombatHistory.cs:31/25`), `CombatStateTracker.CombatStateChanged` (`Combat/CombatStateTracker.cs:113`),
+`ChecksumTracker.ChecksumGenerated`/`IsEnabled` (`Multiplayer.Game/ChecksumTracker.cs:110/72`),
+`RestSiteSynchronizer.AfterPlayerOptionChosen` (`Multiplayer.Game/RestSiteSynchronizer.cs:472`),
+`GameAction.BeforeExecuted`/`BeforeCancelled` (`GameActions/GameAction.cs:323/353`).
+
+FieldRefs and reflection: `RunManager._startTime` (long, `Runs/RunManager.cs:3112`), `EndPlayerTurnAction._turnNumber`
+(int, `GameActions/EndPlayerTurnAction.cs:15`), `UndoEndPlayerTurnAction._turnNumber` (int, `GameActions/UndoEndPlayerTurnAction.cs:15`),
+`DiscardPotionGameAction._potionSlotIndex` (uint, `GameActions/DiscardPotionGameAction.cs:99`),
+`VoteForMapCoordAction._source` (`MapLocation`, `GameActions/VoteForMapCoordAction.cs:14`) / `_destination` (`MapVote?`, `GameActions/VoteForMapCoordAction.cs:16`),
+`MoveToMapCoordAction._destination` (`MapCoord`, `GameActions/MoveToMapCoordAction.cs:170`), `PickRelicAction._relicIndex`
+(int?, `GameActions/PickRelicAction.cs:15`), private `CombatHistoryEntry.RoundNumber`/`CurrentSide`
+(`Combat.History/CombatHistoryEntry.cs:22/29`), `NTreasureRoom._relicCollection` (`Nodes.Rooms/NTreasureRoom.cs:433`),
+`NTreasureRoom._chestButton` (`Nodes.Rooms/NTreasureRoom.cs:427`), `SpecialCardReward._card` (`Rewards/SpecialCardReward.cs:95`).
+
+### Runtime check (open)
+
+Static checks only: the recorder has not yet been loaded by the v0.113.0 game. After the next human
+run on v0.113.0 with recorder 0.4.1, check in the session directory
+(`~/Library/Application Support/Sts2Recorder/sessions/<run>/`): the session manifest has
+`recorder_version` 0.4.1, the game version v0.113.0, `untested: false` and an empty `degraded_hooks`; a shop
+visit produced `shop_purchase` / `shop_card_removal` actions with source
+`hook:MerchantEntry.OnTryPurchaseUnsynchronized` (one record per purchase, none for a cancelled removal);
+the shop state lists `items` (not the "Shop inventory is not ready" error); `run_ended` appears once;
+`recorder.log` has no exceptions; `native/saves/` and `native/replays/` fill as before.

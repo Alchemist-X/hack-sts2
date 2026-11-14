@@ -1,0 +1,38 @@
+--- a/McpMod.Actions.cs
++++ b/McpMod.Actions.cs
+@@ -363,7 +363,9 @@
+             if (merchUI?.Inventory != null && !merchUI.Inventory.IsOpen)
+                 merchUI.OpenInventory();
+             // v0.107 split the merchant into per-player inventories; take the local one.
+-            inventory = merchantRoom.GetLocalInventory();
++            // v0.113: the per-player inventories moved from MerchantRoom to RunManager.MerchantSynchronizer
++            // (NMerchantRoom initializes its UI from MerchantSynchronizer.GetLocalInventory()).
++            inventory = RunManager.Instance.MerchantSynchronizer.GetLocalInventory();
+         }
+         else if (player.RunState.CurrentRoom is EventRoom eventRoom
+                  && eventRoom.CanonicalEvent is FakeMerchant
+@@ -413,8 +415,10 @@
+         if (!entry.EnoughGold)
+             return Error($"Not enough gold (need {entry.Cost}, have {player.Gold})");
+ 
+-        // Fire-and-forget purchase (same path as AutoSlay)
+-        _ = entry.OnTryPurchaseWrapper(inventory);
++        // Fire-and-forget purchase. v0.113: purchases are synchronized and OnTryPurchaseWrapper is gone;
++        // this is the merchant slot's own click call (NMerchantSlot -> MerchantSynchronizer.PurchaseLocalEntry),
++        // which also covers the FakeMerchant inventory (FakeMerchant registers it via SetMerchantInventory).
++        _ = RunManager.Instance.MerchantSynchronizer.PurchaseLocalEntry(entry);
+ 
+         return new Dictionary<string, object?>
+         {
+--- a/McpMod.StateBuilder.cs
++++ b/McpMod.StateBuilder.cs
+@@ -1598,7 +1598,8 @@
+     {
+         var state = new Dictionary<string, object?>();
+ 
+-        var inventory = merchantRoom.GetLocalInventory();
++        // v0.113: the per-player inventories moved from MerchantRoom to RunManager.MerchantSynchronizer.
++        var inventory = RunManager.Instance.MerchantSynchronizer.GetLocalInventory();
+         if (inventory == null)
+         {
+             state["items"] = new List<Dictionary<string, object?>>();

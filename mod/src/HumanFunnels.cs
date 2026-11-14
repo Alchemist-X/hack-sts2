@@ -133,24 +133,20 @@ public static class HumanFunnels
             "patch:EventSynchronizer.SaveEventOptionToHistory",
             () => AccessTools.Method(typeof(EventSynchronizer), "SaveEventOptionToHistory"),
             postfix: new HarmonyMethod(typeof(HumanFunnels), nameof(SaveEventOptionPostfix)));
+        // v0.113.0: shop purchases are synchronized (MerchantSynchronizer). The old
+        // per-machine OnTryPurchaseWrapper and the card-removal HIDING overload are gone;
+        // every executed purchase — local UI (NMerchantSlot -> PurchaseLocalEntry), remote
+        // players (MerchantEntryPurchasedMessage), LordsParasol free grabs
+        // (ignoreCost:true) and the card-removal service (now an OnTryPurchaseInternal
+        // override) — runs the ONE non-virtual MerchantEntry.OnTryPurchaseUnsynchronized
+        // on every machine. Filter to the local player's entries (entry.Player) and pick
+        // the record kind by entry type, so output kinds/params stay as before.
         RecorderMod.TryPatch(
             harmony,
-            "patch:MerchantEntry.OnTryPurchaseWrapper",
-            () => AccessTools.Method(typeof(MerchantEntry), nameof(MerchantEntry.OnTryPurchaseWrapper)),
+            "patch:MerchantEntry.OnTryPurchaseUnsynchronized",
+            () => AccessTools.Method(typeof(MerchantEntry), nameof(MerchantEntry.OnTryPurchaseUnsynchronized)),
             prefix: new HarmonyMethod(typeof(HumanFunnels), nameof(MerchantPurchasePrefix)),
             postfix: new HarmonyMethod(typeof(HumanFunnels), nameof(MerchantPurchasePostfix)));
-        // Method HIDING (not override): the card-removal overload must be patched separately.
-        // Explicit parameter types: the class sees BOTH its own hiding 3-arg overload and
-        // the inherited 2-arg base method — a name-only lookup is ambiguous (v0.107.1).
-        RecorderMod.TryPatch(
-            harmony,
-            "patch:MerchantCardRemovalEntry.OnTryPurchaseWrapper",
-            () => AccessTools.Method(
-                typeof(MerchantCardRemovalEntry),
-                nameof(MerchantCardRemovalEntry.OnTryPurchaseWrapper),
-                new[] { typeof(MerchantInventory), typeof(bool), typeof(bool) }),
-            prefix: new HarmonyMethod(typeof(HumanFunnels), nameof(MerchantPurchasePrefix)),
-            postfix: new HarmonyMethod(typeof(HumanFunnels), nameof(CardRemovalPurchasePostfix)));
         // v0.107.1 reward claiming is synchronized (Reward.OnSelectWrapper removed):
         //   * RewardsSetSynchronizer.SelectLocalReward = the LOCAL player's explicit UI
         //     claim (NRewardButton) — prefix only MARKS the reward as human-initiated.
@@ -505,6 +501,11 @@ public static class HumanFunnels
         __state = null;
         try
         {
+            if (RecorderMod.Session == null
+                || !JsonDescribe.Try<bool?>(() => LocalContext.IsMe(__instance.Player)).GetValueOrDefault())
+            {
+                return; // remote player's purchase (multiplayer) — not this recorder's decision.
+            }
             var before = Snapshots.CaptureDecision(null);
             if (before == null) return;
             var parameters = DescribeMerchantEntry(__instance);
@@ -514,16 +515,16 @@ public static class HumanFunnels
         catch (Exception ex) { RecorderMod.Report("HumanFunnels.BeforePurchase", ex); }
     }
 
-    private static void MerchantPurchasePostfix(Task<bool> __result, PurchaseInput? __state)
+    private static void MerchantPurchasePostfix(MerchantEntry __instance, Task<bool> __result, PurchaseInput? __state)
     {
+        if (__instance is MerchantCardRemovalEntry)
+        {
+            RecordPurchaseWhenComplete(__state, __result, "shop_card_removal",
+                "hook:MerchantEntry.OnTryPurchaseUnsynchronized");
+            return;
+        }
         RecordPurchaseWhenComplete(__state, __result, "shop_purchase",
-            "hook:MerchantEntry.OnTryPurchaseWrapper");
-    }
-
-    private static void CardRemovalPurchasePostfix(Task<bool> __result, PurchaseInput? __state)
-    {
-        RecordPurchaseWhenComplete(__state, __result, "shop_card_removal",
-            "hook:MerchantCardRemovalEntry.OnTryPurchaseWrapper");
+            "hook:MerchantEntry.OnTryPurchaseUnsynchronized");
     }
 
     private static void RecordPurchaseWhenComplete(

@@ -64,6 +64,18 @@ python3 scripts/export_sts2_rule_evidence.py \
 v0.111.0 review changed one check: `AEONGLASS_CYCLE`, where the A10 EBB attack
 dropped from 32 to 26.
 
+`source/v0.113.0/` (public-beta build 16ac0fe3, Steam build 26625880, `sts2.dll` sha256 `d009478a…`)
+was built the same way on 2026-11-14 from the frozen copy
+`output/game-backups/v0.113.0-build-as-of-2026-11-13`: localisation export (745 cards, 324 relics,
+69 potions, 128 enemies, 335 powers, 75 events), then an offline `export_sts2_knowledge.py` run against
+`artifacts/knowledge/decompiled-d009478a` (ilspycmd 9.1 `-p` **with** `-r <game data dir>`, flat layout,
+so XML doc comments and async bodies are present; the rule-truth tree `output/decompiled/v0.113.0` is
+decompiled without references and is not used here) merged by `id` (723 cards, 316 relics, 69 potions,
+118 enemies matched), and `export_sts2_rule_evidence.py` after the 0.113.0 review recorded in its
+`REVIEWED_VERSIONS` comment (`AEONGLASS_CYCLE` gains the Dread clause; the other five checks keep their
+meaning). Adding this directory changes what `RulesText` and `gen_event_option_vars.py` read (newest
+version wins), so `sim/Sts2Sim.Vec/EventOptionVars.g.cs` must be regenerated with the simulator port.
+
 Query by stable ID or Chinese/English name; facts and community priors remain
 separate in the result:
 
