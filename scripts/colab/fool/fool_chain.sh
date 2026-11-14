@@ -293,6 +293,7 @@ fi
 
 # ================================================================================================ stage 1
 STAGE=1
+[ -s "$REF_CK" ] || { [ -s "$START_CK" ] && cp "$START_CK" "$REF_CK"; }   # the monitor's reference (group C) = the start
 GUARD_ACT=""; GUARD_WHY=""
 guard() { python3 -I "$HERE/fool_guard.py" "$RUN" --line-env "$RUN/line.env" 2>/dev/null | tail -n 1; }
 gfield() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$1" "$2" 2>/dev/null; }
