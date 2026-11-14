@@ -164,6 +164,13 @@ public abstract class AbstractModel
     {
     }
 
+    // v0.113.0 Models/AbstractModel.cs AfterDeath(context, creature, CardModel? source, wasRemovalPrevented, deathAnimLength): the
+    // game added the card that caused the death (Hooks/Hook.cs:501-515, Commands/CreatureCmd.cs:590-680 Kill(..., cardSource)).
+    // Hook.AfterDeath calls this overload; by default it forwards to the 3-argument one, so the existing overrides keep working.
+    // HookMask maps an override of either overload to HookId.AfterDeath. Readers of the source in the game: IMPALED_POWER only.
+    public virtual void AfterDeath(RunState rs, CreatureState creature, CardInstance? source, bool wasRemovalPrevented)
+        => AfterDeath(rs, creature, wasRemovalPrevented);
+
     public virtual void AfterDiedToDoom(CombatState cs, IReadOnlyList<CreatureState> creatures)
     {
     }
@@ -492,6 +499,23 @@ public abstract class AbstractModel
     // takes the hit before block in CreatureCmd.Damage (v0.113.0 Commands/CreatureCmd.cs:3994-4005). amount is the UNMODIFIED
     // damage (before ModifyDamage). Only listener in the game: Models.Powers/WuppysLoyaltyPower.cs:28.
     public virtual CreatureState? ModifyPreBlockDamageTarget(CombatState cs, CreatureState originalTarget, CreatureState? target, decimal amount, ValueProp props, CreatureState? dealer) => target;
+
+    // v0.113.0 Fool arrows, Models/AbstractModel.cs:200-212 (dispatch Hooks/Hook.cs:83-114 in decompiled-d009478a, :9124-9175 in
+    // output/decompiled/v0.113.0). AfterArrowShot fires after every shot attempt, with arrow == null when no arrow was available
+    // (Commands/ArrowCmd.cs:147-162). AfterArrowImpaled: source is null on the AttackCommand path and the card on the Func path
+    // (ArrowCmd.cs:198 vs :242). AfterArrowDislodged fires before the arrow is retrieved and never for a DestroyAfterImpaled arrow
+    // (ArrowCmd.cs:272-283). The slot references are valid only during the call (they belong to the current state's player).
+    public virtual void AfterArrowDislodged(CombatState cs, ImpaledPower power, ArrowSlot arrow, CardInstance? source)
+    {
+    }
+
+    public virtual void AfterArrowImpaled(CombatState cs, ImpaledPower power, ArrowSlot arrow, CardInstance? source)
+    {
+    }
+
+    public virtual void AfterArrowShot(CombatState cs, PlayerState owner, ArrowSlot? arrow, CardInstance? source)
+    {
+    }
 
     public virtual EventModel ModifyNextEvent(RunState rs, EventModel currentEvent) => currentEvent;
 

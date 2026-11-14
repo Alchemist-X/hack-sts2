@@ -129,7 +129,7 @@ public static class CardPileCmd
         var owner = OwnerOf(cs, card);
         var oldPile = PileTypeOf(owner, card);
         RemoveFromCurrentPile(owner, card, oldPile);
-        owner.PlayPile.AddInternal(card);
+        owner.PlayPile.AddInternal(card, -1, cs);
         Hook.AfterCardChangedPiles(cs.Run, cs, card, oldPile, null);
     }
 
@@ -619,7 +619,7 @@ public static class CardPileCmd
             }
             else
             {
-                target!.AddInternal(added, PositionIndex(rs, position, target.Count));
+                target!.AddInternal(added, PositionIndex(rs, position, target.Count), cs);
             }
             if (result.OldPile == null && CardPile.IsCombatPileType(targetType) && !isChangingOwners)
             {

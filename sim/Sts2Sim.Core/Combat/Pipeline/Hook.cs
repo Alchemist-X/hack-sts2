@@ -71,6 +71,35 @@ public static class Hook
         }
     }
 
+    // v0.113.0 Hooks/Hook.cs:83-114 (decompiled-d009478a; state machines :9124-9175 in output/decompiled/v0.113.0): the three Fool
+    // arrow hooks iterate IterateCombatHookListeners (the sim's Guarded source), with no per-listener choice context.
+    public static void AfterArrowDislodged(CombatState cs, ImpaledPower power, ArrowSlot arrow, CardInstance? source)
+    {
+        var listeners = ListenerSnapshot.Guarded(cs, HookId.AfterArrowDislodged);
+        while (listeners.MoveNext())
+        {
+            listeners.Current.AfterArrowDislodged(cs, power, arrow, source);
+        }
+    }
+
+    public static void AfterArrowImpaled(CombatState cs, ImpaledPower power, ArrowSlot arrow, CardInstance? source)
+    {
+        var listeners = ListenerSnapshot.Guarded(cs, HookId.AfterArrowImpaled);
+        while (listeners.MoveNext())
+        {
+            listeners.Current.AfterArrowImpaled(cs, power, arrow, source);
+        }
+    }
+
+    public static void AfterArrowShot(CombatState cs, PlayerState owner, ArrowSlot? arrow, CardInstance? source)
+    {
+        var listeners = ListenerSnapshot.Guarded(cs, HookId.AfterArrowShot);
+        while (listeners.MoveNext())
+        {
+            listeners.Current.AfterArrowShot(cs, owner, arrow, source);
+        }
+    }
+
     public static void BeforeAttack(CombatState cs, AttackCommand command)
     {
         var listeners = ListenerSnapshot.Guarded(cs, HookId.BeforeAttack);
@@ -355,16 +384,20 @@ public static class Hook
         }
     }
 
-    public static void AfterDeath(CombatState cs, CreatureState creature, bool wasRemovalPrevented) => AfterDeath(cs.Run, cs, creature, wasRemovalPrevented);
+    public static void AfterDeath(CombatState cs, CreatureState creature, bool wasRemovalPrevented) => AfterDeath(cs.Run, cs, creature, null, wasRemovalPrevented);
 
-    public static void AfterDeath(RunState rs, CombatState? cs, CreatureState creature, bool wasRemovalPrevented)
+    public static void AfterDeath(RunState rs, CombatState? cs, CreatureState creature, bool wasRemovalPrevented) => AfterDeath(rs, cs, creature, null, wasRemovalPrevented);
+
+    // v0.113.0 Hooks/Hook.cs:501-515 (decompiled-d009478a; :9584 in output/decompiled/v0.113.0): the dispatcher passes the card that
+    // caused the death (CreatureCmd.Kill's cardSource) to AbstractModel.AfterDeath(rs, creature, source, wasRemovalPrevented).
+    public static void AfterDeath(RunState rs, CombatState? cs, CreatureState creature, CardInstance? source, bool wasRemovalPrevented)
     {
         RequireRunCombat(rs, cs, "Hook.AfterDeath (Hooks/Hook.cs:9234)");
         var listeners = ListenerSnapshot.Run(rs, cs, HookId.AfterDeath);
         while (listeners.MoveNext())
         {
             using var scope = rs.Choice.PushContext(ChoiceContextKind.PerListener);
-            listeners.Current.AfterDeath(rs, creature, wasRemovalPrevented);
+            listeners.Current.AfterDeath(rs, creature, source, wasRemovalPrevented);
         }
     }
 

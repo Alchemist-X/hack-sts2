@@ -1356,9 +1356,12 @@ public static class HookTests
     public static void Test_Hooks_MaskBitsMatchTheOverriddenVirtuals()
     {
         var virtuals = typeof(AbstractModel).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly).Where(m => m.IsVirtual).Select(m => m.Name).ToList();
-        Assert.Equal(183, virtuals.Count, "AbstractModel declares the 183 hook virtuals");
-        Assert.Equal(183, HookMask.HookCount);
-        Assert.SequenceEqual(Enum.GetNames<HookId>().OrderBy(n => n, StringComparer.Ordinal), virtuals.OrderBy(n => n, StringComparer.Ordinal), "one HookId per virtual");
+        // 186 hooks (v0.113.0 appended AfterArrowDislodged / AfterArrowImpaled / AfterArrowShot); AfterDeath has two virtual overloads
+        // (the v0.113.0 card-source one) that share one HookId, so there are 187 virtual methods.
+        Assert.Equal(187, virtuals.Count, "AbstractModel declares 187 hook virtuals (AfterDeath twice)");
+        Assert.Equal(186, HookMask.HookCount);
+        Assert.Equal(2, virtuals.Count(n => n == "AfterDeath"), "AfterDeath is the only overloaded hook");
+        Assert.SequenceEqual(Enum.GetNames<HookId>().OrderBy(n => n, StringComparer.Ordinal), virtuals.Distinct().OrderBy(n => n, StringComparer.Ordinal), "one HookId per virtual name");
         Assert.Equal(0, HookMask.For(typeof(EmptyModel)).Count);
         var derived = HookMask.For(typeof(DerivedOverride));
         Assert.True(derived.Overrides(HookId.AfterCardPlayed), "an override in a base class counts for the derived type");
