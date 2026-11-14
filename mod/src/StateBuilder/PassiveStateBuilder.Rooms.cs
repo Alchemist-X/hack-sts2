@@ -257,13 +257,16 @@ public static partial class PassiveStateBuilder
         // building this section. The inventory is populated model-side in MerchantRoom.Enter,
         // so it is readable without touching the UI. v0.107.1: MerchantRoom.Inventory was
         // replaced by per-player Inventories + GetLocalInventory() (indexes by local player
-        // slot; guarded — throws before the room is fully entered).
+        // slot; guarded — throws before the room is fully entered). v0.113.0: the
+        // per-player inventories moved to RunManager.MerchantSynchronizer (filled in
+        // MerchantRoom.EnterInternal via OnMerchantEntered; GetLocalInventory indexes the
+        // local player's slot the same way).
         bool inventoryUiOpen = false;
         try { inventoryUiOpen = NMerchantRoom.Instance?.Inventory?.IsOpen ?? false; } catch { }
         state["inventory_open"] = inventoryUiOpen;
 
         MerchantInventory? inventory = null;
-        try { inventory = merchantRoom.GetLocalInventory(); } catch { }
+        try { inventory = RunManager.Instance.MerchantSynchronizer.GetLocalInventory(); } catch { }
         if (inventory == null)
         {
             state["items"] = new List<Dictionary<string, object?>>();

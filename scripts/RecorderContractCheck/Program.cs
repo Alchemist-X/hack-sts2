@@ -65,8 +65,8 @@ var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(gameDir
 var funnels = mod.GetType("Sts2Recorder.Game.HumanFunnels", throwOnError: true)!;
 foreach (var (typeName, method, parameterCount, prefix, postfix) in new[]
 {
-    ("MegaCrit.Sts2.Core.Entities.Merchant.MerchantEntry", "OnTryPurchaseWrapper", 2, "MerchantPurchasePrefix", "MerchantPurchasePostfix"),
-    ("MegaCrit.Sts2.Core.Entities.Merchant.MerchantCardRemovalEntry", "OnTryPurchaseWrapper", 3, "MerchantPurchasePrefix", "CardRemovalPurchasePostfix"),
+    // v0.113.0: one synchronized purchase funnel (the card-removal hiding overload is gone).
+    ("MegaCrit.Sts2.Core.Entities.Merchant.MerchantEntry", "OnTryPurchaseUnsynchronized", 2, "MerchantPurchasePrefix", "MerchantPurchasePostfix"),
     ("MegaCrit.Sts2.Core.Rewards.Reward", "SelectUnsynchronized", 0, "RewardSelectPrefix", "RewardSelectPostfix"),
 })
 {
