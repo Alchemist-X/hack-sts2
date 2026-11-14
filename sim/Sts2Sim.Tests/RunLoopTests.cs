@@ -198,18 +198,21 @@ public static class RunLoopTests
     /// content of the game allowed (ContentFilter.All, so an unported model would surface as a content gap instead of
     /// being filtered away). Runs per ascension: STS2SIM_FOOL_SOAK_RUNS (default 1,000). Every run must end in a victory or
     /// a defeat: no exception, no step cap (stuck), no listed action that is not legal, no content gap; the hash and
-    /// action-closure checks of RunSoak run along.</summary>
+    /// action-closure checks of RunSoak run along. The plain random policy dies in Act 1, so each ascension also runs with
+    /// RunSoakOptions.Heal (half-HP heal to full, max HP at least 200) to reach Acts 2 and 3 and the Architect.</summary>
     public static void Test_RunSoak_FoolFullRunsA0AndA10()
     {
         int runs = int.TryParse(Environment.GetEnvironmentVariable("STS2SIM_FOOL_SOAK_RUNS"), out int n) && n > 0 ? n : 1_000;
-        foreach (int ascension in new[] { 0, 10 })
+        // Healed runs are long (they reach acts 2-3): STS2SIM_FOOL_SOAK_HEAL_RUNS per ascension, default 50 in the suite.
+        int healRuns = int.TryParse(Environment.GetEnvironmentVariable("STS2SIM_FOOL_SOAK_HEAL_RUNS"), out int h) && h > 0 ? h : 50;
+        foreach (var (ascension, heal) in new[] { (0, false), (10, false), (0, true), (10, true) })
         {
             var result = RunSoak.Run(new RunSoakOptions
             {
-                Runs = runs, FirstSeed = 1 + ascension * 1_000_000, CharacterId = "FOOL", Ascension = ascension,
-                Content = ContentFilter.All, StepCap = 20_000, MaxListedFailures = 30
+                Runs = heal ? healRuns : runs, FirstSeed = 1 + ascension * 1_000_000 + (heal ? 500_000 : 0), CharacterId = "FOOL", Ascension = ascension,
+                Content = ContentFilter.All, StepCap = 20_000, MaxListedFailures = heal ? 1_000 : 30, Heal = heal
             });
-            Console.WriteLine($"     Fool soak A{ascension}: {result.Runs} runs, {result.Steps} steps, {result.Victories} victories, {result.Defeats} defeats, "
+            Console.WriteLine($"     Fool soak A{ascension}{(heal ? " healed" : "")}: {result.Runs} runs, {result.Steps} steps, {result.Victories} victories, {result.Defeats} defeats, "
                 + $"{result.Capped} capped, {result.FailureCount} failures, {result.ContentGapCount} content gaps");
             foreach (var sig in result.FailureSignatures.OrderByDescending(g => g.Value))
             {
@@ -219,10 +222,29 @@ public static class RunLoopTests
             {
                 Console.WriteLine($"     Fool soak A{ascension} content gap x{gap.Value}: {gap.Key}");
             }
+            foreach (var c in result.CappedDetails)
+            {
+                Console.WriteLine($"     Fool soak A{ascension}{(heal ? " healed" : "")} capped: {c}");
+            }
             Assert.True(result.FailureCount == 0, $"A{ascension}: {result.FailureCount} of {result.Runs} runs failed:\n" + string.Join("\n", result.Failures));
-            Assert.Equal(0, result.Capped, $"A{ascension}: runs that hit the step cap (stuck)");
             Assert.Equal(0, result.ContentGapCount, $"A{ascension}: content gaps");
-            Assert.Equal(result.Runs, result.Victories + result.Defeats, $"A{ascension}: every run ends in a victory or a defeat");
+            if (!heal)
+            {
+                Assert.Equal(0, result.Capped, $"A{ascension}: runs that hit the step cap (stuck)");
+                Assert.Equal(result.Runs, result.Victories + result.Defeats, $"A{ascension}: every run ends in a victory or a defeat");
+                continue;
+            }
+            // Healed runs: the harness heal makes the player unkillable, so a random policy that cannot kill an enemy (it keeps
+            // ending turns) fights forever. Such a cap is not a stuck simulator: the combat round keeps advancing (one round
+            // per step, 13,000-19,600 rounds seen). Every capped healed run must be such an endless combat.
+            Assert.Equal(result.Runs, result.Victories + result.Defeats + result.Capped, $"A{ascension} healed: every run ends or is capped");
+            Assert.Equal(result.Capped, result.CappedDetails.Count, "every capped run is listed (raise MaxListedFailures)");
+            foreach (var c in result.CappedDetails)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(c, @"/Combat: .*combat round (\d+)");
+                Assert.True(m.Success && int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) >= 1_000,
+                    $"A{ascension} healed: a capped run outside an endless combat is a stuck simulator: {c}");
+            }
         }
     }
 
