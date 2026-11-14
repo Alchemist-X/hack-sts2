@@ -100,6 +100,8 @@ FREQS = ['none', 'once_per_turn', 'once_per_combat', 'every_n', 'one_shot', 'fir
          'after_n_turns',     # once, when N turns have passed (freq_n = N): The Bomb, Stone Calendar's turn 7
          'after_n_combats',   # once, after N combats (freq_n = N): Guilty, Wongo's ticket, Pumpkin Candle
          'every_n_combats',   # every N combats (freq_n = N): Fishing Rod, Toy Box
+         # v3 (appended)
+         'every_n_in_turn',   # every N matching plays within a single turn; the count resets each turn (Kunai)
          ]
 
 CONDITIONS = [

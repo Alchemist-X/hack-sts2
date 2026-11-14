@@ -144,6 +144,7 @@ FREQ_RULES = [
     (r'once per turn', 'once_per_turn'),
     (r'upon first being hit', 'once_per_combat'),
     (r'if you play (\{\w+\}|\d+) more cards', 'every_n'),
+    (r'every time you play (\{\w+\}|\d+) [^.,]*?in a single turn', 'every_n_in_turn'),   # v3 (Kunai, Panache)
     (r'every other combat', 'every_other_combat'),
     (r'every other turn', 'every_n_turns'),
     (r'every (\{\w+\}|\d+)(?:th)? turns?', 'every_n_turns'),
@@ -613,6 +614,12 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 if eff in ('damage_mod', 'block_mod', 'gold_mod', 'price_mod', 'hp_loss_mod') and c.amount_kind == 'none':
                     seg = body[max(0, m.start() - 40):m.end() + 40]
                     pm = re.search(r'(\{\w+\}|\d+)% (more|less|additional|off|discount)?', seg)
+                    rm_ = re.search(r'reduced by (\{\w+\}|\d+)%', seg)
+                    if rm_:                                               # v3: "prices are reduced by 20%"
+                        r2 = _resolve_amount(rm_.group(1), vars_get, item_kind)
+                        if r2:
+                            c.amount, c.amount_upg, c.amount_kind, c.var = -r2[0], -r2[1], 'percent', r2[3]
+                            pm = None
                     tm = re.search(r'\b(double|triple)\b', body[max(0, m.start() - 20):m.end() + 20])
                     if pm:
                         r2 = _resolve_amount(pm.group(1), vars_get, item_kind)
@@ -620,6 +627,8 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                             sign = -1 if pm.group(2) == 'less' or (pm.group(2) in ('off', 'discount')) else 1
                             c.amount, c.amount_upg, c.var = sign * r2[0], sign * r2[1], r2[3]
                             c.amount_kind = 'percent_stack' if r2[2] == 'per_stack' else 'percent'
+                    elif rm_:
+                        pass
                     elif tm:
                         c.amount = c.amount_upg = 2 if tm.group(1) == 'double' else 3
                         c.amount_kind = 'times'
@@ -993,7 +1002,7 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
 # effects whose object is a card (or cards): obj_mask names its type / filter
 OBJ_EFFECTS = {'create_card', 'select_to_hand', 'upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'retain',
                'autoplay', 'remove_card', 'afflict', 'replay', 'shuffle_into_draw', 'card_reward', 'add_curse',
-               'cost_change'}
+               'cost_change', 'reward_mod'}
 # effects that last (a duration phrase in their sentence applies to them); one-shot effects (damage, block, draw, ...)
 DURABLE = {'apply_power', 'cost_change', 'damage_mod', 'block_mod', 'draw_mod', 'energy_mod', 'afflict', 'retain',
            'play_restriction', 'hit_all', 'x_mod', 'power_mod', 'upgrade', 'replay', 'hp_loss_mod', 'retain_block',
@@ -1021,9 +1030,9 @@ def duration_of(low: str):
     core = _strip_counts(low)
     if re.search(r'until (?:it is |they are )?played', core):
         return 'until_played', 0
-    if re.search(r'\bthis turn\b|until the end of (?:this|your) turn|until end of turn', core):
+    if re.search(r'\b(?:this|that) turn\b|until the end of (?:this|your) turn|until end of turn', core):
         return 'this_turn', 0
-    if re.search(r'\bthis combat\b|rest of (?:the |this )?combat|until the end of combat', core):
+    if re.search(r'\bthis combat\b|(?:rest|remainder) of (?:the |this )?combat|until the end of combat', core):
         return 'this_combat', 0
     m = re.search(r'for (?:the next )?(\d+) turns', core)
     if m:
@@ -1055,6 +1064,18 @@ def _v3_fields(made, low, trig, item_kind, vars_get, lex=None):
             if re.search(r'\brandom(?! enem)\b', seg):
                 fl = fl + ('random',)
             c.obj = fl
+        if e == 'upgrade' and re.search(r'upgrade your starting hand|\bhand you draw\b[^.]*\bis upgraded', low):
+            c.amount, c.amount_upg, c.amount_kind, c.pile = 1, 1, 'all', 'hand'   # v3: every card of that hand
+        if e == 'add_curse' and not c.card and lex is not None and lex.card_re is not None:
+            cm = lex.card_re.search(low[pos:pos + 40])               # v3: "receive Greed": the named curse
+            if cm and lex.card_titles.get(cm.group(1)):
+                c.card = lex.card_titles[cm.group(1)]
+        if e == 'create_card' and re.search(r'packs? of cards', low[pos:pos + 60]):
+            c.amount, c.amount_upg, c.amount_kind, c.unknown = 0, 0, 'none', 1   # v3: a pack is several cards, how many
+        if e in ('damage_mod', 'block_mod') and not c.orb:                     # the text does not say
+            om = re.match(r'(lightning|frost|dark|plasma|glass)\b', low)
+            if om:
+                c.orb = ORB_WORDS[om.group(1)]       # v3: "Lightning deals 1 additional damage"
         if e in OBJ_EFFECTS and e != 'create_card' and c.pile == 'none':
             pm = re.search(r'(?:in|from|on top of) your (hand|draw pile|discard pile|deck|exhaust pile)', low[pos:pos + 90])
             if not pm and len(re.findall(r'(?:in|from|on top of) your (?:hand|draw pile|discard pile|deck|exhaust pile)', low)) == 1:
