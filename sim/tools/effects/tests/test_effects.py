@@ -136,7 +136,8 @@ class Relics(unittest.TestCase):
         self.assertEqual(find(item('relics', 'ANCHOR'), trigger='combat_start', effect='block')[0].amount, 10)
 
     def test_kunai_every_n(self):
-        c = find(item('relics', 'KUNAI'), trigger='card_played', trig_filter='attack', freq='every_n')[0]
+        # v3: "in a single turn" -> every_n_in_turn (the count resets each turn)
+        c = find(item('relics', 'KUNAI'), trigger='card_played', trig_filter='attack', freq='every_n_in_turn')[0]
         self.assertEqual((c.freq_n, c.power, c.amount), (3, 'DEXTERITY_POWER', 1))
 
     def test_tingsha_discard_trigger(self):
