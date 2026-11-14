@@ -34,6 +34,13 @@ public sealed class Permafrost : RelicModel
     {
         if (cs.IsInProgress && ReferenceEquals(cardPlay.Card.Owner, Owner) && cardPlay.Card.Type == CardType.Power && !ActivatedThisCombat)
         {
+            if (!cs.IsV0113)
+            {
+                // v0.111.0 Models.Relics/Permafrost.cs:57-71: block first, then the flag
+                CreatureCmd.GainBlock(cs, Owner, DynamicVars.Block, null);
+                ActivatedThisCombat = true;
+                return;
+            }
             // v0.113.0: flag before the block (Models.Relics/Permafrost.cs:58; was after)
             ActivatedThisCombat = true;
             CreatureCmd.GainBlock(cs, Owner, DynamicVars.Block, null);

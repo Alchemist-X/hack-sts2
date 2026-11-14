@@ -24,7 +24,9 @@ public sealed class VelvetChoker : RelicModel
     // v0.113.0: the count is read from the combat history (CardPlayStarted entries of the owner this turn,
     // Models.Relics/VelvetChoker.cs:45-54) instead of a counter bumped in AfterCardPlayed, so a card whose play has
     // started already counts while it resolves.
-    private bool ShouldPreventCardPlay(CombatState cs) => GetCardsPlayedThisTurn(cs) >= DynamicVars.Cards.IntValue;
+    // v0.111.0 Models.Relics/VelvetChoker.cs:44: the counter bumped in AfterCardPlayed.
+    private bool ShouldPreventCardPlay(CombatState cs)
+        => (cs.IsV0113 ? GetCardsPlayedThisTurn(cs) : _cardsPlayedThisTurn) >= DynamicVars.Cards.IntValue;
 
     private int GetCardsPlayedThisTurn(CombatState cs)
     {
@@ -56,6 +58,15 @@ public sealed class VelvetChoker : RelicModel
 
     public override void AfterCardPlayed(CombatState cs, CardPlay cardPlay)
     {
+        if (!cs.IsV0113)
+        {
+            // v0.111.0 Models.Relics/VelvetChoker.cs:66-69
+            if (ReferenceEquals(CombatStatus.CardOwner(cs, cardPlay.Card), Owner))
+            {
+                _cardsPlayedThisTurn++;
+            }
+            return;
+        }
         _cardsPlayedThisTurn = GetCardsPlayedThisTurn(cs);
     }
 

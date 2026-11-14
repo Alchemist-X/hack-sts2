@@ -32,6 +32,15 @@ public sealed class BurningSticks : RelicModel
         {
             return;
         }
+        if (!cs.IsV0113)
+        {
+            // v0.111.0 Models.Relics/BurningSticks.cs:55-71: the flag is set after the clone is added
+            var oldClone = card.CreateClone(cs);
+            CardPileCmd.AddGeneratedCardToCombat(cs, oldClone, PileType.Hand, Owner);
+            Status = RelicStatus.Normal;
+            WasUsedThisCombat = true;
+            return;
+        }
         // v0.113.0: the flag is set before the clone is added (Models.Relics/BurningSticks.cs:56; was after the add)
         WasUsedThisCombat = true;
         var clone = card.CreateClone(cs);

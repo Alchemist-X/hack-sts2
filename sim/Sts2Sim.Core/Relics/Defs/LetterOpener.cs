@@ -105,8 +105,16 @@ public sealed class LetterOpener : RelicModel
     }
 
     // v0.113.0: Models.Relics/LetterOpener.cs:285-286 clears IsActivating first, then Status
+    // (observable: the IsActivating setter recomputes Status from the skill count). v0.111.0 Models.Relics/LetterOpener.cs:285-286:
+    // Status first, then IsActivating, so a relic one skill short of its trigger ends the combat Active.
     public override void AfterCombatEnd(RunState rs, CombatRoom? room)
     {
+        if (!rs.IsV0113)
+        {
+            Status = RelicStatus.Normal;
+            IsActivating = false;
+            return;
+        }
         IsActivating = false;
         Status = RelicStatus.Normal;
     }
