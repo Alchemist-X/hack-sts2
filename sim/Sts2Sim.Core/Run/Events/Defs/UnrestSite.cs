@@ -2,6 +2,7 @@ namespace Sts2Sim.Core.Run;
 
 public sealed class UnrestSite : EventModel
 {
+    // v0.113.0 UnrestSite.cs: relic pulls roll their rarity on the event Rng (PullNextRelicFromFront(owner, Rng)).
     public const string EventId = "UNREST_SITE";
 
     public const string PoorSleepId = "POOR_SLEEP";
@@ -43,7 +44,7 @@ public sealed class UnrestSite : EventModel
     {
         var owner = Owner!;
         Events121Support.LoseMaxHp(rs, owner, MaxHpLoss, isFromCard: false);
-        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner), owner);
+        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner, Rng!), owner);
         SetEventFinished("UNREST_SITE.pages.KILL.description");
     }
 

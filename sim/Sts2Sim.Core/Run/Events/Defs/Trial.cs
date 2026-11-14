@@ -2,6 +2,7 @@ namespace Sts2Sim.Core.Run;
 
 public sealed class Trial : EventModel
 {
+    // v0.113.0 Trial.cs: relic pulls roll their rarity on the event Rng (PullNextRelicFromFront(owner, Rng)).
     public const string EventId = "TRIAL";
 
     public const string RegretId = "REGRET";
@@ -92,7 +93,7 @@ public sealed class Trial : EventModel
         CardPileCmd.AddCurseToDeck(rs, RegretId, owner);
         for (int i = 0; i < GuiltyMerchantRelics; i++)
         {
-            RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner), owner);
+            RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner, Rng!), owner);
         }
         SetTrialFinished("TRIAL.pages.MERCHANT_GUILTY.description");
     }

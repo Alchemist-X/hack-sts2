@@ -2,6 +2,7 @@ namespace Sts2Sim.Core.Run;
 
 public sealed class LuminousChoir : EventModel
 {
+    // v0.113.0 LuminousChoir.cs: relic pulls roll their rarity on the event Rng (PullNextRelicFromFront(owner, Rng)).
     public const string EventId = "LUMINOUS_CHOIR";
 
     public const int BaseGold = 149;
@@ -67,7 +68,7 @@ public sealed class LuminousChoir : EventModel
     {
         var owner = EventKit3456.OwnerOf(this);
         PlayerCmd.LoseGold(rs, _gold, owner, GoldLossType.Spent);
-        var relic = RelicFactory.PullNextRelicFromFront(rs, owner);
+        var relic = RelicFactory.PullNextRelicFromFront(rs, owner, Rng!);
         RelicCmd.Obtain(rs, relic, owner);
         SetEventFinished("LUMINOUS_CHOIR.pages.OFFER_TRIBUTE.description");
     }

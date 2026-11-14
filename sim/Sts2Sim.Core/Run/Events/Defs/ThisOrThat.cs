@@ -2,6 +2,7 @@ namespace Sts2Sim.Core.Run;
 
 public sealed class ThisOrThat : EventModel
 {
+    // v0.113.0 ThisOrThat.cs: relic pulls roll their rarity on the event Rng (PullNextRelicFromFront(owner, Rng)).
     public const string EventId = "THIS_OR_THAT";
 
     public const string ClumsyId = "CLUMSY";
@@ -38,7 +39,7 @@ public sealed class ThisOrThat : EventModel
     private void Ornate(RunState rs)
     {
         var owner = Owner!;
-        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner), owner);
+        RelicCmd.Obtain(rs, RelicFactory.PullNextRelicFromFront(rs, owner, Rng!), owner);
         Events121Support.AddCurseToDeck(rs, ClumsyId, owner);
         SetEventFinished("THIS_OR_THAT.pages.ORNATE.description");
     }
