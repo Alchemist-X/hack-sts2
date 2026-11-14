@@ -18,7 +18,9 @@ public sealed class TouchOfOrobas : RelicModel, IEventRelicSetup
         ("RING_OF_THE_SNAKE", "RING_OF_THE_DRAKE"),
         ("DIVINE_RIGHT", "DIVINE_DESTINY"),
         ("BOUND_PHYLACTERY", "PHYLACTERY_UNBOUND"),
-        ("CRACKED_CORE", "INFUSED_CORE")
+        ("CRACKED_CORE", "INFUSED_CORE"),
+        // v0.113.0: Models.Relics/TouchOfOrobas.cs:108 (The Fool)
+        ("SONG_BOW", "STORYTELLER")
     };
 
     private string? _starterRelic;

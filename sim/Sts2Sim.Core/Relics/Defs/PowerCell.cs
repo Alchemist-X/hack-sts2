@@ -19,10 +19,16 @@ public sealed class PowerCell : RelicModel
         {
             return;
         }
-        var cards = Owner.DrawPile.Cards
+        // v0.113.0: Models.Relics/PowerCell.cs:59-60 shuffles the non-Innate zero-cost cards first, then the Innate ones
+        // (two shuffles, in that order), and takes from that concatenation, so Innate cards are picked last.
+        var zeroCost = Owner.DrawPile.Cards
             .Where(c => !c.EnergyCost.CostsX && c.EnergyCost.GetWithModifiers(CostModifiers.Local) == 0)
-            .ToList()
-            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.CompareForShuffle)
+            .ToList();
+        var nonInnate = zeroCost.Where(c => !c.Keywords(cs).Contains(CardKeyword.Innate)).ToList()
+            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.CompareForShuffle);
+        var innate = zeroCost.Where(c => c.Keywords(cs).Contains(CardKeyword.Innate)).ToList()
+            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.CompareForShuffle);
+        var cards = nonInnate.Concat(innate)
             .Take(DynamicVars.Cards.IntValue)
             .ToList();
         CardPileCmd.Add(cs, cards, PileType.Hand);

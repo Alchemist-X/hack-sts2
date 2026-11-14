@@ -14,7 +14,8 @@ public sealed class BrilliantScarf : RelicModel
 
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
-        new CardsVar(5)
+        // v0.113.0: CardsVar(6) (Models.Relics/BrilliantScarf.cs:34; was 5)
+        new CardsVar(6)
     };
 
     private int CardsPlayedThisTurn

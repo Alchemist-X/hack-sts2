@@ -104,10 +104,11 @@ public sealed class LetterOpener : RelicModel
         IsActivating = false;
     }
 
+    // v0.113.0: Models.Relics/LetterOpener.cs:285-286 clears IsActivating first, then Status
     public override void AfterCombatEnd(RunState rs, CombatRoom? room)
     {
-        Status = RelicStatus.Normal;
         IsActivating = false;
+        Status = RelicStatus.Normal;
     }
 
     public int GetSkillsPlayedForTest() => SkillsPlayedThisTurn;

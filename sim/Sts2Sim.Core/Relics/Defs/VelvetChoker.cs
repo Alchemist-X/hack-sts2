@@ -4,6 +4,7 @@ public sealed class VelvetChoker : RelicModel
 {
     public const string RelicId = "VELVET_CHOKER";
 
+    // Display copy of the live count, refreshed where the game raises DisplayAmountChanged.
     private int _cardsPlayedThisTurn;
 
     public override string Id => RelicId;
@@ -20,7 +21,20 @@ public sealed class VelvetChoker : RelicModel
 
     public int CardsPlayedThisTurn => _cardsPlayedThisTurn;
 
-    private bool ShouldPreventCardPlay => _cardsPlayedThisTurn >= DynamicVars.Cards.IntValue;
+    // v0.113.0: the count is read from the combat history (CardPlayStarted entries of the owner this turn,
+    // Models.Relics/VelvetChoker.cs:45-54) instead of a counter bumped in AfterCardPlayed, so a card whose play has
+    // started already counts while it resolves.
+    private bool ShouldPreventCardPlay(CombatState cs) => GetCardsPlayedThisTurn(cs) >= DynamicVars.Cards.IntValue;
+
+    private int GetCardsPlayedThisTurn(CombatState cs)
+    {
+        if (!cs.IsInProgress)
+        {
+            return 0;
+        }
+        var owner = Owner;
+        return cs.History.CountOf<CardPlayStartedEntry>(e => e.Stamp.HappenedThisTurn(cs) && e.CardPlay.PlayerId == owner.CombatId);
+    }
 
     public override decimal ModifyMaxEnergy(CombatState cs, PlayerState player, decimal amount)
     {
@@ -37,15 +51,12 @@ public sealed class VelvetChoker : RelicModel
         {
             return true;
         }
-        return !ShouldPreventCardPlay;
+        return !ShouldPreventCardPlay(cs);
     }
 
     public override void AfterCardPlayed(CombatState cs, CardPlay cardPlay)
     {
-        if (ReferenceEquals(CombatStatus.CardOwner(cs, cardPlay.Card), Owner))
-        {
-            _cardsPlayedThisTurn++;
-        }
+        _cardsPlayedThisTurn = GetCardsPlayedThisTurn(cs);
     }
 
     public override void AfterRoomEntered(RunState rs, AbstractRoom room)

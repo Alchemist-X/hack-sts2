@@ -25,7 +25,8 @@ public sealed class JeweledMask : RelicModel
             powers = nonInnate;
         }
         var card = cs.Rng.CombatCardSelection.NextItem(powers)!;
-        card.SetToFreeThisTurn();
+        // v0.113.0: free for the whole combat (Models.Relics/JeweledMask.cs:67; was SetToFreeThisTurn)
+        card.SetToFreeThisCombat();
         CardPileCmd.Add(cs, card, PileType.Hand);
     }
 }

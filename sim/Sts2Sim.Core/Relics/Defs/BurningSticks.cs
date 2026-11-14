@@ -32,10 +32,11 @@ public sealed class BurningSticks : RelicModel
         {
             return;
         }
+        // v0.113.0: the flag is set before the clone is added (Models.Relics/BurningSticks.cs:56; was after the add)
+        WasUsedThisCombat = true;
         var clone = card.CreateClone(cs);
         CardPileCmd.AddGeneratedCardToCombat(cs, clone, PileType.Hand, Owner);
         Status = RelicStatus.Normal;
-        WasUsedThisCombat = true;
     }
 
     public override void AfterCombatEnd(RunState rs, CombatRoom? room)

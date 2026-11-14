@@ -34,8 +34,9 @@ public sealed class Permafrost : RelicModel
     {
         if (cs.IsInProgress && ReferenceEquals(cardPlay.Card.Owner, Owner) && cardPlay.Card.Type == CardType.Power && !ActivatedThisCombat)
         {
-            CreatureCmd.GainBlock(cs, Owner, DynamicVars.Block, null);
+            // v0.113.0: flag before the block (Models.Relics/Permafrost.cs:58; was after)
             ActivatedThisCombat = true;
+            CreatureCmd.GainBlock(cs, Owner, DynamicVars.Block, null);
         }
     }
 

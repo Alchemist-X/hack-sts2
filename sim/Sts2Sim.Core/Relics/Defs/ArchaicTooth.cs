@@ -19,6 +19,8 @@ public sealed class ArchaicTooth : RelicModel, IEventRelicSetup
         ("UNLEASH", "PROTECTOR"),
         ("FALLING_STAR", "METEOR_SHOWER"),
         ("DUALCAST", "QUADCAST"),
+        // v0.113.0: Models.Relics/ArchaicTooth.cs:104 (The Fool)
+        ("FOOLISH_SHOT", "DIVINE_SHOT"),
     };
 
     public static IReadOnlyList<string> TranscendenceCards { get; } = TranscendenceUpgrades.Select(u => u.Ancient).ToArray();
