@@ -33,8 +33,8 @@ public static class Content_v0113_batch3_p7Tests
     {
         private readonly bool _gainsBlock;
 
-        public CardDouble(string id, bool gainsBlock = false)
-            : base(id, 1, CardType.Skill, CardRarity.Common, TargetType.Self)
+        public CardDouble(string id, bool gainsBlock = false, int cost = 1)
+            : base(id, cost, CardType.Skill, CardRarity.Common, TargetType.Self)
         {
             _gainsBlock = gainsBlock;
         }
@@ -193,5 +193,27 @@ public static class Content_v0113_batch3_p7Tests
         Assert.Equal(3, cs.Player.GetPowerAmount<VulnerablePower>());
         Assert.Equal(3, cs.Player.GetPowerAmount<FrailPower>());
         Assert.False(cs.Player.HasPower<YouAreMinePower>(), "removed after triggering");
+    }
+
+    public static void Test_V0113B3P7_SimpletonAutoPlaysTheCheapestCards()
+    {
+        Assert.Equal("SIMPLETON_POWER", DeterministicHash.Slugify(nameof(SimpletonPower)));
+        Assert.False(GameVersions.IsIncluded(typeof(SimpletonPower), GameVersions.Default));
+        var cs = NewCombat();
+        var expensive = new CardInstance(new CardDouble("V0113_B3P7_COST2", cost: 2), cs.AllocateCardInstanceId());
+        var cheapA = new CardInstance(new CardDouble("V0113_B3P7_COST1A", cost: 1), cs.AllocateCardInstanceId());
+        var cheapB = new CardInstance(new CardDouble("V0113_B3P7_COST1B", cost: 1), cs.AllocateCardInstanceId());
+        foreach (var c in new[] { expensive, cheapA, cheapB })
+        {
+            c.AttachTo(cs.Player);
+            cs.Player.Hand.AddInternal(c);
+        }
+        var power = Assert.NotNull(PowerCmd.Apply<SimpletonPower>(cs, cs.Player, 1m, cs.Player, null));
+        power.AfterAutoPostPlayPhaseEntered(cs, cs.Player);
+        Assert.Equal(2, cs.Player.Hand.Cards.Count, "one card auto-played");
+        Assert.True(cs.Player.Hand.Cards.Contains(expensive), "the cost-2 card stays while a cost-1 card is in hand");
+        PowerCmd.Apply<SimpletonPower>(cs, cs.Player, 1m, cs.Player, null);
+        power.AfterAutoPostPlayPhaseEntered(cs, cs.Player);
+        Assert.Equal(0, cs.Player.Hand.Cards.Count, "Amount 2: the other cost-1 card, then the cost-2 card");
     }
 }
