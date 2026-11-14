@@ -62,6 +62,8 @@ public sealed class KinFollower : MonsterDef
         quickSlash.FollowUpState = boomerang;
         boomerang.FollowUpState = powerDance;
         powerDance.FollowUpState = quickSlash;
+        // v0.113.0 KinFollower.cs:381-387 replaces the bool with Index (0 -> POWER_DANCE, 1 -> QUICK_SLASH, 2 -> the
+        // second state, Dread-only third follower); TheKinBoss.cs sets slot1 = 0, slot2 = 1 outside Dread, which is this bool.
         AiStateDef initial = GetExtra(self).StartsWithDance ? powerDance : quickSlash;
         return new MonsterMoveStateMachineDef(new AiStateDef[] { quickSlash, boomerang, powerDance }, initial);
     }
