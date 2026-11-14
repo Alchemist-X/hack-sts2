@@ -69,6 +69,10 @@ class ModelSpec:
     # the schema's static card table (rows = cards vocab ids, columns = cols["card_static"]); read only by model inputs
     # version 2 (absent from specs written before 2026-11-14 and from libraries without the table)
     card_static: list | None = None
+    # effect descriptors (sts2train.effects; models with inputs_effects only): the tables' column layout (names, enum
+    # sizes, text width), descriptor / game version, source, and per kind {"rows", "hash", "vocab_hash"} of the tables
+    # the model holds (its buffers). None for every other model and for specs written before 2026-11-14.
+    effects: dict | None = None
 
     @classmethod
     def from_schema(cls, schema) -> "ModelSpec":
@@ -309,6 +313,9 @@ def widen_spec(old: "ModelSpec | dict", new: "ModelSpec | dict", widened: dict) 
             d["card_vars"] = n["card_vars"]
         elif k in MODEL_VOCABS:
             d["vocab"][k] = n["vocab"][k]
+            if d.get("effects") and k in d["effects"].get("kinds", {}):     # rows widen with the vocabulary
+                d["effects"]["kinds"][k] = dict(d["effects"]["kinds"][k], rows=n["vocab"][k], hash=None,
+                                                              vocab_hash=None)
             if k == "cards":
                 for b in CARD_COUNT_BUFFERS:
                     d["shapes"][b] = list(n["shapes"][b])

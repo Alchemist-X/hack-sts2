@@ -210,7 +210,8 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
         given["preset"] = a.preset
     given.update(minibatch=a.minibatch, max_rows=a.max_rows, compile=mode, amp=bool(a.amp), grad_ckpt=bool(a.grad_ckpt),
                  deck_counts=bool(getattr(a, "deck_counts", False)), aux_heads=bool(getattr(a, "aux_heads", False)),
-                 inputs_v2=bool(getattr(a, "inputs_v2", False)))
+                 inputs_v2=bool(getattr(a, "inputs_v2", False)),
+                 inputs_effects=bool(getattr(a, "inputs_effects", False)))
     if a.static_rows is not None:
         given["static_rows"] = a.static_rows
     cfg = resolve_config(given)
@@ -220,6 +221,9 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     B, R = cfg.minibatch, cfg.max_rows
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
+    if cfg.inputs_effects and not spec.effects:     # the library's descriptor tables (sts2train.effects)
+        from .effects import EFFECT_KINDS, load_tables, spec_record
+        spec.effects = spec_record(load_tables(), {k: spec.vocab[k] for k in EFFECT_KINDS})
     model = Policy(spec, **arch)
     model.grad_ckpt = cfg.grad_ckpt
     n_params = param_count(model)
@@ -235,7 +239,8 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     runner = InferenceRunner(model, amp, mode, device, static=static)
     label = f"compile={mode}" + (" static-rows" if static else " dynamic-rows") + (" amp" if amp else "") + \
         (" grad-ckpt" if cfg.grad_ckpt else "") + (" deck-counts" if cfg.deck_counts else "") + \
-        (" aux-heads" if cfg.aux_heads else "") + (" inputs-v2" if cfg.inputs_v2 else "")
+        (" aux-heads" if cfg.aux_heads else "") + (" inputs-v2" if cfg.inputs_v2 else "") + \
+        (" inputs-effects" if cfg.inputs_effects else "")
     log(f"== {label}: {n_params:,} parameters ({', '.join(f'{k}={v}' for k, v in arch.items())}), minibatch {B}, "
         f"max_rows {R}, device {device}")
 

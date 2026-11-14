@@ -230,6 +230,11 @@ def _train_parser(sub) -> argparse.ArgumentParser:
                         "static card table, map_routes, the deck row of rest / shop macro rows and the event option "
                         "values (docs/model-inputs-v2-2026-11-14.md); part of the architecture: a version-1 "
                         "checkpoint continues on it only through `sts2train transplant-inputs` (default off)")
+    g.add_argument("--inputs-effects", dest="inputs_effects", action=argparse.BooleanOptionalAction,
+                   help="effect descriptors: every card / relic / potion / power id embedding gets a residual from its "
+                        "effect descriptor (sim/tools/effects tables, one shared encoder; docs/model-effects-2026-11-14.md"
+                        "); composable with --inputs-v2; part of the architecture: an existing checkpoint continues on it "
+                        "only through `sts2train transplant-effects` (default off)")
     g.add_argument("--aux-heads", dest="aux_heads", action=argparse.BooleanOptionalAction,
                    help="auxiliary heads on the state: win_prob (BCE to the episode outcome) and combat_hp_pred (hp "
                         "fraction at the end of the current combat, squared error), trained with the PPO loss; part "
@@ -472,6 +477,8 @@ def _bench_parser(sub) -> argparse.ArgumentParser:
                    help="the --aux-heads model and loss (random aux targets and masks)")
     b.add_argument("--inputs-v2", dest="inputs_v2", action="store_true",
                    help="the --inputs-v2 model (model inputs version 2; random version-2 buffers)")
+    b.add_argument("--inputs-effects", dest="inputs_effects", action="store_true",
+                   help="the --inputs-effects model (effect descriptors; the library's tables)")
     b.add_argument("--minibatch", type=int, default=2048, help="(default 2048)")
     b.add_argument("--envs", type=int, default=None, help="rollout inference batch (default = --minibatch)")
     b.add_argument("--max-rows", dest="max_rows", type=int, default=64, help="(default 64)")
@@ -685,9 +692,56 @@ def main(argv=None) -> int:
     tp.add_argument("--out", required=True, help="output checkpoint path")
     tp.add_argument("--init-seed", dest="init_seed", type=int, default=0,
                     help="seed of the new inner encoder's init (the outlets are zero; default 0)")
+    te = sub.add_parser("transplant-effects",
+                        help="convert a checkpoint to read effect descriptors (same logits and values; the "
+                             "descriptors enter through zero-initialised outlets)",
+                        description="Loads a checkpoint without effect descriptors (it must pass the model-input check "
+                                    "against the sts2vec library, as --resume; a pinned-vocabulary checkpoint is widened "
+                                    "first), builds the same architecture with --inputs-effects, copies every weight, "
+                                    "leaves the outlets at zero, stores the library's descriptor tables in the "
+                                    "checkpoint and writes OUT. docs/model-effects-2026-11-14.md.")
+    te.add_argument("checkpoint")
+    te.add_argument("--out", required=True, help="output checkpoint path")
+    te.add_argument("--init-seed", dest="init_seed", type=int, default=0,
+                    help="seed of the descriptor encoder's init (the outlets are zero; default 0)")
+    rf = sub.add_parser("refresh-effects",
+                        help="replace an effect-descriptor checkpoint's tables by the library's current ones",
+                        description="A checkpoint keeps the descriptor tables it was trained with (they are in its "
+                                    "state dict); `sts2train eval` / resume report when they differ from the "
+                                    "library's. This writes OUT with the current tables (same column layout "
+                                    "required); everything else is kept.")
+    rf.add_argument("checkpoint")
+    rf.add_argument("--out", required=True, help="output checkpoint path")
+    rf.add_argument("--tables", default=None, help="descriptor directory (default: the library's, "
+                                                   "sim/tools/effects/out/<game version> or $STS2_EFFECTS_DIR)")
     _bench_parser(sub)
     _card_parsers(sub)
     a = ap.parse_args(argv)
+    if a.cmd == "transplant-effects":
+        from sts2vec import load, schema_of
+
+        from .features import ModelSpec, SpecMismatch
+        from .ppo import transplant_effects_checkpoint
+
+        try:
+            sch = schema_of(load())
+            names = {k: [sch.vocab.lists[k].name(i) for i in range(len(sch.vocab.lists[k]))]
+                     for k in ("cards", "relics", "potions", "powers")}
+            transplant_effects_checkpoint(a.checkpoint, a.out, ModelSpec.from_schema(sch), init_seed=a.init_seed,
+                                          vocab_names=names)
+        except (SpecMismatch, ValueError) as e:
+            print(f"error: {e}", flush=True)
+            return 2
+        return 0
+    if a.cmd == "refresh-effects":
+        from .ppo import refresh_effects_checkpoint
+
+        try:
+            refresh_effects_checkpoint(a.checkpoint, a.out, tables_dir=a.tables)
+        except ValueError as e:
+            print(f"error: {e}", flush=True)
+            return 2
+        return 0
     if a.cmd == "transplant-inputs":
         from sts2vec import load, schema_of
 

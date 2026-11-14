@@ -88,6 +88,7 @@ without static rows, computes exactly what the trainer computed before these cha
 from __future__ import annotations
 
 import contextlib
+import copy
 import hashlib
 import inspect
 import math
@@ -115,14 +116,15 @@ from .cycles import update_stats as cycle_update_stats
 from .episodes import EPISODE_HOOKS, EpisodeLog
 from .features import (V2_BUFFERS, V2_ENUMS, ModelSpec, RolloutStore, SpecMismatch, bind_spec, check_spec_compat,
                        describe_widened, input_buffers, obs_to_device, widen_spec)
+from . import effects as effects_mod
 from .harvest import Harvester, format_harvest, parse_harvest
 from .heads import AUX_STAT_NAMES, HEAD_OUTPUTS, AuxTargets, aux_losses
 from .isolation import IsolationGuard, check_blind_eval, check_legacy_pool, check_save_seeds
 from .explore import LOGP_MODES as EXPLORE_LOGP_MODES
 from .explore import KindExplorer, format_kinds, parse_kinds
 from .loopbreak import LoopBreaker
-from .model import (PRESETS, Policy, activation_bytes_per_sample, arch_of, model_arch, param_count,
-                    transplant_optimizer_state, transplant_state_dict, widen_state_dict,
+from .model import (EFFECT_BUFFERS, PRESETS, Policy, activation_bytes_per_sample, arch_of, model_arch, param_count,
+                    transplant_effects_state_dict, transplant_optimizer_state, transplant_state_dict, widen_state_dict,
                     widened_tensors)
 from .objective import OBJECTIVES, EpisodeRewards, annotate_shaping, boss_hp_stats, make_shaper
 from .progress import ProgressTracker
@@ -235,6 +237,7 @@ class TrainConfig:
     ff_mult: int = 4
     deck_counts: bool = False       # count-aware deck / pile pooling + deck count features (architecture)
     inputs_v2: bool = False         # model inputs version 2 (architecture; model.Policy, `sts2train transplant-inputs`)
+    inputs_effects: bool = False    # effect descriptors (architecture; sts2train.effects, `sts2train transplant-effects`)
     # auxiliary heads (sts2train.heads; architecture: part of the checkpoint's arch)
     aux_heads: bool = False         # win-probability + combat-hp heads on the state, trained with the PPO loss
     aux_coef: float = 0.1           # weight of their losses (masked BCE + masked squared error)
@@ -782,10 +785,23 @@ def load_checkpoint(path, device="cpu", library: ModelSpec | None = None,
             spec.card_static = library.card_static
     model = Policy(spec, **arch)
     model.load_state_dict(widen_state_dict(ck["model"], model, widened) if widened else ck["model"])
+    if arch["inputs_effects"]:          # the model keeps its own descriptor tables; a difference is reported
+        ck["effects_report"] = effects_report(model)
+        if "spec_compat" in ck:
+            ck["spec_compat"]["other_differences"] = list(ck["spec_compat"]["other_differences"]) + ck["effects_report"]
     ck["mask_drop_potion"] = checkpoint_mask_drop_potion(ck) if mask_drop_potion is None else bool(mask_drop_potion)
     model.set_mask_drop_potion(ck["mask_drop_potion"])
     model.to(device).eval()
     return model, spec, ck
+
+
+def effects_report(model: Policy) -> list[str]:
+    """Where an effect-descriptor model's tables differ from the library's current ones (`effects.table_report`)."""
+    try:
+        tables = effects_mod.load_tables()
+    except (OSError, ValueError, KeyError) as e:
+        return [f"effect tables: the library's current tables cannot be read ({e}); the model keeps its own"]
+    return effects_mod.table_report(model.spec.effects, tables)
 
 
 def make_checkpoint(model: Policy, opt: torch.optim.Optimizer, spec: ModelSpec, cfg: TrainConfig, counters: dict,
@@ -920,6 +936,105 @@ def transplant_checkpoint(src, dst, library: ModelSpec, *, init_seed: int = 0, l
         f"({record['params']:,} params, +{rec['new_params']:,} in {len(rec['new'])} new tensors, weights "
         f"{out['weights_hash']}); optimizer: {opt_note}")
     return record
+
+
+def transplant_effects_checkpoint(src, dst, library: ModelSpec, *, init_seed: int = 0, vocab_names: dict | None = None,
+                                  log=print) -> dict:
+    """`sts2train transplant-effects`: a checkpoint without effect descriptors `src` -> one that reads them (`dst`) and
+    computes the same logits and values (docs/model-effects-2026-11-14.md).
+
+    Like `transplant_checkpoint`: the checkpoint must pass `features.check_spec_compat` against `library` (a widened
+    checkpoint is widened first, as on resume: the v0.111.0 student on the v0.113.0 library); the new model has the
+    checkpoint's size knobs and flags (inputs_v2 included) plus inputs_effects; every old tensor is copied, the new ones
+    are the zero outlets, the encoder drawn from `init_seed` and the library's current descriptor tables (persistent
+    buffers: they travel in `dst`; the spec records their versions and hashes). Adam: old parameters keep their
+    moments and step, the new ones start fresh. Returns the transplant record (also in dst under "transplant_effects")."""
+    src, dst = Path(src), Path(dst)
+    ck = torch.load(src, map_location="cpu", weights_only=False)
+    arch = arch_of(ck.get("arch") or ck.get("config"))
+    if arch["inputs_effects"]:
+        raise ValueError(f"{src} already reads effect descriptors")
+    spec = ModelSpec.from_json(ck["spec"])
+    compat = check_spec_compat(spec, library, what="transplant", inputs_v2=arch["inputs_v2"])
+    widened = compat["widened_enums"]
+    if widened:
+        spec = widen_spec(spec, library, widened)
+    if arch["inputs_v2"] and library.card_static is not None:
+        spec.card_static = library.card_static
+    old = Policy(spec, **arch)
+    old_state = widen_state_dict(ck["model"], old, widened) if widened else ck["model"]
+    old.load_state_dict(old_state)
+    tables = effects_mod.load_tables()
+    if vocab_names:                     # the library's id lists: the tables must follow them
+        effects_mod.check_vocab(tables, vocab_names)
+    spec2 = ModelSpec.from_json(copy.deepcopy(spec.to_json()))
+    spec2.effects = effects_mod.spec_record(tables, {k: spec2.vocab[k] for k in effects_mod.EFFECT_KINDS})
+    arch2 = dict(arch, inputs_effects=True)
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(int(init_seed))
+        model = Policy(spec2, **arch2)
+    state, rec = transplant_effects_state_dict(old_state, model)
+    model.load_state_dict(state)
+    out = dict(ck)
+    out.pop("spec_compat", None)
+    cfg = dict(ck.get("config") or {})
+    cfg["inputs_effects"] = True
+    out.update(spec=model.spec.to_json(), arch=model.arch, config=cfg,
+               model={k: v.detach().cpu() for k, v in model.state_dict().items()}, weights_hash=weights_hash(model),
+               params=param_count(model))
+    opt_note = "none (weights-only checkpoint)"
+    if ck.get("optimizer"):
+        opt = ck["optimizer"]
+        if widened:
+            opt = widen_optimizer_state(opt, ck["model"], old, widened)
+        out["optimizer"] = transplant_optimizer_state(opt, [n for n, _ in old.named_parameters()],
+                                                      [n for n, _ in model.named_parameters()])
+        opt_note = ("old parameters keep their Adam moments and step; the new parameters have no state (Adam starts "
+                    "them fresh at their first update)")
+    record = {"from": str(src), "from_weights_hash": ck.get("weights_hash") or weights_hash(old),
+              "from_params": param_count(old), "params": param_count(model), "updates": ck.get("updates"),
+              "init_seed": int(init_seed), "spec_compat": compat, "optimizer": opt_note,
+              "descriptor_version": spec2.effects["descriptor_version"], "game_version": spec2.effects["game_version"],
+              "tables_source": tables.source, **rec, "at": _now_iso()}
+    out["transplant_effects"] = record
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    atomic_torch_save(out, dst)
+    log(f"transplant-effects: {src} ({record['from_params']:,} params, weights {record['from_weights_hash']}) -> {dst} "
+        f"({record['params']:,} params, +{rec['new_params']:,} in {len(rec['new'])} new tensors incl. "
+        f"{len(EFFECT_BUFFERS)} table buffers, weights {out['weights_hash']}); descriptors "
+        f"{record['game_version']} v{record['descriptor_version']} from {tables.source}"
+        + (f"; widened {describe_widened(widened)}" if widened else "") + f"; optimizer: {opt_note}")
+    return record
+
+
+def refresh_effects_checkpoint(src, dst, *, tables_dir=None, log=print) -> dict:
+    """`sts2train refresh-effects`: replace an effect-descriptor checkpoint's tables by the library's current ones
+    (`tables_dir`, default `effects.effects_dir()`; the column layout must be the same; the rows are the first ones of
+    each table, as many as the checkpoint's vocabulary). Everything else is kept. Returns {kind: {"from", "to"}}."""
+    src, dst = Path(src), Path(dst)
+    ck = torch.load(src, map_location="cpu", weights_only=False)
+    arch = arch_of(ck.get("arch") or ck.get("config"))
+    if not arch["inputs_effects"]:
+        raise ValueError(f"{src} does not read effect descriptors (convert it with `sts2train transplant-effects`)")
+    spec = ModelSpec.from_json(ck["spec"])
+    model = Policy(spec, **arch)
+    model.load_state_dict(ck["model"])
+    before = copy.deepcopy(model.spec.effects)
+    tables = effects_mod.load_tables(tables_dir)
+    model.set_effect_tables(tables)
+    after = model.spec.effects
+    change = {k: {"from": before["kinds"][k]["hash"], "to": after["kinds"][k]["hash"]} for k in effects_mod.EFFECT_KINDS}
+    out = dict(ck)
+    out.update(spec=model.spec.to_json(), model={k: v.detach().cpu() for k, v in model.state_dict().items()},
+               weights_hash=weights_hash(model))
+    out.setdefault("effects_refresh", []).append({"from": str(src), "source": tables.source, "tables": change,
+                                                  "game_version": after["game_version"], "at": _now_iso()})
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    atomic_torch_save(out, dst)
+    log(f"refresh-effects: {src} -> {dst}: tables of {tables.source} ({after['game_version']}); "
+        + "; ".join(f"{k} {v['from']} -> {v['to']}" + (" (same)" if v["from"] == v["to"] else "")
+                    for k, v in change.items()))
+    return change
 
 
 def _rng_state(rng: np.random.Generator, device: torch.device) -> dict:
@@ -1782,6 +1897,9 @@ def plan_run(given: dict, resume: str | None = None, log=print) -> tuple[TrainCo
                 "model / preset flags to resume, or start a fresh run with a new --out"
                 + ("; to move a version-1 checkpoint to model inputs version 2, convert it first with `sts2train "
                    "transplant-inputs` and resume from its output" if have.get("inputs_v2") and not want.get("inputs_v2")
+                   else "")
+                + ("; to add effect descriptors to a checkpoint, convert it first with `sts2train transplant-effects` "
+                   "and resume from its output" if have.get("inputs_effects") and not want.get("inputs_effects")
                    else ""))
     elif CheckpointManager(cfg.out).latest() is not None:
         raise ValueError(f"{cfg.out} already holds checkpoints: pass --resume auto (continue) or a new --out")
@@ -1886,6 +2004,19 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 env.attach_anchors(harvester, cfg.harvest_start_share, seed=cfg.seed)
             log(harvester.describe())
         arch = model_arch(cfg)                             # size knobs + the optional parts that are on
+        if cfg.inputs_effects:          # effect descriptors: the library's tables (they must follow its vocabularies)
+            eff_tables = effects_mod.load_tables()
+            lists = env.schema.vocab.lists
+            effects_mod.check_vocab(eff_tables, {k: [lists[k].name(i) for i in range(len(lists[k]))]
+                                                 for k in effects_mod.EFFECT_KINDS})
+            spec.effects = effects_mod.spec_record(eff_tables, {k: spec.vocab[k] for k in effects_mod.EFFECT_KINDS})
+            ck_eff = ((resume or {}).get("spec") or {}).get("effects")
+            if ck_eff:                  # resume: the checkpoint's layout and tables (loaded with its weights)
+                rec = copy.deepcopy(ck_eff)
+                for k, r in rec["kinds"].items():
+                    if r["rows"] != spec.vocab[k]:              # widened: the new ids' rows come from the library
+                        rec["kinds"][k] = dict(r, rows=spec.vocab[k], hash=None, vocab_hash=None)
+                spec.effects = rec
         with init_rng(cfg):                                # decoupled: the init has its own generator (init_seed)
             model = Policy(spec, **arch)                   # on the CPU until the size guard has passed
         init_hash = weights_hash(model) if resume is None else None
@@ -2043,6 +2174,14 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         if resume is not None:
             rng_restored = restore_checkpoint(resume, model, opt, rng, device, lr=cfg.lr,
                                               widened=compat["widened_enums"])
+            if cfg.inputs_effects:
+                log("effect descriptors: the checkpoint's tables are kept; "
+                    + ("; ".join(effects_report(model)) or "they equal the library's current tables"))
+        elif cfg.inputs_effects:
+            eff = model.spec.effects
+            log(f"effect descriptors: {eff['game_version']} descriptor version {eff['descriptor_version']} from "
+                f"{eff.get('source')}; table hashes "
+                + ", ".join(f"{k} {v['rows']} rows {v['hash']}" for k, v in eff["kinds"].items()))
             ck_cfg = resume.get("config") or {}
             ck_sample = ck_cfg.get("sample_seed")
             ck_sample = int(ck_cfg.get("seed", 0) or 0) if ck_sample is None else int(ck_sample)
