@@ -10,6 +10,7 @@ Writes OUT/<seed>.npz (one array per obs buffer, stacked over steps; the observa
 OUT/<seed>.jsonl (step, action, state hash before the action, candidates).
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -26,11 +27,16 @@ def main() -> int:
     ap.add_argument("--content", default="ported_only")
     ap.add_argument("--ascension", type=int, default=10)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--digest", action="store_true",
+                    help="write only OUT/<seed>.jsonl with per-step sha1 digests of the obs buffers and candidates (all seeds)")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     macros = [m for m in a.macros.split(",") if m]
-    for seed in a.seeds.split(","):
+    seeds = a.seeds.split(",")
+    if seeds == ["all"]:
+        seeds = sorted(json.loads(p.read_text())["seed"] for p in Path(a.games).glob("*.summary.json"))
+    for seed in seeds:
         g = json.loads(next(Path(a.games).glob(f"*-{seed}.summary.json")).read_text())
         acts = g["history_actions"]
         env = VecEnv(1, threads=1, auto_reset=False, seed_text="EVAL", content=a.content, pool=None, macros=macros)
@@ -40,14 +46,22 @@ def main() -> int:
             stacks: dict[str, list] = {k: [] for k in obs}
             with open(out / f"{seed}.jsonl", "w") as f:
                 for t, act in enumerate(acts):
-                    for k, v in obs.items():
-                        stacks[k].append(np.array(v[0]))
-                    f.write(json.dumps({"t": t, "a": act, "hash": f"{int(env.state_hash([0])[0]):016x}",
-                                        "cand": env.candidates(0)}) + "\n")
+                    h = f"{int(env.state_hash([0])[0]):016x}"
+                    if a.digest:
+                        dg = hashlib.sha1()
+                        for k in sorted(obs):
+                            dg.update(k.encode())
+                            dg.update(np.ascontiguousarray(obs[k][0]).tobytes())
+                        f.write(json.dumps({"t": t, "a": act, "hash": h, "obs": dg.hexdigest()[:16]}) + "\n")
+                    else:
+                        for k, v in obs.items():
+                            stacks[k].append(np.array(v[0]))
+                        f.write(json.dumps({"t": t, "a": act, "hash": h, "cand": env.candidates(0)}) + "\n")
                     obs, rew, term, trunc, status, info = env.step(np.array([act], dtype=np.int32), copy=True)
                     if term[0] or trunc[0]:
                         break
-            np.savez_compressed(out / f"{seed}.npz", **{k: np.stack(v) for k, v in stacks.items()})
+            if not a.digest:
+                np.savez_compressed(out / f"{seed}.npz", **{k: np.stack(v) for k, v in stacks.items()})
             print(seed, "steps", t + 1, "of", len(acts))
         finally:
             env.close()
