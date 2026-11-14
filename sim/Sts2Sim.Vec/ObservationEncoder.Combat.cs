@@ -24,6 +24,10 @@ public static partial class ObservationEncoder
         EncodeOrbs(cs, player, b.Orbs, ref overflow);
         EncodeEnemies(cs, b.Enemies, b.EnemyIntents, b.EnemyPowers, gi, ref overflow);
         EncodeAllies(cs, b.Allies, b.AllyPowers, gi, ref overflow);
+        // appended 2026-11-14 (v0.113.0): the Fool's arrows, melodies and the hand's calculated numbers
+        EncodeArrows(cs, player, b.Arrows);
+        EncodeEnemyArrows(cs, player, b.EnemyArrows);
+        EncodeHandCalc(cs, b.HandCalc);
     }
 
     private static void EncodeHand(CombatState cs, Span<int> hand, Span<float> handF, Span<float> handDmg, Span<int> handX, ref bool overflow)
