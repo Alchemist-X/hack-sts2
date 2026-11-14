@@ -4,6 +4,43 @@ Branch `model/v0113-effects` = `env/v0113` (game v0.113.0, pinned vocabularies) 
 + this wiring. The network can now read what every card, relic, potion and power does ("effect descriptors",
 `docs/effect-descriptors-2026-11-14.md`), not only learn an id embedding for it.
 
+## In plain words
+
+Until now the network knew a card, relic, potion or power only by its name tag: one learned vector per id. It had
+to discover from play alone that "Neutralize" deals damage and applies Weak, and a card it never saw had a vector
+that meant nothing. With this branch, next to that vector, the network also reads a short machine-readable
+description of the item, generated from the game's own code and text: when it triggers (on play, at turn start, when
+you lose HP, ...), what it does (damage, block, draw, apply a power, ...), to whom, how much (also when upgraded),
+which power or card it refers to, its keywords (Exhaust, Ethereal, Retain, ...), plus a 64-number summary of its
+text. One small shared encoder turns that description into a vector that is added to the item's own vector wherever
+the network looks at the item: in hand, deck and piles, card rewards, the shop, events, relic and potion slots, and
+the powers on the player and on enemies. A power the description refers to ("applies Poison") is read through the
+network's own vector for that power, so the two stay tied together.
+
+At the moment of the switch nothing changes: the layer that adds the description starts at exactly zero, so the
+converted student plays every decision exactly as before (proven below on real decisions of every type). Training
+then decides how much of the description to use. Whether it helps is not known yet; the probe below could not tell.
+
+With `--inputs-v2` (the earlier branch) the network also reads the offered reward cards, card costs and numbers
+(`card_static`), map routes and the numbers on event buttons. Both switches are off by default and combine.
+
+## How to train with it
+
+Convert the student (or any checkpoint) and resume from the result; the architecture flags travel in the checkpoint:
+
+```bash
+uv run --project sim/tools/train sts2train transplant-inputs  student-k20-u4440.pt --out s-v2.pt      # + inputs v2
+uv run --project sim/tools/train sts2train transplant-effects s-v2.pt              --out s-v2-eff.pt  # + descriptors
+uv run --project sim/tools/train sts2train train --resume s-v2-eff.pt --out RUN ...                   # usual flags
+```
+
+A fresh model: `sts2train train --inputs-v2 --inputs-effects ...`. The descriptor tables come from
+`sim/tools/effects/out/v0.113.0/` (regenerate with `python3 sim/tools/effects/gen_effects.py`) and are stored in the
+checkpoint; when the library's tables change later, a resumed run keeps its own and logs the difference;
+`sts2train refresh-effects CKPT --out NEW.pt` takes the new ones. Evaluating an old checkpoint on the v0.111.0 rules
+path of this simulator: `STS2SIM_GAME_VERSION=0.111.0 sts2train eval ...` (see "End-to-end evidence" for what that
+path does and does not reproduce).
+
 ## What changed
 
 - **Generator** (`sim/tools/effects/gen_effects.py`): rows follow the binding's pinned vocabulary order
