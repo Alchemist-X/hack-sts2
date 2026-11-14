@@ -65,7 +65,7 @@ public static partial class CardCatalog
 
     public static CardDef Resolve(string cardId)
         => Lookup.Value.Defs.TryGetValue(cardId, out var def)
-            ? def
+            ? CardRegistry.Defs.Resolve(def, static d => d.Id)
             : throw new KeyNotFoundException($"Card {cardId} is in no v0.111.0 card pool");
 
     public static bool IsPorted(string cardId) => CardRegistry.Defs.Contains(cardId);

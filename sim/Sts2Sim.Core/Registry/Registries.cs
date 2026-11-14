@@ -20,6 +20,34 @@ public sealed class VersionExclusiveAttribute : Attribute
     public string GameVersion { get; }
 }
 
+/// <summary>
+/// A FROZEN COPY of a model as an older game version defined it (docs/version-migration-playbook.md, "Gating old
+/// rules"): the class carries the same model id as the current class, is never part of the registries'
+/// <see cref="GameVersions.Default"/> tables (ids, vocabularies and pins are unchanged), and replaces the current class
+/// in <see cref="DefTable{T}.Get"/> / <see cref="ModelTable{T}.Create"/> / <see cref="PowerRegistry.Create"/> while
+/// <see cref="GameVersions.Current"/> lies in [<see cref="From"/>, <see cref="Until"/>] (inclusive; From null = any
+/// older version). Restore the old file from git nearly verbatim, rename the class to <c>&lt;Name&gt;V&lt;version&gt;</c>
+/// and put it under the model's <c>Defs/V&lt;version&gt;/</c> folder.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class RulesUntilAttribute : Attribute
+{
+    public RulesUntilAttribute(string until)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(until);
+        Until = until;
+    }
+
+    /// <summary>The last game version whose rules this copy implements.</summary>
+    public string Until { get; }
+
+    /// <summary>The first game version whose rules this copy implements (null: every version up to <see cref="Until"/>).</summary>
+    public string? From { get; init; }
+
+    public bool Covers(string gameVersion) =>
+        GameVersions.IsAtLeast(Until, gameVersion) && (From == null || GameVersions.IsAtLeast(gameVersion, From));
+}
+
 public static class GameVersions
 {
     public const string Default = "0.113.0";
@@ -121,32 +149,125 @@ public static class GameVersions
 
     public static bool IsIncluded(Type type, string gameVersion)
     {
+        if (type.GetCustomAttribute<RulesUntilAttribute>(false) is { } until && !until.Covers(gameVersion))
+        {
+            return false;
+        }
         var exclusive = type.GetCustomAttribute<VersionExclusiveAttribute>(false);
         return exclusive is null || string.Equals(exclusive.GameVersion, gameVersion, StringComparison.Ordinal);
     }
+
+    /// <summary>True when <see cref="Current"/> is the registries' version (<see cref="Default"/>): frozen copies are
+    /// never consulted then, so the current rules' lookups are exactly what they were before copies existed.</summary>
+    public static bool CurrentIsDefault => string.Equals(Current, Default, StringComparison.Ordinal);
+}
+
+/// <summary>
+/// The frozen copies (<see cref="RulesUntilAttribute"/>) of one model base type, per older game version: id -> type.
+/// Built next to the <see cref="GameVersions.Default"/> table; every copy's id must name a model of that table (one
+/// model id per model).
+/// </summary>
+public sealed class FrozenCopies
+{
+    private readonly FrozenDictionary<string, FrozenDictionary<string, Type>> _byVersion;
+
+    private FrozenCopies(FrozenDictionary<string, FrozenDictionary<string, Type>> byVersion) => _byVersion = byVersion;
+
+    /// <summary>Null when the base type has no frozen copy at all (the lookups then never read <see cref="GameVersions.Current"/>).</summary>
+    public static FrozenCopies? Build<T>(Func<Type, string> idOfType, string registryVersion, Func<string, bool> currentHasId)
+    {
+        var baseType = typeof(T);
+        var copies = baseType.Assembly.GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null
+                        && !t.IsDefined(typeof(SimExcludeAttribute), false) && t.IsDefined(typeof(RulesUntilAttribute), false))
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .ToList();
+        if (copies.Count == 0)
+        {
+            return null;
+        }
+        var byVersion = new Dictionary<string, FrozenDictionary<string, Type>>(StringComparer.Ordinal);
+        foreach (var v in GameVersions.Known)
+        {
+            if (string.Equals(v, registryVersion, StringComparison.Ordinal))
+            {
+                continue;
+            }
+            var map = new Dictionary<string, Type>(StringComparer.Ordinal);
+            foreach (var t in copies)
+            {
+                if (!t.GetCustomAttribute<RulesUntilAttribute>(false)!.Covers(v))
+                {
+                    continue;
+                }
+                var id = idOfType(t);
+                if (!currentHasId(id))
+                {
+                    throw new InvalidOperationException($"frozen copy {t.FullName} has id '{id}', which no current {baseType.Name} has (a copy replaces a model; it never adds one)");
+                }
+                if (!map.TryAdd(id, t))
+                {
+                    throw new InvalidOperationException($"two frozen copies of {baseType.Name} '{id}' cover {v}: {map[id].FullName} and {t.FullName}");
+                }
+            }
+            if (map.Count > 0)
+            {
+                byVersion[v] = map.ToFrozenDictionary(StringComparer.Ordinal);
+            }
+        }
+        return new FrozenCopies(byVersion.ToFrozenDictionary(StringComparer.Ordinal));
+    }
+
+    /// <summary>The copy of <paramref name="id"/> in force for <see cref="GameVersions.Current"/>, or null (use the current model).</summary>
+    public Type? ForCurrent(string id)
+    {
+        if (GameVersions.CurrentIsDefault)
+        {
+            return null;
+        }
+        return _byVersion.TryGetValue(GameVersions.Current, out var map) && map.TryGetValue(id, out var t) ? t : null;
+    }
+
+    /// <summary>All copies (version -> id -> type), for tests and tools.</summary>
+    public IReadOnlyDictionary<string, FrozenDictionary<string, Type>> ByVersion => _byVersion;
 }
 
 public sealed class DefTable<T> where T : class
 {
     private readonly FrozenDictionary<string, T> _byId;
     private readonly string[] _ids;
+    // frozen copies (RulesUntilAttribute): one prototype per (older version, id); null when T has none
+    private readonly FrozenDictionary<string, FrozenDictionary<string, T>>? _copies;
 
-    internal DefTable(FrozenDictionary<string, T> byId)
+    internal DefTable(FrozenDictionary<string, T> byId, FrozenDictionary<string, FrozenDictionary<string, T>>? copies = null)
     {
         _byId = byId;
         _ids = byId.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        _copies = copies;
     }
 
     public int Count => _ids.Length;
 
     public IReadOnlyList<string> AllIds => _ids;
 
-    public T Get(string id) => _byId.TryGetValue(id, out var def)
-        ? def
-        : throw new KeyNotFoundException($"No {typeof(T).Name} registered with id '{id}'");
+    public T Get(string id)
+    {
+        if (_copies != null && CopyFor(id) is { } copy)
+        {
+            return copy;
+        }
+        return _byId.TryGetValue(id, out var def)
+            ? def
+            : throw new KeyNotFoundException($"No {typeof(T).Name} registered with id '{id}'");
+    }
 
     public bool TryGet(string id, out T def)
     {
+        if (_copies != null && CopyFor(id) is { } copy)
+        {
+            def = copy;
+            return true;
+        }
         if (_byId.TryGetValue(id, out var found))
         {
             def = found;
@@ -154,6 +275,59 @@ public sealed class DefTable<T> where T : class
         }
         def = null!;
         return false;
+    }
+
+    /// <summary>The frozen copy of <paramref name="id"/> for <see cref="GameVersions.Current"/>, or null.</summary>
+    private T? CopyFor(string id)
+    {
+        if (GameVersions.CurrentIsDefault)
+        {
+            return null;
+        }
+        return _copies!.TryGetValue(GameVersions.Current, out var map) && map.TryGetValue(id, out var t) ? t : null;
+    }
+
+    /// <summary>The current model of <paramref name="id"/> whatever <see cref="GameVersions.Current"/> says (tests, tools).</summary>
+    public T GetCurrent(string id) => _byId[id];
+
+    /// <summary>True when some model has a frozen copy for <see cref="GameVersions.Current"/> (callers that cached
+    /// current models then pass them through <see cref="Resolve"/>).</summary>
+    public bool HasCopiesForCurrent => _copies != null && !GameVersions.CurrentIsDefault && _copies.ContainsKey(GameVersions.Current);
+
+    /// <summary>
+    /// <paramref name="def"/>, or its frozen copy for <see cref="GameVersions.Current"/> when <paramref name="def"/> is
+    /// this table's current model of an id that has one. For caches that hold current models (card pools, the card
+    /// catalog) and for the CardInstance constructor, so a model reached through a cache follows the rules version too.
+    /// </summary>
+    public T Resolve(T def, Func<T, string> idOf)
+    {
+        if (_copies == null || GameVersions.CurrentIsDefault)
+        {
+            return def;
+        }
+        var id = idOf(def);
+        return _byId.TryGetValue(id, out var current) && ReferenceEquals(current, def) && CopyFor(id) is { } copy ? copy : def;
+    }
+
+    /// <summary>The current model of <paramref name="id"/> and every frozen copy of it (caches keyed by model type
+    /// must cover all of them, whichever version first fills them).</summary>
+    public IEnumerable<T> AllDefsOf(string id)
+    {
+        if (_byId.TryGetValue(id, out var def))
+        {
+            yield return def;
+        }
+        if (_copies == null)
+        {
+            yield break;
+        }
+        foreach (var map in _copies.Values)
+        {
+            if (map.TryGetValue(id, out var copy))
+            {
+                yield return copy;
+            }
+        }
     }
 
     public bool Contains(string id) => _byId.ContainsKey(id);
@@ -192,7 +366,16 @@ public static class DefDiscovery
                 throw new InvalidOperationException($"Duplicate {typeof(T).Name} id '{id}': {map[id].GetType().FullName} and {type.FullName}");
             }
         }
-        return new DefTable<T>(map.ToFrozenDictionary(StringComparer.Ordinal));
+        var copies = FrozenCopies.Build<T>(t => idOf((T)Activator.CreateInstance(t)!), gameVersion, map.ContainsKey);
+        FrozenDictionary<string, FrozenDictionary<string, T>>? protos = null;
+        if (copies != null)
+        {
+            protos = copies.ByVersion.ToFrozenDictionary(
+                kv => kv.Key,
+                kv => kv.Value.ToFrozenDictionary(e => e.Key, e => (T)Activator.CreateInstance(e.Value)!, StringComparer.Ordinal),
+                StringComparer.Ordinal);
+        }
+        return new DefTable<T>(map.ToFrozenDictionary(StringComparer.Ordinal), protos);
     }
 }
 
@@ -268,15 +451,38 @@ public static class PowerRegistry
         return map.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
+    private static readonly Lazy<(FrozenCopies? Copies, FrozenDictionary<Type, Entry> Entries)> Copies = new(() =>
+    {
+        var copies = FrozenCopies.Build<PowerModel>(t => ((PowerModel)Activator.CreateInstance(t)!).Id, GameVersions.Default, Table.Value.ContainsKey);
+        var entries = new Dictionary<Type, Entry>();
+        foreach (var t in copies?.ByVersion.Values.SelectMany(m => m.Values).Distinct() ?? Enumerable.Empty<Type>())
+        {
+            var ctor = t.GetConstructor(Type.EmptyTypes)!;
+            entries[t] = new Entry(t, () => (PowerModel)ctor.Invoke(null));
+        }
+        return (copies, entries.ToFrozenDictionary());
+    });
+
+    private static Entry EntryOf(string id)
+    {
+        var (copies, entries) = Copies.Value;
+        if (copies?.ForCurrent(id) is { } t)
+        {
+            return entries[t];
+        }
+        return Table.Value.TryGetValue(id, out var e) ? e : throw new KeyNotFoundException($"No power registered with id '{id}'");
+    }
+
     public static int Count => Table.Value.Count;
 
     public static IReadOnlyList<string> AllIds => Table.Value.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
 
-    public static PowerModel Create(string id) => Table.Value.TryGetValue(id, out var e)
-        ? e.Factory()
-        : throw new KeyNotFoundException($"No power registered with id '{id}'");
+    public static PowerModel Create(string id) => EntryOf(id).Factory();
 
-    public static Type TypeOf(string id) => Table.Value[id].Type;
+    public static Type TypeOf(string id) => EntryOf(id).Type;
+
+    /// <summary>The frozen copies of powers (null when there are none).</summary>
+    public static FrozenCopies? FrozenCopies => Copies.Value.Copies;
 }
 
 public sealed class ModelTable<T> where T : AbstractModel
@@ -296,11 +502,24 @@ public sealed class ModelTable<T> where T : AbstractModel
 
     private readonly FrozenDictionary<string, Entry> _byId;
     private readonly string[] _ids;
+    private readonly FrozenCopies? _copies;
+    private readonly FrozenDictionary<Type, Entry>? _copyEntries;
 
-    private ModelTable(FrozenDictionary<string, Entry> byId)
+    private ModelTable(FrozenDictionary<string, Entry> byId, FrozenCopies? copies)
     {
         _byId = byId;
         _ids = byId.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        _copies = copies;
+        if (copies != null)
+        {
+            var entries = new Dictionary<Type, Entry>();
+            foreach (var t in copies.ByVersion.Values.SelectMany(m => m.Values).Distinct())
+            {
+                var ctor = t.GetConstructor(Type.EmptyTypes)!;
+                entries[t] = new Entry(t, () => (T)ctor.Invoke(null));
+            }
+            _copyEntries = entries.ToFrozenDictionary();
+        }
     }
 
     public int Count => _ids.Length;
@@ -309,13 +528,42 @@ public sealed class ModelTable<T> where T : AbstractModel
 
     public bool Contains(string id) => _byId.ContainsKey(id);
 
-    public T Create(string id) => _byId.TryGetValue(id, out var e)
-        ? e.Factory()
-        : throw new KeyNotFoundException($"No {typeof(T).Name} registered with id '{id}'");
+    /// <summary>The frozen copies of this table (null when there are none).</summary>
+    public FrozenCopies? FrozenCopies => _copies;
 
-    public Type TypeOf(string id) => _byId.TryGetValue(id, out var e)
-        ? e.Type
-        : throw new KeyNotFoundException($"No {typeof(T).Name} registered with id '{id}'");
+    private Entry EntryOf(string id)
+    {
+        if (_copies?.ForCurrent(id) is { } t)
+        {
+            return _copyEntries![t];
+        }
+        return _byId.TryGetValue(id, out var e) ? e : throw new KeyNotFoundException($"No {typeof(T).Name} registered with id '{id}'");
+    }
+
+    public T Create(string id) => EntryOf(id).Factory();
+
+    public Type TypeOf(string id) => EntryOf(id).Type;
+
+    /// <summary>The current type of <paramref name="id"/> and every frozen copy's type (caches keyed by model type must
+    /// cover all of them, whichever version first fills them).</summary>
+    public IEnumerable<Type> AllTypesOf(string id)
+    {
+        if (_byId.TryGetValue(id, out var e))
+        {
+            yield return e.Type;
+        }
+        if (_copies == null)
+        {
+            yield break;
+        }
+        foreach (var map in _copies.ByVersion.Values)
+        {
+            if (map.TryGetValue(id, out var t))
+            {
+                yield return t;
+            }
+        }
+    }
 
     public static ModelTable<T> Build(Func<T, string> idOf, string gameVersion = GameVersions.Default)
     {
@@ -334,7 +582,8 @@ public sealed class ModelTable<T> where T : AbstractModel
                 throw new InvalidOperationException($"Duplicate {typeof(T).Name} id '{id}': {map[id].Type.FullName} and {type.FullName}");
             }
         }
-        return new ModelTable<T>(map.ToFrozenDictionary(StringComparer.Ordinal));
+        var copies = FrozenCopies.Build<T>(t => idOf((T)Activator.CreateInstance(t)!), gameVersion, map.ContainsKey);
+        return new ModelTable<T>(map.ToFrozenDictionary(StringComparer.Ordinal), copies);
     }
 }
 

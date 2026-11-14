@@ -42,9 +42,12 @@ CONTENT = ("hand", "deck", "relics", "potions", "powers_player", "enemies", "ene
            "ally_powers")
 
 
-def run_trace(wt: Path, run_dir: str, out: Path, seeds: list[str], version: str | None, guard: str | None) -> None:
+def run_trace(wt: Path, run_dir: str, out: Path, seeds: list[str], version: str | None, guard: str | None,
+              canonical_at: str = "") -> None:
     py = wt / "sim/tools/train/.venv/bin/python"
     cmd = [str(py), str(HERE / "sim_step_trace.py"), run_dir, str(out), "--seeds", ",".join(seeds)]
+    if canonical_at:
+        cmd += ["--canonical-at", canonical_at]
     if guard:
         cmd = [guard, "--rss", "4000", "--"] + cmd
     env = dict(os.environ)
@@ -312,6 +315,42 @@ def compare_seed(seed: str, ta: list[dict], tb: list[dict], da: Dec, db: Dec) ->
     return res
 
 
+IDCH = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.+-abcdefghijklmnopqrstuvwxyz")
+
+
+def strings_of(b: bytes) -> list[tuple[int, str]]:
+    """(offset, text) of the length-prefixed (int32 LE) identifier-like strings in canonical bytes."""
+    out, i, n = [], 0, len(b)
+    while i + 4 <= n:
+        L = int.from_bytes(b[i:i + 4], "little")
+        if 3 <= L <= 80 and i + 4 + L <= n:
+            seg = b[i + 4:i + 4 + L]
+            if all(c in IDCH for c in seg) and any(65 <= c <= 90 for c in seg):
+                out.append((i, seg.decode()))
+                i += 4 + L
+                continue
+        i += 1
+    return out
+
+
+def canon_diff(a: bytes, b: bytes) -> dict:
+    """First differing byte of two canonical dumps, the identifiers written just before it, and the identifier
+    multiset difference (ids present on one side only)."""
+    n = min(len(a), len(b))
+    off = next((i for i in range(n) if a[i] != b[i]), n)
+    sa, sb = strings_of(a), strings_of(b)
+    before = [t for o, t in sa if o < off][-8:]
+    after_a = [t for o, t in sa if o >= off][:4]
+    after_b = [t for o, t in sb if o >= off][:4]
+    from collections import Counter
+    ca, cb = Counter(t for _, t in sa), Counter(t for _, t in sb)
+    only_a = sorted((ca - cb).elements())
+    only_b = sorted((cb - ca).elements())
+    return {"len": [len(a), len(b)], "offset": off, "context_before": before, "base_after": after_a,
+            "new_after": after_b, "bytes_base": a[off:off + 24].hex(), "bytes_new": b[off:off + 24].hex(),
+            "ids_only_base": only_a[:30], "ids_only_new": only_b[:30]}
+
+
 def fmt(r: dict) -> str:
     L = [f"## {r['seed']}"]
     if not r.get("kinds"):
@@ -332,6 +371,12 @@ def fmt(r: dict) -> str:
     if r.get("end"):
         L.append(f"- end base: {json.dumps(r['end']['base'])[:400]}")
         L.append(f"- end new:  {json.dumps(r['end']['new'])[:400]}")
+    if r.get("canon"):
+        c = r["canon"]
+        L.append(f"- canonical bytes (len {c['len'][0]} vs {c['len'][1]}): first difference at byte {c['offset']}, "
+                 f"after {c['context_before']}; base then {c['base_after']} [{c['bytes_base']}], new then "
+                 f"{c['new_after']} [{c['bytes_new']}]; ids only in base {c['ids_only_base']}, only in new "
+                 f"{c['ids_only_new']}")
     if r.get("first_visible") is not None:
         L.append(f"first visible (obs/cands) difference at step {r['first_visible']}:")
         for d in r.get("visible_diff") or []:
@@ -356,6 +401,8 @@ def main() -> int:
     ap.add_argument("--version", default="0.111.0", help="STS2_GAME_VERSION for both builds ('' = unset)")
     ap.add_argument("--guard", default=None, help="memory guard wrapper (dn_local.sh)")
     ap.add_argument("--reuse", action="store_true")
+    ap.add_argument("--no-canonical", action="store_true",
+                    help="skip the canonical-bytes pass (builds without sim/Sts2Sim.Vec/DebugCanonical.cs)")
     a = ap.parse_args()
     out = Path(a.out)
     seeds = [s for s in a.seeds.split(",") if s]
@@ -374,6 +421,24 @@ def main() -> int:
         ta = read_trace(out / "base" / f"{s}.trace.jsonl.gz")
         tb = read_trace(out / "new" / f"{s}.trace.jsonl.gz")
         results.append(compare_seed(s, ta, tb, da, db))
+    # second pass: canonical bytes at the first step whose state hash differs (what the hash saw)
+    want = [f"{r['seed']}:{r['first']}" for r in results if "hash" in (r.get("kinds") or []) and r.get("first") is not None]
+    if want and not a.no_canonical:
+        for side, wt in (("base", a.base_wt), ("new", a.new_wt)):
+            d = out / side / "canon"
+            if a.reuse and all((d / f"{w.replace(':', '.')}.canon").exists() for w in want):
+                continue
+            run_trace(Path(wt), a.run_dir, d, [w.split(":")[0] for w in want], a.version or None, a.guard,
+                      canonical_at=",".join(want))
+        for r in results:
+            w = f"{r['seed']}.{r.get('first')}.canon"
+            pa, pb = out / "base" / "canon" / w, out / "new" / "canon" / w
+            if pa.exists() and pb.exists():
+                r["canon"] = canon_diff(pa.read_bytes(), pb.read_bytes())
+                for t in r["canon"]["ids_only_base"] + r["canon"]["ids_only_new"] + r["canon"]["context_before"][-2:]:
+                    r.setdefault("canon_ids", [])
+                    if t not in r["canon_ids"]:
+                        r["canon_ids"].append(t)
     (out / "drift.json").write_text(json.dumps(results, indent=1))
     with open(out / "report.md", "w", encoding="utf-8") as f:
         f.write(f"# drift report\n\nbase {a.base_wt}\nnew  {a.new_wt}\nrun  {a.run_dir}\nSTS2_GAME_VERSION={a.version}\n\n")
@@ -383,9 +448,11 @@ def main() -> int:
     print(f"{len(results)} seeds: {same} identical traces, {len(results) - same} drift -> {out}/report.md")
     for r in results:
         if r.get("kinds"):
-            p = r.get("primary") or r.get("visible_primary") or []
-            print(f"  {r['seed']} step {r.get('first')} {'+'.join(r['kinds'])}: primary {', '.join(p)[:120]} | "
-                  f"involved {', '.join(r.get('involved') or [])[:120]}")
+            p = r.get("primary") or []
+            c = r.get("canon") or {}
+            print(f"  {r['seed']} step {r.get('first')} {'+'.join(r['kinds'])}: primary {', '.join(p)[:100]} | "
+                  f"canon after {c.get('context_before', [])[-3:]} only-base {c.get('ids_only_base', [])[:4]} "
+                  f"only-new {c.get('ids_only_new', [])[:4]} | visible {', '.join(r.get('visible_primary') or [])[:60]}")
     return 0
 
 

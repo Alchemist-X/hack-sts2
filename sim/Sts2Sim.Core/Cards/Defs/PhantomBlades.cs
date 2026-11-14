@@ -6,6 +6,8 @@ public sealed class PhantomBlades : CardDef
     public const int Cost = 1;
     public const string PhantomBladesPowerKey = "PhantomBladesPower";
     public const decimal BasePhantomBlades = 8m;
+    /// <summary>v0.111.0 Models.Cards/PhantomBlades.cs:118 PowerVar 9 (v0.113.0: 8).</summary>
+    public const decimal BasePhantomBladesV0111 = 9m;
     public const decimal PhantomBladesUpgrade = 3m;
     public const string PhantomBladesPowerId = "PHANTOM_BLADES_POWER";
 
@@ -16,7 +18,7 @@ public sealed class PhantomBlades : CardDef
 
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
-        new DynamicVar(PhantomBladesPowerKey, BasePhantomBlades)
+        new DynamicVar(PhantomBladesPowerKey, GameVersions.CurrentIsV0113 ? BasePhantomBlades : BasePhantomBladesV0111)
     };
 
     public override void OnPlay(CombatState cs, CardPlay play)

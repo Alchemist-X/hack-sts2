@@ -150,16 +150,20 @@ public static class SavedPropertyRegistry
         var map = new Dictionary<Type, IReadOnlyList<SavedPropertySpec>>();
         foreach (var (id, specs) in Relics)
         {
-            if (RelicRegistry.Models.Contains(id))
+            // every frozen copy too (RulesUntilAttribute): the map is filled once, under whichever rules version asks first
+            foreach (var type in RelicRegistry.Models.AllTypesOf(id))
             {
-                map[RelicRegistry.TypeOf(id)] = specs;
+                map[type] = specs;
             }
         }
         foreach (var (id, specs) in Cards)
         {
-            if (CardRegistry.TryGet(id, out var def) && def is not UnportedCardDef && new CardInstance(def, 0).Extra is { } extra)
+            foreach (var def in CardRegistry.Defs.AllDefsOf(id))
             {
-                map[extra.GetType()] = specs;
+                if (def is not UnportedCardDef && new CardInstance(def, 0).Extra is { } extra)
+                {
+                    map[extra.GetType()] = specs;
+                }
             }
         }
         return map;

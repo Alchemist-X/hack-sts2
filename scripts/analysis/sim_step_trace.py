@@ -34,6 +34,51 @@ ID_VOCAB = {"card_id": "cards", "relic_id": "relics", "potion_id": "potions", "p
             "boss_id": "encounters", "second_boss_id": "encounters", "treasure_relic_id": "relics"}
 
 
+def canonical_fn(env: VecEnv):
+    """ctypes function for Sts2Sim.Vec.DebugCanonical.Write (sim/Sts2Sim.Vec/DebugCanonical.cs) of the CLR that
+    already hosts `env`'s library: a second hostfxr context on the running runtime resolves it from the same assembly
+    path, i.e. the same load context and the same env registry. None when the build lacks the class."""
+    import ctypes
+    from ctypes import POINTER, byref, c_int32, c_int64, c_void_p
+    from sts2vec import loader as L
+    lib = env.lib
+    if lib.mode != "hostfxr":
+        return None
+    fxr = ctypes.CDLL(str(lib.hostfxr))
+    fxr.hostfxr_initialize_for_runtime_config.argtypes = [ctypes.c_char_p, POINTER(L._InitParams), POINTER(c_void_p)]
+    fxr.hostfxr_initialize_for_runtime_config.restype = c_int32
+    fxr.hostfxr_get_runtime_delegate.argtypes = [c_void_p, c_int32, POINTER(c_void_p)]
+    fxr.hostfxr_get_runtime_delegate.restype = c_int32
+    fxr.hostfxr_close.argtypes = [c_void_p]
+    params = L._InitParams(ctypes.sizeof(L._InitParams), None, str(lib.dotnet_root).encode())
+    h = c_void_p()
+    rc = fxr.hostfxr_initialize_for_runtime_config(str(lib.runtimeconfig).encode(), byref(params), byref(h))
+    if rc < 0 or not h:
+        return None
+    ptr = c_void_p()
+    try:
+        rc = fxr.hostfxr_get_runtime_delegate(h, L.HDT_LOAD_ASSEMBLY_AND_GET_FUNCTION_POINTER, byref(ptr))
+    finally:
+        fxr.hostfxr_close(h)
+    if rc < 0 or not ptr:
+        return None
+    out = c_void_p()
+    rc = L._LOAD_FN(ptr.value)(str(lib.path).encode(), b"Sts2Sim.Vec.DebugCanonical, Sts2Sim.Vec", b"Write",
+                               L.UNMANAGEDCALLERSONLY_METHOD, None, byref(out))
+    if rc != 0 or not out:
+        return None
+    fn = ctypes.CFUNCTYPE(c_int32, c_int64, c_int32, c_void_p, c_int32)(out.value)
+
+    def dump(slot: int) -> bytes:
+        n = fn(env.handle, slot, None, 0)
+        if n <= 0:
+            return b""
+        buf = ctypes.create_string_buffer(n)
+        fn(env.handle, slot, buf, n)
+        return buf.raw[:n]
+    return dump
+
+
 def decode_counts(arr: np.ndarray) -> dict:
     nz = np.nonzero(arr)[0]
     return {str(int(i)): int(arr[i]) for i in nz}
@@ -61,6 +106,9 @@ def main() -> int:
     ap.add_argument("out_dir")
     ap.add_argument("--seeds", default="", help="comma-separated seeds (default: every game of the run)")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--canonical-at", default="",
+                    help="SEED:STEP,... also write the canonical state bytes (the input of the state hash) before "
+                         "those decisions to OUT_DIR/<SEED>.<STEP>.canon (needs sim/Sts2Sim.Vec/DebugCanonical.cs)")
     a = ap.parse_args()
     d = Path(a.run_dir)
     out = Path(a.out_dir)
@@ -92,6 +140,13 @@ def main() -> int:
     voc["shapes"] = {b.name: list(b.shape) for b in sch.buffers}
     (out / "vocab.json").write_text(json.dumps(voc))
     files = []
+    canon_at: dict[str, set[int]] = {}
+    for tok in filter(None, a.canonical_at.split(",")):
+        sd, st = tok.rsplit(":", 1)
+        canon_at.setdefault(sd, set()).add(int(st))
+    dump = canonical_fn(env) if canon_at else None
+    if canon_at and dump is None:
+        raise SystemExit("this build has no Sts2Sim.Vec.DebugCanonical (copy sim/Sts2Sim.Vec/DebugCanonical.cs in, rebuild)")
     try:
         for g in games:
             env.pool.add_fresh(g["character"], seed=g["seed"], ascension=ss["ascension"], content=ss["content"])
@@ -107,6 +162,8 @@ def main() -> int:
             acts = np.full(n, -1, dtype=np.int32)
             for k, i in enumerate(live):
                 h = f"{int(hashes[k]):016x}"
+                if t in canon_at.get(games[i]["seed"], ()):
+                    (out / f"{games[i]['seed']}.{t}.canon").write_bytes(dump(i))
                 if t >= len(hist[i]):
                     files[i].write(json.dumps({"t": t, "end": True, "hash": h, "recorded_final_hash": end_hash[i],
                                                "status": int(env.status[i])}) + "\n")

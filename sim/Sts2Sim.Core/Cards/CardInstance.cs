@@ -18,6 +18,9 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
     public CardInstance(CardDef def, int instanceId)
     {
         ArgumentNullException.ThrowIfNull(def);
+        // a current model reached through a cache (pools, catalog, a field) becomes its frozen copy under older rules
+        // (RulesUntilAttribute; never under GameVersions.Default)
+        def = CardRegistry.Defs.Resolve(def, static d => d.Id);
         if (def is UnportedCardDef)
         {
             throw new NotImplementedException($"Card {def.Id} is not ported: only its pool metadata is known (cards-kernel catalog, sim/specs/cards-kernel.md section 6)");

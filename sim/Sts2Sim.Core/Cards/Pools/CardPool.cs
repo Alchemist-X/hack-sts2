@@ -50,7 +50,11 @@ public sealed class CardPool
 
     public IReadOnlyList<string> AllCardIds { get; }
 
-    public IReadOnlyList<CardDef> AllCards => _allCards.Value;
+    /// <summary>The pool's card models; under older rules a model with a frozen copy (RulesUntilAttribute) is replaced
+    /// by that copy (rarity, type, cost ... as that version had them).</summary>
+    public IReadOnlyList<CardDef> AllCards => CardRegistry.Defs.HasCopiesForCurrent
+        ? _allCards.Value.Select(d => CardRegistry.Defs.Resolve(d, static x => x.Id)).ToList().AsReadOnly()
+        : _allCards.Value;
 
     public IReadOnlyList<CardEpochGate> EpochGates { get; }
 
