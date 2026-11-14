@@ -368,6 +368,13 @@ after all others, so a model with a flag on starts every other parameter from th
 `sts2train transplant-inputs CKPT --out NEW.pt` (same logits and values; Adam state kept for the old parameters) and
 `train --resume NEW.pt --out RUN`. Details, evidence and costs: `docs/model-inputs-v2-2026-11-14.md`.
 
+**`--inputs-effects`** (architecture, effect descriptors, 2026-11-14; off by default; composable with `--inputs-v2`):
+every card / relic / potion / power id embedding gets a residual from its effect descriptor
+(`sim/tools/effects/out/v0.113.0`, one shared encoder, zero-initialised outlets). The tables are stored in the
+checkpoint; loading reports when they differ from the library's (`sts2train refresh-effects CKPT --out NEW.pt`
+replaces them). Convert an existing checkpoint with `sts2train transplant-effects CKPT --out NEW.pt` (same logits and
+values; +120,008 parameters). Details and evidence: `docs/model-effects-2026-11-14.md`.
+
 ## Start modes, seeds and isolation (`--start-mode`, `--init-seed` / `--sample-seed` / `--env-seed`, blind sets)
 
 **`--start-mode stream`** (`sts2train.seedstream`; the 2026-11-04 mainline): every episode of every slot starts from a
