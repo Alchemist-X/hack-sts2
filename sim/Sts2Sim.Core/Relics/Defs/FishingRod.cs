@@ -37,7 +37,7 @@ public sealed class FishingRod : RelicModel
         if (CombatsSeen % DynamicVars[CombatsKey].IntValue == 0)
         {
             var items = Owner.Deck.Where(c => c.IsUpgradable);
-            var cardModel = rs.Rng.Niche.NextItem(items);
+            var cardModel = NonCombatGenerationRng(rs).NextItem(items);
             if (cardModel != null)
             {
                 CardCmd.Upgrade(rs.Combat, cardModel);

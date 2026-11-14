@@ -22,7 +22,7 @@ public sealed class RoyalStamp : RelicModel
     {
         var royalStamp = new RoyallyApproved();
         var list = Owner.Deck.Where(c => royalStamp.CanEnchant(c)).ToList();
-        var shuffled = list.UnstableShuffle(rs.Rng.Niche).ToList();
+        var shuffled = list.UnstableShuffle(NonCombatGenerationRng(rs)).ToList();
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.EnchantSelectionPrompt, 1);
         var result = RelicDeckPromptsR91.FromDeckForEnchantment(rs, shuffled, royalStamp, prefs, RelicId);
         var cardModel = result.FirstOrDefault();

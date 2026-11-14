@@ -60,9 +60,10 @@ public sealed class CardRarityOdds : AbstractOdds
 
     public float ShopRareOdds => HasScarcity ? 0.045f : 0.09f;
 
-    public CardRarity Roll(CardRarityOddsType type)
+    // v0.113.0 Odds/CardRarityOdds.cs:65-110: every roll takes an optional rngOverride (shop rolls pass PlayerRng.Shops).
+    public CardRarity Roll(CardRarityOddsType type, Rng? rngOverride = null)
     {
-        CardRarity cardRarity = RollWithoutChangingFutureOdds(type, type == CardRarityOddsType.BossEncounter ? 0f : CurrentValue);
+        CardRarity cardRarity = RollWithoutChangingFutureOdds(type, type == CardRarityOddsType.BossEncounter ? 0f : CurrentValue, rngOverride);
         if (cardRarity == CardRarity.Rare)
         {
             CurrentValue = BaseRarityOffset;
@@ -74,11 +75,11 @@ public sealed class CardRarityOdds : AbstractOdds
         return cardRarity;
     }
 
-    public CardRarity RollWithoutChangingFutureOdds(CardRarityOddsType oddsType) => RollWithoutChangingFutureOdds(oddsType, CurrentValue);
+    public CardRarity RollWithoutChangingFutureOdds(CardRarityOddsType oddsType, Rng? rngOverride = null) => RollWithoutChangingFutureOdds(oddsType, CurrentValue, rngOverride);
 
-    public CardRarity RollWithoutChangingFutureOdds(CardRarityOddsType type, float offset)
+    public CardRarity RollWithoutChangingFutureOdds(CardRarityOddsType type, float offset, Rng? rngOverride = null)
     {
-        float num = Rng.NextFloat();
+        float num = (rngOverride ?? Rng).NextFloat();
         float num2 = GetBaseOdds(type, CardRarity.Rare) + offset;
         float baseOdds = GetBaseOdds(type, CardRarity.Uncommon);
         if (num < num2)
@@ -92,11 +93,11 @@ public sealed class CardRarityOdds : AbstractOdds
         return CardRarity.Common;
     }
 
-    public CardRarity RollWithBaseOdds(CardRarityOddsType type)
+    public CardRarity RollWithBaseOdds(CardRarityOddsType type, Rng? rngOverride = null)
     {
         float baseOdds = GetBaseOdds(type, CardRarity.Rare);
         float baseOdds2 = GetBaseOdds(type, CardRarity.Uncommon);
-        float num = Rng.NextFloat();
+        float num = (rngOverride ?? Rng).NextFloat();
         if (num < baseOdds)
         {
             return CardRarity.Rare;

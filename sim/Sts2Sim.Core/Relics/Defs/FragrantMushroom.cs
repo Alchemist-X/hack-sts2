@@ -21,7 +21,7 @@ public sealed class FragrantMushroom : RelicModel
     public override void AfterObtained(RunState rs)
     {
         CreatureCmd.Damage(rs, Owner, DynamicVars.HpLoss.BaseValue, ValueProp.Unblockable | ValueProp.Unpowered);
-        var chosen = Owner.Deck.Where(c => c?.IsUpgradable ?? false).ToList().StableShuffle(rs.Rng.Niche, CardPileCmd.CompareForShuffle).Take(DynamicVars.Cards.IntValue).ToList();
+        var chosen = Owner.Deck.Where(c => c?.IsUpgradable ?? false).ToList().StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.CompareForShuffle).Take(DynamicVars.Cards.IntValue).ToList();
         foreach (var current in chosen)
         {
             CardCmd.Upgrade(rs.Combat, current);

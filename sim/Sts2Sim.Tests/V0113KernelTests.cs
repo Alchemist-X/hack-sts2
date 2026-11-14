@@ -195,4 +195,37 @@ public static class V0113KernelTests
         Assert.Equal(3, queue.Count, "nothing taken leaves the queue as it was");
         Assert.Equal(MapPointType.RestSite, MapPointTypeRules.TakeFirstValidV0113(queue, t => t == MapPointType.RestSite, _ => false));
     }
+
+    // ---------------------------------------------------------------------------------------------- shop
+
+    public static void Test_V0113_MerchantDrawsFromShopsOnly()
+    {
+        foreach (var version in GameVersions.Known)
+        {
+            var rs = RunLoop.CreateForNewRun(new RunConfig("SHOPSEED", "SILENT", 10) { GameVersion = version });
+            var player = rs.Players[0];
+            int rewardsBefore = player.PlayerRng!.Rewards.Counter;
+            int shopsBefore = player.PlayerRng.Shops.Counter;
+            var inventory = MerchantInventory.CreateForNormalMerchant(rs, player);
+            Assert.Equal(5, inventory.CharacterCardEntries.Count);
+            Assert.Equal(2, inventory.ColorlessCardEntries.Count);
+            Assert.Equal(3, inventory.RelicEntries.Count);
+            Assert.Equal(3, inventory.PotionEntries.Count);
+            Assert.Equal(1, inventory.CharacterCardEntries.Count(e => e.IsOnSale), version);
+            var cards = inventory.CardEntries.Select(e => e.CreationResult!.Card.Id).ToList();
+            Assert.Equal(cards.Count, cards.Distinct(StringComparer.Ordinal).Count(), $"{version}: no card twice in one shop");
+            int rewardsDrawn = player.PlayerRng.Rewards.Counter - rewardsBefore;
+            Assert.True(player.PlayerRng.Shops.Counter > shopsBefore, version);
+            if (GameVersions.IsV0113(version))
+            {
+                // v0.113.0: card rarity, card upgrade and relic rarity rolls all moved to PlayerRng.Shops.
+                Assert.Equal(0, rewardsDrawn, "v0.113.0 shops leave the Rewards stream alone");
+            }
+            else
+            {
+                // v0.111.0: 7 card rarity/upgrade pairs (5 typed cards roll rarity) + 2 relic rarity rolls on Rewards.
+                Assert.True(rewardsDrawn >= 9, $"v0.111.0 shops draw from Rewards ({rewardsDrawn})");
+            }
+        }
+    }
 }

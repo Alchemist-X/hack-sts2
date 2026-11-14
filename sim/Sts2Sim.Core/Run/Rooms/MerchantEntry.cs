@@ -160,10 +160,14 @@ public sealed class MerchantCardEntry : MerchantEntry
             }
         }
         var content = rs.Config?.Content;
-        var options = _cardPool.Where(c => !inShop.Contains(c) && (content == null || content.AllowsCard(c.Id)));
+        // v0.113.0 Entities.Merchant/MerchantCardEntry.cs:196-221 hands the shop's cards to CreateForMerchant as a blacklist
+        // (removed after the pool hook and the run filter); v0.111.0 removed them from the pool first (:202-217).
+        bool v0113 = rs.IsV0113;
+        var options = _cardPool.Where(c => (v0113 || !inShop.Contains(c)) && (content == null || content.AllowsCard(c.Id)));
+        IEnumerable<CardDef>? blacklist = v0113 ? inShop : null;
         if (_cardType.HasValue)
         {
-            CreationResult = CardFactory.CreateForMerchant(rs, Player, options, _cardType.Value);
+            CreationResult = CardFactory.CreateForMerchant(rs, Player, options, _cardType.Value, blacklist);
         }
         else
         {
@@ -171,7 +175,7 @@ public sealed class MerchantCardEntry : MerchantEntry
             {
                 throw new InvalidOperationException("A merchant card entry needs a card type or a rarity.");
             }
-            CreationResult = CardFactory.CreateForMerchant(rs, Player, options, _cardRarity.Value);
+            CreationResult = CardFactory.CreateForMerchant(rs, Player, options, _cardRarity.Value, blacklist);
         }
         Hook.ModifyMerchantCardCreationResults(rs, Player, new List<CardCreationResult>(1) { CreationResult });
         CalcCost();
@@ -325,7 +329,7 @@ public sealed class MerchantRelicEntry : MerchantEntry
                 }
             }
         }
-        FillSlot(rs, RelicFactory.RollRarity(Player), blacklist);
+        FillSlot(rs, RelicFactory.RollRarityForMerchant(rs, Player), blacklist);
     }
 
     public override MerchantEntry CloneFor(PlayerState player) => new MerchantRelicEntry(player)
