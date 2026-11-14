@@ -84,6 +84,10 @@ public static unsafe partial class VecTests
             {
                 continue;
             }
+            if (!CardCatalog.Contains(id) && !CardRegistry.TryGet(id, out _))
+            {
+                continue; // a pinned v0.113.0 id with no catalog row and no def (the Fool's pool): zero row by design
+            }
             var row = rows[vid];
             // MAD_SCIENCE's type and target are its Tinker Time choice (game Models.Cards/MadScience.cs:814), not the constructor's
             if (id != "MAD_SCIENCE" && src.TryGetProperty("base_constructor", out var bc) && bc.GetString() is { } bcs && ctor.Match(bcs) is { Success: true } m)

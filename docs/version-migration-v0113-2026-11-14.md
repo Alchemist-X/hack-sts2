@@ -79,7 +79,7 @@
 | --- | --- |
 | 构建（服务器，Release） | 0 警告 0 错误（每次运行） |
 | C# 全量（除 RunLoopTests，见下） | 见第 6 节 |
-| RunLoopTests | 14/14 通过；`FullRunsReachTheArchitect` 3850 s（06a2c25 同机 1263 s）：种子 9 的 100 万血随机走在 THE_LOST_AND_FORGOTTEN 里僵持（第 1961 回合、抽牌堆 5000 张），测试本身的病态，非规则错误 |
+| RunLoopTests | 15/15 通过；`FullRunsReachTheArchitect` 3850 s（06a2c25 同机 1263 s）：种子 9 的 100 万血随机走在 THE_LOST_AND_FORGOTTEN 里僵持（第 1961 回合、抽牌堆 5000 张），测试本身的病态，非规则错误 |
 | Python（train / vec / eval） | 见第 6 节 |
 | selftest 300 局（`Sts2Sim.Server --selftest 300 --content ported_only`） | 300 完成，0 崩溃，0 封顶，0 服务端错误（62.7 s） |
 | scripts 单元测试 / kernel_map --check / prompt sites / event option vars | 53 OK / 0 unmapped / 最新 / 最新 |
@@ -91,14 +91,56 @@
 G0/G3 的 bundle 只在本机（`sim-source-recreation` worktree 的 tmp/），所以在本机 nice 跑；为找出提前分叉的原因又用
 `scripts/g3_at_commit.sh` 对合并点做了二分（每次本地构建约 6 s + 重放 2 s），查出 porter 把好几处 **RNG 流的搬家**写成了无条件
 改动（NEW_LEAF/ASTROLABE/PANDORAS_BOX/WING_CHARM、ENTROPY/STAMPEDE、BEAT_DOWN/CATASTROPHE/UPROAR、THIEVING_HOPPER、事件抽遗物稀有度、
-v0.113 新卡进卡池），现在都按 run 的版本切换，旧录像在 v0.111.0 路径上和 06a2c25 一致，剩下的分叉只来自 taint 表里的内容改动。
+v0.113 新卡进卡池），现在都按 run 的版本切换（v0.111.0 规则下卡池也不含 v0.113.0 新卡）；修完后 11 局里 9 局与 06a2c25 完全相同，剩下 2 局的提前分叉只来自 taint 表里的内容改动。
 
 ## 6. 结果
 
-TBD_RESULTS
+### 模型分数（学生 19.7M，greedy，loop breaker off，macros rest,shop,prompt，cpu）
+
+| | v0.111.0 环境（06a2c25，已有基线） | v0.113.0 环境（本分支） |
+| --- | --- | --- |
+| dev-128（silent-a10-dev-v1）progress | **0.4895** [0.458, 0.521] | **0.5405** [0.506, 0.575] |
+| 胜率 | 0 / 128 | 0 / 128 |
+| 到达第 2 幕 / 第 3 幕 | 93 / 10 | 97 / 19 |
+| 平均楼层 | 25.4 | 27.9 |
+| 崩溃 / 非法动作 / 卡死 / 封顶 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| 墙钟 | 24 min（3 线程） | 34 min（2 线程） |
+
+- 128 局全部换了轨迹（洗牌、地图、商店的随机数都变了，没有一局逐步相同）；按进度比：62 局变好，51 局变差，15 局进度相同。
+  逐种子配对差 +0.051（标准误 0.021）。
+- 判断：这是规则变化，不是故障。没有崩溃、非法动作、卡死、封顶，结果里 error 为 0；分数整体上移且第 3 幕到达数翻倍，
+  与 v0.113.0 地图生成（休息点从第 5 行起、精英从第 6 行起）、Silent 牌加强（幻影之刃、迅捷者、齐射、记忆之死）等改动方向一致。
+  这些原因没有逐一隔离验证。
+- 评测运行：服务器 `night-int-eval1`（提交 b0e245b，2 线程）与 `night-int-eval2`（提交 5de235f，4 线程，46 min）：128 局逐局相同
+  （进度、步数、楼层），0.5405；报告 `/data/raven/hack-sts2/testbox/night-int-eval2/tmp/eval/dev-v0113-final/report.json`；基线
+  `diag-whatif-dev-base/tmp/whatif/dev-base`。
+
+### 测试
+
+全部在服务器 raven 的测试容器里跑（`scripts/test_remote.sh` / 会话的 `diag_remote.sh`）。
+
+| 套件 | 提交 | 结果 |
+| --- | --- | --- |
+| `dotnet build sim/Sts2Sim.sln -c Release` | 每次运行 | 0 警告 0 错误 |
+| C# 全量（`Sts2Sim.Tests`，除 RunLoopTests） | e52da2f | 1247 / 1248；唯一失败 `VecTests.Test_Vec_CardStaticTable`（新钉住的 Fool 卡在 v0.113.0 知识表里有构造参数、模拟器里是 0 行）在 5de235f 修正，`VecTests.Test_Vec_*` 8/8 复跑通过 |
+| RunLoopTests | 04584b9 | 15 / 15（之后的提交只改 v0.111.0 路径与测试） |
+| pytest train | e52da2f | 381 passed |
+| pytest vec | e52da2f | 132 passed |
+| pytest eval | e52da2f | 84 passed |
+| scripts 单元测试（version_delta、kernel_map、version_stubs、hook_drift） | 5de235f | 53 OK |
+| inventory 单元测试 | 5de235f | 43 OK |
+
+测试改动的原则：v0.113.0 真改了规则的测试按新树更新并写明出处（卡池大小、Rocket 招式名、MEMENTO_MORI、遗物池 151、
+catalog 数量、预设参数量、schema 字节数等）；钉的是 v0.111.0 随机数/录像的 golden（EndToEnd、Loop、Rng、Map、RecordedXxh64、
+ReplayRuns、RunOracle、Diff/DiffV2、SelfConsistency F2 等）加 `[RulesVersion("0.111.0")]`，继续检查 v0.111.0 路径（v0.113.0
+路径由 V0113KernelTests 与 Content_v0113 系列覆盖）。SelfConsistency F2 的种子 4 是唯一重钉的旧 golden：它在 v0.111.0 路径上
+碰到 v0.113.0 改过的卡（二分到 p2 合并）。SelfConsistency 的闭包检查新增一条例外：无序多选提示里“非规范顺序”的选择合法但不在
+列表里（设计如此，v0.113.0 的随机走第一次走到 MORPHIC_GROVE 的 2 张变形）。没有删除任何测试。
 
 ## 7. 留给用户的事
 
+- 新版本闸门是开着的：没有 v0.113.0 的录像，就证明不了洗牌、地图、商店、新事件在模拟器里和真游戏一致（各 porter 只对照了
+  反编译源码）。
 - 用 recorder 0.4.1 正常玩 1–2 局 v0.113.0（含一次商店购买、最好一次删牌），然后按 `docs/hook-map.md` v0.113.0 附录
   的“Runtime check”核对。这些录像也是新版本 G0/G3 闸门需要的数据：**在此之前新版本闸门是开着的**。
 - 允许一段时间让 Mac 跑无头游戏：重切冻结存档基线、bench 配置换到 v0.113.0、stub run_bench 冒烟（harness MANIFEST）。
