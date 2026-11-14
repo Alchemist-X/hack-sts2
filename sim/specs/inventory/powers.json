@@ -3,10 +3,10 @@
  "kind": "powers",
  "game_version": "0.111.0",
  "source_dirs": ["Models.Powers", "Models.Powers.Mocks"],
- "source_digest": "9d256f62c1c7f24f33e20badfcc2b189b0d212ce6d27258d0f89ef960658d0a5",
+ "source_digest": "6be00211ceba883e78bff22a5f188d062e636cce056223b7f72acc5a92f9086a",
  "generated_by": "sim/tools/inventory/extract_models.py",
- "files_scanned": 286,
- "count": 286,
+ "files_scanned": 326,
+ "count": 326,
  "non_model_files": [],
  "entries": [
   {
@@ -47,7 +47,7 @@
    "lines_logic": 0,
    "logic_members": {},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -99,7 +99,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageAdditive"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -171,7 +171,7 @@
     "both": ["AfterDeath"],
     "combat": ["ShouldAllowHitting", "ShouldStopCombatFromEnding", "ShouldCreatureBeRemovedFromCombatAfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -184,6 +184,60 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "monsters": 1},
    "referenced_by_models": ["monsters/TestSubject"]
+  },
+  {
+   "id": "AEONGLASS_DOMINION_POWER",
+   "model_id": "POWER.AEONGLASS_DOMINION_POWER",
+   "class": "AeonglassDominionPower",
+   "file": "Models.Powers/AeonglassDominionPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "BeforeHandDraw"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["BeforeHandDraw"],
+   "override_lines": {"Type": 97, "StackType": 99, "ExtraHoverTips": 101, "BeforeHandDraw": 112},
+   "api_calls": ["CardPileCmd.AddGeneratedCardToCombat"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "cards": ["Wither"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 124,
+   "lines_logic": 5,
+   "logic_members": {"BeforeHandDraw": 5},
+   "hook_scopes": {
+    "combat": ["BeforeHandDraw"]
+   },
+   "ported": false,
+   "power_type": "Debuff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1},
+   "referenced_by_models": []
   },
   {
    "id": "AFTERIMAGE_POWER",
@@ -230,7 +284,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -282,7 +336,7 @@
    "hook_scopes": {
     "combat": ["BeforeSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -297,29 +351,30 @@
    "referenced_by_models": ["cards/Aggression"]
   },
   {
-   "id": "AMBERGRIS_POWER",
-   "model_id": "POWER.AMBERGRIS_POWER",
-   "class": "AmbergrisPower",
-   "file": "Models.Powers/AmbergrisPower.cs",
-   "class_line": 12,
+   "id": "AIM_POWER",
+   "model_id": "POWER.AIM_POWER",
+   "class": "AimPower",
+   "file": "Models.Powers/AimPower.cs",
+   "class_line": 17,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "ShouldTakeExtraTurn", "AfterTakingExtraTurn"],
-   "protected_overrides": ["IsVisibleInternal"],
+   "hooks_overridden": ["Type", "StackType", "BeforeAttack", "ModifyDamageAdditive", "AfterAttack"],
+   "protected_overrides": ["InitInternalData"],
    "inherited_overrides": [],
-   "abstract_model_hooks": ["ShouldTakeExtraTurn", "AfterTakingExtraTurn"],
+   "abstract_model_hooks": ["BeforeAttack", "ModifyDamageAdditive", "AfterAttack"],
    "override_lines": {
-    "Type": 83,
-    "StackType": 85,
-    "IsVisibleInternal": 87,
-    "ShouldTakeExtraTurn": 89,
-    "AfterTakingExtraTurn": 99
+    "Type": 98,
+    "StackType": 100,
+    "InitInternalData": 102,
+    "BeforeAttack": 107,
+    "ModifyDamageAdditive": 139,
+    "AfterAttack": 167
    },
-   "api_calls": ["PowerCmd.Decrement"],
+   "api_calls": ["PowerCmd.ModifyAmount"],
    "needs_player_choice": false,
    "choice_tokens": [],
    "offers_rewards": [],
@@ -327,18 +382,75 @@
    "references_godot_or_ui": false,
    "ui_tokens": [],
    "ui_tokens_in_logic": [],
-   "refs": {},
+   "refs": {
+    "cards": ["HeavyShot"]
+   },
    "rng_usage": [],
    "dynamic_vars": null,
    "dynamic_var_details": null,
    "constants": {},
-   "bool_overrides": {"IsVisibleInternal": false},
+   "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 111,
-   "lines_logic": 5,
-   "logic_members": {"AfterTakingExtraTurn": 2, "ShouldTakeExtraTurn": 3},
+   "lines_total": 180,
+   "lines_logic": 26,
+   "logic_members": {"AfterAttack": 3, "BeforeAttack": 9, "InitInternalData": 1, "ModifyDamageAdditive": 13},
    "hook_scopes": {
-    "combat": ["ShouldTakeExtraTurn", "AfterTakingExtraTurn"]
+    "combat": ["BeforeAttack", "AfterAttack"],
+    "both": ["ModifyDamageAdditive"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 12,
+   "referenced_by_kinds": {"Models": 1, "cards": 6, "potions": 1, "powers": 1, "relics": 3},
+   "referenced_by_models": ["cards/Archery", "cards/Brace", "cards/ChoReady", "cards/HeavyShot", "cards/Nock", "cards/ShowOff", "potions/PrecisionPotion", "powers/ArcheryPower", "relics/SongBow", "relics/Storyteller", "relics/WhittlingKnife"]
+  },
+  {
+   "id": "ALL_IS_WELL_POWER",
+   "model_id": "POWER.ALL_IS_WELL_POWER",
+   "class": "AllIsWellPower",
+   "file": "Models.Powers/AllIsWellPower.cs",
+   "class_line": 16,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterCardGeneratedForCombat"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterCardGeneratedForCombat"],
+   "override_lines": {"Type": 90, "ExtraHoverTips": 92, "StackType": 98, "AfterCardGeneratedForCombat": 101},
+   "api_calls": ["CreatureCmd.GainBlock"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "cards": ["Sadness"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 114,
+   "lines_logic": 3,
+   "logic_members": {"AfterCardGeneratedForCombat": 3},
+   "hook_scopes": {
+    "combat": ["AfterCardGeneratedForCombat"]
    },
    "ported": false,
    "power_type": "Buff",
@@ -351,8 +463,70 @@
    "is_temporary": false,
    "powers_referenced": [],
    "referenced_by": 2,
-   "referenced_by_kinds": {"Models": 1, "potions": 1},
-   "referenced_by_models": ["potions/Ambergris"]
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/AllIsWell"]
+  },
+  {
+   "id": "AMNESIA_POWER",
+   "model_id": "POWER.AMNESIA_POWER",
+   "class": "AmnesiaPower",
+   "file": "Models.Powers/AmnesiaPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterPlayerTurnStart", "ModifyHandDraw", "AfterSideTurnEnd"],
+   "protected_overrides": ["CanonicalVars"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterPlayerTurnStart", "ModifyHandDraw", "AfterSideTurnEnd"],
+   "override_lines": {
+    "Type": 157,
+    "StackType": 159,
+    "CanonicalVars": 161,
+    "AfterPlayerTurnStart": 168,
+    "ModifyHandDraw": 181,
+    "AfterSideTurnEnd": 191
+   },
+   "api_calls": ["PlayerCmd.LoseEnergy", "PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": {"Cards": "2", "Energy": "1"},
+   "dynamic_var_details": [
+    {"name": "Cards", "type": "CardsVar", "value": "2", "line": 163},
+    {"name": "Energy", "type": "EnergyVar", "value": "1", "line": 164}
+   ],
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 203,
+   "lines_logic": 7,
+   "logic_members": {"AfterPlayerTurnStart": 2, "AfterSideTurnEnd": 2, "ModifyHandDraw": 3},
+   "hook_scopes": {
+    "combat": ["AfterPlayerTurnStart", "ModifyHandDraw", "AfterSideTurnEnd"]
+   },
+   "ported": false,
+   "power_type": "Debuff",
+   "stack_type": "Single",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Amnesia"]
   },
   {
    "id": "ANTICIPATE_POWER",
@@ -415,6 +589,60 @@
    "referenced_by_models": ["cards/Anticipate"]
   },
   {
+   "id": "ARCHERY_POWER",
+   "model_id": "POWER.ARCHERY_POWER",
+   "class": "ArcheryPower",
+   "file": "Models.Powers/ArcheryPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterSideTurnStart"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterSideTurnStart"],
+   "override_lines": {"Type": 89, "StackType": 91, "ExtraHoverTips": 93, "AfterSideTurnStart": 96},
+   "api_calls": ["PowerCmd.Apply"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["AimPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 108,
+   "lines_logic": 3,
+   "logic_members": {"AfterSideTurnStart": 3},
+   "hook_scopes": {
+    "combat": ["AfterSideTurnStart"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["AimPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Archery"]
+  },
+  {
    "id": "ARSENAL_POWER",
    "model_id": "POWER.ARSENAL_POWER",
    "class": "ArsenalPower",
@@ -454,7 +682,7 @@
    "hook_scopes": {
     "combat": ["AfterCardGeneratedForCombat"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -517,7 +745,7 @@
    "hook_scopes": {
     "combat": ["TryModifyPowerAmountReceived", "AfterModifyingPowerAmountReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -578,7 +806,7 @@
     "both": ["AfterDamageReceived"],
     "combat": ["BeforeSideTurnEndVeryEarly", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -640,7 +868,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawn"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -690,7 +918,7 @@
    "lines_logic": 0,
    "logic_members": {},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -740,7 +968,7 @@
    "lines_logic": 0,
    "logic_members": {},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -801,7 +1029,7 @@
    "hook_scopes": {
     "combat": ["ShouldClearBlock"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -855,7 +1083,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -961,7 +1189,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1013,7 +1241,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed", "AfterStarsGained"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1065,7 +1293,7 @@
    "hook_scopes": {
     "combat": ["AfterBlockCleared"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1124,7 +1352,7 @@
    "hook_scopes": {
     "combat": ["ShouldClearBlock", "AfterPreventingBlockClear", "AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1182,7 +1410,7 @@
    "hook_scopes": {
     "combat": ["TryModifyEnergyCostInCombat", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1201,7 +1429,7 @@
    "model_id": "POWER.BUFFER_POWER",
    "class": "BufferPower",
    "file": "Models.Powers/BufferPower.cs",
-   "class_line": 16,
+   "class_line": 17,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
@@ -1213,11 +1441,11 @@
    "inherited_overrides": [],
    "abstract_model_hooks": ["ModifyHpLostAfterOstyLate", "AfterModifyingHpLostAfterOsty"],
    "override_lines": {
-    "Type": 80,
-    "StackType": 82,
-    "ModifyHpLostAfterOstyLate": 84,
-    "AfterModifyingHpLostAfterOsty": 94,
-    "GetScaledAmountForMultiplayer": 106
+    "Type": 81,
+    "StackType": 83,
+    "ModifyHpLostAfterOstyLate": 85,
+    "AfterModifyingHpLostAfterOsty": 99,
+    "GetScaledAmountForMultiplayer": 111
    },
    "api_calls": ["PowerCmd.Decrement"],
    "needs_player_choice": false,
@@ -1227,24 +1455,26 @@
    "references_godot_or_ui": false,
    "ui_tokens": [],
    "ui_tokens_in_logic": [],
-   "refs": {},
+   "refs": {
+    "cards": ["BrightestFlame"]
+   },
    "rng_usage": [],
    "dynamic_vars": null,
    "dynamic_var_details": null,
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 110,
-   "lines_logic": 5,
+   "lines_total": 115,
+   "lines_logic": 7,
    "logic_members": {
     "AfterModifyingHpLostAfterOsty": 1,
     "GetScaledAmountForMultiplayer": 1,
-    "ModifyHpLostAfterOstyLate": 3
+    "ModifyHpLostAfterOstyLate": 5
    },
    "hook_scopes": {
     "both": ["ModifyHpLostAfterOstyLate", "AfterModifyingHpLostAfterOsty"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1304,7 +1534,7 @@
    "hook_scopes": {
     "combat": ["ShouldClearBlock", "AfterBlockBroken"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -1362,7 +1592,7 @@
    "hook_scopes": {
     "combat": ["ModifyCardPlayCount", "AfterModifyingCardPlayCount", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1481,7 +1711,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1535,7 +1765,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageAdditive"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1587,7 +1817,7 @@
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1656,7 +1886,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawn", "BeforeCardPlayed", "ShouldPlay", "BeforeSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1708,7 +1938,7 @@
    "hook_scopes": {
     "combat": ["AfterStarsSpent"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1721,6 +1951,61 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/ChildOfTheStars"]
+  },
+  {
+   "id": "CHO_BARBS_POWER",
+   "model_id": "POWER.CHO_BARBS_POWER",
+   "class": "ChoBarbsPower",
+   "file": "Models.Powers/ChoBarbsPower.cs",
+   "class_line": 5,
+   "base_class": "TemporaryThornsPower",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["OriginModel"],
+   "protected_overrides": [],
+   "inherited_overrides": ["Type", "StackType", "Title", "Description", "SmartDescriptionLocKey", "ExtraHoverTips", "BeforeApplied", "AfterPowerAmountChanged", "AfterSideTurnEnd"],
+   "abstract_model_hooks": ["AfterPowerAmountChanged", "AfterSideTurnEnd"],
+   "override_lines": {"OriginModel": 7},
+   "api_calls": [],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "cards": ["ChoBarbs"],
+    "powers": ["TemporaryThornsPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 8,
+   "lines_logic": 0,
+   "logic_members": {},
+   "hook_scopes": {
+    "combat": ["AfterPowerAmountChanged", "AfterSideTurnEnd"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": ["power_type", "stack_type"],
+   "is_temporary": true,
+   "powers_referenced": ["TemporaryThornsPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/ChoBarbs"]
   },
   {
    "id": "CLARITY_POWER",
@@ -1760,7 +2045,7 @@
    "hook_scopes": {
     "combat": ["ModifyHandDraw", "AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1824,7 +2109,7 @@
     "both": ["ModifyDamageMultiplicative"],
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -1837,6 +2122,58 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/Colossus"]
+  },
+  {
+   "id": "COMPOST_POWER",
+   "model_id": "POWER.COMPOST_POWER",
+   "class": "CompostPower",
+   "file": "Models.Powers/CompostPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterDeath"],
+   "protected_overrides": ["CanonicalVars", "ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterDeath"],
+   "override_lines": {"Type": 117, "StackType": 119, "CanonicalVars": 121, "ExtraHoverTips": 123, "AfterDeath": 126},
+   "api_calls": ["PlayerCmd.GainEnergy"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": {},
+   "dynamic_var_details": [],
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 138,
+   "lines_logic": 8,
+   "logic_members": {"AfterDeath": 8},
+   "hook_scopes": {
+    "both": ["AfterDeath"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Compost"]
   },
   {
    "id": "CONCOCT_POWER",
@@ -1899,6 +2236,67 @@
    "referenced_by_models": ["cards/Concoct"]
   },
   {
+   "id": "CONDUCTORS_BATON_POWER",
+   "model_id": "POWER.CONDUCTORS_BATON_POWER",
+   "class": "ConductorsBatonPower",
+   "file": "Models.Powers/ConductorsBatonPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "ModifyDamageMultiplicative", "AfterSideTurnStart"],
+   "protected_overrides": ["CanonicalVars"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["ModifyDamageMultiplicative", "AfterSideTurnStart"],
+   "override_lines": {
+    "Type": 91,
+    "StackType": 93,
+    "CanonicalVars": 95,
+    "ModifyDamageMultiplicative": 97,
+    "AfterSideTurnStart": 111
+   },
+   "api_calls": ["PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": {"DamageDecrease": "0.75"},
+   "dynamic_var_details": [
+    {"name": "DamageDecrease", "type": "DynamicVar", "value": "0.75", "line": 95}
+   ],
+   "constants": {"_damageDecrease": "\"DamageDecrease\""},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 123,
+   "lines_logic": 7,
+   "logic_members": {"AfterSideTurnStart": 2, "ModifyDamageMultiplicative": 5},
+   "hook_scopes": {
+    "both": ["ModifyDamageMultiplicative"],
+    "combat": ["AfterSideTurnStart"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Single",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "relics": 1},
+   "referenced_by_models": ["relics/ConductorsBaton"]
+  },
+  {
    "id": "CONFUSED_POWER",
    "model_id": "POWER.CONFUSED_POWER",
    "class": "ConfusedPower",
@@ -1936,7 +2334,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawn"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -1997,7 +2395,7 @@
     "both": ["ModifyDamageMultiplicative"],
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2050,7 +2448,7 @@
     "combat": ["AfterSideTurnEnd"],
     "both": ["AfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2102,7 +2500,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2154,7 +2552,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2274,7 +2672,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawn", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2338,7 +2736,7 @@
     "combat": ["TryModifyEnergyCostInCombatLate", "ModifyCardPlayResultLocation"],
     "unknown": ["AfterModifyingCardPlayResultLocation"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -2392,7 +2790,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2411,26 +2809,27 @@
    "model_id": "POWER.COVERED_POWER",
    "class": "CoveredPower",
    "file": "Models.Powers/CoveredPower.cs",
-   "class_line": 20,
+   "class_line": 21,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "InstanceType", "AfterApplied", "AfterDeath", "ModifyDamageMultiplicative", "AfterSideTurnEnd"],
+   "hooks_overridden": ["Type", "StackType", "InstanceType", "AfterApplied", "AfterDeath", "AfterRemoved", "ModifyDamageMultiplicative", "AfterSideTurnEnd"],
    "protected_overrides": ["CanonicalVars"],
    "inherited_overrides": [],
    "abstract_model_hooks": ["AfterDeath", "ModifyDamageMultiplicative", "AfterSideTurnEnd"],
    "override_lines": {
-    "Type": 237,
-    "StackType": 239,
-    "InstanceType": 241,
-    "CanonicalVars": 243,
-    "AfterApplied": 246,
-    "AfterDeath": 259,
-    "ModifyDamageMultiplicative": 273,
-    "AfterSideTurnEnd": 287
+    "Type": 312,
+    "StackType": 314,
+    "InstanceType": 316,
+    "CanonicalVars": 318,
+    "AfterApplied": 321,
+    "AfterDeath": 334,
+    "AfterRemoved": 349,
+    "ModifyDamageMultiplicative": 362,
+    "AfterSideTurnEnd": 376
    },
    "api_calls": ["PowerCmd.Apply", "PowerCmd.Remove"],
    "needs_player_choice": false,
@@ -2446,14 +2845,20 @@
    "rng_usage": [],
    "dynamic_vars": {"Applier": null},
    "dynamic_var_details": [
-    {"name": "Applier", "type": "StringVar", "value": null, "line": 243}
+    {"name": "Applier", "type": "StringVar", "value": null, "line": 318}
    ],
    "constants": {"_applierTag": "\"Applier\""},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 299,
-   "lines_logic": 17,
-   "logic_members": {"AfterApplied": 8, "AfterDeath": 2, "AfterSideTurnEnd": 2, "ModifyDamageMultiplicative": 5},
+   "lines_total": 388,
+   "lines_logic": 22,
+   "logic_members": {
+    "AfterApplied": 8,
+    "AfterDeath": 2,
+    "AfterRemoved": 5,
+    "AfterSideTurnEnd": 2,
+    "ModifyDamageMultiplicative": 5
+   },
    "hook_scopes": {
     "both": ["AfterDeath", "ModifyDamageMultiplicative"],
     "combat": ["AfterSideTurnEnd"]
@@ -2468,9 +2873,61 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": ["InterceptPower"],
+   "referenced_by": 3,
+   "referenced_by_kinds": {"Models": 1, "cards": 1, "powers": 1},
+   "referenced_by_models": ["cards/Intercept", "powers/InterceptPower"]
+  },
+  {
+   "id": "COVERING_FIRE_POWER",
+   "model_id": "POWER.COVERING_FIRE_POWER",
+   "class": "CoveringFirePower",
+   "file": "Models.Powers/CoveringFirePower.cs",
+   "class_line": 20,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterArrowShot"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterArrowShot"],
+   "override_lines": {"Type": 121, "StackType": 123, "ExtraHoverTips": 125, "AfterArrowShot": 128},
+   "api_calls": ["CreatureCmd.GainBlock"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 141,
+   "lines_logic": 8,
+   "logic_members": {"AfterArrowShot": 8},
+   "hook_scopes": {
+    "combat": ["AfterArrowShot"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
-   "referenced_by_models": ["cards/Intercept"]
+   "referenced_by_models": ["cards/CoveringFire"]
   },
   {
    "id": "CRAB_RAGE_POWER",
@@ -2515,7 +2972,7 @@
    "hook_scopes": {
     "both": ["AfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -2567,7 +3024,7 @@
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2633,7 +3090,7 @@
    "hook_scopes": {
     "combat": ["AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2685,7 +3142,7 @@
    "lines_logic": 5,
    "logic_members": {"ModifyVulnerableMultiplier": 5},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2797,7 +3254,7 @@
    "hook_scopes": {
     "combat": ["TryModifyEnergyCostInCombat"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2860,7 +3317,7 @@
     "both": ["AfterDamageReceived"],
     "combat": ["AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -2919,7 +3376,7 @@
    "hook_scopes": {
     "both": ["AfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "None",
    "instance_type": "None",
@@ -2973,7 +3430,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3032,7 +3489,7 @@
    "hook_scopes": {
     "combat": ["AfterCardExhausted", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3146,7 +3603,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3198,7 +3655,7 @@
    "hook_scopes": {
     "combat": ["ModifyHandDraw", "ModifyMaxEnergy"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3250,7 +3707,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3311,7 +3768,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3365,7 +3822,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3427,17 +3884,19 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 25,
+   "referenced_by": 28,
    "referenced_by_kinds": {
     "Models": 1,
+    "Models.Dread.Dominions": 1,
+    "Models.Dread.Mocks": 1,
     "cards": 8,
     "events": 1,
     "monsters": 2,
     "potions": 3,
-    "powers": 4,
+    "powers": 5,
     "relics": 6
    },
-   "referenced_by_models": ["cards/Abrasive", "cards/Anticipate", "cards/BulkUp", "cards/Fade", "cards/Footwork", "cards/MadScience", "cards/Prowess", "cards/WraithForm", "events/TinkerTime", "monsters/LagavulinMatriarch", "monsters/TheForgotten", "potions/DexterityPotion", "potions/FyshOil", "potions/SpeedPotion", "powers/PossessSpeedPower", "powers/TemporaryDexterityPower", "powers/TenderPower", "powers/WraithFormPower", "relics/BeltBuckle", "relics/HelicalDart", "relics/Kunai", "relics/OddlySmoothStone", "relics/RainbowRing", "relics/SparklingRouge"]
+   "referenced_by_models": ["cards/Abrasive", "cards/Anticipate", "cards/BulkUp", "cards/Fade", "cards/Footwork", "cards/MadScience", "cards/Prowess", "cards/WraithForm", "events/TinkerTime", "monsters/LagavulinMatriarch", "monsters/TheForgotten", "potions/DexterityPotion", "potions/FyshOil", "potions/SpeedPotion", "powers/LagavulinMatriarchDominionPower", "powers/PossessSpeedPower", "powers/TemporaryDexterityPower", "powers/TenderPower", "powers/WraithFormPower", "relics/BeltBuckle", "relics/HelicalDart", "relics/Kunai", "relics/OddlySmoothStone", "relics/RainbowRing", "relics/SparklingRouge"]
   },
   {
    "id": "DIE_FOR_YOU_POWER",
@@ -3488,9 +3947,10 @@
     "ShouldPowerBeRemovedAfterOwnerDeath": 1
    },
    "hook_scopes": {
-    "combat": ["ModifyUnblockedDamageTarget", "ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath"]
+    "direct": ["ModifyUnblockedDamageTarget"],
+    "combat": ["ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -3542,7 +4002,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEndLate"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3555,6 +4015,59 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/Disintegration"]
+  },
+  {
+   "id": "DISLIKE_YOU_POWER",
+   "model_id": "POWER.DISLIKE_YOU_POWER",
+   "class": "DislikeYouPower",
+   "file": "Models.Powers/DislikeYouPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "ModifyDamageMultiplicative", "AfterSideTurnEnd"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["ModifyDamageMultiplicative", "AfterSideTurnEnd"],
+   "override_lines": {"Type": 88, "StackType": 90, "ModifyDamageMultiplicative": 92, "AfterSideTurnEnd": 110},
+   "api_calls": ["PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 122,
+   "lines_logic": 9,
+   "logic_members": {"AfterSideTurnEnd": 2, "ModifyDamageMultiplicative": 7},
+   "hook_scopes": {
+    "both": ["ModifyDamageMultiplicative"],
+    "combat": ["AfterSideTurnEnd"]
+   },
+   "ported": false,
+   "power_type": "Debuff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/DislikeYou"]
   },
   {
    "id": "DOOM_POWER",
@@ -3573,11 +4086,11 @@
    "inherited_overrides": [],
    "abstract_model_hooks": ["BeforeSideTurnEnd", "AfterSideTurnEnd"],
    "override_lines": {
-    "Type": 499,
-    "StackType": 501,
-    "AmountLabelColor": 503,
-    "BeforeSideTurnEnd": 524,
-    "AfterSideTurnEnd": 539
+    "Type": 505,
+    "StackType": 507,
+    "AmountLabelColor": 509,
+    "BeforeSideTurnEnd": 530,
+    "AfterSideTurnEnd": 545
    },
    "api_calls": ["Cmd.Wait", "CreatureCmd.Kill", "Hook.AfterDiedToDoom", "Hook.ShouldDie"],
    "needs_player_choice": false,
@@ -3594,12 +4107,12 @@
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 654,
-   "lines_logic": 32,
+   "lines_total": 667,
+   "lines_logic": 34,
    "logic_members": {
     "AfterSideTurnEnd": 2,
     "BeforeSideTurnEnd": 2,
-    "DoomKill": 13,
+    "DoomKill": 15,
     "GetDoomedCreatures": 2,
     "IsOwnerDoomed": 1,
     "ShouldDoomTrigger": 12
@@ -3607,7 +4120,7 @@
    "hook_scopes": {
     "combat": ["BeforeSideTurnEnd", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3617,9 +4130,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 25,
-   "referenced_by_kinds": {"Models": 1, "Models.Achievements": 1, "cards": 14, "potions": 1, "powers": 6, "relics": 2},
-   "referenced_by_models": ["cards/BlightStrike", "cards/Countdown", "cards/Deathbringer", "cards/DeathsDoor", "cards/EndOfDays", "cards/NegativePulse", "cards/Neurosurge", "cards/NoEscape", "cards/Oblivion", "cards/ReaperForm", "cards/Scourge", "cards/Shroud", "cards/TimesUp", "cards/Underworld", "potions/PotionOfDoom", "powers/CountdownPower", "powers/NeurosurgePower", "powers/OblivionPower", "powers/ReaperFormPower", "powers/ShroudPower", "powers/UnderworldPower", "relics/BookRepairKnife", "relics/UndyingSigil"]
+   "referenced_by": 26,
+   "referenced_by_kinds": {"Models": 1, "Models.Achievements": 1, "cards": 15, "potions": 1, "powers": 6, "relics": 2},
+   "referenced_by_models": ["cards/BlightStrike", "cards/Countdown", "cards/Death", "cards/Deathbringer", "cards/DeathsDoor", "cards/EndOfDays", "cards/NegativePulse", "cards/Neurosurge", "cards/NoEscape", "cards/Oblivion", "cards/ReaperForm", "cards/Scourge", "cards/Shroud", "cards/TimesUp", "cards/Underworld", "potions/PotionOfDoom", "powers/CountdownPower", "powers/NeurosurgePower", "powers/OblivionPower", "powers/ReaperFormPower", "powers/ShroudPower", "powers/UnderworldPower", "relics/BookRepairKnife", "relics/UndyingSigil"]
   },
   {
    "id": "DOUBLE_DAMAGE_POWER",
@@ -3660,7 +4173,7 @@
     "both": ["ModifyDamageMultiplicative"],
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3679,18 +4192,18 @@
    "model_id": "POWER.DRAW_CARDS_NEXT_TURN_POWER",
    "class": "DrawCardsNextTurnPower",
    "file": "Models.Powers/DrawCardsNextTurnPower.cs",
-   "class_line": 16,
+   "class_line": 12,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "ModifyHandDraw", "AfterSideTurnStart"],
+   "hooks_overridden": ["Type", "StackType", "ModifyHandDraw", "AfterModifyingHandDraw"],
    "protected_overrides": [],
    "inherited_overrides": [],
-   "abstract_model_hooks": ["ModifyHandDraw", "AfterSideTurnStart"],
-   "override_lines": {"Type": 87, "StackType": 89, "ModifyHandDraw": 91, "AfterSideTurnStart": 105},
+   "abstract_model_hooks": ["ModifyHandDraw", "AfterModifyingHandDraw"],
+   "override_lines": {"Type": 76, "StackType": 78, "ModifyHandDraw": 80, "AfterModifyingHandDraw": 94},
    "api_calls": ["PowerCmd.Remove"],
    "needs_player_choice": false,
    "choice_tokens": [],
@@ -3706,13 +4219,13 @@
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 117,
-   "lines_logic": 7,
-   "logic_members": {"AfterSideTurnStart": 2, "ModifyHandDraw": 5},
+   "lines_total": 105,
+   "lines_logic": 6,
+   "logic_members": {"AfterModifyingHandDraw": 1, "ModifyHandDraw": 5},
    "hook_scopes": {
-    "combat": ["ModifyHandDraw", "AfterSideTurnStart"]
+    "combat": ["ModifyHandDraw", "AfterModifyingHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3722,9 +4235,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 7,
-   "referenced_by_kinds": {"Models": 1, "cards": 5, "powers": 1},
-   "referenced_by_models": ["cards/Glow", "cards/GuidingStar", "cards/Plot", "cards/Predator", "cards/Relax", "powers/PaleBlueDotPower"]
+   "referenced_by": 9,
+   "referenced_by_kinds": {"Models": 1, "cards": 7, "powers": 1},
+   "referenced_by_models": ["cards/Glow", "cards/GuidingStar", "cards/Plot", "cards/Predator", "cards/Relax", "cards/TheStar", "cards/WahKi", "powers/PaleBlueDotPower"]
   },
   {
    "id": "DUPLICATION_POWER",
@@ -3770,7 +4283,7 @@
    "hook_scopes": {
     "combat": ["ModifyCardPlayCount", "AfterModifyingCardPlayCount", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3898,7 +4411,7 @@
    "hook_scopes": {
     "combat": ["ModifyCardPlayCount", "AfterModifyingCardPlayCount", "AfterCardPlayed", "BeforeSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3911,6 +4424,132 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/EchoForm"]
+  },
+  {
+   "id": "ECSTASY_POWER",
+   "model_id": "POWER.ECSTASY_POWER",
+   "class": "EcstasyPower",
+   "file": "Models.Powers/EcstasyPower.cs",
+   "class_line": 20,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterPlayerTurnStart"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterPlayerTurnStart"],
+   "override_lines": {"Type": 118, "StackType": 120, "ExtraHoverTips": 122, "AfterPlayerTurnStart": 129},
+   "api_calls": ["CardCmd.Transform"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "cards": ["Joy", "Sadness"]
+   },
+   "rng_usage": ["RunRng.CombatCardSelection"],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 141,
+   "lines_logic": 13,
+   "logic_members": {"AfterPlayerTurnStart": 13},
+   "hook_scopes": {
+    "combat": ["AfterPlayerTurnStart"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Ecstasy"]
+  },
+  {
+   "id": "ENCORE_POWER",
+   "model_id": "POWER.ENCORE_POWER",
+   "class": "EncorePower",
+   "file": "Models.Powers/EncorePower.cs",
+   "class_line": 19,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "DisplayAmount", "AfterApplied", "BeforeCardPlayed", "ShouldPlay", "AfterCardPlayed", "AfterSideTurnEnd"],
+   "protected_overrides": ["CanonicalVars", "InitInternalData"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["BeforeCardPlayed", "ShouldPlay", "AfterCardPlayed", "AfterSideTurnEnd"],
+   "override_lines": {
+    "Type": 100,
+    "StackType": 102,
+    "DisplayAmount": 104,
+    "CanonicalVars": 108,
+    "InitInternalData": 110,
+    "AfterApplied": 115,
+    "BeforeCardPlayed": 121,
+    "ShouldPlay": 131,
+    "AfterCardPlayed": 141,
+    "AfterSideTurnEnd": 158
+   },
+   "api_calls": ["PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["Godot"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": {"PlaysRemaining": "0"},
+   "dynamic_var_details": [
+    {"name": "PlaysRemaining", "type": "DynamicVar", "value": "0", "line": 108}
+   ],
+   "constants": {"_playsRemainingKey": "\"PlaysRemaining\""},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 170,
+   "lines_logic": 16,
+   "logic_members": {
+    "AfterApplied": 1,
+    "AfterCardPlayed": 5,
+    "AfterSideTurnEnd": 3,
+    "BeforeCardPlayed": 2,
+    "InitInternalData": 1,
+    "ShouldPlay": 4
+   },
+   "hook_scopes": {
+    "combat": ["BeforeCardPlayed", "ShouldPlay", "AfterCardPlayed", "AfterSideTurnEnd"]
+   },
+   "ported": false,
+   "power_type": "Debuff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Encore"]
   },
   {
    "id": "ENERGY_NEXT_TURN_POWER",
@@ -3950,7 +4589,7 @@
    "hook_scopes": {
     "combat": ["AfterEnergyReset"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -3960,9 +4599,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 11,
-   "referenced_by_kinds": {"Models": 1, "cards": 10},
-   "referenced_by_models": ["cards/ChargeBattery", "cards/Convergence", "cards/Delay", "cards/Hegemony", "cards/Invoke", "cards/Outmaneuver", "cards/RefineBlade", "cards/Relax", "cards/Scavenge", "cards/Sidestep"]
+   "referenced_by": 15,
+   "referenced_by_kinds": {"Models": 1, "cards": 14},
+   "referenced_by_models": ["cards/ChargeBattery", "cards/Convergence", "cards/Delay", "cards/Hegemony", "cards/Invoke", "cards/KiRest", "cards/KiWhip", "cards/Outmaneuver", "cards/RefineBlade", "cards/Relax", "cards/Scavenge", "cards/Sidestep", "cards/TheStar", "cards/WahKi"]
   },
   {
    "id": "ENFEEBLING_TOUCH_POWER",
@@ -4025,6 +4664,62 @@
    "referenced_by_models": ["cards/EnfeeblingTouch"]
   },
   {
+   "id": "ENNUI_POWER",
+   "model_id": "POWER.ENNUI_POWER",
+   "class": "EnnuiPower",
+   "file": "Models.Powers/EnnuiPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "BeforeHandDraw", "ModifyHandDraw"],
+   "protected_overrides": ["CanonicalVars"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["BeforeHandDraw", "ModifyHandDraw"],
+   "override_lines": {"Type": 95, "StackType": 97, "CanonicalVars": 99, "BeforeHandDraw": 102, "ModifyHandDraw": 115},
+   "api_calls": ["CardPileCmd.AddGeneratedCardsToCombat"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "cards": ["Sadness"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": {"Cards": "0"},
+   "dynamic_var_details": [
+    {"name": "Cards", "type": "CardsVar", "value": "0", "line": 99}
+   ],
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 131,
+   "lines_logic": 13,
+   "logic_members": {"BeforeHandDraw": 6, "IncrementSadnessAmount": 4, "ModifyHandDraw": 3},
+   "hook_scopes": {
+    "combat": ["BeforeHandDraw", "ModifyHandDraw"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Ennui"]
+  },
+  {
    "id": "ENRAGE_POWER",
    "model_id": "POWER.ENRAGE_POWER",
    "class": "EnragePower",
@@ -4064,7 +4759,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4077,6 +4772,58 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "monsters": 1},
    "referenced_by_models": ["monsters/TestSubject"]
+  },
+  {
+   "id": "ENSEMBLE_POWER",
+   "model_id": "POWER.ENSEMBLE_POWER",
+   "class": "EnsemblePower",
+   "file": "Models.Powers/EnsemblePower.cs",
+   "class_line": 13,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "TryModifyEnergyCostInCombatLate", "AfterCardPlayed"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["TryModifyEnergyCostInCombatLate", "AfterCardPlayed"],
+   "override_lines": {"Type": 84, "StackType": 86, "TryModifyEnergyCostInCombatLate": 88, "AfterCardPlayed": 100},
+   "api_calls": ["PowerCmd.Decrement"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 134,
+   "lines_logic": 21,
+   "logic_members": {"AfterCardPlayed": 2, "ShouldSkip": 14, "TryModifyEnergyCostInCombatLate": 5},
+   "hook_scopes": {
+    "combat": ["TryModifyEnergyCostInCombatLate", "AfterCardPlayed"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Ensemble"]
   },
   {
    "id": "ENTROPY_POWER",
@@ -4104,7 +4851,7 @@
    "ui_tokens": ["HoverTipFactory"],
    "ui_tokens_in_logic": [],
    "refs": {},
-   "rng_usage": ["RunRng.CombatCardSelection"],
+   "rng_usage": ["RunRng.CombatCardGeneration"],
    "dynamic_vars": null,
    "dynamic_var_details": null,
    "constants": {},
@@ -4116,7 +4863,7 @@
    "hook_scopes": {
     "combat": ["AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4170,7 +4917,7 @@
    "hook_scopes": {
     "combat": ["AfterDamageGiven"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4222,7 +4969,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4235,6 +4982,170 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "monsters": 1},
    "referenced_by_models": ["monsters/ThievingHopper"]
+  },
+  {
+   "id": "EXPLOSIVE_ARROWS_POWER",
+   "model_id": "POWER.EXPLOSIVE_ARROWS_POWER",
+   "class": "ExplosiveArrowsPower",
+   "file": "Models.Powers/ExplosiveArrowsPower.cs",
+   "class_line": 23,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterArrowImpaled"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterArrowImpaled"],
+   "override_lines": {"Type": 113, "StackType": 115, "ExtraHoverTips": 117, "AfterArrowImpaled": 120},
+   "api_calls": ["CreatureCmd.Damage"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["CombatVfxContainer", "Godot", "HoverTipFactory", "NCombatRoom", "NFireSmokePuffVfx", "Node", "Vfx"],
+   "ui_tokens_in_logic": ["CombatVfxContainer", "NCombatRoom", "NFireSmokePuffVfx", "Node"],
+   "refs": {
+    "powers": ["ImpaledPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 133,
+   "lines_logic": 7,
+   "logic_members": {"AfterArrowImpaled": 7},
+   "hook_scopes": {
+    "combat": ["AfterArrowImpaled"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["ImpaledPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/ExplosiveArrows"]
+  },
+  {
+   "id": "EXPLOSIVE_POWER",
+   "model_id": "POWER.EXPLOSIVE_POWER",
+   "class": "ExplosivePower",
+   "file": "Models.Powers/ExplosivePower.cs",
+   "class_line": 20,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterDeath"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterDeath"],
+   "override_lines": {"Type": 100, "StackType": 102, "AfterDeath": 105},
+   "api_calls": ["CreatureCmd.Damage"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["CombatVfxContainer", "Godot", "NCombatRoom", "NFireSmokePuffVfx", "Node", "Vfx"],
+   "ui_tokens_in_logic": ["CombatVfxContainer", "NCombatRoom", "NFireSmokePuffVfx", "Node"],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 119,
+   "lines_logic": 5,
+   "logic_members": {"AfterDeath": 5},
+   "hook_scopes": {
+    "both": ["AfterDeath"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1},
+   "referenced_by_models": []
+  },
+  {
+   "id": "EXTRA_TURN_POWER",
+   "model_id": "POWER.EXTRA_TURN_POWER",
+   "class": "ExtraTurnPower",
+   "file": "Models.Powers/ExtraTurnPower.cs",
+   "class_line": 12,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "ShouldTakeExtraTurn", "AfterTakingExtraTurn"],
+   "protected_overrides": ["IsVisibleInternal"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["ShouldTakeExtraTurn", "AfterTakingExtraTurn"],
+   "override_lines": {
+    "Type": 83,
+    "StackType": 85,
+    "IsVisibleInternal": 87,
+    "ShouldTakeExtraTurn": 89,
+    "AfterTakingExtraTurn": 99
+   },
+   "api_calls": ["PowerCmd.Decrement"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {"IsVisibleInternal": true},
+   "number_overrides": {},
+   "lines_total": 111,
+   "lines_logic": 5,
+   "logic_members": {"AfterTakingExtraTurn": 2, "ShouldTakeExtraTurn": 3},
+   "hook_scopes": {
+    "combat": ["ShouldTakeExtraTurn", "AfterTakingExtraTurn"]
+   },
+   "ported": true,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 3,
+   "referenced_by_kinds": {"Models": 1, "cards": 1, "potions": 1},
+   "referenced_by_models": ["cards/TheHangedMan", "potions/Ambergris"]
   },
   {
    "id": "FADE_POWER",
@@ -4332,7 +5243,7 @@
    "lines_logic": 0,
    "logic_members": {},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -4390,7 +5301,7 @@
    "hook_scopes": {
     "combat": ["ModifyBlockAdditive", "AfterModifyingBlockAmount"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4502,7 +5413,7 @@
    "hook_scopes": {
     "combat": ["AfterCardExhausted"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4571,7 +5482,7 @@
     "combat": ["ModifyCardPlayResultLocation", "AfterSideTurnStart"],
     "unknown": ["AfterModifyingCardPlayResultLocation"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4624,7 +5535,7 @@
     "both": ["AfterDamageReceived"],
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4808,7 +5719,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageMultiplicative", "AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4920,7 +5831,7 @@
    "hook_scopes": {
     "combat": ["ModifyOrbValue"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -4972,7 +5883,7 @@
    "hook_scopes": {
     "both": ["AfterCombatEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5024,7 +5935,7 @@
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5092,9 +6003,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 17,
-   "referenced_by_kinds": {"Models": 1, "cards": 1, "monsters": 15},
-   "referenced_by_models": ["cards/Shame", "monsters/Axebot", "monsters/CorpseSlug", "monsters/Crusher", "monsters/FakeMerchantMonster", "monsters/Flyconid", "monsters/FossilStalker", "monsters/FrogKnight", "monsters/GlobeHead", "monsters/KinPriest", "monsters/LouseProgenitor", "monsters/PunchConstruct", "monsters/Queen", "monsters/Stabbot", "monsters/TrackerRubyRaider", "monsters/TwoTailedRat"]
+   "referenced_by": 20,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 2, "cards": 1, "monsters": 15, "powers": 1},
+   "referenced_by_models": ["cards/Shame", "monsters/Axebot", "monsters/CorpseSlug", "monsters/Crusher", "monsters/FakeMerchantMonster", "monsters/Flyconid", "monsters/FossilStalker", "monsters/FrogKnight", "monsters/GlobeHead", "monsters/KinPriest", "monsters/LouseProgenitor", "monsters/PunchConstruct", "monsters/Queen", "monsters/Stabbot", "monsters/TrackerRubyRaider", "monsters/TwoTailedRat", "powers/YouAreMinePower"]
   },
   {
    "id": "FREE_ATTACK_POWER",
@@ -5134,7 +6045,7 @@
    "hook_scopes": {
     "combat": ["TryModifyEnergyCostInCombatLate", "BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5147,6 +6058,58 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/Unrelenting"]
+  },
+  {
+   "id": "FREE_CARD_POWER",
+   "model_id": "POWER.FREE_CARD_POWER",
+   "class": "FreeCardPower",
+   "file": "Models.Powers/FreeCardPower.cs",
+   "class_line": 12,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "TryModifyEnergyCostInCombatLate", "BeforeCardPlayed"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["TryModifyEnergyCostInCombatLate", "BeforeCardPlayed"],
+   "override_lines": {"Type": 97, "StackType": 99, "TryModifyEnergyCostInCombatLate": 101, "BeforeCardPlayed": 128},
+   "api_calls": ["PowerCmd.Decrement"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 140,
+   "lines_logic": 28,
+   "logic_members": {"BeforeCardPlayed": 12, "TryModifyEnergyCostInCombatLate": 16},
+   "hook_scopes": {
+    "combat": ["TryModifyEnergyCostInCombatLate", "BeforeCardPlayed"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "powers": 1},
+   "referenced_by_models": ["powers/TunePower"]
   },
   {
    "id": "FREE_POWER_POWER",
@@ -5186,7 +6149,7 @@
    "hook_scopes": {
     "combat": ["TryModifyEnergyCostInCombatLate", "BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5238,7 +6201,7 @@
    "hook_scopes": {
     "combat": ["TryModifyEnergyCostInCombatLate", "BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5290,7 +6253,7 @@
    "hook_scopes": {
     "combat": ["ModifyMaxEnergy"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5344,7 +6307,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5414,7 +6377,7 @@
     "both": ["BeforeCombatStart"],
     "combat": ["AfterCardEnteredCombat", "AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5466,7 +6429,7 @@
    "hook_scopes": {
     "combat": ["AfterEnergyReset"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5526,7 +6489,7 @@
     "combat": ["BeforeAttack", "AfterAttack"],
     "both": ["ModifyDamageMultiplicative"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5539,6 +6502,60 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "potions": 1},
    "referenced_by_models": ["potions/GigantificationPotion"]
+  },
+  {
+   "id": "GOD_BYRD_POWER",
+   "model_id": "POWER.GOD_BYRD_POWER",
+   "class": "GodByrdPower",
+   "file": "Models.Powers/GodByrdPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterPlayerTurnStart"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterPlayerTurnStart"],
+   "override_lines": {"Type": 207, "StackType": 209, "AfterPlayerTurnStart": 212},
+   "api_calls": ["Cmd.Wait", "CreatureCmd.Damage", "CreatureCmd.TriggerAnim", "PowerCmd.Remove", "SfxCmd.Play"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["Cmd.Wait", "NByrdineAttackVfx", "SfxCmd", "SfxCmd.Play", "TriggerAnim", "Vfx", "_attackSfx"],
+   "ui_tokens_in_logic": ["Cmd.Wait", "NByrdineAttackVfx", "SfxCmd", "SfxCmd.Play", "TriggerAnim"],
+   "refs": {
+    "monsters": ["ByrdineMonster"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {"_attackSfx": "\"event:/sfx/byrdpip/byrd_2_attack\""},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 225,
+   "lines_logic": 20,
+   "logic_members": {"AfterPlayerTurnStart": 20},
+   "hook_scopes": {
+    "combat": ["AfterPlayerTurnStart"]
+   },
+   "ported": true,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/GodByrd"]
   },
   {
    "id": "GRAVITY_POWER",
@@ -5710,7 +6727,7 @@
    "hook_scopes": {
     "combat": ["BeforeSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5818,7 +6835,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageMultiplicative"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5887,7 +6904,7 @@
     "both": ["ModifyHpLostBeforeOstyLate", "AfterModifyingHpLostBeforeOsty", "AfterDamageReceived"],
     "combat": ["BeforeSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5939,7 +6956,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageCap", "AfterModifyingDamageAmount"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -5991,7 +7008,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -6045,7 +7062,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -6097,7 +7114,7 @@
    "hook_scopes": {
     "both": ["BeforeDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -6209,7 +7226,7 @@
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -6274,7 +7291,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawnEarly", "AfterSideTurnEnd", "BeforeAttack"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -6345,7 +7362,7 @@
     "combat": ["TryModifyKeywordsInCombat", "AfterCardEnteredCombat"],
     "both": ["AfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -6399,7 +7416,7 @@
    "hook_scopes": {
     "combat": ["AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -6412,6 +7429,60 @@
    "referenced_by": 3,
    "referenced_by_kinds": {"Models": 1, "cards": 1, "orbs": 1},
    "referenced_by_models": ["cards/Hibernate", "orbs/FrostOrb"]
+  },
+  {
+   "id": "HIDDEN_ROOTS_POWER",
+   "model_id": "POWER.HIDDEN_ROOTS_POWER",
+   "class": "HiddenRootsPower",
+   "file": "Models.Powers/HiddenRootsPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterSideTurnStart"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterSideTurnStart"],
+   "override_lines": {"Type": 89, "StackType": 91, "ExtraHoverTips": 93, "AfterSideTurnStart": 96},
+   "api_calls": ["PowerCmd.Apply"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["StretchPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 108,
+   "lines_logic": 3,
+   "logic_members": {"AfterSideTurnStart": 3},
+   "hook_scopes": {
+    "combat": ["AfterSideTurnStart"]
+   },
+   "ported": true,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["StretchPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/HiddenRoots"]
   },
   {
    "id": "HIGH_VOLTAGE_POWER",
@@ -6453,7 +7524,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -6466,6 +7537,58 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "monsters": 1},
    "referenced_by_models": ["monsters/Zapbot"]
+  },
+  {
+   "id": "HONING_POWER",
+   "model_id": "POWER.HONING_POWER",
+   "class": "HoningPower",
+   "file": "Models.Powers/HoningPower.cs",
+   "class_line": 9,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "ModifyDamageMultiplicative"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["ModifyDamageMultiplicative"],
+   "override_lines": {"Type": 11, "StackType": 13, "ModifyDamageMultiplicative": 15},
+   "api_calls": [],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 31,
+   "lines_logic": 7,
+   "logic_members": {"ModifyDamageMultiplicative": 7},
+   "hook_scopes": {
+    "both": ["ModifyDamageMultiplicative"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Honing"]
   },
   {
    "id": "HOTFIX_POWER",
@@ -6649,7 +7772,7 @@
     "combat": ["ShouldPowerBeRemovedOnDeath", "ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath"],
     "both": ["AfterDeath", "AfterCombatEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -6703,7 +7826,7 @@
    "hook_scopes": {
     "combat": ["AfterDamageGiven"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -6722,7 +7845,7 @@
    "model_id": "POWER.IMITATION_LEARNING_POWER",
    "class": "ImitationLearningPower",
    "file": "Models.Powers/ImitationLearningPower.cs",
-   "class_line": 18,
+   "class_line": 19,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
@@ -6734,15 +7857,15 @@
    "inherited_overrides": [],
    "abstract_model_hooks": ["BeforeCardPlayed", "AfterCardPlayed"],
    "override_lines": {
-    "Type": 153,
-    "StackType": 155,
-    "InstanceType": 157,
-    "CanonicalVars": 174,
-    "InitInternalData": 176,
-    "BeforeCardPlayed": 181,
-    "AfterCardPlayed": 207
+    "Type": 160,
+    "StackType": 162,
+    "InstanceType": 164,
+    "CanonicalVars": 181,
+    "InitInternalData": 183,
+    "BeforeCardPlayed": 188,
+    "AfterCardPlayed": 214
    },
-   "api_calls": ["CardCmd.AutoPlay", "PowerCmd.Decrement"],
+   "api_calls": ["CardCmd.AutoPlay", "Hook.ShouldPlay", "PowerCmd.Decrement"],
    "needs_player_choice": false,
    "choice_tokens": [],
    "offers_rewards": [],
@@ -6754,14 +7877,14 @@
    "rng_usage": [],
    "dynamic_vars": {"TargetPlayer": null},
    "dynamic_var_details": [
-    {"name": "TargetPlayer", "type": "StringVar", "value": null, "line": 174}
+    {"name": "TargetPlayer", "type": "StringVar", "value": null, "line": 181}
    ],
    "constants": {"_targetPlayerKey": "\"TargetPlayer\""},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 220,
-   "lines_logic": 21,
-   "logic_members": {"AfterCardPlayed": 13, "BeforeCardPlayed": 7, "InitInternalData": 1},
+   "lines_total": 227,
+   "lines_logic": 22,
+   "logic_members": {"AfterCardPlayed": 14, "BeforeCardPlayed": 7, "InitInternalData": 1},
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed"]
    },
@@ -6778,6 +7901,82 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/ImitationLearning"]
+  },
+  {
+   "id": "IMPALED_POWER",
+   "model_id": "POWER.IMPALED_POWER",
+   "class": "ImpaledPower",
+   "file": "Models.Powers/ImpaledPower.cs",
+   "class_line": 21,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "InstanceType", "DisplayAmount", "AfterApplied", "AfterDamageReceived", "AfterDeath"],
+   "protected_overrides": ["IsVisibleInternal", "CanonicalVars", "InitInternalData"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterDamageReceived", "AfterDeath"],
+   "override_lines": {
+    "Type": 443,
+    "StackType": 445,
+    "InstanceType": 447,
+    "DisplayAmount": 449,
+    "IsVisibleInternal": 451,
+    "CanonicalVars": 455,
+    "InitInternalData": 474,
+    "AfterApplied": 511,
+    "AfterDamageReceived": 518,
+    "AfterDeath": 536
+   },
+   "api_calls": ["ArrowCmd.DislodgeArrow", "PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": {"HitCounter": "3", "Applier": null},
+   "dynamic_var_details": [
+    {"name": "HitCounter", "type": "DynamicVar", "value": "3", "line": 457},
+    {"name": "Applier", "type": "StringVar", "value": null, "line": 458}
+   ],
+   "constants": {"_applierTag": "\"Applier\""},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 579,
+   "lines_logic": 27,
+   "logic_members": {
+    "AddArrow": 2,
+    "AfterApplied": 1,
+    "AfterDamageReceived": 8,
+    "AfterDeath": 3,
+    "DislodgeAllArrows": 2,
+    "ForceRemoveArrow": 2,
+    "InitInternalData": 1,
+    "RemoveFirstArrow": 6,
+    "RemoveIfNoArrows": 2
+   },
+   "hook_scopes": {
+    "both": ["AfterDamageReceived", "AfterDeath"]
+   },
+   "ported": false,
+   "power_type": "None",
+   "stack_type": "Counter",
+   "instance_type": "InstancedPerApplier",
+   "allow_negative": false,
+   "defaulted": ["allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 17,
+   "referenced_by_kinds": {"Models": 2, "cards": 10, "monsters": 1, "powers": 3, "relics": 1},
+   "referenced_by_models": ["cards/BowSmack", "cards/EpicRetrieval", "cards/ExplosiveArrows", "cards/KiHop", "cards/Nail", "cards/Recall", "cards/SerratedArrows", "cards/Uproot", "cards/WahHammer", "cards/Wrest", "monsters/ToughEgg", "powers/ExplosiveArrowsPower", "powers/SerratedArrowsPower", "powers/YahPower", "relics/Twine"]
   },
   {
    "id": "IMPROVEMENT_POWER",
@@ -6817,7 +8016,7 @@
    "hook_scopes": {
     "both": ["AfterCombatEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -6884,7 +8083,7 @@
     "combat": ["AfterPlayerTurnStart"],
     "both": ["AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -6939,7 +8138,7 @@
     "both": ["AfterDeath"],
     "combat": ["ShouldStopCombatFromEnding"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -6993,7 +8192,7 @@
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7006,6 +8205,68 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/InfiniteBlades"]
+  },
+  {
+   "id": "INSATIABLE_DOMINION_POWER",
+   "model_id": "POWER.INSATIABLE_DOMINION_POWER",
+   "class": "InsatiableDominionPower",
+   "file": "Models.Powers/InsatiableDominionPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "DisplayAmount", "AfterApplied", "AfterSideTurnStart", "AfterSideTurnEndLate"],
+   "protected_overrides": ["CanonicalVars"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterSideTurnStart", "AfterSideTurnEndLate"],
+   "override_lines": {
+    "Type": 94,
+    "StackType": 96,
+    "DisplayAmount": 98,
+    "CanonicalVars": 100,
+    "AfterApplied": 102,
+    "AfterSideTurnStart": 108,
+    "AfterSideTurnEndLate": 125
+   },
+   "api_calls": ["CreatureCmd.Damage"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": {"Damage": "2"},
+   "dynamic_var_details": [
+    {"name": "Damage", "type": "DamageVar", "value": "2", "props": "Unpowered", "line": 100}
+   ],
+   "constants": {"_baseDamage": "2"},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 138,
+   "lines_logic": 8,
+   "logic_members": {"AfterApplied": 1, "AfterSideTurnEndLate": 3, "AfterSideTurnStart": 2, "RefreshDamage": 2},
+   "hook_scopes": {
+    "combat": ["AfterSideTurnStart", "AfterSideTurnEndLate"]
+   },
+   "ported": false,
+   "power_type": "Debuff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1},
+   "referenced_by_models": []
   },
   {
    "id": "INTANGIBLE_POWER",
@@ -7060,7 +8321,7 @@
     "both": ["ModifyHpLostAfterOsty", "AfterModifyingHpLostAfterOsty", "ModifyDamageCap", "AfterModifyingDamageAmount"],
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7079,24 +8340,25 @@
    "model_id": "POWER.INTERCEPT_POWER",
    "class": "InterceptPower",
    "file": "Models.Powers/InterceptPower.cs",
-   "class_line": 20,
+   "class_line": 21,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "ModifyDamageMultiplicative", "AfterSideTurnEnd"],
+   "hooks_overridden": ["Type", "StackType", "ModifyDamageMultiplicative", "AfterRemoved", "AfterSideTurnEnd"],
    "protected_overrides": ["CanonicalVars", "InitInternalData"],
    "inherited_overrides": [],
    "abstract_model_hooks": ["ModifyDamageMultiplicative", "AfterSideTurnEnd"],
    "override_lines": {
-    "Type": 98,
-    "StackType": 100,
-    "CanonicalVars": 102,
-    "InitInternalData": 104,
-    "ModifyDamageMultiplicative": 132,
-    "AfterSideTurnEnd": 146
+    "Type": 210,
+    "StackType": 212,
+    "CanonicalVars": 214,
+    "InitInternalData": 218,
+    "ModifyDamageMultiplicative": 258,
+    "AfterRemoved": 272,
+    "AfterSideTurnEnd": 285
    },
    "api_calls": ["PowerCmd.Remove"],
    "needs_player_choice": false,
@@ -7106,22 +8368,27 @@
    "references_godot_or_ui": false,
    "ui_tokens": [],
    "ui_tokens_in_logic": [],
-   "refs": {},
+   "refs": {
+    "powers": ["CoveredPower"]
+   },
    "rng_usage": [],
    "dynamic_vars": {"Covering": null},
    "dynamic_var_details": [
-    {"name": "Covering", "type": "StringVar", "value": null, "line": 102}
+    {"name": "Covering", "type": "StringVar", "value": null, "line": 214}
    ],
    "constants": {"_coveringKey": "\"Covering\""},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 158,
-   "lines_logic": 19,
+   "lines_total": 297,
+   "lines_logic": 32,
    "logic_members": {
-    "AddCoveredCreature": 11,
+    "AddCoveredCreature": 4,
+    "AfterRemoved": 9,
     "AfterSideTurnEnd": 2,
     "InitInternalData": 1,
-    "ModifyDamageMultiplicative": 5
+    "ModifyDamageMultiplicative": 5,
+    "RefreshCoveringNames": 9,
+    "RemoveCoveredCreature": 2
    },
    "hook_scopes": {
     "both": ["ModifyDamageMultiplicative"],
@@ -7136,7 +8403,7 @@
    "dynamic_fields": {},
    "inherited_from_base": [],
    "is_temporary": false,
-   "powers_referenced": [],
+   "powers_referenced": ["CoveredPower"],
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "powers": 1},
    "referenced_by_models": ["powers/CoveredPower"]
@@ -7179,7 +8446,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawn"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7231,7 +8498,7 @@
    "hook_scopes": {
     "combat": ["AfterBlockGained"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7257,17 +8524,18 @@
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "AfterApplied", "BeforeCardPlayed", "AfterSideTurnEnd"],
+   "hooks_overridden": ["Type", "StackType", "AfterApplied", "BeforeCardPlayed", "AfterCardPlayed", "AfterSideTurnEnd"],
    "protected_overrides": ["InitInternalData"],
    "inherited_overrides": [],
-   "abstract_model_hooks": ["BeforeCardPlayed", "AfterSideTurnEnd"],
+   "abstract_model_hooks": ["BeforeCardPlayed", "AfterCardPlayed", "AfterSideTurnEnd"],
    "override_lines": {
     "Type": 111,
     "StackType": 113,
     "InitInternalData": 115,
     "AfterApplied": 120,
-    "BeforeCardPlayed": 127,
-    "AfterSideTurnEnd": 140
+    "BeforeCardPlayed": 126,
+    "AfterCardPlayed": 145,
+    "AfterSideTurnEnd": 158
    },
    "api_calls": ["CardPileCmd.AddGeneratedCardToCombat"],
    "needs_player_choice": false,
@@ -7284,11 +8552,75 @@
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 149,
-   "lines_logic": 13,
-   "logic_members": {"AfterApplied": 1, "AfterSideTurnEnd": 2, "BeforeCardPlayed": 9, "InitInternalData": 1},
+   "lines_total": 167,
+   "lines_logic": 18,
+   "logic_members": {
+    "AfterApplied": 1,
+    "AfterCardPlayed": 9,
+    "AfterSideTurnEnd": 2,
+    "BeforeCardPlayed": 5,
+    "InitInternalData": 1
+   },
    "hook_scopes": {
-    "combat": ["BeforeCardPlayed", "AfterSideTurnEnd"]
+    "combat": ["BeforeCardPlayed", "AfterCardPlayed", "AfterSideTurnEnd"]
+   },
+   "ported": true,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Juggling"]
+  },
+  {
+   "id": "KI_VERSE_POWER",
+   "model_id": "POWER.KI_VERSE_POWER",
+   "class": "KiVersePower",
+   "file": "Models.Powers/KiVersePower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "ModifyCardPlayCount", "AfterModifyingCardPlayCount", "AfterSideTurnEnd"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["ModifyCardPlayCount", "AfterModifyingCardPlayCount", "AfterSideTurnEnd"],
+   "override_lines": {
+    "Type": 151,
+    "StackType": 153,
+    "ModifyCardPlayCount": 155,
+    "AfterModifyingCardPlayCount": 169,
+    "AfterSideTurnEnd": 182
+   },
+   "api_calls": ["PowerCmd.Decrement", "PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 194,
+   "lines_logic": 9,
+   "logic_members": {"AfterModifyingCardPlayCount": 2, "AfterSideTurnEnd": 2, "ModifyCardPlayCount": 5},
+   "hook_scopes": {
+    "combat": ["ModifyCardPlayCount", "AfterModifyingCardPlayCount", "AfterSideTurnEnd"]
    },
    "ported": false,
    "power_type": "Buff",
@@ -7302,7 +8634,7 @@
    "powers_referenced": [],
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
-   "referenced_by_models": ["cards/Juggling"]
+   "referenced_by_models": ["cards/KiVerse"]
   },
   {
    "id": "KNOCKDOWN_POWER",
@@ -7366,6 +8698,60 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/Knockdown"]
+  },
+  {
+   "id": "LAGAVULIN_MATRIARCH_DOMINION_POWER",
+   "model_id": "POWER.LAGAVULIN_MATRIARCH_DOMINION_POWER",
+   "class": "LagavulinMatriarchDominionPower",
+   "file": "Models.Powers/LagavulinMatriarchDominionPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterSideTurnEnd"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterSideTurnEnd"],
+   "override_lines": {"Type": 146, "StackType": 148, "ExtraHoverTips": 150, "AfterSideTurnEnd": 162},
+   "api_calls": ["PowerCmd.Apply", "PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["DexterityPower", "StrengthPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 175,
+   "lines_logic": 11,
+   "logic_members": {"AfterSideTurnEnd": 11},
+   "hook_scopes": {
+    "combat": ["AfterSideTurnEnd"]
+   },
+   "ported": true,
+   "power_type": "Debuff",
+   "stack_type": "Single",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["DexterityPower", "StrengthPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1},
+   "referenced_by_models": []
   },
   {
    "id": "LEADERSHIP_POWER",
@@ -7457,7 +8843,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageMultiplicative"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7511,7 +8897,7 @@
    "hook_scopes": {
     "combat": ["AfterEnergyReset"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7563,7 +8949,7 @@
    "hook_scopes": {
     "combat": ["AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7576,6 +8962,117 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/Loop"]
+  },
+  {
+   "id": "LOST_LUTE_POWER",
+   "model_id": "POWER.LOST_LUTE_POWER",
+   "class": "LostLutePower",
+   "file": "Models.Powers/LostLutePower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterCardPlayed"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterCardPlayed"],
+   "override_lines": {"Type": 111, "StackType": 113, "ExtraHoverTips": 115, "AfterCardPlayed": 123},
+   "api_calls": ["CardPileCmd.AutoPlayFromDrawPile"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 136,
+   "lines_logic": 14,
+   "logic_members": {"AfterCardPlayed": 14},
+   "hook_scopes": {
+    "combat": ["AfterCardPlayed"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/LostLute"]
+  },
+  {
+   "id": "LULLABY_POWER",
+   "model_id": "POWER.LULLABY_POWER",
+   "class": "LullabyPower",
+   "file": "Models.Powers/LullabyPower.cs",
+   "class_line": 19,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterApplied", "BeforeSideTurnStart", "AfterCardPlayed"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["BeforeSideTurnStart", "AfterCardPlayed"],
+   "override_lines": {
+    "Type": 94,
+    "StackType": 96,
+    "ExtraHoverTips": 98,
+    "AfterApplied": 119,
+    "BeforeSideTurnStart": 128,
+    "AfterCardPlayed": 139
+   },
+   "api_calls": ["CreatureCmd.GainBlock", "MelodyCmd.PlayedChoThisTurn", "MelodyCmd.PlayedKiThisTurn", "MelodyCmd.PlayedWahThisTurn"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 151,
+   "lines_logic": 8,
+   "logic_members": {"AfterApplied": 2, "AfterCardPlayed": 4, "BeforeSideTurnStart": 2},
+   "hook_scopes": {
+    "combat": ["BeforeSideTurnStart", "AfterCardPlayed"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Lullaby"]
   },
   {
    "id": "MACHINE_LEARNING_POWER",
@@ -7615,7 +9112,7 @@
    "hook_scopes": {
     "combat": ["ModifyHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7780,7 +9277,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -7832,7 +9329,7 @@
    "hook_scopes": {
     "combat": ["AfterAutoPrePlayPhaseEntered"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7884,7 +9381,7 @@
    "hook_scopes": {
     "combat": ["ModifyHandDraw", "AfterModifyingHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -7941,7 +9438,7 @@
    "lines_logic": 2,
    "logic_members": {"ShouldOwnerDeathTriggerFatal": 1, "ShouldPowerBeRemovedAfterOwnerDeath": 1},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -7951,8 +9448,8 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 9,
-   "referenced_by_kinds": {"Models": 1, "monsters": 7, "powers": 1},
+   "referenced_by": 10,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1, "monsters": 7, "powers": 1},
    "referenced_by_models": ["monsters/Fabricator", "monsters/GasBomb", "monsters/KinFollower", "monsters/MockAttackAndSummonMinionMonster", "monsters/Ovicopter", "monsters/TorchHeadAmalgam", "monsters/ToughEgg", "powers/IllusionPower"]
   },
   {
@@ -8997,7 +10494,7 @@
    "hook_scopes": {
     "combat": ["AfterDamageGiven"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9125,7 +10622,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": null,
    "instance_type": "Instanced",
@@ -9143,6 +10640,112 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/Monologue"]
+  },
+  {
+   "id": "MOTIF_POWER",
+   "model_id": "POWER.MOTIF_POWER",
+   "class": "MotifPower",
+   "file": "Models.Powers/MotifPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterCardPlayed"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterCardPlayed"],
+   "override_lines": {"ExtraHoverTips": 111, "Type": 118, "StackType": 120, "AfterCardPlayed": 123},
+   "api_calls": ["CardPileCmd.Draw"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 136,
+   "lines_logic": 14,
+   "logic_members": {"AfterCardPlayed": 14},
+   "hook_scopes": {
+    "combat": ["AfterCardPlayed"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Motif"]
+  },
+  {
+   "id": "MYTHIC_FORM_POWER",
+   "model_id": "POWER.MYTHIC_FORM_POWER",
+   "class": "MythicFormPower",
+   "file": "Models.Powers/MythicFormPower.cs",
+   "class_line": 19,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "BeforeHandDraw"],
+   "protected_overrides": ["CanonicalVars", "ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["BeforeHandDraw"],
+   "override_lines": {"Type": 140, "StackType": 142, "CanonicalVars": 144, "ExtraHoverTips": 146, "BeforeHandDraw": 149},
+   "api_calls": ["CardCmd.Upgrade", "CardPileCmd.AddGeneratedCardToCombat"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": ["RunRng.CombatCardSelection"],
+   "dynamic_vars": {"Upgraded": "0"},
+   "dynamic_var_details": [
+    {"name": "Upgraded", "type": "DynamicVar", "value": "0", "line": 144}
+   ],
+   "constants": {"_upgradedKey": "\"Upgraded\""},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 170,
+   "lines_logic": 21,
+   "logic_members": {"BeforeHandDraw": 17, "IncrementUpgraded": 4},
+   "hook_scopes": {
+    "combat": ["BeforeHandDraw"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/MythicForm"]
   },
   {
    "id": "NECRO_MASTERY_POWER",
@@ -9184,7 +10787,7 @@
    "hook_scopes": {
     "both": ["AfterCurrentHpChanged"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9238,7 +10841,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -9292,7 +10895,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9347,13 +10950,13 @@
    "constants": {"_cardKey": "\"Card\""},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 173,
-   "lines_logic": 15,
-   "logic_members": {"BeforeHandDraw": 10, "InitInternalData": 1, "SetSelectedCard": 4},
+   "lines_total": 174,
+   "lines_logic": 16,
+   "logic_members": {"BeforeHandDraw": 10, "InitInternalData": 1, "SetSelectedCard": 5},
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -9411,7 +11014,7 @@
     "combat": ["ModifyCardPlayResultLocation"],
     "unknown": ["AfterModifyingCardPlayResultLocation"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9465,7 +11068,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9523,7 +11126,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd", "ModifyBlockMultiplicative"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9575,7 +11178,7 @@
    "hook_scopes": {
     "combat": ["ShouldDraw", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -9695,7 +11298,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "InstancedPerApplier",
@@ -9741,9 +11344,9 @@
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 42,
-   "lines_logic": 13,
-   "logic_members": {"ModifyDamageAdditive": 13},
+   "lines_total": 49,
+   "lines_logic": 16,
+   "logic_members": {"ModifyDamageAdditive": 16},
    "hook_scopes": {
     "both": ["ModifyDamageAdditive"]
    },
@@ -9805,7 +11408,7 @@
    "hook_scopes": {
     "combat": ["ModifyCardPlayCount", "AfterModifyingCardPlayCount", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9868,7 +11471,7 @@
    "hook_scopes": {
     "combat": ["AfterEnergySpent"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -9920,7 +11523,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawn"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -9985,7 +11588,7 @@
    "hook_scopes": {
     "combat": ["ShouldCreatureBeRemovedFromCombatAfterDeath", "AfterAttack"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10011,10 +11614,10 @@
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["DisplayAmount", "Type", "StackType", "AfterCardPlayed", "AfterSideTurnEnd"],
+   "hooks_overridden": ["DisplayAmount", "Type", "StackType", "AfterCardPlayed", "AfterSideTurnEnd", "AfterSideTurnStart"],
    "protected_overrides": ["CanonicalVars", "InitInternalData"],
    "inherited_overrides": [],
-   "abstract_model_hooks": ["AfterCardPlayed", "AfterSideTurnEnd"],
+   "abstract_model_hooks": ["AfterCardPlayed", "AfterSideTurnEnd", "AfterSideTurnStart"],
    "override_lines": {
     "DisplayAmount": 139,
     "Type": 141,
@@ -10022,7 +11625,8 @@
     "CanonicalVars": 145,
     "InitInternalData": 149,
     "AfterCardPlayed": 155,
-    "AfterSideTurnEnd": 169
+    "AfterSideTurnEnd": 169,
+    "AfterSideTurnStart": 181
    },
    "api_calls": ["Cmd.Wait", "PowerCmd.Apply"],
    "needs_player_choice": false,
@@ -10043,13 +11647,13 @@
    "constants": {"cardPlayThresholdKey": "\"CardPlay\"", "cardPlayThresholdValue": "5"},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 180,
-   "lines_logic": 13,
-   "logic_members": {"AfterCardPlayed": 8, "AfterSideTurnEnd": 4, "InitInternalData": 1},
+   "lines_total": 190,
+   "lines_logic": 15,
+   "logic_members": {"AfterCardPlayed": 8, "AfterSideTurnEnd": 4, "AfterSideTurnStart": 2, "InitInternalData": 1},
    "hook_scopes": {
-    "combat": ["AfterCardPlayed", "AfterSideTurnEnd"]
+    "combat": ["AfterCardPlayed", "AfterSideTurnEnd", "AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10112,7 +11716,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -10164,7 +11768,7 @@
    "hook_scopes": {
     "combat": ["AfterDamageGiven"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10214,7 +11818,7 @@
    "lines_logic": 0,
    "logic_members": {},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10269,7 +11873,7 @@
    "hook_scopes": {
     "both": ["AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10295,19 +11899,20 @@
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "AfterCardEnteredCombat", "AfterApplied", "ModifyDamageAdditive"],
+   "hooks_overridden": ["Type", "StackType", "TryModifyKeywordsInCombat", "AfterApplied", "AfterRemoved", "ModifyDamageAdditive"],
    "protected_overrides": ["ExtraHoverTips"],
    "inherited_overrides": [],
-   "abstract_model_hooks": ["AfterCardEnteredCombat", "ModifyDamageAdditive"],
+   "abstract_model_hooks": ["TryModifyKeywordsInCombat", "ModifyDamageAdditive"],
    "override_lines": {
     "Type": 21,
     "StackType": 23,
     "ExtraHoverTips": 25,
-    "AfterCardEnteredCombat": 31,
-    "AfterApplied": 45,
-    "ModifyDamageAdditive": 63
+    "TryModifyKeywordsInCombat": 31,
+    "AfterApplied": 44,
+    "AfterRemoved": 50,
+    "ModifyDamageAdditive": 73
    },
-   "api_calls": ["CardCmd.ApplyKeyword"],
+   "api_calls": [],
    "needs_player_choice": false,
    "choice_tokens": [],
    "offers_rewards": [],
@@ -10324,14 +11929,20 @@
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 84,
-   "lines_logic": 16,
-   "logic_members": {"AfterApplied": 4, "AfterCardEnteredCombat": 3, "ModifyDamageAdditive": 9},
+   "lines_total": 94,
+   "lines_logic": 20,
+   "logic_members": {
+    "AfterApplied": 1,
+    "AfterRemoved": 1,
+    "InvokeKeywordsChangedOnShivs": 4,
+    "ModifyDamageAdditive": 9,
+    "TryModifyKeywordsInCombat": 5
+   },
    "hook_scopes": {
-    "combat": ["AfterCardEnteredCombat"],
+    "combat": ["TryModifyKeywordsInCombat"],
     "both": ["ModifyDamageAdditive"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10443,7 +12054,7 @@
    "hook_scopes": {
     "combat": ["AfterCardGeneratedForCombat"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10514,7 +12125,7 @@
    "hook_scopes": {
     "combat": ["BeforeSideTurnStart", "BeforeSideTurnEndEarly", "AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10524,17 +12135,18 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 14,
+   "referenced_by": 17,
    "referenced_by_kinds": {
     "Models": 1,
+    "Models.Dread.Dominions": 1,
     "cards": 3,
     "modifiers": 1,
-    "monsters": 6,
+    "monsters": 8,
     "potions": 1,
     "powers": 1,
     "relics": 1
    },
-   "referenced_by_models": ["cards/EternalArmor", "cards/NeutronAegis", "cards/StoneArmor", "modifiers/Terminal", "monsters/FrogKnight", "monsters/LagavulinMatriarch", "monsters/MockPlatingMonster", "monsters/MysteriousKnight", "monsters/SewerClam", "monsters/SlumberingBeetle", "potions/HeartOfIron", "powers/AsleepPower", "relics/Gorget"]
+   "referenced_by_models": ["cards/EternalArmor", "cards/NeutronAegis", "cards/StoneArmor", "modifiers/Terminal", "monsters/Crusher", "monsters/FrogKnight", "monsters/LagavulinMatriarch", "monsters/MockPlatingMonster", "monsters/MysteriousKnight", "monsters/Rocket", "monsters/SewerClam", "monsters/SlumberingBeetle", "potions/HeartOfIron", "powers/AsleepPower", "relics/Gorget"]
   },
   {
    "id": "PLOW_POWER",
@@ -10583,7 +12195,7 @@
    "hook_scopes": {
     "both": ["AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10637,7 +12249,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10699,7 +12311,7 @@
     "combat": ["AfterPowerAmountChanged"],
     "both": ["AfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -10761,7 +12373,7 @@
     "combat": ["AfterPowerAmountChanged"],
     "both": ["AfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -10815,7 +12427,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10867,7 +12479,7 @@
    "hook_scopes": {
     "combat": ["ModifyMaxEnergy"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10880,6 +12492,75 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/Pyre"]
+  },
+  {
+   "id": "QUIETUS_POWER",
+   "model_id": "POWER.QUIETUS_POWER",
+   "class": "QuietusPower",
+   "file": "Models.Powers/QuietusPower.cs",
+   "class_line": 21,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterArrowShot", "BeforeAttack", "ModifyDamageMultiplicative", "AfterAttack", "AfterSideTurnEnd"],
+   "protected_overrides": ["InitInternalData"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterArrowShot", "BeforeAttack", "ModifyDamageMultiplicative", "AfterAttack", "AfterSideTurnEnd"],
+   "override_lines": {
+    "Type": 167,
+    "StackType": 169,
+    "InitInternalData": 171,
+    "AfterArrowShot": 176,
+    "BeforeAttack": 194,
+    "ModifyDamageMultiplicative": 225,
+    "AfterAttack": 248,
+    "AfterSideTurnEnd": 262
+   },
+   "api_calls": ["PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 274,
+   "lines_logic": 28,
+   "logic_members": {
+    "AfterArrowShot": 4,
+    "AfterAttack": 3,
+    "AfterSideTurnEnd": 2,
+    "BeforeAttack": 8,
+    "InitInternalData": 1,
+    "ModifyDamageMultiplicative": 10
+   },
+   "hook_scopes": {
+    "combat": ["AfterArrowShot", "BeforeAttack", "AfterAttack", "AfterSideTurnEnd"],
+    "both": ["ModifyDamageMultiplicative"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Quietus"]
   },
   {
    "id": "RADIANCE_POWER",
@@ -10927,7 +12608,7 @@
    "hook_scopes": {
     "combat": ["AfterEnergyReset"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -10985,7 +12666,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11039,7 +12720,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11154,7 +12835,7 @@
    "hook_scopes": {
     "combat": ["AfterDamageGiven"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11185,15 +12866,15 @@
    "inherited_overrides": [],
    "abstract_model_hooks": ["AfterDeath", "ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath"],
    "override_lines": {
-    "Type": 287,
-    "StackType": 289,
-    "ShouldScaleInMultiplayer": 291,
-    "InitInternalData": 295,
-    "AfterDeath": 314,
-    "ShouldAllowHitting": 328,
-    "ShouldCreatureBeRemovedFromCombatAfterDeath": 341,
-    "ShouldPowerBeRemovedAfterOwnerDeath": 350,
-    "ShouldOwnerDeathTriggerFatal": 355
+    "Type": 290,
+    "StackType": 292,
+    "ShouldScaleInMultiplayer": 294,
+    "InitInternalData": 298,
+    "AfterDeath": 317,
+    "ShouldAllowHitting": 331,
+    "ShouldCreatureBeRemovedFromCombatAfterDeath": 344,
+    "ShouldPowerBeRemovedAfterOwnerDeath": 353,
+    "ShouldOwnerDeathTriggerFatal": 358
    },
    "api_calls": ["Cmd.Wait", "CreatureCmd.Heal"],
    "needs_player_choice": false,
@@ -11212,13 +12893,13 @@
    "constants": {},
    "bool_overrides": {"ShouldScaleInMultiplayer": true},
    "number_overrides": {},
-   "lines_total": 431,
-   "lines_logic": 45,
+   "lines_total": 434,
+   "lines_logic": 48,
    "logic_members": {
-    "AfterDeath": 8,
+    "AfterDeath": 10,
     "AreAllOtherSegmentsDead": 1,
     "DoFadeOutOnAllSegments": 19,
-    "DoReattach": 5,
+    "DoReattach": 6,
     "GetOtherSegments": 1,
     "InitInternalData": 1,
     "ShouldAllowHitting": 5,
@@ -11230,7 +12911,7 @@
     "both": ["AfterDeath"],
     "combat": ["ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -11293,7 +12974,7 @@
     "combat": ["ModifyCardPlayResultLocation", "AfterSideTurnEnd"],
     "unknown": ["AfterModifyingCardPlayResultLocation"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11346,7 +13027,7 @@
     "both": ["AfterDamageReceived"],
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11398,7 +13079,7 @@
    "hook_scopes": {
     "combat": ["BeforeSideTurnEndEarly"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11510,7 +13191,7 @@
    "hook_scopes": {
     "combat": ["ShouldFlush", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11520,9 +13201,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 5,
-   "referenced_by_kinds": {"Models": 1, "cards": 3, "potions": 1},
-   "referenced_by_models": ["cards/Convergence", "cards/Equilibrium", "cards/Salvo", "potions/StableSerum"]
+   "referenced_by": 8,
+   "referenced_by_kinds": {"Models": 1, "cards": 5, "potions": 1, "relics": 1},
+   "referenced_by_models": ["cards/Convergence", "cards/Equilibrium", "cards/Expertise", "cards/KiRest", "cards/Salvo", "potions/StableSerum", "relics/RingingTriangle"]
   },
   {
    "id": "RINGING_POWER",
@@ -11578,7 +13259,7 @@
    "hook_scopes": {
     "combat": ["AfterCardEnteredCombat", "AfterSideTurnEnd", "ShouldPlay"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -11608,7 +13289,7 @@
    "protected_overrides": ["ExtraHoverTips"],
    "inherited_overrides": [],
    "abstract_model_hooks": ["AfterSideTurnEnd"],
-   "override_lines": {"Type": 97, "StackType": 99, "ExtraHoverTips": 101, "AfterApplied": 116, "AfterSideTurnEnd": 126},
+   "override_lines": {"Type": 97, "StackType": 99, "ExtraHoverTips": 101, "AfterApplied": 116, "AfterSideTurnEnd": 130},
    "api_calls": ["PowerCmd.Apply"],
    "needs_player_choice": false,
    "choice_tokens": [],
@@ -11626,13 +13307,13 @@
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 139,
-   "lines_logic": 7,
-   "logic_members": {"AfterApplied": 2, "AfterSideTurnEnd": 5},
+   "lines_total": 143,
+   "lines_logic": 9,
+   "logic_members": {"AfterApplied": 4, "AfterSideTurnEnd": 5},
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11642,9 +13323,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": ["StrengthPower"],
-   "referenced_by": 5,
-   "referenced_by_kinds": {"Models": 1, "monsters": 3, "potions": 1},
-   "referenced_by_models": ["monsters/CalcifiedCultist", "monsters/DampCultist", "monsters/DevotedSculptor", "potions/MazalethsGift"]
+   "referenced_by": 7,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1, "monsters": 4, "potions": 1},
+   "referenced_by_models": ["monsters/CalcifiedCultist", "monsters/CeremonialBeast", "monsters/DampCultist", "monsters/DevotedSculptor", "potions/MazalethsGift"]
   },
   {
    "id": "ROLLING_BOULDER_POWER",
@@ -11692,7 +13373,7 @@
    "hook_scopes": {
     "combat": ["AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -11744,7 +13425,7 @@
    "hook_scopes": {
     "both": ["AfterCombatEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11807,7 +13488,7 @@
     "combat": ["BeforeCardPlayed", "AfterCardPlayed"],
     "both": ["AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -11838,16 +13519,16 @@
    "inherited_overrides": [],
    "abstract_model_hooks": ["AfterSideTurnStartLate", "AfterPowerAmountChanged", "AfterCreatureAddedToCombat", "AfterOstyRevived", "BeforeSideTurnEnd"],
    "override_lines": {
-    "Type": 693,
-    "StackType": 695,
-    "InstanceType": 697,
-    "AfterApplied": 727,
-    "AfterSideTurnStartLate": 741,
-    "AfterPowerAmountChanged": 755,
-    "AfterRemoved": 769,
-    "AfterCreatureAddedToCombat": 783,
-    "AfterOstyRevived": 797,
-    "BeforeSideTurnEnd": 810
+    "Type": 695,
+    "StackType": 697,
+    "InstanceType": 699,
+    "AfterApplied": 729,
+    "AfterSideTurnStartLate": 743,
+    "AfterPowerAmountChanged": 757,
+    "AfterRemoved": 771,
+    "AfterCreatureAddedToCombat": 785,
+    "AfterOstyRevived": 799,
+    "BeforeSideTurnEnd": 812
    },
    "api_calls": ["Cmd.Wait", "CreatureCmd.Kill", "CreatureCmd.TriggerAnim", "PowerCmd.Decrement", "SfxCmd.Play"],
    "needs_player_choice": false,
@@ -11866,7 +13547,7 @@
    "constants": {"_paddingDistanceFromMonster": "450", "_paddingDistanceFromOriginal": "50", "_tweenTime": "0.25"},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 835,
+   "lines_total": 837,
    "lines_logic": 84,
    "logic_members": {
     "AfterApplied": 4,
@@ -11881,7 +13562,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStartLate", "AfterPowerAmountChanged", "AfterCreatureAddedToCombat", "AfterOstyRevived", "BeforeSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -11931,7 +13612,7 @@
    "lines_logic": 0,
    "logic_members": {},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -11983,7 +13664,7 @@
    "hook_scopes": {
     "combat": ["AfterBlockCleared"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12037,7 +13718,7 @@
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12103,7 +13784,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12116,6 +13797,60 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/SerpentForm"]
+  },
+  {
+   "id": "SERRATED_ARROWS_POWER",
+   "model_id": "POWER.SERRATED_ARROWS_POWER",
+   "class": "SerratedArrowsPower",
+   "file": "Models.Powers/SerratedArrowsPower.cs",
+   "class_line": 11,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "ModifyDamageMultiplicative"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["ModifyDamageMultiplicative"],
+   "override_lines": {"Type": 13, "StackType": 15, "ExtraHoverTips": 17, "ModifyDamageMultiplicative": 19},
+   "api_calls": [],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["ImpaledPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 35,
+   "lines_logic": 7,
+   "logic_members": {"ModifyDamageMultiplicative": 7},
+   "hook_scopes": {
+    "both": ["ModifyDamageMultiplicative"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["ImpaledPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/SerratedArrows"]
   },
   {
    "id": "SETUP_STRIKE_POWER",
@@ -12281,7 +14016,7 @@
    "hook_scopes": {
     "combat": ["ModifyBlockMultiplicative", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12335,7 +14070,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12348,6 +14083,59 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/ShadowStep"]
+  },
+  {
+   "id": "SHOW_OFF_POWER",
+   "model_id": "POWER.SHOW_OFF_POWER",
+   "class": "ShowOffPower",
+   "file": "Models.Powers/ShowOffPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "InstanceType", "AfterDeath", "AfterSideTurnEnd"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterDeath", "AfterSideTurnEnd"],
+   "override_lines": {"Type": 161, "StackType": 163, "InstanceType": 165, "AfterDeath": 181, "AfterSideTurnEnd": 195},
+   "api_calls": ["PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 207,
+   "lines_logic": 6,
+   "logic_members": {"AfterDeath": 4, "AfterSideTurnEnd": 2},
+   "hook_scopes": {
+    "both": ["AfterDeath"],
+    "combat": ["AfterSideTurnEnd"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "Instanced",
+   "allow_negative": false,
+   "defaulted": ["allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/ShowOff"]
   },
   {
    "id": "SHRIEK_POWER",
@@ -12394,7 +14182,7 @@
    "hook_scopes": {
     "both": ["AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12531,7 +14319,7 @@
    "hook_scopes": {
     "combat": ["AfterPowerAmountChanged"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12557,16 +14345,17 @@
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "AfterDamageGiven", "AfterSideTurnEnd"],
+   "hooks_overridden": ["Type", "StackType", "InstanceType", "AfterDamageGiven", "AfterSideTurnEnd"],
    "protected_overrides": ["ExtraHoverTips"],
    "inherited_overrides": [],
    "abstract_model_hooks": ["AfterDamageGiven", "AfterSideTurnEnd"],
    "override_lines": {
     "Type": 163,
     "StackType": 165,
-    "ExtraHoverTips": 167,
-    "AfterDamageGiven": 170,
-    "AfterSideTurnEnd": 186
+    "InstanceType": 167,
+    "ExtraHoverTips": 169,
+    "AfterDamageGiven": 172,
+    "AfterSideTurnEnd": 188
    },
    "api_calls": ["OstyCmd.Summon", "PowerCmd.Remove"],
    "needs_player_choice": false,
@@ -12585,18 +14374,18 @@
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 198,
+   "lines_total": 200,
    "lines_logic": 4,
    "logic_members": {"AfterDamageGiven": 2, "AfterSideTurnEnd": 2},
    "hook_scopes": {
     "combat": ["AfterDamageGiven", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
-   "instance_type": "None",
+   "instance_type": "InstancedPerApplier",
    "allow_negative": false,
-   "defaulted": ["instance_type", "allow_negative"],
+   "defaulted": ["allow_negative"],
    "dynamic_fields": {},
    "inherited_from_base": [],
    "is_temporary": false,
@@ -12643,7 +14432,7 @@
    "hook_scopes": {
     "combat": ["ModifyCardPlayCount", "AfterModifyingCardPlayCount"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12656,6 +14445,58 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/SignalBoost"]
+  },
+  {
+   "id": "SIMPLETON_POWER",
+   "model_id": "POWER.SIMPLETON_POWER",
+   "class": "SimpletonPower",
+   "file": "Models.Powers/SimpletonPower.cs",
+   "class_line": 16,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterAutoPostPlayPhaseEntered"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterAutoPostPlayPhaseEntered"],
+   "override_lines": {"Type": 116, "StackType": 118, "AfterAutoPostPlayPhaseEntered": 121},
+   "api_calls": ["CardCmd.AutoPlay"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": false,
+   "ui_tokens": [],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": ["RunRng.CombatCardSelection"],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 134,
+   "lines_logic": 12,
+   "logic_members": {"AfterAutoPostPlayPhaseEntered": 12},
+   "hook_scopes": {
+    "combat": ["AfterAutoPostPlayPhaseEntered"]
+   },
+   "ported": true,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Simpleton"]
   },
   {
    "id": "SKITTISH_POWER",
@@ -12707,7 +14548,7 @@
    "hook_scopes": {
     "combat": ["AfterAttack", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12759,7 +14600,7 @@
    "hook_scopes": {
     "combat": ["AfterPowerAmountChanged"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12818,7 +14659,7 @@
    "hook_scopes": {
     "both": ["ModifyHpLostAfterOsty", "AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12828,8 +14669,8 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 3,
-   "referenced_by_kinds": {"Models": 1, "monsters": 2},
+   "referenced_by": 4,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1, "monsters": 2},
    "referenced_by_models": ["monsters/Inklet", "monsters/Vantom"]
   },
   {
@@ -12877,7 +14718,7 @@
    "hook_scopes": {
     "combat": ["ShouldPlay", "BeforeCardPlayed", "BeforeSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -12947,7 +14788,7 @@
     "combat": ["AfterCardPlayed", "AfterSideTurnStart"],
     "both": ["ModifyDamageMultiplicative", "AfterModifyingDamageAmount"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13006,7 +14847,7 @@
     "both": ["AfterDamageReceived"],
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13067,7 +14908,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed", "AfterCardEnteredCombat", "AfterSideTurnEnd", "ShouldPlay"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -13119,7 +14960,7 @@
    "hook_scopes": {
     "combat": ["AfterCardGeneratedForCombat"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13225,7 +15066,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageMultiplicative"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -13238,6 +15079,58 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "monsters": 1},
    "referenced_by_models": ["monsters/OwlMagistrate"]
+  },
+  {
+   "id": "SONG_PATH_POWER",
+   "model_id": "POWER.SONG_PATH_POWER",
+   "class": "SongPathPower",
+   "file": "Models.Powers/SongPathPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterCardPlayed"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterCardPlayed"],
+   "override_lines": {"Type": 89, "StackType": 91, "ExtraHoverTips": 93, "AfterCardPlayed": 100},
+   "api_calls": ["CreatureCmd.GainBlock", "MelodyCmd.IsFirstPlayThisTurn"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 112,
+   "lines_logic": 3,
+   "logic_members": {"AfterCardPlayed": 3},
+   "hook_scopes": {
+    "combat": ["AfterCardPlayed"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/SongPath"]
   },
   {
    "id": "SOULBOUND_POWER",
@@ -13331,7 +15224,7 @@
    "hook_scopes": {
     "combat": ["BeforeHandDraw"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13383,7 +15276,7 @@
    "hook_scopes": {
     "combat": ["AfterCardDrawn"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13497,7 +15390,7 @@
    "hook_scopes": {
     "combat": ["AfterEnergyReset"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13549,7 +15442,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13589,7 +15482,7 @@
    "ui_tokens": [],
    "ui_tokens_in_logic": [],
    "refs": {},
-   "rng_usage": ["RunRng.Shuffle"],
+   "rng_usage": ["RunRng.CombatCardSelection"],
    "dynamic_vars": null,
    "dynamic_var_details": null,
    "constants": {},
@@ -13601,7 +15494,7 @@
    "hook_scopes": {
     "combat": ["AfterAutoPostPlayPhaseEntered"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13653,7 +15546,7 @@
    "hook_scopes": {
     "combat": ["AfterEnergyReset"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13718,7 +15611,7 @@
     "both": ["AfterDeath"],
     "combat": ["ShouldStopCombatFromEnding", "ShouldCreatureBeRemovedFromCombatAfterDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13773,7 +15666,7 @@
     "both": ["AfterDeath"],
     "combat": ["ShouldStopCombatFromEnding"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13834,7 +15727,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -13894,7 +15787,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "InstancedPerApplier",
@@ -13946,7 +15839,7 @@
    "hook_scopes": {
     "combat": ["AfterShuffle"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -14008,19 +15901,81 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 117,
+   "referenced_by": 123,
    "referenced_by_kinds": {
     "Models": 1,
     "Models.Achievements": 1,
+    "Models.Dread.Dominions": 2,
+    "Models.Dread.Mocks": 1,
     "cards": 28,
     "events": 1,
     "modifiers": 1,
     "monsters": 50,
     "potions": 5,
-    "powers": 15,
-    "relics": 15
+    "powers": 16,
+    "relics": 17
    },
-   "referenced_by_models": ["cards/Arsenal", "cards/Blaze", "cards/Brand", "cards/BulkUp", "cards/Coordinate", "cards/CrushUnder", "cards/DarkShackles", "cards/DemonForm", "cards/Dominate", "cards/DyingStar", "cards/EnfeeblingTouch", "cards/ExpectAFight", "cards/FeedingFrenzy", "cards/FightMe", "cards/Friendship", "cards/Inflame", "cards/MadScience", "cards/Malaise", "cards/Mangle", "cards/MockPowerCard", "cards/MonarchsGaze", "cards/Monologue", "cards/PiercingWail", "cards/Prowess", "cards/Resonance", "cards/Rupture", "cards/SetupStrike", "cards/SharedFate", "events/TinkerTime", "modifiers/Murderous", "monsters/Aeonglass", "monsters/Axebot", "monsters/BowlbugNectar", "monsters/BruteRubyRaider", "monsters/BygoneEffigy", "monsters/CeremonialBeast", "monsters/Crusher", "monsters/CubexConstruct", "monsters/DecimillipedeSegment", "monsters/Entomancer", "monsters/Exoskeleton", "monsters/FakeMerchantMonster", "monsters/FlailKnight", "monsters/Fogmog", "monsters/FrogKnight", "monsters/FuzzyWurmCrawler", "monsters/GlobeHead", "monsters/GremlinMerc", "monsters/KinFollower", "monsters/KinPriest", "monsters/KnowledgeDemon", "monsters/LagavulinMatriarch", "monsters/LivingShield", "monsters/LouseProgenitor", "monsters/MechaKnight", "monsters/MysteriousKnight", "monsters/Myte", "monsters/Nibbit", "monsters/Ovicopter", "monsters/PhantasmalGardener", "monsters/Queen", "monsters/Rocket", "monsters/ScrollOfBiting", "monsters/Seapunk", "monsters/SewerClam", "monsters/SkulkingColony", "monsters/SlimedBerserker", "monsters/SludgeSpinner", "monsters/SlumberingBeetle", "monsters/SnappingJaxfruit", "monsters/TestSubject", "monsters/TheAdversaryMkOne", "monsters/TheAdversaryMkThree", "monsters/TheAdversaryMkTwo", "monsters/TheInsatiable", "monsters/TheLost", "monsters/TheObscura", "monsters/TurretOperator", "monsters/Vantom", "monsters/Wriggler", "potions/FlexPotion", "potions/FyshOil", "potions/MazalethsGift", "potions/ShacklingPotion", "potions/StrengthPotion", "powers/ArsenalPower", "powers/CrabRagePower", "powers/DemonFormPower", "powers/EnragePower", "powers/HighVoltagePower", "powers/MonologuePower", "powers/PlowPower", "powers/PossessStrengthPower", "powers/RavenousPower", "powers/RitualPower", "powers/RupturePower", "powers/SuckPower", "powers/TemporaryStrengthPower", "powers/TenderPower", "powers/TerritorialPower", "relics/Brimstone", "relics/EmberTea", "relics/Girya", "relics/MiniRegent", "relics/PhilosophersStone", "relics/RainbowRing", "relics/RedSkull", "relics/ReptileTrinket", "relics/RuinedHelmet", "relics/Shuriken", "relics/SlingOfCourage", "relics/SparklingRouge", "relics/SwordOfJade", "relics/ToastyMittens", "relics/Vajra"]
+   "referenced_by_models": ["cards/Arsenal", "cards/Blaze", "cards/Brand", "cards/BulkUp", "cards/Coordinate", "cards/CrushUnder", "cards/DarkShackles", "cards/DemonForm", "cards/Dominate", "cards/DyingStar", "cards/EnfeeblingTouch", "cards/FeedingFrenzy", "cards/FightMe", "cards/Friendship", "cards/Inflame", "cards/MadScience", "cards/Malaise", "cards/Mangle", "cards/MockPowerCard", "cards/MonarchsGaze", "cards/Monologue", "cards/PiercingWail", "cards/Prowess", "cards/Resonance", "cards/Rupture", "cards/SetupStrike", "cards/SharedFate", "cards/Strength", "events/TinkerTime", "modifiers/Murderous", "monsters/Aeonglass", "monsters/Axebot", "monsters/BowlbugNectar", "monsters/BruteRubyRaider", "monsters/BygoneEffigy", "monsters/CeremonialBeast", "monsters/Crusher", "monsters/CubexConstruct", "monsters/DecimillipedeSegment", "monsters/Entomancer", "monsters/Exoskeleton", "monsters/FakeMerchantMonster", "monsters/FlailKnight", "monsters/Fogmog", "monsters/FrogKnight", "monsters/FuzzyWurmCrawler", "monsters/GlobeHead", "monsters/GremlinMerc", "monsters/KinFollower", "monsters/KinPriest", "monsters/KnowledgeDemon", "monsters/LagavulinMatriarch", "monsters/LivingShield", "monsters/LouseProgenitor", "monsters/MechaKnight", "monsters/MysteriousKnight", "monsters/Myte", "monsters/Nibbit", "monsters/Ovicopter", "monsters/PhantasmalGardener", "monsters/Queen", "monsters/Rocket", "monsters/ScrollOfBiting", "monsters/Seapunk", "monsters/SewerClam", "monsters/SkulkingColony", "monsters/SlimedBerserker", "monsters/SludgeSpinner", "monsters/SlumberingBeetle", "monsters/SnappingJaxfruit", "monsters/TestSubject", "monsters/TheAdversaryMkOne", "monsters/TheAdversaryMkThree", "monsters/TheAdversaryMkTwo", "monsters/TheInsatiable", "monsters/TheLost", "monsters/TheObscura", "monsters/TurretOperator", "monsters/Vantom", "monsters/Wriggler", "potions/FlexPotion", "potions/FyshOil", "potions/MazalethsGift", "potions/ShacklingPotion", "potions/StrengthPotion", "powers/ArsenalPower", "powers/CrabRagePower", "powers/DemonFormPower", "powers/EnragePower", "powers/HighVoltagePower", "powers/LagavulinMatriarchDominionPower", "powers/MonologuePower", "powers/PlowPower", "powers/PossessStrengthPower", "powers/RavenousPower", "powers/RitualPower", "powers/RupturePower", "powers/SuckPower", "powers/TemporaryStrengthPower", "powers/TenderPower", "powers/TerritorialPower", "relics/Brimstone", "relics/EmberTea", "relics/Fertilizer", "relics/Girya", "relics/MightyWings", "relics/MiniRegent", "relics/PhilosophersStone", "relics/RainbowRing", "relics/RedSkull", "relics/ReptileTrinket", "relics/RuinedHelmet", "relics/Shuriken", "relics/SlingOfCourage", "relics/SparklingRouge", "relics/SwordOfJade", "relics/ToastyMittens", "relics/Vajra"]
+  },
+  {
+   "id": "STRETCH_POWER",
+   "model_id": "POWER.STRETCH_POWER",
+   "class": "StretchPower",
+   "file": "Models.Powers/StretchPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "BeforeCardPlayed", "ModifyBlockAdditive", "AfterCardPlayed"],
+   "protected_overrides": ["ExtraHoverTips", "InitInternalData"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["BeforeCardPlayed", "ModifyBlockAdditive", "AfterCardPlayed"],
+   "override_lines": {
+    "Type": 105,
+    "StackType": 107,
+    "ExtraHoverTips": 109,
+    "InitInternalData": 111,
+    "BeforeCardPlayed": 116,
+    "ModifyBlockAdditive": 136,
+    "AfterCardPlayed": 172
+   },
+   "api_calls": ["PowerCmd.ModifyAmount"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 185,
+   "lines_logic": 30,
+   "logic_members": {"AfterCardPlayed": 6, "BeforeCardPlayed": 6, "InitInternalData": 1, "ModifyBlockAdditive": 17},
+   "hook_scopes": {
+    "combat": ["BeforeCardPlayed", "ModifyBlockAdditive", "AfterCardPlayed"]
+   },
+   "ported": true,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 11,
+   "referenced_by_kinds": {"Models": 1, "cards": 8, "powers": 1, "relics": 1},
+   "referenced_by_models": ["cards/BlossomShot", "cards/Bounce", "cards/ChoKi", "cards/DeepStretch", "cards/Enrapture", "cards/Growth", "cards/HiddenRoots", "cards/Yoga", "powers/HiddenRootsPower", "relics/ExerciseMat"]
   },
   {
    "id": "SUBROUTINE_POWER",
@@ -14066,7 +16021,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed", "AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -14120,7 +16075,7 @@
    "hook_scopes": {
     "combat": ["AfterAttack"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -14172,7 +16127,7 @@
    "hook_scopes": {
     "combat": ["AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -14229,7 +16184,7 @@
     "both": ["AfterDeath"],
     "combat": ["ShouldStopCombatFromEnding"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -14299,7 +16254,7 @@
     "both": ["ModifyDamageMultiplicative", "BeforePotionUsed", "AfterDeath"],
     "combat": ["BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -14353,7 +16308,7 @@
    "hook_scopes": {
     "both": ["BeforeDeath"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "Instanced",
@@ -14414,7 +16369,7 @@
    "hook_scopes": {
     "combat": ["AfterPowerAmountChanged", "AfterCardEnteredCombat"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -14586,7 +16541,7 @@
     "both": ["ModifyDamageAdditive"],
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -14657,7 +16612,7 @@
    "hook_scopes": {
     "combat": ["AfterCardEnteredCombat", "AfterSideTurnEnd", "TryModifyEnergyCostInCombat"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -14676,25 +16631,26 @@
    "model_id": "POWER.TANK_POWER",
    "class": "TankPower",
    "file": "Models.Powers/TankPower.cs",
-   "class_line": 18,
+   "class_line": 19,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
    "registered": true,
    "is_mock": false,
    "is_deprecated": false,
-   "hooks_overridden": ["Type", "StackType", "AfterApplied", "ModifyDamageMultiplicative"],
+   "hooks_overridden": ["Type", "StackType", "AfterApplied", "AfterRemoved", "ModifyDamageMultiplicative"],
    "protected_overrides": ["CanonicalVars"],
    "inherited_overrides": [],
    "abstract_model_hooks": ["ModifyDamageMultiplicative"],
    "override_lines": {
-    "Type": 117,
-    "StackType": 119,
-    "CanonicalVars": 121,
-    "AfterApplied": 128,
-    "ModifyDamageMultiplicative": 140
+    "Type": 229,
+    "StackType": 231,
+    "CanonicalVars": 233,
+    "AfterApplied": 240,
+    "AfterRemoved": 253,
+    "ModifyDamageMultiplicative": 265
    },
-   "api_calls": ["PowerCmd.Apply"],
+   "api_calls": ["PowerCmd.Apply", "PowerCmd.Remove"],
    "needs_player_choice": false,
    "choice_tokens": [],
    "offers_rewards": [],
@@ -14708,8 +16664,8 @@
    "rng_usage": [],
    "dynamic_vars": {"DamageIncrease": "1.5", "DamageDecrease": "0.5"},
    "dynamic_var_details": [
-    {"name": "DamageIncrease", "type": "DynamicVar", "value": "1.5", "line": 123},
-    {"name": "DamageDecrease", "type": "DynamicVar", "value": "0.5", "line": 123}
+    {"name": "DamageIncrease", "type": "DynamicVar", "value": "1.5", "line": 235},
+    {"name": "DamageDecrease", "type": "DynamicVar", "value": "0.5", "line": 235}
    ],
    "constants": {
     "_damageIncreaseKey": "\"DamageIncrease\"",
@@ -14719,9 +16675,9 @@
    },
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 152,
-   "lines_logic": 12,
-   "logic_members": {"AfterApplied": 7, "ModifyDamageMultiplicative": 5},
+   "lines_total": 277,
+   "lines_logic": 21,
+   "logic_members": {"AfterApplied": 7, "AfterRemoved": 9, "ModifyDamageMultiplicative": 5},
    "hook_scopes": {
     "both": ["ModifyDamageMultiplicative"]
    },
@@ -14947,6 +16903,70 @@
    "referenced_by_models": ["powers/CoordinatePower", "powers/CrushUnderPower", "powers/DarkShacklesPower", "powers/DyingStarPower", "powers/EnfeeblingTouchPower", "powers/FeedingFrenzyPower", "powers/FlexPotionPower", "powers/ManglePower", "powers/MockTemporaryStrengthLossPower", "powers/MonarchsGazeStrengthDownPower", "powers/PiercingWailPower", "powers/PlowPower", "powers/ReptileTrinketPower", "powers/SetupStrikePower", "powers/ShacklingPotionPower"]
   },
   {
+   "id": "TEMPORARY_THORNS_POWER",
+   "model_id": "POWER.TEMPORARY_THORNS_POWER",
+   "class": "TemporaryThornsPower",
+   "file": "Models.Powers/TemporaryThornsPower.cs",
+   "class_line": 17,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": true,
+   "registered": false,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "Title", "Description", "BeforeApplied", "AfterPowerAmountChanged", "AfterSideTurnEnd"],
+   "protected_overrides": ["SmartDescriptionLocKey", "ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterPowerAmountChanged", "AfterSideTurnEnd"],
+   "override_lines": {
+    "Type": 268,
+    "StackType": 270,
+    "Title": 276,
+    "Description": 298,
+    "SmartDescriptionLocKey": 300,
+    "ExtraHoverTips": 302,
+    "BeforeApplied": 337,
+    "AfterPowerAmountChanged": 353,
+    "AfterSideTurnEnd": 371
+   },
+   "api_calls": ["PowerCmd.Apply", "PowerCmd.ModifyAmount", "PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["ThornsPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 384,
+   "lines_logic": 9,
+   "logic_members": {"AfterPowerAmountChanged": 2, "AfterSideTurnEnd": 6, "BeforeApplied": 1},
+   "hook_scopes": {
+    "combat": ["AfterPowerAmountChanged", "AfterSideTurnEnd"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": true,
+   "powers_referenced": ["ThornsPower"],
+   "referenced_by": 1,
+   "referenced_by_kinds": {"powers": 1},
+   "referenced_by_models": ["powers/ChoBarbsPower"]
+  },
+  {
    "id": "TENDER_POWER",
    "model_id": "POWER.TENDER_POWER",
    "class": "TenderPower",
@@ -14993,7 +17013,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed", "AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15047,7 +17067,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15101,7 +17121,7 @@
    "hook_scopes": {
     "combat": ["BeforeSideTurnEnd"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -15153,7 +17173,7 @@
    "hook_scopes": {
     "both": ["AfterDamageReceived"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -15203,7 +17223,7 @@
    "lines_logic": 0,
    "logic_members": {},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15255,7 +17275,7 @@
    "hook_scopes": {
     "combat": ["BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15307,7 +17327,7 @@
    "lines_logic": 5,
    "logic_members": {"Steal": 5},
    "hook_scopes": {},
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -15326,7 +17346,7 @@
    "model_id": "POWER.THORNS_POWER",
    "class": "ThornsPower",
    "file": "Models.Powers/ThornsPower.cs",
-   "class_line": 16,
+   "class_line": 15,
    "base_class": "PowerModel",
    "is_model": true,
    "is_abstract": false,
@@ -15337,7 +17357,7 @@
    "protected_overrides": [],
    "inherited_overrides": [],
    "abstract_model_hooks": ["BeforeDamageReceived"],
-   "override_lines": {"Type": 96, "StackType": 98, "BeforeDamageReceived": 101},
+   "override_lines": {"Type": 93, "StackType": 95, "BeforeDamageReceived": 98},
    "api_calls": ["CreatureCmd.Damage"],
    "needs_player_choice": false,
    "choice_tokens": [],
@@ -15346,16 +17366,14 @@
    "references_godot_or_ui": false,
    "ui_tokens": [],
    "ui_tokens_in_logic": [],
-   "refs": {
-    "cards": ["Omnislice"]
-   },
+   "refs": {},
    "rng_usage": [],
    "dynamic_vars": null,
    "dynamic_var_details": null,
    "constants": {},
    "bool_overrides": {},
    "number_overrides": {},
-   "lines_total": 117,
+   "lines_total": 113,
    "lines_logic": 3,
    "logic_members": {"BeforeDamageReceived": 3},
    "hook_scopes": {
@@ -15371,9 +17389,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 7,
-   "referenced_by_kinds": {"Models": 1, "cards": 2, "monsters": 2, "potions": 1, "relics": 1},
-   "referenced_by_models": ["cards/Abrasive", "cards/Caltrops", "monsters/SpinyToad", "monsters/Toadpole", "potions/LiquidBronze", "relics/BronzeScales"]
+   "referenced_by": 9,
+   "referenced_by_kinds": {"Models": 1, "cards": 3, "monsters": 2, "potions": 1, "powers": 1, "relics": 1},
+   "referenced_by_models": ["cards/Abrasive", "cards/Caltrops", "cards/ChoBarbs", "monsters/SpinyToad", "monsters/Toadpole", "potions/LiquidBronze", "powers/TemporaryThornsPower", "relics/BronzeScales"]
   },
   {
    "id": "THUNDER_POWER",
@@ -15415,7 +17433,7 @@
    "hook_scopes": {
     "combat": ["AfterOrbEvoked"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15467,7 +17485,7 @@
    "hook_scopes": {
     "combat": ["ModifyHandDraw", "AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15528,7 +17546,7 @@
    "hook_scopes": {
     "combat": ["AfterBlockCleared"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -15582,7 +17600,7 @@
    "hook_scopes": {
     "both": ["ModifyDamageMultiplicative"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15634,7 +17652,7 @@
    "hook_scopes": {
     "combat": ["AfterCardGeneratedForCombat"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15647,6 +17665,60 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/TrashToTreasure"]
+  },
+  {
+   "id": "TUNE_POWER",
+   "model_id": "POWER.TUNE_POWER",
+   "class": "TunePower",
+   "file": "Models.Powers/TunePower.cs",
+   "class_line": 16,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterSideTurnEnd"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterSideTurnEnd"],
+   "override_lines": {"Type": 90, "StackType": 92, "ExtraHoverTips": 94, "AfterSideTurnEnd": 97},
+   "api_calls": ["MelodyCmd.PlayedKiThisTurn", "PowerCmd.Apply"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["FreeCardPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 110,
+   "lines_logic": 3,
+   "logic_members": {"AfterSideTurnEnd": 3},
+   "hook_scopes": {
+    "combat": ["AfterSideTurnEnd"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["FreeCardPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Tune"]
   },
   {
    "id": "TYRANNY_POWER",
@@ -15692,7 +17764,7 @@
    "hook_scopes": {
     "combat": ["ModifyHandDraw", "AfterPlayerTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15804,7 +17876,7 @@
    "hook_scopes": {
     "combat": ["ModifyBlockMultiplicative"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15862,7 +17934,7 @@
    "hook_scopes": {
     "combat": ["TryModifyEnergyCostInCombatLate", "BeforeCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15916,7 +17988,7 @@
    "hook_scopes": {
     "combat": ["AfterPowerAmountChanged"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -15976,6 +18048,58 @@
     "combat": ["BeforeAttack", "AfterAttack"],
     "both": ["ModifyDamageAdditive"]
    },
+   "ported": true,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 8,
+   "referenced_by_kinds": {"Models": 1, "cards": 4, "monsters": 1, "powers": 1, "relics": 1},
+   "referenced_by_models": ["cards/Enrapture", "cards/Patter", "cards/PrepTime", "cards/Terraforming", "monsters/TerrorEel", "powers/PrepTimePower", "relics/Akabeko"]
+  },
+  {
+   "id": "VIOLENT_CHORD_POWER",
+   "model_id": "POWER.VIOLENT_CHORD_POWER",
+   "class": "ViolentChordPower",
+   "file": "Models.Powers/ViolentChordPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterCardPlayed"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterCardPlayed"],
+   "override_lines": {"ExtraHoverTips": 92, "Type": 94, "StackType": 96, "AfterCardPlayed": 99},
+   "api_calls": ["CreatureCmd.Damage", "MelodyCmd.IsFirstPlayThisTurn"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {},
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 112,
+   "lines_logic": 3,
+   "logic_members": {"AfterCardPlayed": 3},
+   "hook_scopes": {
+    "combat": ["AfterCardPlayed"]
+   },
    "ported": false,
    "power_type": "Buff",
    "stack_type": "Counter",
@@ -15986,9 +18110,9 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": [],
-   "referenced_by": 7,
-   "referenced_by_kinds": {"Models": 1, "cards": 3, "monsters": 1, "powers": 1, "relics": 1},
-   "referenced_by_models": ["cards/Patter", "cards/PrepTime", "cards/Terraforming", "monsters/TerrorEel", "powers/PrepTimePower", "relics/Akabeko"]
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/ViolentChord"]
   },
   {
    "id": "VITAL_SPARK_POWER",
@@ -16055,7 +18179,7 @@
     "both": ["BeforeCombatStart"],
     "combat": ["AfterCardEnteredCombat", "AfterCardPlayed", "AfterPowerAmountChanged"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -16130,7 +18254,7 @@
    "hook_scopes": {
     "combat": ["BeforePowerAmountChanged", "TryModifyEnergyCostInCombatLate", "TryModifyStarCost", "AfterCardPlayed", "BeforeSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -16204,17 +18328,18 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": ["CrueltyPower", "DebilitatePower"],
-   "referenced_by": 48,
+   "referenced_by": 56,
    "referenced_by_kinds": {
     "Models": 1,
-    "cards": 28,
+    "Models.Dread.Dominions": 1,
+    "cards": 33,
     "events": 1,
-    "monsters": 9,
+    "monsters": 10,
     "potions": 2,
-    "powers": 4,
+    "powers": 5,
     "relics": 3
    },
-   "referenced_by_models": ["cards/Assassinate", "cards/Bash", "cards/BeamCell", "cards/Break", "cards/Bully", "cards/Colossus", "cards/Comet", "cards/Cruelty", "cards/Debilitate", "cards/Dismantle", "cards/Dominate", "cards/Expose", "cards/FallingStar", "cards/Fear", "cards/GammaBlast", "cards/HighFive", "cards/KnowThyPlace", "cards/MadScience", "cards/MeteorShower", "cards/MoltenFist", "cards/Putrefy", "cards/Shockwave", "cards/Squash", "cards/Taunt", "cards/Thunderclap", "cards/Tremble", "cards/Uppercut", "cards/Vicious", "events/TinkerTime", "monsters/Flyconid", "monsters/Mawler", "monsters/Ovicopter", "monsters/OwlMagistrate", "monsters/Queen", "monsters/SoulFysh", "monsters/SoulNexus", "monsters/TerrorEel", "monsters/TestSubject", "potions/PotionOfBinding", "potions/VulnerablePotion", "powers/ColossusPower", "powers/CrueltyPower", "powers/DebilitatePower", "powers/ViciousPower", "relics/BagOfMarbles", "relics/HandDrill", "relics/PaperPhrog"]
+   "referenced_by_models": ["cards/Assassinate", "cards/Bash", "cards/BeamCell", "cards/Break", "cards/Bully", "cards/Colossus", "cards/Comet", "cards/Cruelty", "cards/Debilitate", "cards/Dismantle", "cards/Dominate", "cards/Expose", "cards/FallingStar", "cards/Fear", "cards/GammaBlast", "cards/HighFive", "cards/HobblingShot", "cards/KnowThyPlace", "cards/MadScience", "cards/MeteorShower", "cards/MoltenFist", "cards/Nail", "cards/Putrefy", "cards/Shockwave", "cards/Squash", "cards/Taunt", "cards/TheEmpress", "cards/Thunderclap", "cards/Tremble", "cards/Uppercut", "cards/Uproot", "cards/Vicious", "cards/WahTouch", "events/TinkerTime", "monsters/Flyconid", "monsters/InfestedPrism", "monsters/Mawler", "monsters/Ovicopter", "monsters/OwlMagistrate", "monsters/Queen", "monsters/SoulFysh", "monsters/SoulNexus", "monsters/TerrorEel", "monsters/TestSubject", "potions/PotionOfBinding", "potions/VulnerablePotion", "powers/ColossusPower", "powers/CrueltyPower", "powers/DebilitatePower", "powers/ViciousPower", "powers/YouAreMinePower", "relics/BagOfMarbles", "relics/HandDrill", "relics/PaperPhrog"]
   },
   {
    "id": "WASTE_AWAY_POWER",
@@ -16254,7 +18379,7 @@
    "hook_scopes": {
     "combat": ["ModifyMaxEnergy"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -16328,18 +18453,19 @@
    "inherited_from_base": [],
    "is_temporary": false,
    "powers_referenced": ["DebilitatePower"],
-   "referenced_by": 43,
+   "referenced_by": 51,
    "referenced_by_kinds": {
     "Models": 1,
-    "cards": 22,
+    "Models.Dread.Dominions": 2,
+    "cards": 26,
     "enchantments": 1,
     "events": 1,
     "monsters": 12,
     "potions": 2,
-    "powers": 2,
-    "relics": 2
+    "powers": 3,
+    "relics": 3
    },
-   "referenced_by_models": ["cards/Comet", "cards/Deathbringer", "cards/Debilitate", "cards/Defy", "cards/Doubt", "cards/FallingStar", "cards/GammaBlast", "cards/GoForTheEyes", "cards/Haze", "cards/KnowThyPlace", "cards/LegSweep", "cards/MadScience", "cards/Malaise", "cards/MeteorShower", "cards/Neutralize", "cards/Null", "cards/Putrefy", "cards/Shockwave", "cards/SuckerPunch", "cards/Suppress", "cards/Tracking", "cards/Uppercut", "enchantments/Inky", "events/TinkerTime", "monsters/Axebot", "monsters/BowlbugSilk", "monsters/Crusher", "monsters/DecimillipedeSegment", "monsters/GremlinMerc", "monsters/HauntedShip", "monsters/KinPriest", "monsters/Queen", "monsters/SlimedBerserker", "monsters/SludgeSpinner", "monsters/SoulNexus", "monsters/WaterfallGiant", "potions/PotionOfBinding", "potions/WeakPotion", "powers/DebilitatePower", "powers/TrackingPower", "relics/PaperKrane", "relics/RedMask"]
+   "referenced_by_models": ["cards/Comet", "cards/Deathbringer", "cards/Debilitate", "cards/Defy", "cards/Doubt", "cards/FallingStar", "cards/GammaBlast", "cards/GoForTheEyes", "cards/Haze", "cards/HobblingShot", "cards/KnowThyPlace", "cards/LegSweep", "cards/MadScience", "cards/Malaise", "cards/MeteorShower", "cards/Nail", "cards/Neutralize", "cards/Null", "cards/Putrefy", "cards/Shockwave", "cards/SuckerPunch", "cards/Suppress", "cards/TheEmpress", "cards/Tracking", "cards/Uppercut", "cards/Vitriol", "enchantments/Inky", "events/TinkerTime", "monsters/Axebot", "monsters/BowlbugSilk", "monsters/Crusher", "monsters/DecimillipedeSegment", "monsters/GremlinMerc", "monsters/HauntedShip", "monsters/KinPriest", "monsters/Queen", "monsters/SlimedBerserker", "monsters/SludgeSpinner", "monsters/SoulNexus", "monsters/WaterfallGiant", "potions/PotionOfBinding", "potions/WeakPotion", "powers/DebilitatePower", "powers/TrackingPower", "powers/YouAreMinePower", "relics/PaperKrane", "relics/RedMask", "relics/TormentousCollar"]
   },
   {
    "id": "WELL_LAID_PLANS_POWER",
@@ -16379,7 +18505,7 @@
    "hook_scopes": {
     "combat": ["ShouldFlush"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Single",
    "instance_type": "None",
@@ -16444,7 +18570,7 @@
    "hook_scopes": {
     "combat": ["AfterCardPlayed"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Buff",
    "stack_type": "Counter",
    "instance_type": "Instanced",
@@ -16498,7 +18624,7 @@
    "hook_scopes": {
     "combat": ["AfterSideTurnStart"]
    },
-   "ported": false,
+   "ported": true,
    "power_type": "Debuff",
    "stack_type": "Counter",
    "instance_type": "None",
@@ -16511,6 +18637,190 @@
    "referenced_by": 2,
    "referenced_by_kinds": {"Models": 1, "cards": 1},
    "referenced_by_models": ["cards/WraithForm"]
+  },
+  {
+   "id": "WUPPYS_LOYALTY_POWER",
+   "model_id": "POWER.WUPPYS_LOYALTY_POWER",
+   "class": "WuppysLoyaltyPower",
+   "file": "Models.Powers/WuppysLoyaltyPower.cs",
+   "class_line": 10,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "ShouldPlayVfx", "Title", "ModifyPreBlockDamageTarget", "ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath", "ShouldPowerBeRemovedAfterOwnerDeath"],
+   "protected_overrides": [],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["ModifyPreBlockDamageTarget", "ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath"],
+   "override_lines": {
+    "Type": 12,
+    "StackType": 14,
+    "ShouldPlayVfx": 16,
+    "Title": 18,
+    "ModifyPreBlockDamageTarget": 28,
+    "ShouldAllowHitting": 45,
+    "ShouldCreatureBeRemovedFromCombatAfterDeath": 50,
+    "ShouldPowerBeRemovedAfterOwnerDeath": 59
+   },
+   "api_calls": [],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["ShouldPlayVfx"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "relics": ["BoundPhylactery"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {"ShouldPlayVfx": false},
+   "number_overrides": {},
+   "lines_total": 63,
+   "lines_logic": 12,
+   "logic_members": {
+    "ModifyPreBlockDamageTarget": 7,
+    "ShouldAllowHitting": 1,
+    "ShouldCreatureBeRemovedFromCombatAfterDeath": 3,
+    "ShouldPowerBeRemovedAfterOwnerDeath": 1
+   },
+   "hook_scopes": {
+    "direct": ["ModifyPreBlockDamageTarget"],
+    "combat": ["ShouldAllowHitting", "ShouldCreatureBeRemovedFromCombatAfterDeath"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Single",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": [],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "relics": 1},
+   "referenced_by_models": ["relics/Wuppy"]
+  },
+  {
+   "id": "YAH_POWER",
+   "model_id": "POWER.YAH_POWER",
+   "class": "YahPower",
+   "file": "Models.Powers/YahPower.cs",
+   "class_line": 18,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterArrowDislodged", "BeforeSideTurnStart"],
+   "protected_overrides": ["ExtraHoverTips", "InitInternalData"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterArrowDislodged", "BeforeSideTurnStart"],
+   "override_lines": {
+    "Type": 100,
+    "StackType": 102,
+    "ExtraHoverTips": 104,
+    "InitInternalData": 106,
+    "AfterArrowDislodged": 112,
+    "BeforeSideTurnStart": 125
+   },
+   "api_calls": ["PlayerCmd.GainEnergy"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["ImpaledPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 134,
+   "lines_logic": 9,
+   "logic_members": {"AfterArrowDislodged": 6, "BeforeSideTurnStart": 2, "InitInternalData": 1},
+   "hook_scopes": {
+    "combat": ["AfterArrowDislodged", "BeforeSideTurnStart"]
+   },
+   "ported": false,
+   "power_type": "Buff",
+   "stack_type": "Counter",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["ImpaledPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "cards": 1},
+   "referenced_by_models": ["cards/Yah"]
+  },
+  {
+   "id": "YOU_ARE_MINE_POWER",
+   "model_id": "POWER.YOU_ARE_MINE_POWER",
+   "class": "YouAreMinePower",
+   "file": "Models.Powers/YouAreMinePower.cs",
+   "class_line": 15,
+   "base_class": "PowerModel",
+   "is_model": true,
+   "is_abstract": false,
+   "registered": true,
+   "is_mock": false,
+   "is_deprecated": false,
+   "hooks_overridden": ["Type", "StackType", "AfterPlayerTurnStart"],
+   "protected_overrides": ["ExtraHoverTips"],
+   "inherited_overrides": [],
+   "abstract_model_hooks": ["AfterPlayerTurnStart"],
+   "override_lines": {"Type": 173, "StackType": 175, "ExtraHoverTips": 177, "AfterPlayerTurnStart": 190},
+   "api_calls": ["PowerCmd.Apply", "PowerCmd.Remove"],
+   "needs_player_choice": false,
+   "choice_tokens": [],
+   "offers_rewards": [],
+   "has_testmode_guard": false,
+   "references_godot_or_ui": true,
+   "ui_tokens": ["HoverTipFactory"],
+   "ui_tokens_in_logic": [],
+   "refs": {
+    "powers": ["FrailPower", "VulnerablePower", "WeakPower"]
+   },
+   "rng_usage": [],
+   "dynamic_vars": null,
+   "dynamic_var_details": null,
+   "constants": {},
+   "bool_overrides": {},
+   "number_overrides": {},
+   "lines_total": 203,
+   "lines_logic": 14,
+   "logic_members": {"AfterPlayerTurnStart": 14},
+   "hook_scopes": {
+    "combat": ["AfterPlayerTurnStart"]
+   },
+   "ported": true,
+   "power_type": "Debuff",
+   "stack_type": "Single",
+   "instance_type": "None",
+   "allow_negative": false,
+   "defaulted": ["instance_type", "allow_negative"],
+   "dynamic_fields": {},
+   "inherited_from_base": [],
+   "is_temporary": false,
+   "powers_referenced": ["FrailPower", "VulnerablePower", "WeakPower"],
+   "referenced_by": 2,
+   "referenced_by_kinds": {"Models": 1, "Models.Dread.Dominions": 1},
+   "referenced_by_models": []
   }
  ]
 }

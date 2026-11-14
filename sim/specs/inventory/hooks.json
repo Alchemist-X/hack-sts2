@@ -4,10 +4,10 @@
  "game_version": "0.111.0",
  "abstract_model_file": "Models/AbstractModel.cs",
  "hook_file": "Hooks/Hook.cs",
- "hook_count": 182,
- "hooks_in_sim": 100,
- "dispatcher_count": 148,
- "dispatchers_in_sim": 77,
+ "hook_count": 190,
+ "hooks_in_sim": 182,
+ "dispatcher_count": 154,
+ "dispatchers_in_sim": 148,
  "scope_legend": {
   "combat": "dispatcher iterates combatState.IterateHookListeners() / IterateCombatHookListeners(combatState)",
   "run": "dispatcher iterates runState.IterateHookListeners(null)",
@@ -18,103 +18,139 @@
  "hooks": [
   {
    "name": "AfterActEntered",
-   "line": 188,
+   "line": 190,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterActEntered"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"modifiers": 1}
   },
   {
    "name": "AfterAddToDeckPrevented",
-   "line": 193,
+   "line": 195,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card",
    "dispatchers": [],
    "scopes": [],
    "scope": "unknown",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
+   "name": "AfterArrowDislodged",
+   "line": 200,
+   "returns": "System.Threading.Tasks.Task",
+   "params": "ImpaledPower power, ArrowSlot arrow, PlayerChoiceContext context, CardModel? source",
+   "dispatchers": ["AfterArrowDislodged"],
+   "scopes": ["combat"],
+   "scope": "combat",
+   "in_sim": false,
+   "overridden_by_count": 3,
+   "overridden_by_kinds": {"cards": 1, "powers": 1, "relics": 1}
+  },
+  {
+   "name": "AfterArrowImpaled",
+   "line": 205,
+   "returns": "System.Threading.Tasks.Task",
+   "params": "ImpaledPower power, ArrowSlot arrow, PlayerChoiceContext context, CardModel? source",
+   "dispatchers": ["AfterArrowImpaled"],
+   "scopes": ["combat"],
+   "scope": "combat",
+   "in_sim": false,
+   "overridden_by_count": 1,
+   "overridden_by_kinds": {"powers": 1}
+  },
+  {
+   "name": "AfterArrowShot",
+   "line": 210,
+   "returns": "System.Threading.Tasks.Task",
+   "params": "Player owner, ArrowSlot? arrow, PlayerChoiceContext context, CardModel? source",
+   "dispatchers": ["AfterArrowShot"],
+   "scopes": ["combat"],
+   "scope": "combat",
+   "in_sim": false,
+   "overridden_by_count": 3,
+   "overridden_by_kinds": {"cards": 1, "powers": 2}
+  },
+  {
    "name": "BeforeAttack",
-   "line": 198,
+   "line": 215,
    "returns": "System.Threading.Tasks.Task",
    "params": "AttackCommand command",
    "dispatchers": ["BeforeAttack"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 3,
-   "overridden_by_kinds": {"powers": 3}
+   "overridden_by_count": 5,
+   "overridden_by_kinds": {"powers": 5}
   },
   {
    "name": "AfterAttack",
-   "line": 203,
+   "line": 220,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, AttackCommand command",
    "dispatchers": ["AfterAttack"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 7,
-   "overridden_by_kinds": {"cards": 1, "powers": 5, "relics": 1}
+   "overridden_by_count": 9,
+   "overridden_by_kinds": {"cards": 1, "powers": 7, "relics": 1}
   },
   {
    "name": "AfterAutoPostPlayPhaseEntered",
-   "line": 208,
+   "line": 225,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterAutoPostPlayPhaseEntered"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
-   "overridden_by_count": 3,
-   "overridden_by_kinds": {"cards": 2, "powers": 1}
+   "in_sim": true,
+   "overridden_by_count": 4,
+   "overridden_by_kinds": {"cards": 2, "powers": 2}
   },
   {
    "name": "AfterAutoPrePlayPhaseEnteredEarly",
-   "line": 213,
+   "line": 230,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterAutoPrePlayPhaseEntered"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"cards": 1}
   },
   {
    "name": "AfterAutoPrePlayPhaseEntered",
-   "line": 218,
+   "line": 235,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterAutoPrePlayPhaseEntered"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 3,
    "overridden_by_kinds": {"enchantments": 1, "powers": 1, "relics": 1}
   },
   {
    "name": "AfterAutoPrePlayPhaseEnteredLate",
-   "line": 223,
+   "line": 240,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterAutoPrePlayPhaseEntered"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterBlockCleared",
-   "line": 228,
+   "line": 245,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature creature",
    "dispatchers": ["AfterBlockCleared"],
@@ -126,7 +162,7 @@
   },
   {
    "name": "BeforeBlockGained",
-   "line": 233,
+   "line": 250,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature creature, decimal amount, ValueProp props, CardModel? cardSource",
    "dispatchers": ["BeforeBlockGained"],
@@ -138,7 +174,7 @@
   },
   {
    "name": "AfterBlockGained",
-   "line": 238,
+   "line": 255,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature creature, decimal amount, ValueProp props, CardModel? cardSource",
    "dispatchers": ["AfterBlockGained"],
@@ -150,7 +186,7 @@
   },
   {
    "name": "AfterBlockBroken",
-   "line": 243,
+   "line": 260,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Creature target, Creature? breaker",
    "dispatchers": ["AfterBlockBroken"],
@@ -162,31 +198,31 @@
   },
   {
    "name": "AfterCardChangedPiles",
-   "line": 248,
+   "line": 265,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card, PileType oldPileType, AbstractModel? clonedBy",
    "dispatchers": ["AfterCardChangedPiles"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
-   "overridden_by_count": 6,
-   "overridden_by_kinds": {"cards": 1, "modifiers": 1, "relics": 4}
+   "in_sim": true,
+   "overridden_by_count": 7,
+   "overridden_by_kinds": {"cards": 2, "modifiers": 1, "relics": 4}
   },
   {
    "name": "AfterCardChangedPilesLate",
-   "line": 253,
+   "line": 270,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card, PileType oldPileType, AbstractModel? clonedBy",
    "dispatchers": ["AfterCardChangedPiles"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"monsters": 1}
   },
   {
    "name": "AfterCardDiscarded",
-   "line": 258,
+   "line": 275,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CardModel card",
    "dispatchers": ["AfterCardDiscarded"],
@@ -198,7 +234,7 @@
   },
   {
    "name": "AfterCardDrawnEarly",
-   "line": 263,
+   "line": 280,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CardModel card, bool fromHandDraw",
    "dispatchers": ["AfterCardDrawn"],
@@ -210,7 +246,7 @@
   },
   {
    "name": "AfterCardDrawn",
-   "line": 268,
+   "line": 285,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CardModel card, bool fromHandDraw",
    "dispatchers": ["AfterCardDrawn"],
@@ -222,31 +258,31 @@
   },
   {
    "name": "AfterCardEnteredCombat",
-   "line": 273,
+   "line": 290,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card",
    "dispatchers": ["AfterCardEnteredCombat"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 15,
-   "overridden_by_kinds": {"afflictions": 1, "cards": 5, "powers": 8, "relics": 1}
+   "overridden_by_count": 14,
+   "overridden_by_kinds": {"afflictions": 1, "cards": 5, "powers": 7, "relics": 1}
   },
   {
    "name": "AfterCardGeneratedForCombat",
-   "line": 278,
+   "line": 295,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card, Player? creator",
    "dispatchers": ["AfterCardGeneratedForCombat"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 8,
-   "overridden_by_kinds": {"cards": 1, "monsters": 1, "powers": 5, "relics": 1}
+   "overridden_by_count": 10,
+   "overridden_by_kinds": {"cards": 1, "monsters": 1, "powers": 6, "relics": 2}
   },
   {
    "name": "AfterCardExhausted",
-   "line": 283,
+   "line": 300,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CardModel card, bool causedByEthereal",
    "dispatchers": ["AfterCardExhausted"],
@@ -258,43 +294,43 @@
   },
   {
    "name": "BeforeCardAutoPlayed",
-   "line": 288,
+   "line": 305,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card, Creature? target, AutoPlayType type",
    "dispatchers": ["BeforeCardAutoPlayed"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "BeforeCardPlayed",
-   "line": 293,
+   "line": 310,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardPlay cardPlay",
    "dispatchers": ["BeforeCardPlayed"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 28,
-   "overridden_by_kinds": {"cards": 1, "powers": 22, "relics": 5}
+   "overridden_by_count": 31,
+   "overridden_by_kinds": {"cards": 1, "powers": 25, "relics": 5}
   },
   {
    "name": "AfterCardPlayed",
-   "line": 298,
+   "line": 315,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CardPlay cardPlay",
    "dispatchers": ["AfterCardPlayed"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 61,
-   "overridden_by_kinds": {"cards": 2, "enchantments": 3, "powers": 29, "relics": 27}
+   "overridden_by_count": 74,
+   "overridden_by_kinds": {"cards": 2, "enchantments": 5, "powers": 38, "relics": 29}
   },
   {
    "name": "AfterCardPlayedLate",
-   "line": 303,
+   "line": 320,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CardPlay cardPlay",
    "dispatchers": ["AfterCardPlayed"],
@@ -306,19 +342,19 @@
   },
   {
    "name": "BeforeCombatStart",
-   "line": 308,
+   "line": 325,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["BeforeCombatStart"],
    "scopes": ["both"],
    "scope": "both",
    "in_sim": true,
-   "overridden_by_count": 21,
-   "overridden_by_kinds": {"powers": 2, "relics": 19}
+   "overridden_by_count": 24,
+   "overridden_by_kinds": {"powers": 2, "relics": 22}
   },
   {
    "name": "BeforeCombatStartLate",
-   "line": 313,
+   "line": 330,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["BeforeCombatStart"],
@@ -330,55 +366,55 @@
   },
   {
    "name": "AfterCombatEnd",
-   "line": 318,
+   "line": 335,
    "returns": "System.Threading.Tasks.Task",
    "params": "CombatRoom room",
    "dispatchers": ["AfterCombatEnd"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 45,
    "overridden_by_kinds": {"cards": 1, "powers": 4, "relics": 40}
   },
   {
    "name": "BeforeCombatRewardOffered",
-   "line": 323,
+   "line": 340,
    "returns": "System.Threading.Tasks.Task",
    "params": "RewardsSet rewards, CombatRoom room",
    "dispatchers": ["BeforeCombatRewardOffered"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterCombatVictoryEarly",
-   "line": 328,
+   "line": 345,
    "returns": "System.Threading.Tasks.Task",
    "params": "CombatRoom room",
    "dispatchers": ["AfterCombatVictory"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterCombatVictory",
-   "line": 333,
+   "line": 350,
    "returns": "System.Threading.Tasks.Task",
    "params": "CombatRoom room",
    "dispatchers": ["AfterCombatVictory"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 5,
    "overridden_by_kinds": {"relics": 5}
   },
   {
    "name": "AfterCreatureAddedToCombat",
-   "line": 338,
+   "line": 355,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature creature",
    "dispatchers": ["AfterCreatureAddedToCombat"],
@@ -390,31 +426,31 @@
   },
   {
    "name": "AfterCurrentHpChanged",
-   "line": 343,
+   "line": 360,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature creature, decimal delta",
    "dispatchers": ["AfterCurrentHpChanged"],
    "scopes": ["both"],
    "scope": "both",
    "in_sim": true,
-   "overridden_by_count": 5,
-   "overridden_by_kinds": {"monsters": 2, "powers": 1, "relics": 2}
+   "overridden_by_count": 6,
+   "overridden_by_kinds": {"monsters": 2, "powers": 1, "relics": 3}
   },
   {
    "name": "AfterDamageGiven",
-   "line": 348,
+   "line": 365,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Creature? dealer, DamageResult result, ValueProp props, Creature target, CardModel? cardSource",
    "dispatchers": ["AfterDamageGiven"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 8,
-   "overridden_by_kinds": {"powers": 8}
+   "overridden_by_count": 9,
+   "overridden_by_kinds": {"powers": 8, "relics": 1}
   },
   {
    "name": "BeforeDamageReceived",
-   "line": 353,
+   "line": 370,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource",
    "dispatchers": ["BeforeDamageReceived"],
@@ -426,19 +462,19 @@
   },
   {
    "name": "AfterDamageReceived",
-   "line": 358,
+   "line": 375,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Creature target, DamageResult result, ValueProp props, Creature? dealer, CardModel? cardSource",
    "dispatchers": ["AfterDamageReceived"],
    "scopes": ["both"],
    "scope": "both",
    "in_sim": true,
-   "overridden_by_count": 21,
-   "overridden_by_kinds": {"monsters": 1, "powers": 14, "relics": 6}
+   "overridden_by_count": 22,
+   "overridden_by_kinds": {"monsters": 1, "powers": 15, "relics": 6}
   },
   {
    "name": "AfterDamageReceivedLate",
-   "line": 363,
+   "line": 380,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Creature target, DamageResult result, ValueProp props, Creature? dealer, CardModel? cardSource",
    "dispatchers": ["AfterDamageReceived"],
@@ -450,7 +486,7 @@
   },
   {
    "name": "BeforeDeath",
-   "line": 368,
+   "line": 385,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature creature",
    "dispatchers": ["BeforeDeath"],
@@ -462,31 +498,31 @@
   },
   {
    "name": "AfterDeath",
-   "line": 373,
+   "line": 390,
    "returns": "System.Threading.Tasks.Task",
-   "params": "PlayerChoiceContext choiceContext, Creature creature, bool wasRemovalPrevented, float deathAnimLength",
+   "params": "PlayerChoiceContext choiceContext, Creature creature, CardModel? source, bool wasRemovalPrevented, float deathAnimLength",
    "dispatchers": ["AfterDeath"],
    "scopes": ["both"],
    "scope": "both",
    "in_sim": true,
-   "overridden_by_count": 34,
-   "overridden_by_kinds": {"cards": 1, "monsters": 13, "powers": 19, "relics": 1}
+   "overridden_by_count": 38,
+   "overridden_by_kinds": {"cards": 1, "monsters": 13, "powers": 23, "relics": 1}
   },
   {
    "name": "AfterDiedToDoom",
-   "line": 378,
+   "line": 395,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, System.Collections.Generic.IReadOnlyList<Creature> creatures",
    "dispatchers": ["AfterDiedToDoom"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterEnergyReset",
-   "line": 383,
+   "line": 400,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player",
    "dispatchers": ["AfterEnergyReset"],
@@ -498,7 +534,7 @@
   },
   {
    "name": "AfterEnergyResetLate",
-   "line": 388,
+   "line": 405,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player",
    "dispatchers": ["AfterEnergyReset"],
@@ -510,7 +546,7 @@
   },
   {
    "name": "AfterEnergySpent",
-   "line": 393,
+   "line": 410,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card, int amount",
    "dispatchers": ["AfterEnergySpent"],
@@ -522,19 +558,19 @@
   },
   {
    "name": "BeforeCardRemoved",
-   "line": 398,
+   "line": 415,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card",
    "dispatchers": ["BeforeCardRemoved"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"cards": 1}
   },
   {
    "name": "BeforeFlush",
-   "line": 403,
+   "line": 420,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["BeforeFlush"],
@@ -546,7 +582,7 @@
   },
   {
    "name": "BeforeFlushLate",
-   "line": 408,
+   "line": 425,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["BeforeFlush"],
@@ -558,7 +594,7 @@
   },
   {
    "name": "AfterFlush",
-   "line": 413,
+   "line": 430,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player, System.Collections.Generic.IReadOnlyCollection<CardModel> flushedCards, System.Collections.Generic.IReadOnlyCollection<CardModel> retainedCards",
    "dispatchers": ["AfterFlush"],
@@ -570,31 +606,31 @@
   },
   {
    "name": "AfterGoldGained",
-   "line": 418,
+   "line": 435,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player",
    "dispatchers": ["AfterGoldGained"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "BeforeHandDraw",
-   "line": 423,
+   "line": 440,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player, PlayerChoiceContext choiceContext, ICombatState combatState",
    "dispatchers": ["BeforeHandDraw"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 18,
-   "overridden_by_kinds": {"cards": 2, "powers": 8, "relics": 8}
+   "overridden_by_count": 24,
+   "overridden_by_kinds": {"cards": 3, "powers": 11, "relics": 10}
   },
   {
    "name": "BeforeHandDrawLate",
-   "line": 428,
+   "line": 445,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player, PlayerChoiceContext choiceContext, ICombatState combatState",
    "dispatchers": ["BeforeHandDraw"],
@@ -606,7 +642,7 @@
   },
   {
    "name": "AfterHandEmptied",
-   "line": 433,
+   "line": 450,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterHandEmptied"],
@@ -618,31 +654,31 @@
   },
   {
    "name": "AfterItemPurchased",
-   "line": 438,
+   "line": 455,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player, MerchantEntry itemPurchased, int goldSpent",
    "dispatchers": ["AfterItemPurchased"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterMapGenerated",
-   "line": 443,
+   "line": 460,
    "returns": "System.Threading.Tasks.Task",
    "params": "ActMap map, int actIndex",
    "dispatchers": ["AfterMapGenerated"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"cards": 1}
   },
   {
    "name": "AfterModifyingBlockAmount",
-   "line": 448,
+   "line": 465,
    "returns": "System.Threading.Tasks.Task",
    "params": "decimal modifiedAmount, CardModel? cardSource, CardPlay? cardPlay",
    "dispatchers": ["AfterModifyingBlockAmount"],
@@ -654,55 +690,55 @@
   },
   {
    "name": "AfterModifyingCardPlayCount",
-   "line": 453,
+   "line": 470,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card",
    "dispatchers": ["AfterModifyingCardPlayCount"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 7,
-   "overridden_by_kinds": {"powers": 6, "relics": 1}
+   "overridden_by_count": 8,
+   "overridden_by_kinds": {"powers": 7, "relics": 1}
   },
   {
    "name": "AfterModifyingCardPlayResultLocation",
-   "line": 458,
+   "line": 475,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel card, CardLocation cardLocation",
    "dispatchers": [],
    "scopes": [],
    "scope": "unknown",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 4,
    "overridden_by_kinds": {"powers": 4}
   },
   {
    "name": "AfterModifyingOrbPassiveTriggerCount",
-   "line": 463,
+   "line": 480,
    "returns": "System.Threading.Tasks.Task",
    "params": "OrbModel orb",
    "dispatchers": ["AfterModifyingOrbPassiveTriggerCount"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterModifyingCardRewardOptions",
-   "line": 468,
+   "line": 485,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterModifyingCardRewardOptions"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"relics": 2}
   },
   {
    "name": "AfterModifyingDamageAmount",
-   "line": 473,
+   "line": 490,
    "returns": "System.Threading.Tasks.Task",
    "params": "CardModel? cardSource",
    "dispatchers": ["AfterModifyingDamageAmount"],
@@ -714,7 +750,7 @@
   },
   {
    "name": "AfterModifyingEnergyGain",
-   "line": 478,
+   "line": 495,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterModifyingEnergyGain"],
@@ -726,31 +762,31 @@
   },
   {
    "name": "AfterModifyingGoldGained",
-   "line": 483,
+   "line": 500,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player, decimal amount",
    "dispatchers": ["AfterModifyingGoldGained"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"relics": 2}
   },
   {
    "name": "AfterModifyingHandDraw",
-   "line": 488,
+   "line": 505,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterModifyingHandDraw"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 3,
-   "overridden_by_kinds": {"powers": 1, "relics": 2}
+   "overridden_by_count": 4,
+   "overridden_by_kinds": {"powers": 2, "relics": 2}
   },
   {
    "name": "AfterPreventingDraw",
-   "line": 493,
+   "line": 510,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterPreventingDraw"],
@@ -762,7 +798,7 @@
   },
   {
    "name": "AfterModifyingHpLostBeforeOsty",
-   "line": 498,
+   "line": 515,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterModifyingHpLostBeforeOsty"],
@@ -774,7 +810,7 @@
   },
   {
    "name": "AfterModifyingHpLostAfterOsty",
-   "line": 503,
+   "line": 520,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterModifyingHpLostAfterOsty"],
@@ -786,7 +822,7 @@
   },
   {
    "name": "AfterModifyingPowerAmountReceived",
-   "line": 508,
+   "line": 525,
    "returns": "System.Threading.Tasks.Task",
    "params": "PowerModel power",
    "dispatchers": ["AfterModifyingPowerAmountReceived"],
@@ -798,7 +834,7 @@
   },
   {
    "name": "AfterModifyingPowerAmountGiven",
-   "line": 513,
+   "line": 530,
    "returns": "System.Threading.Tasks.Task",
    "params": "PowerModel power",
    "dispatchers": ["AfterModifyingPowerAmountGiven"],
@@ -810,103 +846,103 @@
   },
   {
    "name": "AfterModifyingRewards",
-   "line": 518,
+   "line": 535,
    "returns": "System.Threading.Tasks.Task",
    "params": "",
    "dispatchers": ["AfterModifyingRewards"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"relics": 2}
   },
   {
    "name": "AfterOrbChanneled",
-   "line": 523,
+   "line": 540,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player, OrbModel orb",
    "dispatchers": ["AfterOrbChanneled"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterOrbEvoked",
-   "line": 528,
+   "line": 545,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, OrbModel orb, System.Collections.Generic.IEnumerable<Creature> targets",
    "dispatchers": ["AfterOrbEvoked"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"powers": 1}
   },
   {
    "name": "AfterOstyRevived",
-   "line": 533,
+   "line": 550,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature osty",
    "dispatchers": ["AfterOstyRevived"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"powers": 1}
   },
   {
    "name": "BeforePotionUsed",
-   "line": 538,
+   "line": 555,
    "returns": "System.Threading.Tasks.Task",
    "params": "PotionModel potion, Creature? target",
    "dispatchers": ["BeforePotionUsed"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"powers": 1}
   },
   {
    "name": "AfterPotionUsed",
-   "line": 543,
+   "line": 560,
    "returns": "System.Threading.Tasks.Task",
    "params": "PotionModel potion, Creature? target",
    "dispatchers": ["AfterPotionUsed"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"relics": 2}
   },
   {
    "name": "AfterPotionDiscarded",
-   "line": 548,
+   "line": 565,
    "returns": "System.Threading.Tasks.Task",
    "params": "PotionModel potion",
    "dispatchers": ["AfterPotionDiscarded"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "AfterPotionProcured",
-   "line": 553,
+   "line": 570,
    "returns": "System.Threading.Tasks.Task",
    "params": "PotionModel potion",
    "dispatchers": ["AfterPotionProcured"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "BeforePowerAmountChanged",
-   "line": 558,
+   "line": 575,
    "returns": "System.Threading.Tasks.Task",
    "params": "PowerModel power, decimal amount, Creature target, Creature? applier, CardModel? cardSource",
    "dispatchers": ["BeforePowerAmountChanged"],
@@ -918,19 +954,19 @@
   },
   {
    "name": "AfterPowerAmountChanged",
-   "line": 563,
+   "line": 580,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, PowerModel power, decimal amount, Creature? applier, CardModel? cardSource",
    "dispatchers": ["AfterPowerAmountChanged"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 32,
-   "overridden_by_kinds": {"powers": 32}
+   "overridden_by_count": 34,
+   "overridden_by_kinds": {"powers": 34}
   },
   {
    "name": "AfterPreventingBlockClear",
-   "line": 568,
+   "line": 585,
    "returns": "System.Threading.Tasks.Task",
    "params": "AbstractModel preventer, Creature creature",
    "dispatchers": ["AfterPreventingBlockClear"],
@@ -942,7 +978,7 @@
   },
   {
    "name": "AfterPreventingDeath",
-   "line": 573,
+   "line": 590,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature creature",
    "dispatchers": ["AfterPreventingDeath"],
@@ -954,70 +990,82 @@
   },
   {
    "name": "AfterRestSiteHeal",
-   "line": 578,
+   "line": 595,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player, bool isMimicked",
    "dispatchers": ["AfterRestSiteHeal"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 3,
    "overridden_by_kinds": {"modifiers": 1, "relics": 2}
   },
   {
    "name": "AfterRestSiteSmith",
-   "line": 583,
+   "line": 600,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player",
    "dispatchers": ["AfterRestSiteSmith"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "AfterRewardTaken",
-   "line": 588,
+   "line": 605,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player, Reward reward",
    "dispatchers": ["AfterRewardTaken"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "BeforeRoomEntered",
-   "line": 593,
+   "line": 610,
    "returns": "System.Threading.Tasks.Task",
    "params": "AbstractRoom room",
    "dispatchers": ["BeforeRoomEntered"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"cards": 1}
   },
   {
    "name": "AfterRoomEntered",
-   "line": 598,
+   "line": 615,
    "returns": "System.Threading.Tasks.Task",
    "params": "AbstractRoom room",
    "dispatchers": ["AfterRoomEntered"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
-   "overridden_by_count": 35,
-   "overridden_by_kinds": {"modifiers": 2, "relics": 33}
+   "in_sim": true,
+   "overridden_by_count": 39,
+   "overridden_by_kinds": {"modifiers": 2, "relics": 37}
   },
   {
    "name": "AfterShuffle",
-   "line": 603,
+   "line": 620,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player shuffler",
    "dispatchers": ["AfterShuffle"],
+   "scopes": ["combat"],
+   "scope": "combat",
+   "in_sim": true,
+   "overridden_by_count": 4,
+   "overridden_by_kinds": {"powers": 1, "relics": 3}
+  },
+  {
+   "name": "AfterStarsSpent",
+   "line": 625,
+   "returns": "System.Threading.Tasks.Task",
+   "params": "int amount, Player spender",
+   "dispatchers": ["AfterStarsSpent"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
@@ -1025,56 +1073,44 @@
    "overridden_by_kinds": {"powers": 1, "relics": 2}
   },
   {
-   "name": "AfterStarsSpent",
-   "line": 608,
-   "returns": "System.Threading.Tasks.Task",
-   "params": "int amount, Player spender",
-   "dispatchers": ["AfterStarsSpent"],
-   "scopes": ["combat"],
-   "scope": "combat",
-   "in_sim": false,
-   "overridden_by_count": 3,
-   "overridden_by_kinds": {"powers": 1, "relics": 2}
-  },
-  {
    "name": "AfterStarsGained",
-   "line": 613,
+   "line": 630,
    "returns": "System.Threading.Tasks.Task",
    "params": "int amount, Player gainer",
    "dispatchers": ["AfterStarsGained"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"powers": 1}
   },
   {
    "name": "AfterForge",
-   "line": 618,
+   "line": 635,
    "returns": "System.Threading.Tasks.Task",
    "params": "decimal amount, Player forger, AbstractModel? source",
    "dispatchers": ["AfterForge"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"powers": 1}
   },
   {
    "name": "AfterSummon",
-   "line": 623,
+   "line": 640,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player summoner, decimal amount",
    "dispatchers": ["AfterSummon"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "AfterTakingExtraTurn",
-   "line": 628,
+   "line": 645,
    "returns": "System.Threading.Tasks.Task",
    "params": "Player player",
    "dispatchers": ["AfterTakingExtraTurn"],
@@ -1086,43 +1122,43 @@
   },
   {
    "name": "AfterTargetingBlockedVfx",
-   "line": 633,
+   "line": 650,
    "returns": "System.Threading.Tasks.Task",
    "params": "Creature blocker",
    "dispatchers": [],
    "scopes": [],
    "scope": "unknown",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "BeforeSideTurnStart",
-   "line": 638,
+   "line": 655,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CombatSide side, System.Collections.Generic.IReadOnlyList<Creature> participants, ICombatState combatState",
    "dispatchers": ["BeforeSideTurnStart"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 27,
-   "overridden_by_kinds": {"powers": 6, "relics": 21}
+   "overridden_by_count": 31,
+   "overridden_by_kinds": {"powers": 8, "relics": 23}
   },
   {
    "name": "AfterSideTurnStart",
-   "line": 643,
+   "line": 660,
    "returns": "System.Threading.Tasks.Task",
    "params": "CombatSide side, System.Collections.Generic.IReadOnlyList<Creature> participants, ICombatState combatState",
    "dispatchers": ["AfterSideTurnStart"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 48,
-   "overridden_by_kinds": {"powers": 19, "relics": 29}
+   "overridden_by_count": 53,
+   "overridden_by_kinds": {"powers": 23, "relics": 30}
   },
   {
    "name": "AfterSideTurnStartLate",
-   "line": 648,
+   "line": 665,
    "returns": "System.Threading.Tasks.Task",
    "params": "CombatSide side, System.Collections.Generic.IReadOnlyList<Creature> participants, ICombatState combatState",
    "dispatchers": ["AfterSideTurnStart"],
@@ -1134,7 +1170,7 @@
   },
   {
    "name": "AfterPlayerTurnStartEarly",
-   "line": 653,
+   "line": 670,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterPlayerTurnStart"],
@@ -1146,31 +1182,31 @@
   },
   {
    "name": "AfterPlayerTurnStart",
-   "line": 658,
+   "line": 675,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterPlayerTurnStart"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 20,
-   "overridden_by_kinds": {"powers": 9, "relics": 11}
+   "overridden_by_count": 24,
+   "overridden_by_kinds": {"powers": 13, "relics": 11}
   },
   {
    "name": "AfterPlayerTurnStartLate",
-   "line": 663,
+   "line": 680,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, Player player",
    "dispatchers": ["AfterPlayerTurnStart"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 2,
-   "overridden_by_kinds": {"relics": 2}
+   "overridden_by_count": 3,
+   "overridden_by_kinds": {"relics": 3}
   },
   {
    "name": "BeforeSideTurnEndVeryEarly",
-   "line": 668,
+   "line": 685,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CombatSide side, System.Collections.Generic.IEnumerable<Creature> participants",
    "dispatchers": ["BeforeSideTurnEnd"],
@@ -1182,7 +1218,7 @@
   },
   {
    "name": "BeforeSideTurnEndEarly",
-   "line": 673,
+   "line": 690,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CombatSide side, System.Collections.Generic.IEnumerable<Creature> participants",
    "dispatchers": ["BeforeSideTurnEnd"],
@@ -1194,58 +1230,34 @@
   },
   {
    "name": "BeforeSideTurnEnd",
-   "line": 678,
+   "line": 695,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CombatSide side, System.Collections.Generic.IEnumerable<Creature> participants",
    "dispatchers": ["BeforeSideTurnEnd"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 13,
-   "overridden_by_kinds": {"cards": 1, "powers": 5, "relics": 7}
+   "overridden_by_count": 15,
+   "overridden_by_kinds": {"cards": 1, "powers": 5, "relics": 9}
   },
   {
    "name": "AfterSideTurnEnd",
-   "line": 683,
+   "line": 700,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CombatSide side, System.Collections.Generic.IEnumerable<Creature> participants",
    "dispatchers": ["AfterSideTurnEnd"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 87,
-   "overridden_by_kinds": {"powers": 82, "relics": 5}
+   "overridden_by_count": 97,
+   "overridden_by_kinds": {"powers": 92, "relics": 5}
   },
   {
    "name": "AfterSideTurnEndLate",
-   "line": 688,
+   "line": 705,
    "returns": "System.Threading.Tasks.Task",
    "params": "PlayerChoiceContext choiceContext, CombatSide side, System.Collections.Generic.IEnumerable<Creature> participants",
    "dispatchers": ["AfterSideTurnEnd"],
-   "scopes": ["combat"],
-   "scope": "combat",
-   "in_sim": true,
-   "overridden_by_count": 1,
-   "overridden_by_kinds": {"powers": 1}
-  },
-  {
-   "name": "ModifyAttackHitCount",
-   "line": 693,
-   "returns": "int",
-   "params": "AttackCommand attack, int hitCount",
-   "dispatchers": ["ModifyAttackHitCount"],
-   "scopes": ["combat"],
-   "scope": "combat",
-   "in_sim": true,
-   "overridden_by_count": 0,
-   "overridden_by_kinds": {}
-  },
-  {
-   "name": "ModifyBlockAdditive",
-   "line": 698,
-   "returns": "decimal",
-   "params": "Creature target, decimal block, ValueProp props, CardModel? cardSource, CardPlay? cardPlay",
-   "dispatchers": ["ModifyBlock"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
@@ -1253,8 +1265,32 @@
    "overridden_by_kinds": {"powers": 2}
   },
   {
+   "name": "ModifyAttackHitCount",
+   "line": 710,
+   "returns": "int",
+   "params": "AttackCommand attack, int hitCount",
+   "dispatchers": ["ModifyAttackHitCount"],
+   "scopes": ["combat"],
+   "scope": "combat",
+   "in_sim": true,
+   "overridden_by_count": 1,
+   "overridden_by_kinds": {"relics": 1}
+  },
+  {
+   "name": "ModifyBlockAdditive",
+   "line": 715,
+   "returns": "decimal",
+   "params": "Creature target, decimal block, ValueProp props, CardModel? cardSource, CardPlay? cardPlay",
+   "dispatchers": ["ModifyBlock"],
+   "scopes": ["combat"],
+   "scope": "combat",
+   "in_sim": true,
+   "overridden_by_count": 3,
+   "overridden_by_kinds": {"powers": 3}
+  },
+  {
    "name": "ModifyBlockMultiplicative",
-   "line": 703,
+   "line": 720,
    "returns": "decimal",
    "params": "Creature target, decimal block, ValueProp props, CardModel? cardSource, CardPlay? cardPlay",
    "dispatchers": ["ModifyBlock"],
@@ -1266,91 +1302,91 @@
   },
   {
    "name": "ModifyCardPlayCount",
-   "line": 708,
+   "line": 725,
    "returns": "int",
    "params": "CardModel card, Creature? target, int playCount",
    "dispatchers": ["ModifyCardPlayCount"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 7,
-   "overridden_by_kinds": {"powers": 6, "relics": 1}
+   "overridden_by_count": 8,
+   "overridden_by_kinds": {"powers": 7, "relics": 1}
   },
   {
    "name": "ModifyCardPlayResultLocation",
-   "line": 713,
+   "line": 730,
    "returns": "CardLocation",
    "params": "CardModel card, bool isAutoPlay, ResourceInfo resources, CardLocation cardLocation",
    "dispatchers": ["ModifyCardPlayResultLocation"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 4,
    "overridden_by_kinds": {"powers": 4}
   },
   {
    "name": "ModifyOrbPassiveTriggerCounts",
-   "line": 718,
+   "line": 735,
    "returns": "int",
    "params": "OrbModel orb, int triggerCount",
    "dispatchers": ["ModifyOrbPassiveTriggerCount"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "ModifyCardRewardCreationOptions",
-   "line": 723,
+   "line": 740,
    "returns": "CardCreationOptions",
    "params": "Player player, CardCreationOptions options",
    "dispatchers": ["ModifyCardRewardCreationOptions"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 4,
    "overridden_by_kinds": {"modifiers": 2, "relics": 2}
   },
   {
    "name": "ModifyCardRewardCreationOptionsLate",
-   "line": 728,
+   "line": 745,
    "returns": "CardCreationOptions",
    "params": "Player player, CardCreationOptions options",
    "dispatchers": ["ModifyCardRewardCreationOptions"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ModifyCardRewardUpgradeOdds",
-   "line": 733,
+   "line": 750,
    "returns": "decimal",
    "params": "Player player, CardModel card, decimal odds",
    "dispatchers": ["ModifyCardRewardUpgradeOdds"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ModifyDamageAdditive",
-   "line": 738,
+   "line": 755,
    "returns": "decimal",
    "params": "Creature? target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, CardPlay? cardPlay",
    "dispatchers": ["ModifyDamageInternal"],
    "scopes": ["both"],
    "scope": "both",
    "in_sim": true,
-   "overridden_by_count": 12,
-   "overridden_by_kinds": {"powers": 8, "relics": 4}
+   "overridden_by_count": 13,
+   "overridden_by_kinds": {"powers": 9, "relics": 4}
   },
   {
    "name": "ModifyDamageCap",
-   "line": 743,
+   "line": 760,
    "returns": "decimal",
    "params": "Creature? target, ValueProp props, Creature? dealer, CardModel? cardSource, CardPlay? cardPlay",
    "dispatchers": ["ModifyDamageInternal"],
@@ -1362,19 +1398,31 @@
   },
   {
    "name": "ModifyDamageMultiplicative",
-   "line": 748,
+   "line": 765,
    "returns": "decimal",
    "params": "Creature? target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, CardPlay? cardPlay",
    "dispatchers": ["ModifyDamageInternal"],
    "scopes": ["both"],
    "scope": "both",
    "in_sim": true,
-   "overridden_by_count": 23,
-   "overridden_by_kinds": {"powers": 20, "relics": 3}
+   "overridden_by_count": 29,
+   "overridden_by_kinds": {"cards": 1, "powers": 25, "relics": 3}
+  },
+  {
+   "name": "ModifyDamageMultiplicativeLate",
+   "line": 770,
+   "returns": "decimal",
+   "params": "Creature? target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, CardPlay? cardPlay",
+   "dispatchers": ["ModifyDamageInternal"],
+   "scopes": ["both"],
+   "scope": "both",
+   "in_sim": false,
+   "overridden_by_count": 0,
+   "overridden_by_kinds": {}
   },
   {
    "name": "ModifyEnergyGain",
-   "line": 753,
+   "line": 775,
    "returns": "decimal",
    "params": "Player player, decimal amount",
    "dispatchers": ["ModifyEnergyGain"],
@@ -1386,55 +1434,55 @@
   },
   {
    "name": "ModifyGoldGained",
-   "line": 758,
+   "line": 780,
    "returns": "decimal",
    "params": "Player player, decimal amount",
    "dispatchers": ["ModifyGoldGained"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"relics": 2}
   },
   {
    "name": "ModifyGeneratedMap",
-   "line": 763,
+   "line": 785,
    "returns": "ActMap",
    "params": "IRunState runState, ActMap map, int actIndex",
    "dispatchers": ["ModifyGeneratedMap"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 3,
    "overridden_by_kinds": {"cards": 1, "modifiers": 1, "relics": 1}
   },
   {
    "name": "ModifyGeneratedMapLate",
-   "line": 768,
+   "line": 790,
    "returns": "ActMap",
    "params": "IRunState runState, ActMap map, int actIndex",
    "dispatchers": ["ModifyGeneratedMapLate"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"cards": 1, "relics": 1}
   },
   {
    "name": "ModifyHandDraw",
-   "line": 773,
+   "line": 795,
    "returns": "decimal",
    "params": "Player player, decimal count",
    "dispatchers": ["ModifyHandDraw"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 18,
-   "overridden_by_kinds": {"powers": 7, "relics": 11}
+   "overridden_by_count": 20,
+   "overridden_by_kinds": {"powers": 9, "relics": 11}
   },
   {
    "name": "ModifyHandDrawLate",
-   "line": 778,
+   "line": 800,
    "returns": "decimal",
    "params": "Player player, decimal count",
    "dispatchers": ["ModifyHandDraw"],
@@ -1446,7 +1494,7 @@
   },
   {
    "name": "ModifyHpLostBeforeOsty",
-   "line": 783,
+   "line": 805,
    "returns": "decimal",
    "params": "Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource",
    "dispatchers": ["ModifyHpLost"],
@@ -1458,7 +1506,7 @@
   },
   {
    "name": "ModifyHpLostBeforeOstyLate",
-   "line": 788,
+   "line": 810,
    "returns": "decimal",
    "params": "Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource",
    "dispatchers": ["ModifyHpLost"],
@@ -1470,7 +1518,7 @@
   },
   {
    "name": "ModifyHpLostAfterOsty",
-   "line": 793,
+   "line": 815,
    "returns": "decimal",
    "params": "Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource",
    "dispatchers": ["ModifyHpLost"],
@@ -1482,7 +1530,7 @@
   },
   {
    "name": "ModifyHpLostAfterOstyLate",
-   "line": 798,
+   "line": 820,
    "returns": "decimal",
    "params": "Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource",
    "dispatchers": ["ModifyHpLost"],
@@ -1494,7 +1542,7 @@
   },
   {
    "name": "ModifyMaxEnergy",
-   "line": 803,
+   "line": 825,
    "returns": "decimal",
    "params": "Player player, decimal amount",
    "dispatchers": ["ModifyMaxEnergy"],
@@ -1506,67 +1554,67 @@
   },
   {
    "name": "ModifyMerchantCardPool",
-   "line": 808,
+   "line": 830,
    "returns": "System.Collections.Generic.IEnumerable<CardModel>",
    "params": "Player player, System.Collections.Generic.IEnumerable<CardModel> options",
    "dispatchers": ["ModifyMerchantCardPool"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"modifiers": 1}
   },
   {
    "name": "ModifyMerchantCardRarity",
-   "line": 813,
+   "line": 835,
    "returns": "CardRarity",
    "params": "Player player, CardRarity rarity",
    "dispatchers": ["ModifyMerchantCardRarity"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ModifyMerchantCardCreationResults",
-   "line": 818,
+   "line": 840,
    "returns": "void",
    "params": "Player player, List<CardCreationResult> cards",
    "dispatchers": ["ModifyMerchantCardCreationResults"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 4,
    "overridden_by_kinds": {"relics": 4}
   },
   {
    "name": "ModifyMerchantPrice",
-   "line": 822,
+   "line": 844,
    "returns": "decimal",
    "params": "Player player, MerchantEntry entry, decimal cost",
    "dispatchers": ["ModifyMerchantPrice"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"relics": 2}
   },
   {
    "name": "ModifyOrbValue",
-   "line": 827,
+   "line": 849,
    "returns": "decimal",
    "params": "OrbModel orb, decimal value",
    "dispatchers": ["ModifyOrbValue"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"powers": 1, "relics": 1}
   },
   {
    "name": "ModifyPowerAmountGivenAdditive",
-   "line": 832,
+   "line": 854,
    "returns": "decimal",
    "params": "PowerModel power, Creature giver, decimal amount, Creature? target, CardModel? cardSource",
    "dispatchers": ["ModifyPowerAmountGiven"],
@@ -1578,7 +1626,7 @@
   },
   {
    "name": "ModifyPowerAmountGivenMultiplicative",
-   "line": 837,
+   "line": 859,
    "returns": "decimal",
    "params": "PowerModel power, Creature giver, decimal amount, Creature? target, CardModel? cardSource",
    "dispatchers": ["ModifyPowerAmountGiven"],
@@ -1590,19 +1638,19 @@
   },
   {
    "name": "ModifyRestSiteHealAmount",
-   "line": 842,
+   "line": 864,
    "returns": "decimal",
    "params": "Creature creature, decimal amount",
    "dispatchers": ["ModifyRestSiteHealAmount"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"modifiers": 1, "relics": 1}
   },
   {
    "name": "ModifyShuffleOrder",
-   "line": 847,
+   "line": 869,
    "returns": "void",
    "params": "Player player, List<CardModel> cards, bool isInitialShuffle",
    "dispatchers": ["ModifyShuffleOrder"],
@@ -1614,67 +1662,79 @@
   },
   {
    "name": "ModifySummonAmount",
-   "line": 851,
+   "line": 873,
    "returns": "decimal",
    "params": "Player summoner, decimal amount, AbstractModel? source",
    "dispatchers": ["ModifySummonAmount"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
+   "name": "ModifyPreBlockDamageTarget",
+   "line": 878,
+   "returns": "Creature?",
+   "params": "Creature originalTarget, Creature? target, decimal amount, ValueProp props, Creature? dealer",
+   "dispatchers": ["ModifyPreBlockDamageTarget"],
+   "scopes": ["direct"],
+   "scope": "direct",
+   "in_sim": false,
+   "overridden_by_count": 1,
+   "overridden_by_kinds": {"powers": 1}
+  },
+  {
    "name": "ModifyUnblockedDamageTarget",
-   "line": 856,
+   "line": 883,
    "returns": "Creature",
    "params": "Creature target, decimal amount, ValueProp props, Creature? dealer",
    "dispatchers": ["ModifyUnblockedDamageTarget"],
-   "scopes": ["combat"],
-   "scope": "combat",
+   "scopes": ["direct"],
+   "scope": "direct",
    "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"powers": 1}
   },
   {
    "name": "ModifyNextEvent",
-   "line": 861,
+   "line": 888,
    "returns": "EventModel",
    "params": "EventModel currentEvent",
    "dispatchers": ["ModifyNextEvent"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"cards": 1}
   },
   {
    "name": "ModifyUnknownMapPointRoomTypes",
-   "line": 866,
+   "line": 893,
    "returns": "IReadOnlySet<RoomType>",
    "params": "IReadOnlySet<RoomType> roomTypes",
    "dispatchers": ["ModifyUnknownMapPointRoomTypes"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
-   "overridden_by_count": 3,
-   "overridden_by_kinds": {"cards": 1, "relics": 2}
+   "in_sim": true,
+   "overridden_by_count": 4,
+   "overridden_by_kinds": {"cards": 2, "relics": 2}
   },
   {
    "name": "ModifyOddsIncreaseForUnrolledRoomType",
-   "line": 871,
+   "line": 898,
    "returns": "float",
    "params": "RoomType roomType, float oddsIncrease",
    "dispatchers": ["ModifyOddsIncreaseForUnrolledRoomType"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"modifiers": 1}
   },
   {
    "name": "ModifyXValue",
-   "line": 876,
+   "line": 903,
    "returns": "int",
    "params": "CardModel card, int originalValue",
    "dispatchers": ["ModifyXValue"],
@@ -1686,103 +1746,103 @@
   },
   {
    "name": "TryModifyCardBeingAddedToDeck",
-   "line": 881,
+   "line": 908,
    "returns": "bool",
    "params": "CardModel card, out CardModel? newCard",
    "dispatchers": ["ModifyCardBeingAddedToDeck"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 4,
    "overridden_by_kinds": {"relics": 4}
   },
   {
    "name": "TryModifyCardBeingAddedToDeckLate",
-   "line": 887,
+   "line": 914,
    "returns": "bool",
    "params": "CardModel card, out CardModel? newCard",
    "dispatchers": ["ModifyCardBeingAddedToDeck"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "TryModifyCardRewardAlternatives",
-   "line": 893,
+   "line": 920,
    "returns": "bool",
    "params": "Player player, CardReward cardReward, List<CardRewardAlternative> alternatives",
    "dispatchers": ["ModifyCardRewardAlternatives"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "TryModifyCardRewardOptions",
-   "line": 898,
+   "line": 925,
    "returns": "bool",
    "params": "Player player, List<CardCreationResult> cardRewardOptions, CardCreationOptions creationOptions",
    "dispatchers": ["TryModifyCardRewardOptions"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "TryModifyCardRewardOptionsLate",
-   "line": 903,
+   "line": 930,
    "returns": "bool",
    "params": "Player player, List<CardCreationResult> cardRewardOptions, CardCreationOptions creationOptions",
    "dispatchers": ["TryModifyCardRewardOptions"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 9,
    "overridden_by_kinds": {"relics": 9}
   },
   {
    "name": "TryModifyEnergyCostInCombat",
-   "line": 908,
+   "line": 935,
    "returns": "bool",
    "params": "CardModel card, decimal originalCost, out decimal modifiedCost",
    "dispatchers": ["ModifyEnergyCostInCombat"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 4,
-   "overridden_by_kinds": {"powers": 3, "relics": 1}
+   "overridden_by_count": 6,
+   "overridden_by_kinds": {"cards": 2, "powers": 3, "relics": 1}
   },
   {
    "name": "TryModifyEnergyCostInCombatLate",
-   "line": 914,
+   "line": 941,
    "returns": "bool",
    "params": "CardModel card, decimal originalCost, out decimal modifiedCost",
    "dispatchers": ["ModifyEnergyCostInCombat"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 7,
-   "overridden_by_kinds": {"powers": 6, "relics": 1}
+   "overridden_by_count": 9,
+   "overridden_by_kinds": {"powers": 8, "relics": 1}
   },
   {
    "name": "TryModifyKeywordsInCombat",
-   "line": 920,
+   "line": 947,
    "returns": "bool",
    "params": "CardModel card, ISet<CardKeyword> keywords",
    "dispatchers": ["ModifyKeywordsInCombat"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
-   "overridden_by_count": 1,
-   "overridden_by_kinds": {"powers": 1}
+   "in_sim": true,
+   "overridden_by_count": 2,
+   "overridden_by_kinds": {"powers": 2}
   },
   {
    "name": "TryModifyStarCost",
-   "line": 925,
+   "line": 952,
    "returns": "bool",
    "params": "CardModel card, decimal originalCost, out decimal modifiedCost",
    "dispatchers": ["ModifyStarCost"],
@@ -1794,7 +1854,7 @@
   },
   {
    "name": "TryModifyPowerAmountReceived",
-   "line": 931,
+   "line": 958,
    "returns": "bool",
    "params": "PowerModel canonicalPower, Creature target, decimal amount, Creature? applier, out decimal modifiedAmount",
    "dispatchers": ["ModifyPowerAmountReceived"],
@@ -1806,115 +1866,139 @@
   },
   {
    "name": "TryModifyRestSiteOptions",
-   "line": 937,
+   "line": 964,
    "returns": "bool",
    "params": "Player player, System.Collections.Generic.ICollection<RestSiteOption> options",
    "dispatchers": ["ModifyRestSiteOptions"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
-   "overridden_by_count": 7,
-   "overridden_by_kinds": {"cards": 1, "modifiers": 1, "relics": 5}
+   "in_sim": true,
+   "overridden_by_count": 9,
+   "overridden_by_kinds": {"cards": 1, "modifiers": 1, "relics": 7}
   },
   {
    "name": "TryModifyRestSiteHealRewards",
-   "line": 942,
+   "line": 969,
    "returns": "bool",
    "params": "Player player, List<Reward> rewards, bool isMimicked",
    "dispatchers": ["ModifyRestSiteHealRewards"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"relics": 2}
   },
   {
    "name": "TryModifyRewards",
-   "line": 947,
+   "line": 974,
    "returns": "bool",
    "params": "Player player, List<Reward> rewards, AbstractRoom? room",
    "dispatchers": ["ModifyRewards"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 6,
    "overridden_by_kinds": {"relics": 6}
   },
   {
+   "name": "TryReplaceDefaultRoomRewards",
+   "line": 979,
+   "returns": "bool",
+   "params": "Player player, List<Reward> rewards, AbstractRoom room",
+   "dispatchers": ["TryReplaceDefaultRoomRewards"],
+   "scopes": ["run"],
+   "scope": "run",
+   "in_sim": false,
+   "overridden_by_count": 0,
+   "overridden_by_kinds": {}
+  },
+  {
    "name": "TryModifyRewardsLate",
-   "line": 952,
+   "line": 984,
    "returns": "bool",
    "params": "Player player, List<Reward> rewards, AbstractRoom? room",
    "dispatchers": ["ModifyRewards"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 3,
    "overridden_by_kinds": {"modifiers": 2, "relics": 1}
   },
   {
    "name": "ModifyExtraRestSiteHealText",
-   "line": 957,
+   "line": 989,
    "returns": "System.Collections.Generic.IReadOnlyList<LocString>",
    "params": "Player player, System.Collections.Generic.IReadOnlyList<LocString> currentExtraText",
    "dispatchers": ["ModifyExtraRestSiteHealText"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 5,
    "overridden_by_kinds": {"modifiers": 1, "relics": 4}
   },
   {
+   "name": "ModifyExtraRestSiteMendText",
+   "line": 994,
+   "returns": "System.Collections.Generic.IReadOnlyList<LocString>",
+   "params": "Player player, System.Collections.Generic.IReadOnlyList<LocString> currentExtraText",
+   "dispatchers": ["ModifyExtraRestSiteMendText"],
+   "scopes": ["run"],
+   "scope": "run",
+   "in_sim": false,
+   "overridden_by_count": 1,
+   "overridden_by_kinds": {"modifiers": 1}
+  },
+  {
    "name": "ShouldAddToDeck",
-   "line": 962,
+   "line": 999,
    "returns": "bool",
    "params": "CardModel card",
    "dispatchers": ["ShouldAddToDeck"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ShouldAfflict",
-   "line": 967,
+   "line": 1004,
    "returns": "bool",
    "params": "CardModel card, AfflictionModel affliction",
    "dispatchers": ["ShouldAfflict"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ShouldAllowAncient",
-   "line": 972,
+   "line": 1009,
    "returns": "bool",
    "params": "Player player, AncientEventModel ancient",
    "dispatchers": ["ShouldAllowAncient"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ShouldAllowHitting",
-   "line": 977,
+   "line": 1014,
    "returns": "bool",
    "params": "Creature creature",
    "dispatchers": ["ShouldAllowHitting"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 4,
-   "overridden_by_kinds": {"powers": 4}
+   "overridden_by_count": 5,
+   "overridden_by_kinds": {"powers": 5}
   },
   {
    "name": "ShouldAllowTargeting",
-   "line": 982,
+   "line": 1019,
    "returns": "bool",
    "params": "Creature target",
    "dispatchers": ["ShouldAllowTargeting"],
@@ -1926,19 +2010,19 @@
   },
   {
    "name": "ShouldAllowSelectingMoreCardRewards",
-   "line": 987,
+   "line": 1024,
    "returns": "bool",
    "params": "Player player, CardReward cardReward",
    "dispatchers": ["ShouldAllowSelectingMoreCardRewards"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ShouldClearBlock",
-   "line": 992,
+   "line": 1029,
    "returns": "bool",
    "params": "Creature creature",
    "dispatchers": ["ShouldClearBlock"],
@@ -1950,7 +2034,7 @@
   },
   {
    "name": "ShouldDie",
-   "line": 997,
+   "line": 1034,
    "returns": "bool",
    "params": "Creature creature",
    "dispatchers": ["ShouldDie"],
@@ -1962,7 +2046,7 @@
   },
   {
    "name": "ShouldDieLate",
-   "line": 1002,
+   "line": 1039,
    "returns": "bool",
    "params": "Creature creature",
    "dispatchers": ["ShouldDie"],
@@ -1974,19 +2058,19 @@
   },
   {
    "name": "ShouldDisableRemainingRestSiteOptions",
-   "line": 1007,
+   "line": 1044,
    "returns": "bool",
    "params": "Player player",
    "dispatchers": ["ShouldDisableRemainingRestSiteOptions"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "ShouldDraw",
-   "line": 1012,
+   "line": 1049,
    "returns": "bool",
    "params": "Player player, bool fromHandDraw",
    "dispatchers": ["ShouldDraw"],
@@ -1998,7 +2082,7 @@
   },
   {
    "name": "ShouldEtherealTrigger",
-   "line": 1017,
+   "line": 1054,
    "returns": "bool",
    "params": "CardModel card",
    "dispatchers": ["ShouldEtherealTrigger"],
@@ -2010,43 +2094,43 @@
   },
   {
    "name": "ShouldFlush",
-   "line": 1022,
+   "line": 1059,
    "returns": "bool",
    "params": "Player player",
    "dispatchers": ["ShouldFlush"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 4,
-   "overridden_by_kinds": {"powers": 2, "relics": 2}
+   "overridden_by_count": 3,
+   "overridden_by_kinds": {"powers": 2, "relics": 1}
   },
   {
    "name": "ShouldGainStars",
-   "line": 1027,
+   "line": 1064,
    "returns": "bool",
    "params": "decimal amount, Player player",
    "dispatchers": ["ShouldGainStars"],
    "scopes": ["combat"],
    "scope": "combat",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ShouldGenerateTreasure",
-   "line": 1032,
+   "line": 1069,
    "returns": "bool",
    "params": "Player player",
    "dispatchers": ["ShouldGenerateTreasure"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "ShouldPayExcessEnergyCostWithStars",
-   "line": 1037,
+   "line": 1074,
    "returns": "bool",
    "params": "Player player",
    "dispatchers": ["ShouldPayExcessEnergyCostWithStars"],
@@ -2058,19 +2142,19 @@
   },
   {
    "name": "ShouldPlay",
-   "line": 1042,
+   "line": 1079,
    "returns": "bool",
    "params": "CardModel card, AutoPlayType autoPlayType",
    "dispatchers": ["ShouldPlay"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 7,
-   "overridden_by_kinds": {"cards": 2, "powers": 4, "relics": 1}
+   "overridden_by_count": 8,
+   "overridden_by_kinds": {"cards": 2, "powers": 5, "relics": 1}
   },
   {
    "name": "ShouldPlayerResetEnergy",
-   "line": 1047,
+   "line": 1084,
    "returns": "bool",
    "params": "Player player",
    "dispatchers": ["ShouldPlayerResetEnergy"],
@@ -2082,31 +2166,31 @@
   },
   {
    "name": "ShouldProceedToNextMapPoint",
-   "line": 1052,
+   "line": 1089,
    "returns": "bool",
    "params": "",
    "dispatchers": ["ShouldProceedToNextMapPoint"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 0,
    "overridden_by_kinds": {}
   },
   {
    "name": "ShouldProcurePotion",
-   "line": 1057,
+   "line": 1094,
    "returns": "bool",
    "params": "PotionModel potion, Player player",
    "dispatchers": ["ShouldProcurePotion"],
    "scopes": ["both"],
    "scope": "both",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "ShouldPowerBeRemovedOnDeath",
-   "line": 1062,
+   "line": 1099,
    "returns": "bool",
    "params": "PowerModel power",
    "dispatchers": ["ShouldPowerBeRemovedOnDeath"],
@@ -2118,43 +2202,43 @@
   },
   {
    "name": "ShouldRefillMerchantEntry",
-   "line": 1067,
+   "line": 1104,
    "returns": "bool",
    "params": "MerchantEntry entry, Player player",
    "dispatchers": ["ShouldRefillMerchantEntry"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "ShouldAllowMerchantCardRemoval",
-   "line": 1072,
+   "line": 1109,
    "returns": "bool",
    "params": "Player player",
    "dispatchers": ["ShouldAllowMerchantCardRemoval"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"modifiers": 1}
   },
   {
    "name": "ShouldCreatureBeRemovedFromCombatAfterDeath",
-   "line": 1077,
+   "line": 1114,
    "returns": "bool",
    "params": "Creature creature",
    "dispatchers": ["ShouldCreatureBeRemovedFromCombatAfterDeath"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 6,
-   "overridden_by_kinds": {"powers": 6}
+   "overridden_by_count": 7,
+   "overridden_by_kinds": {"powers": 7}
   },
   {
    "name": "ShouldStopCombatFromEnding",
-   "line": 1082,
+   "line": 1119,
    "returns": "bool",
    "params": "",
    "dispatchers": ["ShouldStopCombatFromEnding"],
@@ -2165,38 +2249,50 @@
    "overridden_by_kinds": {"powers": 5}
   },
   {
+   "name": "ShouldTakeExtraTurnEarly",
+   "line": 1124,
+   "returns": "bool",
+   "params": "Player player",
+   "dispatchers": ["ShouldTakeExtraTurn"],
+   "scopes": ["combat"],
+   "scope": "combat",
+   "in_sim": false,
+   "overridden_by_count": 1,
+   "overridden_by_kinds": {"relics": 1}
+  },
+  {
    "name": "ShouldTakeExtraTurn",
-   "line": 1087,
+   "line": 1129,
    "returns": "bool",
    "params": "Player player",
    "dispatchers": ["ShouldTakeExtraTurn"],
    "scopes": ["combat"],
    "scope": "combat",
    "in_sim": true,
-   "overridden_by_count": 2,
-   "overridden_by_kinds": {"powers": 1, "relics": 1}
+   "overridden_by_count": 1,
+   "overridden_by_kinds": {"powers": 1}
   },
   {
    "name": "ShouldForcePotionReward",
-   "line": 1092,
+   "line": 1134,
    "returns": "bool",
    "params": "Player player, RoomType roomType",
    "dispatchers": ["ShouldForcePotionReward"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 1,
    "overridden_by_kinds": {"relics": 1}
   },
   {
    "name": "ShouldAllowFreeTravel",
-   "line": 1097,
+   "line": 1139,
    "returns": "bool",
    "params": "",
    "dispatchers": ["ShouldAllowFreeTravel"],
    "scopes": ["run"],
    "scope": "run",
-   "in_sim": false,
+   "in_sim": true,
    "overridden_by_count": 2,
    "overridden_by_kinds": {"modifiers": 1, "relics": 1}
   }
@@ -2204,17 +2300,47 @@
  "dispatchers": [
   {
    "name": "AfterActEntered",
-   "lines": [8813],
+   "lines": [9112],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterActEntered"],
+   "calls_helpers": [],
+   "public": true,
+   "in_sim": true
+  },
+  {
+   "name": "AfterArrowDislodged",
+   "lines": [9125],
+   "scope": "combat",
+   "iterates": ["combat"],
+   "calls_hooks": ["AfterArrowDislodged"],
+   "calls_helpers": [],
+   "public": true,
+   "in_sim": false
+  },
+  {
+   "name": "AfterArrowImpaled",
+   "lines": [9142],
+   "scope": "combat",
+   "iterates": ["combat"],
+   "calls_hooks": ["AfterArrowImpaled"],
+   "calls_helpers": [],
+   "public": true,
+   "in_sim": false
+  },
+  {
+   "name": "AfterArrowShot",
+   "lines": [9159],
+   "scope": "combat",
+   "iterates": ["combat"],
+   "calls_hooks": ["AfterArrowShot"],
    "calls_helpers": [],
    "public": true,
    "in_sim": false
   },
   {
    "name": "AfterAttack",
-   "lines": [8840],
+   "lines": [9190],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterAttack"],
@@ -2224,27 +2350,27 @@
   },
   {
    "name": "AfterAutoPostPlayPhaseEntered",
-   "lines": [9673],
+   "lines": [10024],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterAutoPostPlayPhaseEntered"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterAutoPrePlayPhaseEntered",
-   "lines": [9688],
+   "lines": [10039],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterAutoPrePlayPhaseEntered", "AfterAutoPrePlayPhaseEnteredEarly", "AfterAutoPrePlayPhaseEnteredLate"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterBlockBroken",
-   "lines": [8855],
+   "lines": [9205],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterBlockBroken"],
@@ -2254,7 +2380,7 @@
   },
   {
    "name": "AfterBlockCleared",
-   "lines": [8871],
+   "lines": [9221],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterBlockCleared"],
@@ -2264,7 +2390,7 @@
   },
   {
    "name": "AfterBlockGained",
-   "lines": [8902],
+   "lines": [9252],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterBlockGained"],
@@ -2274,17 +2400,17 @@
   },
   {
    "name": "AfterCardChangedPiles",
-   "lines": [8935],
+   "lines": [9285],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterCardChangedPiles", "AfterCardChangedPilesLate"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterCardDiscarded",
-   "lines": [8952],
+   "lines": [9302],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterCardDiscarded"],
@@ -2294,7 +2420,7 @@
   },
   {
    "name": "AfterCardDrawn",
-   "lines": [8967],
+   "lines": [9317],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterCardDrawn", "AfterCardDrawnEarly"],
@@ -2304,7 +2430,7 @@
   },
   {
    "name": "AfterCardEnteredCombat",
-   "lines": [8983],
+   "lines": [9333],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterCardEnteredCombat"],
@@ -2314,7 +2440,7 @@
   },
   {
    "name": "AfterCardExhausted",
-   "lines": [8997],
+   "lines": [9347],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterCardExhausted"],
@@ -2324,7 +2450,7 @@
   },
   {
    "name": "AfterCardGeneratedForCombat",
-   "lines": [9013],
+   "lines": [9363],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterCardGeneratedForCombat"],
@@ -2334,7 +2460,7 @@
   },
   {
    "name": "AfterCardPlayed",
-   "lines": [9042],
+   "lines": [9392],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterCardPlayed", "AfterCardPlayedLate"],
@@ -2344,27 +2470,27 @@
   },
   {
    "name": "AfterCombatEnd",
-   "lines": [9085],
+   "lines": [9435],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterCombatEnd"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterCombatVictory",
-   "lines": [9115],
+   "lines": [9465],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterCombatVictory", "AfterCombatVictoryEarly"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterCreatureAddedToCombat",
-   "lines": [9130],
+   "lines": [9480],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterCreatureAddedToCombat"],
@@ -2374,7 +2500,7 @@
   },
   {
    "name": "AfterCurrentHpChanged",
-   "lines": [9144],
+   "lines": [9494],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterCurrentHpChanged"],
@@ -2384,7 +2510,7 @@
   },
   {
    "name": "AfterDamageGiven",
-   "lines": [9160],
+   "lines": [9510],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterDamageGiven"],
@@ -2394,7 +2520,7 @@
   },
   {
    "name": "AfterDamageReceived",
-   "lines": [9199],
+   "lines": [9549],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterDamageReceived", "AfterDamageReceivedLate"],
@@ -2404,7 +2530,7 @@
   },
   {
    "name": "AfterDeath",
-   "lines": [9234],
+   "lines": [9584],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterDeath"],
@@ -2414,17 +2540,17 @@
   },
   {
    "name": "AfterDiedToDoom",
-   "lines": [9265],
+   "lines": [9616],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterDiedToDoom"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterEnergyReset",
-   "lines": [9279],
+   "lines": [9630],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterEnergyReset", "AfterEnergyResetLate"],
@@ -2434,7 +2560,7 @@
   },
   {
    "name": "AfterEnergySpent",
-   "lines": [9293],
+   "lines": [9644],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterEnergySpent"],
@@ -2444,7 +2570,7 @@
   },
   {
    "name": "AfterFlush",
-   "lines": [9322],
+   "lines": [9673],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterFlush"],
@@ -2454,27 +2580,27 @@
   },
   {
    "name": "AfterForge",
-   "lines": [9339],
+   "lines": [9690],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterForge"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterGoldGained",
-   "lines": [9251],
+   "lines": [9602],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterGoldGained"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterHandEmptied",
-   "lines": [9370],
+   "lines": [9721],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterHandEmptied"],
@@ -2484,27 +2610,27 @@
   },
   {
    "name": "AfterItemPurchased",
-   "lines": [9385],
+   "lines": [9736],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterItemPurchased"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterMapGenerated",
-   "lines": [9401],
+   "lines": [9752],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterMapGenerated"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterModifyingBlockAmount",
-   "lines": [9416],
+   "lines": [9767],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterModifyingBlockAmount"],
@@ -2514,7 +2640,7 @@
   },
   {
    "name": "AfterModifyingCardPlayCount",
-   "lines": [9433],
+   "lines": [9784],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterModifyingCardPlayCount"],
@@ -2524,17 +2650,17 @@
   },
   {
    "name": "AfterModifyingCardRewardOptions",
-   "lines": [9448],
+   "lines": [9799],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterModifyingCardRewardOptions"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterModifyingDamageAmount",
-   "lines": [9462],
+   "lines": [9813],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterModifyingDamageAmount"],
@@ -2544,7 +2670,7 @@
   },
   {
    "name": "AfterModifyingEnergyGain",
-   "lines": [9478],
+   "lines": [9829],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterModifyingEnergyGain"],
@@ -2554,17 +2680,17 @@
   },
   {
    "name": "AfterModifyingGoldGained",
-   "lines": [9492],
+   "lines": [9843],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterModifyingGoldGained"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterModifyingHandDraw",
-   "lines": [9509],
+   "lines": [9860],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterModifyingHandDraw"],
@@ -2574,7 +2700,7 @@
   },
   {
    "name": "AfterModifyingHpLostAfterOsty",
-   "lines": [9538],
+   "lines": [9889],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterModifyingHpLostAfterOsty"],
@@ -2584,7 +2710,7 @@
   },
   {
    "name": "AfterModifyingHpLostBeforeOsty",
-   "lines": [9523],
+   "lines": [9874],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterModifyingHpLostBeforeOsty"],
@@ -2594,17 +2720,17 @@
   },
   {
    "name": "AfterModifyingOrbPassiveTriggerCount",
-   "lines": [9553],
+   "lines": [9904],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterModifyingOrbPassiveTriggerCount"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterModifyingPowerAmountGiven",
-   "lines": [9568],
+   "lines": [9919],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterModifyingPowerAmountGiven"],
@@ -2614,7 +2740,7 @@
   },
   {
    "name": "AfterModifyingPowerAmountReceived",
-   "lines": [9583],
+   "lines": [9934],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterModifyingPowerAmountReceived"],
@@ -2624,47 +2750,47 @@
   },
   {
    "name": "AfterModifyingRewards",
-   "lines": [9598],
+   "lines": [9949],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterModifyingRewards"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterOrbChanneled",
-   "lines": [9612],
+   "lines": [9963],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterOrbChanneled"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterOrbEvoked",
-   "lines": [9628],
+   "lines": [9979],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterOrbEvoked"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterOstyRevived",
-   "lines": [9644],
+   "lines": [9995],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterOstyRevived"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterPlayerTurnStart",
-   "lines": [9658],
+   "lines": [10009],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterPlayerTurnStart", "AfterPlayerTurnStartEarly", "AfterPlayerTurnStartLate"],
@@ -2674,37 +2800,37 @@
   },
   {
    "name": "AfterPotionDiscarded",
-   "lines": [9703],
+   "lines": [10054],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterPotionDiscarded"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterPotionProcured",
-   "lines": [9718],
+   "lines": [10069],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterPotionProcured"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterPotionUsed",
-   "lines": [9749],
+   "lines": [10100],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterPotionUsed"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterPowerAmountChanged",
-   "lines": [9783],
+   "lines": [10134],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterPowerAmountChanged"],
@@ -2714,7 +2840,7 @@
   },
   {
    "name": "AfterPreventingBlockClear",
-   "lines": [9801],
+   "lines": [10152],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterPreventingBlockClear"],
@@ -2724,7 +2850,7 @@
   },
   {
    "name": "AfterPreventingDeath",
-   "lines": [9816],
+   "lines": [10167],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["AfterPreventingDeath"],
@@ -2734,7 +2860,7 @@
   },
   {
    "name": "AfterPreventingDraw",
-   "lines": [9832],
+   "lines": [10183],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterPreventingDraw"],
@@ -2744,47 +2870,47 @@
   },
   {
    "name": "AfterRestSiteHeal",
-   "lines": [9846],
+   "lines": [10197],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterRestSiteHeal"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterRestSiteSmith",
-   "lines": [9861],
+   "lines": [10212],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterRestSiteSmith"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterRewardTaken",
-   "lines": [9875],
+   "lines": [10226],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterRewardTaken"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterRoomEntered",
-   "lines": [9904],
+   "lines": [10255],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["AfterRoomEntered"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterShuffle",
-   "lines": [9918],
+   "lines": [10269],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterShuffle"],
@@ -2794,7 +2920,7 @@
   },
   {
    "name": "AfterSideTurnEnd",
-   "lines": [10038],
+   "lines": [10390],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterSideTurnEnd", "AfterSideTurnEndLate"],
@@ -2804,7 +2930,7 @@
   },
   {
    "name": "AfterSideTurnStart",
-   "lines": [9948],
+   "lines": [10299],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterSideTurnStart", "AfterSideTurnStartLate"],
@@ -2814,37 +2940,37 @@
   },
   {
    "name": "AfterStarsGained",
-   "lines": [9963],
+   "lines": [10314],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterStarsGained"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterStarsSpent",
-   "lines": [9978],
+   "lines": [10329],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterStarsSpent"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterSummon",
-   "lines": [9993],
+   "lines": [10344],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterSummon"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "AfterTakingExtraTurn",
-   "lines": [10009],
+   "lines": [10360],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["AfterTakingExtraTurn"],
@@ -2854,7 +2980,7 @@
   },
   {
    "name": "BeforeAttack",
-   "lines": [8826],
+   "lines": [9176],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeAttack"],
@@ -2864,7 +2990,7 @@
   },
   {
    "name": "BeforeBlockGained",
-   "lines": [8885],
+   "lines": [9235],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeBlockGained"],
@@ -2874,17 +3000,17 @@
   },
   {
    "name": "BeforeCardAutoPlayed",
-   "lines": [8919],
+   "lines": [9269],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeCardAutoPlayed"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "BeforeCardPlayed",
-   "lines": [9028],
+   "lines": [9378],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeCardPlayed"],
@@ -2894,27 +3020,27 @@
   },
   {
    "name": "BeforeCardRemoved",
-   "lines": [9057],
+   "lines": [9407],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["BeforeCardRemoved"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "BeforeCombatRewardOffered",
-   "lines": [9100],
+   "lines": [9450],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["BeforeCombatRewardOffered"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "BeforeCombatStart",
-   "lines": [9071],
+   "lines": [9421],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["BeforeCombatStart", "BeforeCombatStartLate"],
@@ -2924,7 +3050,7 @@
   },
   {
    "name": "BeforeDamageReceived",
-   "lines": [9179],
+   "lines": [9529],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["BeforeDamageReceived"],
@@ -2934,7 +3060,7 @@
   },
   {
    "name": "BeforeDeath",
-   "lines": [9219],
+   "lines": [9569],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["BeforeDeath"],
@@ -2944,7 +3070,7 @@
   },
   {
    "name": "BeforeFlush",
-   "lines": [9308],
+   "lines": [9659],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeFlush", "BeforeFlushLate"],
@@ -2954,7 +3080,7 @@
   },
   {
    "name": "BeforeHandDraw",
-   "lines": [9355],
+   "lines": [9706],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeHandDraw", "BeforeHandDrawLate"],
@@ -2964,17 +3090,17 @@
   },
   {
    "name": "BeforePotionUsed",
-   "lines": [9733],
+   "lines": [10084],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["BeforePotionUsed"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "BeforePowerAmountChanged",
-   "lines": [9765],
+   "lines": [10116],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforePowerAmountChanged"],
@@ -2984,17 +3110,17 @@
   },
   {
    "name": "BeforeRoomEntered",
-   "lines": [9890],
+   "lines": [10241],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["BeforeRoomEntered"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "BeforeSideTurnEnd",
-   "lines": [10023],
+   "lines": [10375],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeSideTurnEnd", "BeforeSideTurnEndEarly", "BeforeSideTurnEndVeryEarly"],
@@ -3004,7 +3130,7 @@
   },
   {
    "name": "BeforeSideTurnStart",
-   "lines": [9933],
+   "lines": [10284],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["BeforeSideTurnStart"],
@@ -3014,7 +3140,7 @@
   },
   {
    "name": "ModifyAttackHitCount",
-   "lines": [10052],
+   "lines": [10404],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyAttackHitCount"],
@@ -3024,7 +3150,7 @@
   },
   {
    "name": "ModifyBlock",
-   "lines": [10071],
+   "lines": [10423],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyBlockAdditive", "ModifyBlockMultiplicative"],
@@ -3034,17 +3160,17 @@
   },
   {
    "name": "ModifyCardBeingAddedToDeck",
-   "lines": [10121],
+   "lines": [10473],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["TryModifyCardBeingAddedToDeck", "TryModifyCardBeingAddedToDeckLate"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyCardPlayCount",
-   "lines": [10163],
+   "lines": [10515],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyCardPlayCount"],
@@ -3054,47 +3180,47 @@
   },
   {
    "name": "ModifyCardPlayResultLocation",
-   "lines": [10188],
+   "lines": [10540],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyCardPlayResultLocation"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyCardRewardAlternatives",
-   "lines": [10213],
+   "lines": [10565],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["TryModifyCardRewardAlternatives"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyCardRewardCreationOptions",
-   "lines": [10235],
+   "lines": [10587],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyCardRewardCreationOptions", "ModifyCardRewardCreationOptionsLate"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyCardRewardUpgradeOdds",
-   "lines": [10309],
+   "lines": [10661],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyCardRewardUpgradeOdds"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyDamage",
-   "lines": [10328],
+   "lines": [10680],
    "scope": "direct",
    "iterates": [],
    "calls_hooks": [],
@@ -3104,17 +3230,17 @@
   },
   {
    "name": "ModifyDamageInternal",
-   "lines": [11766],
+   "lines": [12205],
    "scope": "both",
    "iterates": ["both"],
-   "calls_hooks": ["ModifyDamageAdditive", "ModifyDamageCap", "ModifyDamageMultiplicative"],
+   "calls_hooks": ["ModifyDamageAdditive", "ModifyDamageCap", "ModifyDamageMultiplicative", "ModifyDamageMultiplicativeLate"],
    "calls_helpers": [],
    "public": false,
    "in_sim": false
   },
   {
    "name": "ModifyEnergyCostInCombat",
-   "lines": [10422],
+   "lines": [10774],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["TryModifyEnergyCostInCombat", "TryModifyEnergyCostInCombatLate"],
@@ -3124,7 +3250,7 @@
   },
   {
    "name": "ModifyEnergyGain",
-   "lines": [10475],
+   "lines": [10827],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyEnergyGain"],
@@ -3134,47 +3260,57 @@
   },
   {
    "name": "ModifyExtraRestSiteHealText",
-   "lines": [10527],
+   "lines": [10879],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyExtraRestSiteHealText"],
+   "calls_helpers": [],
+   "public": true,
+   "in_sim": true
+  },
+  {
+   "name": "ModifyExtraRestSiteMendText",
+   "lines": [10897],
+   "scope": "run",
+   "iterates": ["run"],
+   "calls_hooks": ["ModifyExtraRestSiteMendText"],
    "calls_helpers": [],
    "public": true,
    "in_sim": false
   },
   {
    "name": "ModifyGeneratedMap",
-   "lines": [10545],
+   "lines": [10915],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyGeneratedMap"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyGeneratedMapLate",
-   "lines": [10564],
+   "lines": [10934],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyGeneratedMapLate"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyGoldGained",
-   "lines": [10501],
+   "lines": [10853],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["ModifyGoldGained"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyHandDraw",
-   "lines": [10583],
+   "lines": [10953],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyHandDraw", "ModifyHandDrawLate"],
@@ -3184,7 +3320,7 @@
   },
   {
    "name": "ModifyHpLost",
-   "lines": [10627],
+   "lines": [10997],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["ModifyHpLostAfterOsty", "ModifyHpLostAfterOstyLate", "ModifyHpLostBeforeOsty", "ModifyHpLostBeforeOstyLate"],
@@ -3194,17 +3330,17 @@
   },
   {
    "name": "ModifyKeywordsInCombat",
-   "lines": [10458],
+   "lines": [10810],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["TryModifyKeywordsInCombat"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyMaxEnergy",
-   "lines": [10713],
+   "lines": [11083],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyMaxEnergy"],
@@ -3214,87 +3350,87 @@
   },
   {
    "name": "ModifyMerchantCardCreationResults",
-   "lines": [10732],
+   "lines": [11102],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyMerchantCardCreationResults"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyMerchantCardPool",
-   "lines": [10749],
+   "lines": [11119],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyMerchantCardPool"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyMerchantCardRarity",
-   "lines": [10767],
+   "lines": [11137],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyMerchantCardRarity"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyMerchantPrice",
-   "lines": [10785],
+   "lines": [11155],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyMerchantPrice"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyNextEvent",
-   "lines": [10803],
+   "lines": [11173],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyNextEvent"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyOddsIncreaseForUnrolledRoomType",
-   "lines": [10822],
+   "lines": [11192],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyOddsIncreaseForUnrolledRoomType"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyOrbPassiveTriggerCount",
-   "lines": [10840],
+   "lines": [11210],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyOrbPassiveTriggerCounts"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyOrbValue",
-   "lines": [10865],
+   "lines": [11235],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyOrbValue"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyPowerAmountGiven",
-   "lines": [10884],
+   "lines": [11254],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyPowerAmountGivenAdditive", "ModifyPowerAmountGivenMultiplicative"],
@@ -3304,7 +3440,7 @@
   },
   {
    "name": "ModifyPowerAmountReceived",
-   "lines": [10928],
+   "lines": [11298],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["TryModifyPowerAmountReceived"],
@@ -3313,48 +3449,58 @@
    "in_sim": true
   },
   {
+   "name": "ModifyPreBlockDamageTarget",
+   "lines": [11533],
+   "scope": "direct",
+   "iterates": [],
+   "calls_hooks": ["ModifyPreBlockDamageTarget"],
+   "calls_helpers": [],
+   "public": true,
+   "in_sim": false
+  },
+  {
    "name": "ModifyRestSiteHealAmount",
-   "lines": [10953],
+   "lines": [11323],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyRestSiteHealAmount"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyRestSiteHealRewards",
-   "lines": [10994],
+   "lines": [11364],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["TryModifyRestSiteHealRewards"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyRestSiteOptions",
-   "lines": [10972],
+   "lines": [11342],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["TryModifyRestSiteOptions"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyRewards",
-   "lines": [11016],
+   "lines": [11386],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["TryModifyRewards", "TryModifyRewardsLate"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyShuffleOrder",
-   "lines": [11054],
+   "lines": [11455],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyShuffleOrder"],
@@ -3364,7 +3510,7 @@
   },
   {
    "name": "ModifyStarCost",
-   "lines": [11071],
+   "lines": [11472],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["TryModifyStarCost"],
@@ -3374,19 +3520,19 @@
   },
   {
    "name": "ModifySummonAmount",
-   "lines": [11094],
+   "lines": [11495],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifySummonAmount"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyUnblockedDamageTarget",
-   "lines": [11113],
-   "scope": "combat",
-   "iterates": ["combat"],
+   "lines": [11514],
+   "scope": "direct",
+   "iterates": [],
    "calls_hooks": ["ModifyUnblockedDamageTarget"],
    "calls_helpers": [],
    "public": true,
@@ -3394,17 +3540,17 @@
   },
   {
    "name": "ModifyUnknownMapPointRoomTypes",
-   "lines": [11132],
+   "lines": [11552],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ModifyUnknownMapPointRoomTypes"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ModifyXValue",
-   "lines": [11151],
+   "lines": [11571],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ModifyXValue"],
@@ -3414,47 +3560,47 @@
   },
   {
    "name": "ShouldAddToDeck",
-   "lines": [11170],
+   "lines": [11590],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldAddToDeck"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldAfflict",
-   "lines": [11193],
+   "lines": [11613],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldAfflict"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldAllowAncient",
-   "lines": [11214],
+   "lines": [11634],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldAllowAncient"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldAllowFreeTravel",
-   "lines": [11722],
+   "lines": [12161],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldAllowFreeTravel"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldAllowHitting",
-   "lines": [11235],
+   "lines": [11655],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldAllowHitting"],
@@ -3464,27 +3610,27 @@
   },
   {
    "name": "ShouldAllowMerchantCardRemoval",
-   "lines": [11256],
+   "lines": [11676],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldAllowMerchantCardRemoval"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldAllowSelectingMoreCardRewards",
-   "lines": [11277],
+   "lines": [11697],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldAllowSelectingMoreCardRewards"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldAllowTargeting",
-   "lines": [11298],
+   "lines": [11718],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldAllowTargeting"],
@@ -3494,7 +3640,7 @@
   },
   {
    "name": "ShouldClearBlock",
-   "lines": [11321],
+   "lines": [11741],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldClearBlock"],
@@ -3504,7 +3650,7 @@
   },
   {
    "name": "ShouldCreatureBeRemovedFromCombatAfterDeath",
-   "lines": [11344],
+   "lines": [11764],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldCreatureBeRemovedFromCombatAfterDeath"],
@@ -3514,7 +3660,7 @@
   },
   {
    "name": "ShouldDie",
-   "lines": [11365],
+   "lines": [11785],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["ShouldDie", "ShouldDieLate"],
@@ -3524,17 +3670,17 @@
   },
   {
    "name": "ShouldDisableRemainingRestSiteOptions",
-   "lines": [11405],
+   "lines": [11825],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldDisableRemainingRestSiteOptions"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldDraw",
-   "lines": [11426],
+   "lines": [11846],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldDraw"],
@@ -3544,7 +3690,7 @@
   },
   {
    "name": "ShouldEtherealTrigger",
-   "lines": [11449],
+   "lines": [11869],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldEtherealTrigger"],
@@ -3554,7 +3700,7 @@
   },
   {
    "name": "ShouldFlush",
-   "lines": [11470],
+   "lines": [11890],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldFlush"],
@@ -3564,37 +3710,37 @@
   },
   {
    "name": "ShouldForcePotionReward",
-   "lines": [11703],
+   "lines": [12142],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldForcePotionReward"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldGainStars",
-   "lines": [11512],
+   "lines": [11932],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldGainStars"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldGenerateTreasure",
-   "lines": [11491],
+   "lines": [11911],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldGenerateTreasure"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldPayExcessEnergyCostWithStars",
-   "lines": [11533],
+   "lines": [11953],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldPayExcessEnergyCostWithStars"],
@@ -3604,7 +3750,7 @@
   },
   {
    "name": "ShouldPlay",
-   "lines": [11554],
+   "lines": [11974],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldPlay"],
@@ -3614,7 +3760,7 @@
   },
   {
    "name": "ShouldPlayerResetEnergy",
-   "lines": [11577],
+   "lines": [11997],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldPlayerResetEnergy"],
@@ -3624,7 +3770,7 @@
   },
   {
    "name": "ShouldPowerBeRemovedOnDeath",
-   "lines": [11741],
+   "lines": [12180],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldPowerBeRemovedOnDeath"],
@@ -3634,37 +3780,37 @@
   },
   {
    "name": "ShouldProceedToNextMapPoint",
-   "lines": [11598],
+   "lines": [12018],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldProceedToNextMapPoint"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldProcurePotion",
-   "lines": [11619],
+   "lines": [12039],
    "scope": "both",
    "iterates": ["both"],
    "calls_hooks": ["ShouldProcurePotion"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldRefillMerchantEntry",
-   "lines": [11640],
+   "lines": [12060],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["ShouldRefillMerchantEntry"],
    "calls_helpers": [],
    "public": true,
-   "in_sim": false
+   "in_sim": true
   },
   {
    "name": "ShouldStopCombatFromEnding",
-   "lines": [11661],
+   "lines": [12081],
    "scope": "combat",
    "iterates": ["combat"],
    "calls_hooks": ["ShouldStopCombatFromEnding"],
@@ -3674,20 +3820,30 @@
   },
   {
    "name": "ShouldTakeExtraTurn",
-   "lines": [11682],
+   "lines": [12102],
    "scope": "combat",
    "iterates": ["combat"],
-   "calls_hooks": ["ShouldTakeExtraTurn"],
+   "calls_hooks": ["ShouldTakeExtraTurn", "ShouldTakeExtraTurnEarly"],
    "calls_helpers": [],
    "public": true,
    "in_sim": true
   },
   {
    "name": "TryModifyCardRewardOptions",
-   "lines": [10266],
+   "lines": [10618],
    "scope": "run",
    "iterates": ["run"],
    "calls_hooks": ["TryModifyCardRewardOptions", "TryModifyCardRewardOptionsLate"],
+   "calls_helpers": [],
+   "public": true,
+   "in_sim": true
+  },
+  {
+   "name": "TryReplaceDefaultRoomRewards",
+   "lines": [11424],
+   "scope": "run",
+   "iterates": ["run"],
+   "calls_hooks": ["TryReplaceDefaultRoomRewards"],
    "calls_helpers": [],
    "public": true,
    "in_sim": false

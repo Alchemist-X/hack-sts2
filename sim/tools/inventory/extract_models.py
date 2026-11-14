@@ -128,6 +128,10 @@ LOCAL_RNG_RE = re.compile(r"(?<![\w.])([a-z_]\w*[rR]ng)\.(Next\w*|Shuffle)\b")
 RNG_TYPE_RE = re.compile(r"\b(RunRngType|PlayerRngType)\.(\w+)")
 
 
+
+# Registered model types the inventory deliberately does not scan (v0.113.0 game modes; see _registered).
+OUT_OF_SCOPE_REGISTERED = frozenset({"BlitzRunModel", "DreadRunModel", "MultiplayerScalingModel"})
+
 def rel_ns_dir(dirname):
     return dirname[len(NS_PREFIX):] if dirname.startswith(NS_PREFIX) else dirname
 
@@ -2038,8 +2042,13 @@ def validate(ctx, entries, non_model):
     defined_names = set(n for _, n in defined)
     unacc = sorted(n for n in ctx.registered_names if n not in defined_names)
     unacc += sorted("%s.%s" % (d, n) for d, n in ctx.registered_qualified if (d, n) not in defined)
+    # v0.113.0 game-mode models (Dread dominions, Blitz / Dread run models, multiplayer scaling): registered in
+    # AbstractModelSubtypes but outside the content kinds, and out of the sim's scope (kernel-map no_port)
+    out_of_scope = [n for n in unacc if n.endswith("Dominion") or n in OUT_OF_SCOPE_REGISTERED]
+    unacc = [n for n in unacc if n not in out_of_scope]
     report["_registered"] = {"declared_count": ctx.registered_declared_count, "typeof_entries": ctx.registered_total,
-                             "registered_not_defined_in_scanned_dirs": unacc}
+                             "registered_not_defined_in_scanned_dirs": unacc,
+                             "registered_out_of_scope": out_of_scope}
     if unacc:
         problems.append("registered model types not found in scanned dirs")
     slug_fail = slug_self_test()

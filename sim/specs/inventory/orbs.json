@@ -3,7 +3,7 @@
  "kind": "orbs",
  "game_version": "0.111.0",
  "source_dirs": ["Models.Orbs", "Models.Orbs.Mock"],
- "source_digest": "09765264378933e7edce1ca7ee8764d17351f46ae1c38551f6d19c3d4a93fbb7",
+ "source_digest": "2a4fea08a26716b77e34af7fbc8be15a17f7145f3d89bce3950cc61720bf24be",
  "generated_by": "sim/tools/inventory/extract_models.py",
  "files_scanned": 7,
  "count": 7,
@@ -158,7 +158,7 @@
    "ported": false,
    "passive_val_raw": "ModifyOrbValue(_passiveVal)",
    "evoke_val_raw": "PassiveVal * 2m",
-   "modeldb_orbs_index": null,
+   "modeldb_orbs_index": 4,
    "referenced_by_models": ["cards/Glasswork", "cards/Refract", "cards/Spinner", "powers/SpinnerPower"]
   },
   {

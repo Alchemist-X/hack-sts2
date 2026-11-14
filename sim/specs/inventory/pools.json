@@ -5,57 +5,57 @@
  "modeldb_file": "Models/ModelDb.cs",
  "modeldb_lists": {
   "AllCharacters": {
-   "items": ["Ironclad", "Silent", "Regent", "Necrobinder", "Defect"],
-   "line": 129
+   "items": ["Ironclad", "Silent", "Regent", "Necrobinder", "Defect", "Fool"],
+   "line": 130
   },
   "AllSharedCardPools": {
    "items": ["ColorlessCardPool", "CurseCardPool", "DeprecatedCardPool", "EventCardPool", "QuestCardPool", "StatusCardPool", "TokenCardPool"],
-   "line": 116
+   "line": 117
   },
   "AllSharedEvents": {
-   "items": ["BrainLeech", "CrystalSphere", "DollRoom", "FakeMerchant", "PotionCourier", "RanwidTheElder", "RelicTrader", "RoomFullOfCheese", "SelfHelpBook", "SlipperyBridge", "StoneOfAllTime", "Symbiote", "TeaMaster", "TheFutureOfPotions", "TheLegendsWereTrue", "ThisOrThat", "WarHistorianRepy", "WelcomeToWongos"],
-   "line": 138
+   "items": ["BrainLeech", "CrystalSphere", "DollRoom", "FakeMerchant", "MuseumOfTorture", "PotionCourier", "RanwidTheElder", "RelicTrader", "RoomFullOfCheese", "SelfHelpBook", "SlipperyBridge", "StoneOfAllTime", "Symbiote", "TeaMaster", "TheFutureOfPotions", "TheLegendsWereTrue", "ThisOrThat", "WarHistorianRepy", "WelcomeToWongos"],
+   "line": 140
   },
   "AllSharedAncients": {
    "items": ["Darv"],
-   "line": 162
+   "line": 165
   },
   "EventEncounters": {
    "items": ["FakeMerchantEventEncounter", "MysteriousKnightEventEncounter", "BattlewornDummyEventV1Encounter", "BattlewornDummyEventV2Encounter", "BattlewornDummyEventV3Encounter"],
-   "line": 170
+   "line": 173
   },
   "AllSharedPotionPools": {
    "items": ["DeprecatedPotionPool", "EventPotionPool", "MockPotionPool", "SharedPotionPool", "TokenPotionPool"],
-   "line": 187
+   "line": 190
   },
   "AllSharedRelicPools": {
    "items": ["DeprecatedRelicPool", "EventRelicPool", "FallbackRelicPool", "SharedRelicPool"],
-   "line": 204
+   "line": 207
   },
   "Orbs": {
-   "items": ["LightningOrb", "FrostOrb", "DarkOrb", "PlasmaOrb"],
-   "line": 212
+   "items": ["LightningOrb", "FrostOrb", "DarkOrb", "PlasmaOrb", "GlassOrb"],
+   "line": 215
   },
   "Acts": {
    "items": ["Overgrowth", "Underdocks", "Hive", "Glory"],
-   "line": 220
+   "line": 224
   },
   "GoodModifiers": {
    "items": ["Draft", "SealedDeck", "Hoarder", "Specialized", "Insanity", "AllStar", "Flight", "Vintage", "CharacterCards"],
-   "line": 317
+   "line": 321
   },
   "BadModifiers": {
    "items": ["DeadlyEvents", "CursedRun", "BigGameHunter", "Midas", "Murderous", "NightTerrors", "Terminal"],
-   "line": 330
+   "line": 334
   },
   "MutuallyExclusiveModifiers": {
    "items": ["SealedDeck", "Draft", "Insanity"],
-   "line": 341
+   "line": 345
   }
  },
- "card_pool_resolution_order": ["IroncladCardPool", "SilentCardPool", "RegentCardPool", "NecrobinderCardPool", "DefectCardPool", "ColorlessCardPool", "CurseCardPool", "DeprecatedCardPool", "EventCardPool", "QuestCardPool", "StatusCardPool", "TokenCardPool"],
- "relic_pool_resolution_order": ["IroncladRelicPool", "SilentRelicPool", "RegentRelicPool", "NecrobinderRelicPool", "DefectRelicPool", "DeprecatedRelicPool", "EventRelicPool", "FallbackRelicPool", "SharedRelicPool"],
- "potion_pool_resolution_order": ["IroncladPotionPool", "SilentPotionPool", "RegentPotionPool", "NecrobinderPotionPool", "DefectPotionPool", "DeprecatedPotionPool", "EventPotionPool", "MockPotionPool", "SharedPotionPool", "TokenPotionPool"],
+ "card_pool_resolution_order": ["IroncladCardPool", "SilentCardPool", "RegentCardPool", "NecrobinderCardPool", "DefectCardPool", "FoolCardPool", "ColorlessCardPool", "CurseCardPool", "DeprecatedCardPool", "EventCardPool", "QuestCardPool", "StatusCardPool", "TokenCardPool"],
+ "relic_pool_resolution_order": ["IroncladRelicPool", "SilentRelicPool", "RegentRelicPool", "NecrobinderRelicPool", "DefectRelicPool", "FoolRelicPool", "DeprecatedRelicPool", "EventRelicPool", "FallbackRelicPool", "SharedRelicPool"],
+ "potion_pool_resolution_order": ["IroncladPotionPool", "SilentPotionPool", "RegentPotionPool", "NecrobinderPotionPool", "DefectPotionPool", "FoolPotionPool", "DeprecatedPotionPool", "EventPotionPool", "MockPotionPool", "SharedPotionPool", "TokenPotionPool"],
  "character_pools": {
   "Defect": {"CardPool": "DefectCardPool", "RelicPool": "DefectRelicPool", "PotionPool": "DefectPotionPool"},
   "DeprecatedCharacter": {"CardPool": "MockCardPool", "RelicPool": "IroncladRelicPool", "PotionPool": "IroncladPotionPool"},
@@ -64,6 +64,7 @@
    "RelicPool": "IroncladRelicPool",
    "PotionPool": "IroncladPotionPool"
   },
+  "Fool": {"CardPool": "FoolCardPool", "RelicPool": "FoolRelicPool", "PotionPool": "FoolPotionPool"},
   "Ironclad": {
    "CardPool": "IroncladCardPool",
    "RelicPool": "IroncladRelicPool",
@@ -80,6 +81,11 @@
    "PotionPool": "IroncladPotionPool"
   },
   "Regent": {"CardPool": "RegentCardPool", "RelicPool": "RegentRelicPool", "PotionPool": "RegentPotionPool"},
+  "RotatingCharacter": {
+   "CardPool": "IroncladCardPool",
+   "RelicPool": "IroncladRelicPool",
+   "PotionPool": "IroncladPotionPool"
+  },
   "Silent": {"CardPool": "SilentCardPool", "RelicPool": "SilentRelicPool", "PotionPool": "SilentPotionPool"}
  },
  "card_pools": {
@@ -89,8 +95,8 @@
    "model_id": "CARD_POOL.COLORLESS_CARD_POOL",
    "file": "Models.CardPools/ColorlessCardPool.cs",
    "generator_line": 25,
-   "members": ["Alchemize", "Anointed", "Automation", "BeaconOfHope", "BeatDown", "BelieveInYou", "Bolas", "Calamity", "Catastrophe", "Coordinate", "DarkShackles", "Discovery", "DramaticEntrance", "Entropy", "Equilibrium", "EternalArmor", "Fasten", "Finesse", "Fisticuffs", "FlashOfSteel", "GangUp", "GoldAxe", "HandOfGreed", "HiddenGem", "HuddleUp", "Impatience", "Intercept", "JackOfAllTrades", "Jackpot", "Knockdown", "Lift", "MasterOfStrategy", "Mayhem", "Mimic", "MindBlast", "Nostalgia", "Omnislice", "Panache", "PanicButton", "PrepTime", "Production", "Prolong", "Prowess", "Purity", "Rally", "Rend", "Restlessness", "RollingBoulder", "Salvo", "Scrawl", "SecretTechnique", "SecretWeapon", "SeekerStrike", "Shockwave", "Splash", "Stratagem", "TagTeam", "TheBall", "TheBomb", "TheGambit", "ThinkingAhead", "ThrummingHatchet", "UltimateDefend", "UltimateStrike", "Volley"],
-   "declared_count": 65,
+   "members": ["Alchemize", "Anointed", "Automation", "BeaconOfHope", "BeatDown", "BelieveInYou", "Bolas", "Calamity", "Catastrophe", "Coordinate", "DarkShackles", "Discovery", "DramaticEntrance", "Entropy", "Equilibrium", "EternalArmor", "Fasten", "Finesse", "Fisticuffs", "FlashOfSteel", "GangUp", "GoldAxe", "HandOfGreed", "HiddenGem", "HuddleUp", "Impatience", "Intercept", "JackOfAllTrades", "Jackpot", "Knockdown", "Lift", "MasterOfStrategy", "Mayhem", "Mimic", "MindBlast", "MyShinies", "Nostalgia", "Omnislice", "Panache", "PanicButton", "PrepTime", "Production", "Prolong", "Prowess", "Purity", "Rally", "Rend", "Restlessness", "RollingBoulder", "Salvo", "Scrawl", "SecretTechnique", "SecretWeapon", "SeekerStrike", "Shockwave", "Splash", "Stratagem", "TagTeam", "TheBall", "TheBomb", "TheGambit", "ThinkingAhead", "ThrummingHatchet", "UltimateDefend", "UltimateStrike", "Volley"],
+   "declared_count": 66,
    "members_via": null,
    "unlock_gates": [],
    "is_mock": false
@@ -149,8 +155,20 @@
    "model_id": "CARD_POOL.EVENT_CARD_POOL",
    "file": "Models.CardPools/EventCardPool.cs",
    "generator_line": 18,
-   "members": ["Abundance", "Apotheosis", "Apparition", "BrightestFlame", "ByrdSwoop", "Caltrops", "Clash", "Distraction", "DualWield", "Enlightenment", "Entrench", "Exterminate", "FeedingFrenzy", "HelloWorld", "MadScience", "Maul", "Metamorphosis", "NeowsFury", "Outmaneuver", "Peck", "Rebound", "Relax", "RipAndTear", "Squash", "Stack", "ToricToughness", "Wish", "Whistle"],
-   "declared_count": 28,
+   "members": ["Abundance", "Apotheosis", "Apparition", "BrightestFlame", "ByrdSwoop", "Caltrops", "Clash", "DingyDagger", "Distraction", "DualWield", "Enlightenment", "Entrench", "Exterminate", "FeedingFrenzy", "GodByrd", "HelloWorld", "MadScience", "Maul", "Metamorphosis", "MightyShield", "MightyWeapon", "NeowsFury", "Outmaneuver", "Peck", "Rebound", "Relax", "RipAndTear", "Squash", "Stack", "ToricToughness", "Wish", "Whistle"],
+   "declared_count": 32,
+   "members_via": null,
+   "unlock_gates": [],
+   "is_mock": false
+  },
+  "FoolCardPool": {
+   "class": "FoolCardPool",
+   "id": "FOOL",
+   "model_id": "CARD_POOL.FOOL_CARD_POOL",
+   "file": "Models.CardPools/FoolCardPool.cs",
+   "generator_line": 25,
+   "members": ["AllIsWell", "Anguish", "Archery", "ArrowStab", "BlossomShot", "BlotOutTheSky", "Bounce", "BowSmack", "Brace", "BrightenUp", "ChoBarbs", "ChoChorus", "ChoFirm", "ChoKi", "ChoLimbs", "ChoReady", "Coda", "Compost", "CoveringFire", "DeepStretch", "DefendFool", "DislikeYou", "DivineShot", "Ecstasy", "Encore", "Ennui", "Enrapture", "Ensemble", "EpicRetrieval", "ExplosiveArrows", "Florescence", "Growth", "HarmonicShield", "HeavyShot", "HiddenRoots", "HobblingShot", "Honing", "Jest", "KiChant", "KiHop", "KiRest", "KiVerse", "KiWhip", "LockedIn", "FoolishShot", "LostLute", "Lullaby", "MelodicShot", "Motif", "MourningBlow", "MythicForm", "Nail", "Nock", "PunchOfJoy", "QuickShot", "Quietus", "Quiver", "RainShot", "RapidShot", "Recall", "RepeatShot", "RhythmStrike", "Rummage", "SelfDeprecate", "SerratedArrows", "ShowOff", "Simpleton", "SkyShot", "SongPath", "SorrowfulStrike", "SteadyCadence", "StrikeFool", "Timber", "TrickShot", "Tune", "Uproot", "ViolentChord", "Vitriol", "WahBlast", "WahCho", "WahChoKi", "WahHammer", "WahKi", "WahSymphony", "WahSweep", "WahTouch", "WhistlingArrows", "Wrest", "Yah", "Yoga"],
+   "declared_count": 90,
    "members_via": null,
    "unlock_gates": [],
    "is_mock": false
@@ -233,8 +251,8 @@
    "model_id": "CARD_POOL.STATUS_CARD_POOL",
    "file": "Models.CardPools/StatusCardPool.cs",
    "generator_line": 18,
-   "members": ["Beckon", "Burn", "Dazed", "Debris", "FranticEscape", "Infection", "Wither", "Slimed", "Soot", "Toxic", "Void", "Wound"],
-   "declared_count": 12,
+   "members": ["Beckon", "Burn", "Dazed", "Debris", "FranticEscape", "Infection", "Wither", "Sadness", "Slimed", "Soot", "Toxic", "Void", "Wound"],
+   "declared_count": 13,
    "members_via": null,
    "unlock_gates": [],
    "is_mock": false
@@ -245,8 +263,8 @@
    "model_id": "CARD_POOL.TOKEN_CARD_POOL",
    "file": "Models.CardPools/TokenCardPool.cs",
    "generator_line": 18,
-   "members": ["Disintegration", "Fuel", "GiantRock", "Luminesce", "MindRot", "MinionDiveBomb", "MinionSacrifice", "MinionStrike", "Shiv", "Sloth", "Soul", "SovereignBlade", "SweepingGaze", "WasteAway"],
-   "declared_count": 14,
+   "members": ["Amnesia", "Death", "Disintegration", "Fuel", "GiantRock", "Joy", "Judgement", "Justice", "Luminesce", "MindRot", "MinionDiveBomb", "MinionSacrifice", "MinionStrike", "Shiv", "Sloth", "Soul", "SovereignBlade", "SweepingGaze", "Strength", "Temperance", "TheChariot", "TheDevil", "TheFool", "TheLovers", "TheEmperor", "TheEmpress", "TheHangedMan", "TheHermit", "TheHierophant", "TheHighPriestess", "TheMagician", "TheMoon", "TheShot", "TheStar", "TheSun", "TheTower", "TheWorld", "WasteAway", "WheelOfFortune"],
+   "declared_count": 39,
    "members_via": null,
    "unlock_gates": [],
    "is_mock": false
@@ -283,8 +301,8 @@
    "model_id": "RELIC_POOL.EVENT_RELIC_POOL",
    "file": "Models.RelicPools/EventRelicPool.cs",
    "generator_line": 10,
-   "members": ["AlchemicalCoffer", "ArcaneScroll", "ArchaicTooth", "Astrolabe", "BeautifulBracelet", "BigMushroom", "BiiigHug", "BingBong", "BlackBlood", "BlackStar", "BlessedAntler", "BloodSoakedRose", "BoneTea", "BoomingConch", "BrilliantScarf", "Byrdpip", "CallingBell", "ChoicesParadox", "ChosenCheese", "Claws", "Crossbow", "CursedPearl", "DarkstonePeriapt", "DaughterOfTheWind", "DelicateFrond", "DiamondDiadem", "DistinguishedCape", "DivineDestiny", "DowsingRod", "DreamCatcher", "Driftwood", "DustyTome", "Ectoplasm", "ElectricShrymp", "EmberTea", "EmptyCage", "FakeAnchor", "FakeBloodVial", "FakeHappyFlower", "FakeLeesWaffle", "FakeMango", "FakeMerchantsRug", "FakeOrichalcum", "FakeSneckoEye", "FakeStrikeDummy", "FakeVenerableTeaSet", "Fiddle", "FishingRod", "ForgottenSoul", "FragrantMushroom", "FurCoat", "GlassEye", "Glitter", "GoldenCompass", "GoldenPearl", "HandDrill", "HeftyTablet", "HistoryCourse", "InfusedCore", "IronClub", "JeweledMask", "JewelryBox", "Kaleidoscope", "LargeCapsule", "LastingCandy", "LavaRock", "LeadPaperweight", "LeafyPoultice", "LordsParasol", "LostCoffer", "LostWisp", "MassiveScroll", "MawBank", "MeatCleaver", "MrStruggles", "MusicBox", "NeowsBones", "NeowsSacrifice", "NeowsTalisman", "NeowsTorment", "NewLeaf", "NutritiousOyster", "NutritiousSoup", "PaelsBlood", "PaelsClaw", "PaelsEye", "PaelsFlesh", "PaelsGrowth", "PaelsHorn", "PaelsLegion", "PaelsTears", "PaelsTooth", "PaelsWing", "PandorasBox", "PhialHolster", "PhilosophersStone", "PhylacteryUnbound", "PollinousCore", "Pomander", "PrecariousShears", "PreciseScissors", "PreservedFog", "PrismaticGem", "PumpkinCandle", "RadiantPearl", "RazorTooth", "RingOfTheDrake", "RoyalPoison", "RunicPyramid", "Sai", "SandCastle", "ScrollBoxes", "SeaGlass", "SealOfGold", "SereTalon", "SignetRing", "SilkenTress", "SilverCrucible", "SmallCapsule", "SneckoEye", "Sozu", "SparklingRouge", "SpikedGauntlets", "StoneHumidifier", "Storybook", "SwordOfJade", "SwordOfStone", "TanxsWhistle", "TeaOfDiscourtesy", "TheBoot", "ThrowingAxe", "ToastyMittens", "TouchOfOrobas", "ToyBox", "TriBoomerang", "VelvetChoker", "WarHammer", "WhisperingEarring", "WingedBoots", "WongoCustomerAppreciationBadge", "WongosMysteryTicket", "YummyCookie"],
-   "declared_count": 142,
+   "members": ["AlchemicalCoffer", "ArcaneScroll", "ArchaicTooth", "Astrolabe", "BathRobes", "BathTowel", "BeautifulBracelet", "BigMushroom", "BiiigHug", "BingBong", "BlackBlood", "BlackStar", "BlessedAntler", "BloodSoakedRose", "BoneTea", "BoomingConch", "BrilliantScarf", "Byrdine", "Byrdpip", "CallingBell", "ChoicesParadox", "ChosenCheese", "Claws", "Crossbow", "CursedPearl", "DarkstonePeriapt", "DaughterOfTheWind", "DelicateFrond", "DiamondDiadem", "DistinguishedCape", "DivineDestiny", "DowsingRod", "DreamCatcher", "Driftwood", "DustyTome", "Ectoplasm", "ElectricShrymp", "EmberTea", "EmptyCage", "FakeAnchor", "FakeBloodVial", "FakeHappyFlower", "FakeLeesWaffle", "FakeMango", "FakeMerchantsRug", "FakeOrichalcum", "FakeSneckoEye", "FakeStrikeDummy", "FakeVenerableTeaSet", "Fiddle", "FishingRod", "ForgottenSoul", "FragrantMushroom", "FurCoat", "GlassEye", "Glitter", "GoldenCompass", "GoldenPearl", "HandDrill", "HeftyTablet", "HistoryCourse", "InfusedCore", "IronClub", "JeweledMask", "JewelryBox", "Kaleidoscope", "LargeCapsule", "LastingCandy", "LavaRock", "LeadPaperweight", "LeafyPoultice", "LordsParasol", "LostCoffer", "LostWisp", "MassiveScroll", "MawBank", "MeatCleaver", "MightyWings", "MrStruggles", "MusicBox", "NeowsBones", "NeowsSacrifice", "NeowsTalisman", "NeowsTorment", "NewLeaf", "NutritiousOyster", "NutritiousSoup", "ObsidianVice", "PaelsBlood", "PaelsClaw", "PaelsEye", "PaelsFlesh", "PaelsGrowth", "PaelsHorn", "PaelsLegion", "PaelsTears", "PaelsTooth", "PaelsWing", "PandorasBox", "PhialHolster", "PhilosophersStone", "PhylacteryUnbound", "PollinousCore", "Pomander", "PrecariousShears", "PreciseScissors", "PreservedFog", "PrismaticGem", "PumpkinCandle", "RadiantPearl", "RazorTooth", "RingOfTheDrake", "RoyalPoison", "RunicPyramid", "Sai", "SandCastle", "ScrollBoxes", "SeaGlass", "SealOfGold", "SereTalon", "SignetRing", "SilkenTress", "SilverCrucible", "SmallCapsule", "SneckoEye", "Sozu", "SparklingRouge", "SpikedGauntlets", "StoneHumidifier", "Storybook", "Storyteller", "SwordOfJade", "SwordOfStone", "TanxsWhistle", "TeaOfDiscourtesy", "TheBoot", "ThrowingAxe", "Thumbscrew", "ToastyMittens", "TormentousCollar", "TouchOfOrobas", "ToyBox", "TriBoomerang", "VelvetChoker", "WarHammer", "WhisperingEarring", "WingedBoots", "WongoCustomerAppreciationBadge", "WongosMysteryTicket", "Wuppy", "YummyCookie"],
+   "declared_count": 151,
    "members_via": null,
    "unlock_gates": [],
    "is_mock": false
@@ -299,6 +317,18 @@
    "declared_count": 1,
    "members_via": null,
    "unlock_gates": [],
+   "is_mock": false
+  },
+  "FoolRelicPool": {
+   "class": "FoolRelicPool",
+   "id": "FOOL",
+   "model_id": "RELIC_POOL.FOOL_RELIC_POOL",
+   "file": "Models.RelicPools/FoolRelicPool.cs",
+   "generator_line": 18,
+   "members": ["BizarreLamp", "ConductorsBaton", "ExerciseMat", "Fertilizer", "Ocarina", "SongBow", "Twine", "WhittlingKnife"],
+   "declared_count": 8,
+   "members_via": null,
+   "unlock_gates": ["Fool3Epoch", "Fool6Epoch"],
    "is_mock": false
   },
   "IroncladRelicPool": {
@@ -397,6 +427,18 @@
    "declared_count": 3,
    "members_via": null,
    "unlock_gates": [],
+   "is_mock": false
+  },
+  "FoolPotionPool": {
+   "class": "FoolPotionPool",
+   "id": "FOOL",
+   "model_id": "POTION_POOL.FOOL_POTION_POOL",
+   "file": "Models.PotionPools/FoolPotionPool.cs",
+   "generator_line": 16,
+   "members": ["PrecisionPotion", "BottledSong", "CrystallineEuphoria"],
+   "declared_count": 3,
+   "members_via": "Timeline.Epochs/Fool4Epoch.cs:21",
+   "unlock_gates": ["Fool4Epoch"],
    "is_mock": false
   },
   "IroncladPotionPool": {

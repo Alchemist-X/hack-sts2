@@ -3,13 +3,230 @@
  "kind": "ported",
  "sim_root": "sim/Sts2Sim.Core",
  "scan": "public sealed class X : CardDef|PowerModel|MonsterDef|EncounterDef in **/Defs/*.cs and **/Encounters/*.cs",
- "counts": {"cards": 6, "powers": 8, "monsters": 11, "encounters": 8},
+ "counts": {"cards": 580, "powers": 231, "monsters": 109, "encounters": 85},
  "entries": {
   "cards": [
+   {
+    "id": "ABRASIVE",
+    "class": "Abrasive",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Abrasive.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ABUNDANCE",
+    "class": "Abundance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Abundance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ACCELERANT",
+    "class": "Accelerant",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Accelerant.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ACCURACY",
+    "class": "Accuracy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Accuracy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ACROBATICS",
+    "class": "Acrobatics",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Acrobatics.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ADAPTIVE_STRIKE",
+    "class": "AdaptiveStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/AdaptiveStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ADRENALINE",
+    "class": "Adrenaline",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Adrenaline.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AFTERIMAGE",
+    "class": "Afterimage",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Afterimage.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AFTERLIFE",
+    "class": "Afterlife",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Afterlife.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AGGRESSION",
+    "class": "Aggression",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Aggression.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ALCHEMIZE",
+    "class": "Alchemize",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Alchemize.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ALIGNMENT",
+    "class": "Alignment",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Alignment.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ALL_FOR_ONE",
+    "class": "AllForOne",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/AllForOne.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ANGER",
+    "class": "Anger",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Anger.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ANOINTED",
+    "class": "Anointed",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Anointed.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ANTICIPATE",
+    "class": "Anticipate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Anticipate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "APOTHEOSIS",
+    "class": "Apotheosis",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Apotheosis.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "APPARITION",
+    "class": "Apparition",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Apparition.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ARMAMENTS",
+    "class": "Armaments",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Armaments.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ARSENAL",
+    "class": "Arsenal",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Arsenal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
    {
     "id": "ASCENDERS_BANE",
     "class": "AscendersBane",
     "sim_file": "sim/Sts2Sim.Core/Cards/Defs/AscendersBane.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ASHEN_STRIKE",
+    "class": "AshenStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/AshenStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ASSASSINATE",
+    "class": "Assassinate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Assassinate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ASTRAL_PULSE",
+    "class": "AstralPulse",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/AstralPulse.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AUTOMATION",
+    "class": "Automation",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Automation.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BACKFLIP",
+    "class": "Backflip",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Backflip.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BACKSTAB",
+    "class": "Backstab",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Backstab.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BAD_LUCK",
+    "class": "BadLuck",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BadLuck.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BALL_LIGHTNING",
+    "class": "BallLightning",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BallLightning.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BANSHEES_CRY",
+    "class": "BansheesCry",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BansheesCry.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BARRAGE",
+    "class": "Barrage",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Barrage.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BARRICADE",
+    "class": "Barricade",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Barricade.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -21,9 +238,1444 @@
     "sim_exclude": false
    },
    {
+    "id": "BATTLE_TRANCE",
+    "class": "BattleTrance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BattleTrance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BEAM_CELL",
+    "class": "BeamCell",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BeamCell.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BEAT_DOWN",
+    "class": "BeatDown",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BeatDown.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BEAT_INTO_SHAPE",
+    "class": "BeatIntoShape",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BeatIntoShape.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BECKON",
+    "class": "Beckon",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Beckon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BEGONE",
+    "class": "Begone",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Begone.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BIASED_COGNITION",
+    "class": "BiasedCognition",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BiasedCognition.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BIG_BANG",
+    "class": "BigBang",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BigBang.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLACK_HOLE",
+    "class": "BlackHole",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BlackHole.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLADE_DANCE",
+    "class": "BladeDance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BladeDance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLADE_OF_INK",
+    "class": "BladeOfInk",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BladeOfInk.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLIGHT_STRIKE",
+    "class": "BlightStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BlightStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLOODLETTING",
+    "class": "Bloodletting",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bloodletting.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLOOD_WALL",
+    "class": "BloodWall",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BloodWall.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLUDGEON",
+    "class": "Bludgeon",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bludgeon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLUR",
+    "class": "Blur",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Blur.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BODYGUARD",
+    "class": "Bodyguard",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bodyguard.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BODY_SLAM",
+    "class": "BodySlam",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BodySlam.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOLAS",
+    "class": "Bolas",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bolas.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOMBARDMENT",
+    "class": "Bombardment",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bombardment.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BONE_SHARDS",
+    "class": "BoneShards",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BoneShards.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOOST_AWAY",
+    "class": "BoostAway",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BoostAway.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOOT_SEQUENCE",
+    "class": "BootSequence",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BootSequence.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BORROWED_TIME",
+    "class": "BorrowedTime",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BorrowedTime.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOUNCING_FLASK",
+    "class": "BouncingFlask",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BouncingFlask.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BRAND",
+    "class": "Brand",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Brand.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BREAK",
+    "class": "Break",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Break.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BREAKTHROUGH",
+    "class": "Breakthrough",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Breakthrough.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BRIGHTEST_FLAME",
+    "class": "BrightestFlame",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BrightestFlame.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BUBBLE_BUBBLE",
+    "class": "BubbleBubble",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BubbleBubble.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BUFFER",
+    "class": "Buffer",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Buffer.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BULK_UP",
+    "class": "BulkUp",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BulkUp.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BULLET_TIME",
+    "class": "BulletTime",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BulletTime.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BULLY",
+    "class": "Bully",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bully.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BULWARK",
+    "class": "Bulwark",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bulwark.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BUNDLE_OF_JOY",
+    "class": "BundleOfJoy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BundleOfJoy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BURN",
+    "class": "Burn",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Burn.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BURNING_PACT",
+    "class": "BurningPact",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/BurningPact.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BURST",
+    "class": "Burst",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Burst.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BURY",
+    "class": "Bury",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Bury.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYRDONIS_EGG",
+    "class": "ByrdonisEgg",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ByrdonisEgg.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYRD_SWOOP",
+    "class": "ByrdSwoop",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ByrdSwoop.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALAMITY",
+    "class": "Calamity",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Calamity.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALCIFY",
+    "class": "Calcify",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Calcify.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALCULATED_GAMBLE",
+    "class": "CalculatedGamble",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CalculatedGamble.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALL_OF_THE_VOID",
+    "class": "CallOfTheVoid",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CallOfTheVoid.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALTROPS",
+    "class": "Caltrops",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Caltrops.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CAPACITOR",
+    "class": "Capacitor",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Capacitor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CAPTURE_SPIRIT",
+    "class": "CaptureSpirit",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CaptureSpirit.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CASCADE",
+    "class": "Cascade",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Cascade.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CATASTROPHE",
+    "class": "Catastrophe",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Catastrophe.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CELESTIAL_MIGHT",
+    "class": "CelestialMight",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CelestialMight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHAOS",
+    "class": "Chaos",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Chaos.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHARGE",
+    "class": "Charge",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Charge.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHARGE_BATTERY",
+    "class": "ChargeBattery",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ChargeBattery.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHILD_OF_THE_STARS",
+    "class": "ChildOfTheStars",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ChildOfTheStars.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHILL",
+    "class": "Chill",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Chill.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CINDER",
+    "class": "Cinder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Cinder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CLASH",
+    "class": "Clash",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Clash.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CLAW",
+    "class": "Claw",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Claw.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CLEANSE",
+    "class": "Cleanse",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Cleanse.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CLOAK_AND_DAGGER",
+    "class": "CloakAndDagger",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CloakAndDagger.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CLOAK_OF_STARS",
+    "class": "CloakOfStars",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CloakOfStars.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CLUMSY",
+    "class": "Clumsy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Clumsy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COLD_SNAP",
+    "class": "ColdSnap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ColdSnap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COLLISION_COURSE",
+    "class": "CollisionCourse",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CollisionCourse.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COLOSSUS",
+    "class": "Colossus",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Colossus.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COMET",
+    "class": "Comet",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Comet.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COMPACT",
+    "class": "Compact",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Compact.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COMPILE_DRIVER",
+    "class": "CompileDriver",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CompileDriver.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONFLAGRATION",
+    "class": "Conflagration",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Conflagration.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONQUEROR",
+    "class": "Conqueror",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Conqueror.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONSUMING_SHADOW",
+    "class": "ConsumingShadow",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ConsumingShadow.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONVERGENCE",
+    "class": "Convergence",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Convergence.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COOLANT",
+    "class": "Coolant",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Coolant.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COOLHEADED",
+    "class": "Coolheaded",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Coolheaded.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CORROSIVE_WAVE",
+    "class": "CorrosiveWave",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CorrosiveWave.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CORRUPTION",
+    "class": "Corruption",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Corruption.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COSMIC_INDIFFERENCE",
+    "class": "CosmicIndifference",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CosmicIndifference.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COUNTDOWN",
+    "class": "Countdown",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Countdown.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRASH_LANDING",
+    "class": "CrashLanding",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CrashLanding.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CREATIVE_AI",
+    "class": "CreativeAi",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CreativeAi.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRESCENT_SPEAR",
+    "class": "CrescentSpear",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CrescentSpear.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRIMSON_MANTLE",
+    "class": "CrimsonMantle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CrimsonMantle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRUELTY",
+    "class": "Cruelty",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Cruelty.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRUSH_UNDER",
+    "class": "CrushUnder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CrushUnder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CURSE_OF_THE_BELL",
+    "class": "CurseOfTheBell",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/CurseOfTheBell.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DAGGER_SPRAY",
+    "class": "DaggerSpray",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DaggerSpray.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DAGGER_THROW",
+    "class": "DaggerThrow",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DaggerThrow.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DANSE_MACABRE",
+    "class": "DanseMacabre",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DanseMacabre.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DARKNESS",
+    "class": "Darkness",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Darkness.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DARK_EMBRACE",
+    "class": "DarkEmbrace",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DarkEmbrace.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DARK_SHACKLES",
+    "class": "DarkShackles",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DarkShackles.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DASH",
+    "class": "Dash",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dash.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DAZED",
+    "class": "Dazed",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dazed.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEADLY_POISON",
+    "class": "DeadlyPoison",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DeadlyPoison.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEATHBRINGER",
+    "class": "Deathbringer",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Deathbringer.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEATHS_DOOR",
+    "class": "DeathsDoor",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DeathsDoor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEATH_MARCH",
+    "class": "DeathMarch",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DeathMarch.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEBILITATE",
+    "class": "Debilitate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Debilitate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEBRIS",
+    "class": "Debris",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Debris.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEBT",
+    "class": "Debt",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Debt.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DECAY",
+    "class": "Decay",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Decay.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DECISIONS_DECISIONS",
+    "class": "DecisionsDecisions",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DecisionsDecisions.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFEND_DEFECT",
+    "class": "DefendDefect",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DefendDefect.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFEND_FOOL",
+    "class": "DefendFool",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DefendFool.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "DEFEND_IRONCLAD",
     "class": "DefendIronclad",
     "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DefendIronclad.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFEND_NECROBINDER",
+    "class": "DefendNecrobinder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DefendNecrobinder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFEND_REGENT",
+    "class": "DefendRegent",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DefendRegent.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFEND_SILENT",
+    "class": "DefendSilent",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DefendSilent.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFILE",
+    "class": "Defile",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Defile.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFLECT",
+    "class": "Deflect",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Deflect.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFRAGMENT",
+    "class": "Defragment",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Defragment.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEFY",
+    "class": "Defy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Defy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DELAY",
+    "class": "Delay",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Delay.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEMESNE",
+    "class": "Demesne",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Demesne.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEMON_FORM",
+    "class": "DemonForm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DemonForm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEPRECATED_CARD",
+    "class": "DeprecatedCard",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DeprecatedCard.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEVASTATE",
+    "class": "Devastate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Devastate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEVOUR_LIFE",
+    "class": "DevourLife",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DevourLife.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DINGY_DAGGER",
+    "class": "DingyDagger",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DingyDagger.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DIRGE",
+    "class": "Dirge",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dirge.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DISCOVERY",
+    "class": "Discovery",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Discovery.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DISINTEGRATION",
+    "class": "Disintegration",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Disintegration.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DISMANTLE",
+    "class": "Dismantle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dismantle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DISTRACTION",
+    "class": "Distraction",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Distraction.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DODGE_AND_ROLL",
+    "class": "DodgeAndRoll",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DodgeAndRoll.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DOMINATE",
+    "class": "Dominate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dominate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DOUBLE_ENERGY",
+    "class": "DoubleEnergy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DoubleEnergy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DOUBT",
+    "class": "Doubt",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Doubt.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DOWSING",
+    "class": "Dowsing",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dowsing.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DRAIN_POWER",
+    "class": "DrainPower",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DrainPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DRAMATIC_ENTRANCE",
+    "class": "DramaticEntrance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DramaticEntrance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DREDGE",
+    "class": "Dredge",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dredge.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DRUM_OF_BATTLE",
+    "class": "DrumOfBattle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DrumOfBattle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DUALCAST",
+    "class": "Dualcast",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Dualcast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DUAL_WIELD",
+    "class": "DualWield",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DualWield.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DYING_STAR",
+    "class": "DyingStar",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/DyingStar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ECHOING_SLASH",
+    "class": "EchoingSlash",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/EchoingSlash.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ECHO_FORM",
+    "class": "EchoForm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/EchoForm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EIDOLON",
+    "class": "Eidolon",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Eidolon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "END_OF_DAYS",
+    "class": "EndOfDays",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/EndOfDays.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENFEEBLING_TOUCH",
+    "class": "EnfeeblingTouch",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/EnfeeblingTouch.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENLIGHTENMENT",
+    "class": "Enlightenment",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Enlightenment.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENTHRALLED",
+    "class": "Enthralled",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Enthralled.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENTRENCH",
+    "class": "Entrench",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Entrench.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENTROPY",
+    "class": "Entropy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Entropy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENVENOM",
+    "class": "Envenom",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Envenom.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EQUILIBRIUM",
+    "class": "Equilibrium",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Equilibrium.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ERADICATE",
+    "class": "Eradicate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Eradicate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ESCAPE_PLAN",
+    "class": "EscapePlan",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/EscapePlan.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ETERNAL_ARMOR",
+    "class": "EternalArmor",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/EternalArmor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EVIL_EYE",
+    "class": "EvilEye",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/EvilEye.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXPECT_A_FIGHT",
+    "class": "ExpectAFight",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ExpectAFight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXPERTISE",
+    "class": "Expertise",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Expertise.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXPOSE",
+    "class": "Expose",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Expose.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXTERMINATE",
+    "class": "Exterminate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Exterminate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FALLING_STAR",
+    "class": "FallingStar",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FallingStar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FAN_OF_KNIVES",
+    "class": "FanOfKnives",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FanOfKnives.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FASTEN",
+    "class": "Fasten",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Fasten.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FEAR",
+    "class": "Fear",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Fear.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FEED",
+    "class": "Feed",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Feed.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FEEDING_FRENZY",
+    "class": "FeedingFrenzy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FeedingFrenzy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FEEL_NO_PAIN",
+    "class": "FeelNoPain",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FeelNoPain.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FERAL",
+    "class": "Feral",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Feral.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FETCH",
+    "class": "Fetch",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Fetch.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FIEND_FIRE",
+    "class": "FiendFire",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FiendFire.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FIGHT_ME",
+    "class": "FightMe",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FightMe.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FIGHT_THROUGH",
+    "class": "FightThrough",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FightThrough.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FINESSE",
+    "class": "Finesse",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Finesse.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FINISHER",
+    "class": "Finisher",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Finisher.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FISTICUFFS",
+    "class": "Fisticuffs",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Fisticuffs.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLAK_CANNON",
+    "class": "FlakCannon",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FlakCannon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLAME_BARRIER",
+    "class": "FlameBarrier",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FlameBarrier.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLASH_OF_STEEL",
+    "class": "FlashOfSteel",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FlashOfSteel.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLATTEN",
+    "class": "Flatten",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Flatten.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLECHETTES",
+    "class": "Flechettes",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Flechettes.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLICK_FLACK",
+    "class": "FlickFlack",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FlickFlack.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOCUSED_STRIKE",
+    "class": "FocusedStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FocusedStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOLLY",
+    "class": "Folly",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Folly.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOOTWORK",
+    "class": "Footwork",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Footwork.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FORBIDDEN_GRIMOIRE",
+    "class": "ForbiddenGrimoire",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ForbiddenGrimoire.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOREGONE_CONCLUSION",
+    "class": "ForegoneConclusion",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ForegoneConclusion.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FORGOTTEN_RITUAL",
+    "class": "ForgottenRitual",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ForgottenRitual.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FRANTIC_ESCAPE",
+    "class": "FranticEscape",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/FranticEscape.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FRIENDSHIP",
+    "class": "Friendship",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Friendship.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FTL",
+    "class": "Ftl",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Ftl.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FUEL",
+    "class": "Fuel",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Fuel.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FURNACE",
+    "class": "Furnace",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Furnace.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FUSION",
+    "class": "Fusion",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Fusion.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GAMMA_BLAST",
+    "class": "GammaBlast",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GammaBlast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GATHER_LIGHT",
+    "class": "GatherLight",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GatherLight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GENESIS",
+    "class": "Genesis",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Genesis.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GENETIC_ALGORITHM",
+    "class": "GeneticAlgorithm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GeneticAlgorithm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GIANT_ROCK",
+    "class": "GiantRock",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GiantRock.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GLACIER",
+    "class": "Glacier",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Glacier.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GLASSWORK",
+    "class": "Glasswork",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Glasswork.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GLIMMER",
+    "class": "Glimmer",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Glimmer.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GLITTERSTREAM",
+    "class": "Glitterstream",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Glitterstream.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GLOW",
+    "class": "Glow",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Glow.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GOD_BYRD",
+    "class": "GodByrd",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GodByrd.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GOLD_AXE",
+    "class": "GoldAxe",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GoldAxe.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GO_FOR_THE_EYES",
+    "class": "GoForTheEyes",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GoForTheEyes.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GRAND_FINALE",
+    "class": "GrandFinale",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GrandFinale.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GRAVEBLAST",
+    "class": "Graveblast",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Graveblast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GRAVE_WARDEN",
+    "class": "GraveWarden",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GraveWarden.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -35,9 +1687,1759 @@
     "sim_exclude": false
    },
    {
+    "id": "GUARDS",
+    "class": "Guards",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Guards.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GUIDING_STAR",
+    "class": "GuidingStar",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GuidingStar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GUILTY",
+    "class": "Guilty",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Guilty.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GUNK_UP",
+    "class": "GunkUp",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/GunkUp.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAILSTORM",
+    "class": "Hailstorm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hailstorm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAND_OF_GREED",
+    "class": "HandOfGreed",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HandOfGreed.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAND_TRICK",
+    "class": "HandTrick",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HandTrick.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HANG",
+    "class": "Hang",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hang.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAUNT",
+    "class": "Haunt",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Haunt.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAVOC",
+    "class": "Havoc",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Havoc.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAZE",
+    "class": "Haze",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Haze.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HEADBUTT",
+    "class": "Headbutt",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Headbutt.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HEAVENLY_DRILL",
+    "class": "HeavenlyDrill",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HeavenlyDrill.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HEGEMONY",
+    "class": "Hegemony",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hegemony.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HEIRLOOM_HAMMER",
+    "class": "HeirloomHammer",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HeirloomHammer.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HELIX_DRILL",
+    "class": "HelixDrill",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HelixDrill.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HELLO_WORLD",
+    "class": "HelloWorld",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HelloWorld.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HELLRAISER",
+    "class": "Hellraiser",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hellraiser.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HEMOKINESIS",
+    "class": "Hemokinesis",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hemokinesis.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HIDDEN_CACHE",
+    "class": "HiddenCache",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HiddenCache.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HIDDEN_DAGGERS",
+    "class": "HiddenDaggers",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HiddenDaggers.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HIDDEN_GEM",
+    "class": "HiddenGem",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HiddenGem.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HIGH_FIVE",
+    "class": "HighFive",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HighFive.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HOLOGRAM",
+    "class": "Hologram",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hologram.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HOTFIX",
+    "class": "Hotfix",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hotfix.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HOWL_FROM_BEYOND",
+    "class": "HowlFromBeyond",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/HowlFromBeyond.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HYPERBEAM",
+    "class": "Hyperbeam",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Hyperbeam.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ICE_LANCE",
+    "class": "IceLance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/IceLance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "IMPATIENCE",
+    "class": "Impatience",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Impatience.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "IMPERVIOUS",
+    "class": "Impervious",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Impervious.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFECTION",
+    "class": "Infection",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Infection.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFERNAL_BLADE",
+    "class": "InfernalBlade",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/InfernalBlade.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFERNO",
+    "class": "Inferno",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Inferno.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFINITE_BLADES",
+    "class": "InfiniteBlades",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/InfiniteBlades.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFLAME",
+    "class": "Inflame",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Inflame.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INJURY",
+    "class": "Injury",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Injury.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INVOKE",
+    "class": "Invoke",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Invoke.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "IRON_WAVE",
+    "class": "IronWave",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/IronWave.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ITERATION",
+    "class": "Iteration",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Iteration.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "I_AM_INVINCIBLE",
+    "class": "IAmInvincible",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/IAmInvincible.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "JACKPOT",
+    "class": "Jackpot",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Jackpot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "JACK_OF_ALL_TRADES",
+    "class": "JackOfAllTrades",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/JackOfAllTrades.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "JUGGERNAUT",
+    "class": "Juggernaut",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Juggernaut.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "JUGGLING",
+    "class": "Juggling",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Juggling.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "JUSTICE",
+    "class": "Justice",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Justice.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KINGLY_KICK",
+    "class": "KinglyKick",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/KinglyKick.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KINGLY_PUNCH",
+    "class": "KinglyPunch",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/KinglyPunch.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KNIFE_TRAP",
+    "class": "KnifeTrap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/KnifeTrap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KNOCKOUT_BLOW",
+    "class": "KnockoutBlow",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/KnockoutBlow.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KNOW_THY_PLACE",
+    "class": "KnowThyPlace",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/KnowThyPlace.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LANTERN_KEY",
+    "class": "LanternKey",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/LanternKey.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LEADING_STRIKE",
+    "class": "LeadingStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/LeadingStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LEAP",
+    "class": "Leap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Leap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LEG_SWEEP",
+    "class": "LegSweep",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/LegSweep.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LETHALITY",
+    "class": "Lethality",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Lethality.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LIGHTNING_ROD",
+    "class": "LightningRod",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/LightningRod.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LOOP",
+    "class": "Loop",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Loop.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LUMINESCE",
+    "class": "Luminesce",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Luminesce.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LUNAR_BLAST",
+    "class": "LunarBlast",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/LunarBlast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MACHINE_LEARNING",
+    "class": "MachineLearning",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MachineLearning.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAD_SCIENCE",
+    "class": "MadScience",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MadScience.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAKE_IT_SO",
+    "class": "MakeItSo",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MakeItSo.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MALAISE",
+    "class": "Malaise",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Malaise.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MANGLE",
+    "class": "Mangle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Mangle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MANIFEST_AUTHORITY",
+    "class": "ManifestAuthority",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ManifestAuthority.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MASTER_OF_STRATEGY",
+    "class": "MasterOfStrategy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MasterOfStrategy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MASTER_PLANNER",
+    "class": "MasterPlanner",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MasterPlanner.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAUL",
+    "class": "Maul",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Maul.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAYHEM",
+    "class": "Mayhem",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Mayhem.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MELANCHOLY",
+    "class": "Melancholy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Melancholy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MEMENTO_MORI",
+    "class": "MementoMori",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MementoMori.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "METAMORPHOSIS",
+    "class": "Metamorphosis",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Metamorphosis.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "METEOR_SHOWER",
+    "class": "MeteorShower",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MeteorShower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "METEOR_STRIKE",
+    "class": "MeteorStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MeteorStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MIGHTY_SHIELD",
+    "class": "MightyShield",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MightyShield.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MIGHTY_WEAPON",
+    "class": "MightyWeapon",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MightyWeapon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MIND_BLAST",
+    "class": "MindBlast",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MindBlast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MIND_ROT",
+    "class": "MindRot",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MindRot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MINION_DIVE_BOMB",
+    "class": "MinionDiveBomb",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MinionDiveBomb.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MINION_SACRIFICE",
+    "class": "MinionSacrifice",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MinionSacrifice.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MINION_STRIKE",
+    "class": "MinionStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MinionStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MIRAGE",
+    "class": "Mirage",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Mirage.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MISERY",
+    "class": "Misery",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Misery.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MODDED",
+    "class": "Modded",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Modded.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MOLTEN_FIST",
+    "class": "MoltenFist",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MoltenFist.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MOMENTUM_STRIKE",
+    "class": "MomentumStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MomentumStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MONARCHS_GAZE",
+    "class": "MonarchsGaze",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MonarchsGaze.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MONOLOGUE",
+    "class": "Monologue",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Monologue.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MULTI_CAST",
+    "class": "MultiCast",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MultiCast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MURDER",
+    "class": "Murder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Murder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MY_SHINIES",
+    "class": "MyShinies",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/MyShinies.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NECRO_MASTERY",
+    "class": "NecroMastery",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/NecroMastery.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NEGATIVE_PULSE",
+    "class": "NegativePulse",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/NegativePulse.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NEOWS_FURY",
+    "class": "NeowsFury",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/NeowsFury.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NEUROSURGE",
+    "class": "Neurosurge",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Neurosurge.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NEUTRALIZE",
+    "class": "Neutralize",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Neutralize.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NEUTRON_AEGIS",
+    "class": "NeutronAegis",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/NeutronAegis.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NIGHTMARE",
+    "class": "Nightmare",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Nightmare.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NORMALITY",
+    "class": "Normality",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Normality.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NOSTALGIA",
+    "class": "Nostalgia",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Nostalgia.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NOT_YET",
+    "class": "NotYet",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/NotYet.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NOXIOUS_FUMES",
+    "class": "NoxiousFumes",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/NoxiousFumes.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NO_ESCAPE",
+    "class": "NoEscape",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/NoEscape.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NULL",
+    "class": "Null",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Null.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OBLIVION",
+    "class": "Oblivion",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Oblivion.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OFFERING",
+    "class": "Offering",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Offering.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OMNISLICE",
+    "class": "Omnislice",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Omnislice.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ONE_TWO_PUNCH",
+    "class": "OneTwoPunch",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/OneTwoPunch.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ORBIT",
+    "class": "Orbit",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Orbit.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OUTBREAK",
+    "class": "Outbreak",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Outbreak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OUTMANEUVER",
+    "class": "Outmaneuver",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Outmaneuver.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OVERCLOCK",
+    "class": "Overclock",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Overclock.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PACTS_END",
+    "class": "PactsEnd",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PactsEnd.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PAGESTORM",
+    "class": "Pagestorm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Pagestorm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PALE_BLUE_DOT",
+    "class": "PaleBlueDot",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PaleBlueDot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PANACHE",
+    "class": "Panache",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Panache.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PANIC_BUTTON",
+    "class": "PanicButton",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PanicButton.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PARRY",
+    "class": "Parry",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Parry.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PARSE",
+    "class": "Parse",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Parse.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PARTICLE_WALL",
+    "class": "ParticleWall",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ParticleWall.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PATTER",
+    "class": "Patter",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Patter.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PECK",
+    "class": "Peck",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Peck.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PERFECTED_STRIKE",
+    "class": "PerfectedStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PerfectedStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PHANTOM_BLADES",
+    "class": "PhantomBlades",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PhantomBlades.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PHOTON_CUT",
+    "class": "PhotonCut",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PhotonCut.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PIERCING_WAIL",
+    "class": "PiercingWail",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PiercingWail.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PILLAGE",
+    "class": "Pillage",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Pillage.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PILLAR_OF_CREATION",
+    "class": "PillarOfCreation",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PillarOfCreation.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PINPOINT",
+    "class": "Pinpoint",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Pinpoint.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POISONED_STAB",
+    "class": "PoisonedStab",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PoisonedStab.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POKE",
+    "class": "Poke",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Poke.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POMMEL_STRIKE",
+    "class": "PommelStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PommelStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POOR_SLEEP",
+    "class": "PoorSleep",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PoorSleep.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POUNCE",
+    "class": "Pounce",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Pounce.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PRECISE_CUT",
+    "class": "PreciseCut",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PreciseCut.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PREDATOR",
+    "class": "Predator",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Predator.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PREPARED",
+    "class": "Prepared",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Prepared.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PREP_TIME",
+    "class": "PrepTime",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PrepTime.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PRIMAL_FORCE",
+    "class": "PrimalForce",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PrimalForce.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PRODUCTION",
+    "class": "Production",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Production.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PROLONG",
+    "class": "Prolong",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Prolong.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PROPHESIZE",
+    "class": "Prophesize",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Prophesize.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PROTECTOR",
+    "class": "Protector",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Protector.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PROWESS",
+    "class": "Prowess",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Prowess.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PULL_AGGRO",
+    "class": "PullAggro",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PullAggro.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PULL_FROM_BELOW",
+    "class": "PullFromBelow",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/PullFromBelow.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PURITY",
+    "class": "Purity",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Purity.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PUTREFY",
+    "class": "Putrefy",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Putrefy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PYRE",
+    "class": "Pyre",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Pyre.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "QUADCAST",
+    "class": "Quadcast",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Quadcast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "QUASAR",
+    "class": "Quasar",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Quasar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RADIATE",
+    "class": "Radiate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Radiate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RAGE",
+    "class": "Rage",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Rage.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RAINBOW",
+    "class": "Rainbow",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Rainbow.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RAMPAGE",
+    "class": "Rampage",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Rampage.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RATTLE",
+    "class": "Rattle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Rattle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REANIMATE",
+    "class": "Reanimate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Reanimate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REAP",
+    "class": "Reap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Reap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REAPER_FORM",
+    "class": "ReaperForm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ReaperForm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REAVE",
+    "class": "Reave",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Reave.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REBOOT",
+    "class": "Reboot",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Reboot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REBOUND",
+    "class": "Rebound",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Rebound.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REFINE_BLADE",
+    "class": "RefineBlade",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/RefineBlade.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REFLECT",
+    "class": "Reflect",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Reflect.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REFLEX",
+    "class": "Reflex",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Reflex.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REFRACT",
+    "class": "Refract",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Refract.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REGRET",
+    "class": "Regret",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Regret.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RELAX",
+    "class": "Relax",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Relax.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REND",
+    "class": "Rend",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Rend.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RESONANCE",
+    "class": "Resonance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Resonance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RESTLESSNESS",
+    "class": "Restlessness",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Restlessness.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RICOCHET",
+    "class": "Ricochet",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Ricochet.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RIGHT_HAND_HAND",
+    "class": "RightHandHand",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/RightHandHand.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RIP_AND_TEAR",
+    "class": "RipAndTear",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/RipAndTear.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ROCKET_PUNCH",
+    "class": "RocketPunch",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/RocketPunch.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ROLLING_BOULDER",
+    "class": "RollingBoulder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/RollingBoulder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ROYALTIES",
+    "class": "Royalties",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Royalties.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ROYAL_GAMBLE",
+    "class": "RoyalGamble",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/RoyalGamble.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RUPTURE",
+    "class": "Rupture",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Rupture.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SACRIFICE",
+    "class": "Sacrifice",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Sacrifice.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SADNESS",
+    "class": "Sadness",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Sadness.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SALVO",
+    "class": "Salvo",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Salvo.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCAVENGE",
+    "class": "Scavenge",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Scavenge.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCOURGE",
+    "class": "Scourge",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Scourge.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCRAPE",
+    "class": "Scrape",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Scrape.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCRAWL",
+    "class": "Scrawl",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Scrawl.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCULPTING_STRIKE",
+    "class": "SculptingStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SculptingStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SEANCE",
+    "class": "Seance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Seance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SECOND_WIND",
+    "class": "SecondWind",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SecondWind.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SECRET_TECHNIQUE",
+    "class": "SecretTechnique",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SecretTechnique.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SECRET_WEAPON",
+    "class": "SecretWeapon",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SecretWeapon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SEEKER_STRIKE",
+    "class": "SeekerStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SeekerStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SEEKING_EDGE",
+    "class": "SeekingEdge",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SeekingEdge.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SENTRY_MODE",
+    "class": "SentryMode",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SentryMode.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SERPENT_FORM",
+    "class": "SerpentForm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SerpentForm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SETUP_STRIKE",
+    "class": "SetupStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SetupStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SEVEN_STARS",
+    "class": "SevenStars",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SevenStars.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SEVERANCE",
+    "class": "Severance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Severance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHADOWMELD",
+    "class": "Shadowmeld",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Shadowmeld.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHADOW_SHIELD",
+    "class": "ShadowShield",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ShadowShield.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHADOW_STEP",
+    "class": "ShadowStep",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ShadowStep.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHAME",
+    "class": "Shame",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Shame.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHARED_FATE",
+    "class": "SharedFate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SharedFate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHATTER",
+    "class": "Shatter",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Shatter.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHINING_STRIKE",
+    "class": "ShiningStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ShiningStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHIV",
+    "class": "Shiv",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Shiv.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHOCKWAVE",
+    "class": "Shockwave",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Shockwave.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHROUD",
+    "class": "Shroud",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Shroud.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHRUG_IT_OFF",
+    "class": "ShrugItOff",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ShrugItOff.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SIC_EM",
+    "class": "SicEm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SicEm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SIDESTEP",
+    "class": "Sidestep",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Sidestep.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SIGNAL_BOOST",
+    "class": "SignalBoost",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SignalBoost.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SKEWER",
+    "class": "Skewer",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Skewer.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SKIM",
+    "class": "Skim",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Skim.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLEIGHT_OF_FLESH",
+    "class": "SleightOfFlesh",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SleightOfFlesh.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLICE",
+    "class": "Slice",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Slice.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "SLIMED",
     "class": "Slimed",
     "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Slimed.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLOTH",
+    "class": "Sloth",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Sloth.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SMOKESTACK",
+    "class": "Smokestack",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Smokestack.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SNAKEBITE",
+    "class": "Snakebite",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Snakebite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SNAP",
+    "class": "Snap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Snap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOLAR_STRIKE",
+    "class": "SolarStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SolarStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOOT",
+    "class": "Soot",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Soot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOUL",
+    "class": "Soul",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Soul.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOUL_STORM",
+    "class": "SoulStorm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SoulStorm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOVEREIGN_BLADE",
+    "class": "SovereignBlade",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SovereignBlade.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOW",
+    "class": "Sow",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Sow.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPECTRUM_SHIFT",
+    "class": "SpectrumShift",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SpectrumShift.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPEEDSTER",
+    "class": "Speedster",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Speedster.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPINNER",
+    "class": "Spinner",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Spinner.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPIRIT_OF_ASH",
+    "class": "SpiritOfAsh",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SpiritOfAsh.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPITE",
+    "class": "Spite",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Spite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPLASH",
+    "class": "Splash",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Splash.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPOILS_MAP",
+    "class": "SpoilsMap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SpoilsMap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPOILS_OF_BATTLE",
+    "class": "SpoilsOfBattle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SpoilsOfBattle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPORE_MIND",
+    "class": "SporeMind",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SporeMind.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPUR",
+    "class": "Spur",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Spur.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SQUASH",
+    "class": "Squash",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Squash.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SQUEEZE",
+    "class": "Squeeze",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Squeeze.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STACK",
+    "class": "Stack",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Stack.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STAMPEDE",
+    "class": "Stampede",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Stampede.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STARDUST",
+    "class": "Stardust",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Stardust.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STOKE",
+    "class": "Stoke",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Stoke.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STOMP",
+    "class": "Stomp",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Stomp.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STONE_ARMOR",
+    "class": "StoneArmor",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StoneArmor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STORM",
+    "class": "Storm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Storm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STORM_OF_STEEL",
+    "class": "StormOfSteel",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StormOfSteel.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRANGLE",
+    "class": "Strangle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Strangle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRATAGEM",
+    "class": "Stratagem",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Stratagem.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRIKE_DEFECT",
+    "class": "StrikeDefect",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StrikeDefect.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRIKE_FOOL",
+    "class": "StrikeFool",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StrikeFool.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -47,13 +3449,1140 @@
     "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StrikeIronclad.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
+   },
+   {
+    "id": "STRIKE_NECROBINDER",
+    "class": "StrikeNecrobinder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StrikeNecrobinder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRIKE_REGENT",
+    "class": "StrikeRegent",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StrikeRegent.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRIKE_SILENT",
+    "class": "StrikeSilent",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/StrikeSilent.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUBROUTINE",
+    "class": "Subroutine",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Subroutine.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUCKER_PUNCH",
+    "class": "SuckerPunch",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SuckerPunch.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUMMON_FORTH",
+    "class": "SummonForth",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SummonForth.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUNDER",
+    "class": "Sunder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Sunder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUPERCRITICAL",
+    "class": "Supercritical",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Supercritical.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUPERMASSIVE",
+    "class": "Supermassive",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Supermassive.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUPPRESS",
+    "class": "Suppress",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Suppress.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SURVIVOR",
+    "class": "Survivor",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Survivor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SWEEPING_BEAM",
+    "class": "SweepingBeam",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SweepingBeam.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SWEEPING_GAZE",
+    "class": "SweepingGaze",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SweepingGaze.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SWORD_BOOMERANG",
+    "class": "SwordBoomerang",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SwordBoomerang.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SWORD_SAGE",
+    "class": "SwordSage",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/SwordSage.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SYNCHRONIZE",
+    "class": "Synchronize",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Synchronize.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SYNTHESIS",
+    "class": "Synthesis",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Synthesis.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TACTICIAN",
+    "class": "Tactician",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Tactician.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TAUNT",
+    "class": "Taunt",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Taunt.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TEAR_ASUNDER",
+    "class": "TearAsunder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TearAsunder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TEMPERANCE",
+    "class": "Temperance",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Temperance.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TEMPEST",
+    "class": "Tempest",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Tempest.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TERRAFORMING",
+    "class": "Terraforming",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Terraforming.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TESLA_COIL",
+    "class": "TeslaCoil",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TeslaCoil.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_BOMB",
+    "class": "TheBomb",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheBomb.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_CHARIOT",
+    "class": "TheChariot",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheChariot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_EMPEROR",
+    "class": "TheEmperor",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheEmperor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_GAMBIT",
+    "class": "TheGambit",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheGambit.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_HIGH_PRIESTESS",
+    "class": "TheHighPriestess",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheHighPriestess.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_HUNT",
+    "class": "TheHunt",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheHunt.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_LOVERS",
+    "class": "TheLovers",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheLovers.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_MAGICIAN",
+    "class": "TheMagician",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheMagician.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_MOON",
+    "class": "TheMoon",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheMoon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_SCYTHE",
+    "class": "TheScythe",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheScythe.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_SEALED_THRONE",
+    "class": "TheSealedThrone",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheSealedThrone.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_SMITH",
+    "class": "TheSmith",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheSmith.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_STAR",
+    "class": "TheStar",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheStar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_SUN",
+    "class": "TheSun",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheSun.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_TOWER",
+    "class": "TheTower",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheTower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_WORLD",
+    "class": "TheWorld",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TheWorld.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THINKING_AHEAD",
+    "class": "ThinkingAhead",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ThinkingAhead.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THRASH",
+    "class": "Thrash",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Thrash.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THRUMMING_HATCHET",
+    "class": "ThrummingHatchet",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ThrummingHatchet.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THUNDER",
+    "class": "Thunder",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Thunder.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THUNDERCLAP",
+    "class": "Thunderclap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Thunderclap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TIMES_UP",
+    "class": "TimesUp",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TimesUp.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TOOLS_OF_THE_TRADE",
+    "class": "ToolsOfTheTrade",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ToolsOfTheTrade.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TORIC_TOUGHNESS",
+    "class": "ToricToughness",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/ToricToughness.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TOXIC",
+    "class": "Toxic",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Toxic.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TRACKING",
+    "class": "Tracking",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Tracking.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TRANSFIGURE",
+    "class": "Transfigure",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Transfigure.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TRASH_TO_TREASURE",
+    "class": "TrashToTreasure",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TrashToTreasure.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TREMBLE",
+    "class": "Tremble",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Tremble.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TRUE_GRIT",
+    "class": "TrueGrit",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TrueGrit.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TURBO",
+    "class": "Turbo",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Turbo.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TWIN_STRIKE",
+    "class": "TwinStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/TwinStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TYRANNY",
+    "class": "Tyranny",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Tyranny.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ULTIMATE_DEFEND",
+    "class": "UltimateDefend",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/UltimateDefend.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ULTIMATE_STRIKE",
+    "class": "UltimateStrike",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/UltimateStrike.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UNDEATH",
+    "class": "Undeath",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Undeath.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UNLEASH",
+    "class": "Unleash",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Unleash.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UNMOVABLE",
+    "class": "Unmovable",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Unmovable.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UNRELENTING",
+    "class": "Unrelenting",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Unrelenting.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UNTOUCHABLE",
+    "class": "Untouchable",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Untouchable.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UPPERCUT",
+    "class": "Uppercut",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Uppercut.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UPROAR",
+    "class": "Uproar",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Uproar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UP_MY_SLEEVE",
+    "class": "UpMySleeve",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/UpMySleeve.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VEILPIERCER",
+    "class": "Veilpiercer",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Veilpiercer.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VENERATE",
+    "class": "Venerate",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Venerate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VICIOUS",
+    "class": "Vicious",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Vicious.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VOID",
+    "class": "Void",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Void.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VOID_FORM",
+    "class": "VoidForm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/VoidForm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VOLLEY",
+    "class": "Volley",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Volley.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VOLTAIC",
+    "class": "Voltaic",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Voltaic.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WASTE_AWAY",
+    "class": "WasteAway",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/WasteAway.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WELL_LAID_PLANS",
+    "class": "WellLaidPlans",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/WellLaidPlans.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WHEEL_OF_FORTUNE",
+    "class": "WheelOfFortune",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/WheelOfFortune.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WHIRLWIND",
+    "class": "Whirlwind",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Whirlwind.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WHISTLE",
+    "class": "Whistle",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Whistle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WHITE_NOISE",
+    "class": "WhiteNoise",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/WhiteNoise.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WISH",
+    "class": "Wish",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Wish.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WISP",
+    "class": "Wisp",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Wisp.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WITHER",
+    "class": "Wither",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Wither.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WOUND",
+    "class": "Wound",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Wound.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WRAITH_FORM",
+    "class": "WraithForm",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/WraithForm.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WRITHE",
+    "class": "Writhe",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Writhe.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WROUGHT_IN_WAR",
+    "class": "WroughtInWar",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/WroughtInWar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ZAP",
+    "class": "Zap",
+    "sim_file": "sim/Sts2Sim.Core/Cards/Defs/Zap.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
    }
   ],
   "powers": [
    {
+    "id": "ACCELERANT_POWER",
+    "class": "AccelerantPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AccelerantPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ACCURACY_POWER",
+    "class": "AccuracyPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AccuracyPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ADAPTABLE_POWER",
+    "class": "AdaptablePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AdaptablePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AFTERIMAGE_POWER",
+    "class": "AfterimagePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AfterimagePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AGGRESSION_POWER",
+    "class": "AggressionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AggressionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AMBERGRIS_POWER",
+    "class": "AmbergrisPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AmbergrisPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ARSENAL_POWER",
+    "class": "ArsenalPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ArsenalPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ARTIFACT_POWER",
+    "class": "ArtifactPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ArtifactPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ASLEEP_POWER",
+    "class": "AsleepPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AsleepPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AUTOMATION_POWER",
+    "class": "AutomationPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/AutomationPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BACK_ATTACK_LEFT_POWER",
+    "class": "BackAttackLeftPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BackAttackLeftPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BACK_ATTACK_RIGHT_POWER",
+    "class": "BackAttackRightPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BackAttackRightPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BARRICADE_POWER",
+    "class": "BarricadePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BarricadePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BATTLEWORN_DUMMY_TIME_LIMIT_POWER",
+    "class": "BattlewornDummyTimeLimitPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BattlewornDummyTimeLimitPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BIASED_COGNITION_POWER",
+    "class": "BiasedCognitionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BiasedCognitionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLACK_HOLE_POWER",
+    "class": "BlackHolePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BlackHolePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLOCK_NEXT_TURN_POWER",
+    "class": "BlockNextTurnPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BlockNextTurnPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BLUR_POWER",
+    "class": "BlurPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BlurPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BORROWED_TIME_POWER",
+    "class": "BorrowedTimePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BorrowedTimePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BUFFER_POWER",
+    "class": "BufferPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BufferPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BURROWED_POWER",
+    "class": "BurrowedPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BurrowedPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BURST_POWER",
+    "class": "BurstPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/BurstPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALAMITY_POWER",
+    "class": "CalamityPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CalamityPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALCIFY_POWER",
+    "class": "CalcifyPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CalcifyPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALL_OF_THE_VOID_POWER",
+    "class": "CallOfTheVoidPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CallOfTheVoidPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHAINS_OF_BINDING_POWER",
+    "class": "ChainsOfBindingPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ChainsOfBindingPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHILD_OF_THE_STARS_POWER",
+    "class": "ChildOfTheStarsPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ChildOfTheStarsPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CLARITY_POWER",
+    "class": "ClarityPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ClarityPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COLOSSUS_POWER",
+    "class": "ColossusPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ColossusPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONFUSED_POWER",
+    "class": "ConfusedPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ConfusedPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONQUEROR_POWER",
+    "class": "ConquerorPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ConquerorPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONSTRICT_POWER",
+    "class": "ConstrictPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ConstrictPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONSUMING_SHADOW_POWER",
+    "class": "ConsumingShadowPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ConsumingShadowPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COOLANT_POWER",
+    "class": "CoolantPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CoolantPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CORROSIVE_WAVE_POWER",
+    "class": "CorrosiveWavePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CorrosiveWavePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CORRUPTION_POWER",
+    "class": "CorruptionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CorruptionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "COUNTDOWN_POWER",
+    "class": "CountdownPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CountdownPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRAB_RAGE_POWER",
+    "class": "CrabRagePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CrabRagePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CREATIVE_AI_POWER",
+    "class": "CreativeAiPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CreativeAiPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRIMSON_MANTLE_POWER",
+    "class": "CrimsonMantlePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CrimsonMantlePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRUELTY_POWER",
+    "class": "CrueltyPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CrueltyPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CURIOUS_POWER",
+    "class": "CuriousPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CuriousPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CURL_UP_POWER",
+    "class": "CurlUpPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/CurlUpPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DAMPEN_POWER",
+    "class": "DampenPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DampenPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DANSE_MACABRE_POWER",
+    "class": "DanseMacabrePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DanseMacabrePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DARK_EMBRACE_POWER",
+    "class": "DarkEmbracePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DarkEmbracePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEBILITATE_POWER",
+    "class": "DebilitatePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DebilitatePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEMESNE_POWER",
+    "class": "DemesnePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DemesnePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEMISE_POWER",
+    "class": "DemisePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DemisePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEMON_FORM_POWER",
+    "class": "DemonFormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DemonFormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEVOUR_LIFE_POWER",
+    "class": "DevourLifePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DevourLifePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "DEXTERITY_POWER",
     "class": "DexterityPower",
     "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DexterityPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DIE_FOR_YOU_POWER",
+    "class": "DieForYouPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DieForYouPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DISINTEGRATION_POWER",
+    "class": "DisintegrationPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DisintegrationPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DOOM_POWER",
+    "class": "DoomPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DoomPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DOUBLE_DAMAGE_POWER",
+    "class": "DoubleDamagePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DoubleDamagePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DRAW_CARDS_NEXT_TURN_POWER",
+    "class": "DrawCardsNextTurnPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DrawCardsNextTurnPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DUPLICATION_POWER",
+    "class": "DuplicationPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/DuplicationPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ECHO_FORM_POWER",
+    "class": "EchoFormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/EchoFormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENERGY_NEXT_TURN_POWER",
+    "class": "EnergyNextTurnPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/EnergyNextTurnPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENRAGE_POWER",
+    "class": "EnragePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/EnragePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENTROPY_POWER",
+    "class": "EntropyPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/EntropyPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENVENOM_POWER",
+    "class": "EnvenomPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/EnvenomPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ESCAPE_ARTIST_POWER",
+    "class": "EscapeArtistPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/EscapeArtistPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXTRA_TURN_POWER",
+    "class": "ExtraTurnPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ExtraTurnPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FAN_OF_KNIVES_POWER",
+    "class": "FanOfKnivesPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FanOfKnivesPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FASTEN_POWER",
+    "class": "FastenPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FastenPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FEEL_NO_PAIN_POWER",
+    "class": "FeelNoPainPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FeelNoPainPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FERAL_POWER",
+    "class": "FeralPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FeralPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLAME_BARRIER_POWER",
+    "class": "FlameBarrierPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FlameBarrierPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLUTTER_POWER",
+    "class": "FlutterPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FlutterPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOCUS_POWER",
+    "class": "FocusPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FocusPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FORBIDDEN_GRIMOIRE_POWER",
+    "class": "ForbiddenGrimoirePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ForbiddenGrimoirePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOREGONE_CONCLUSION_POWER",
+    "class": "ForegoneConclusionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ForegoneConclusionPower.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -65,9 +4594,653 @@
     "sim_exclude": false
    },
    {
+    "id": "FREE_ATTACK_POWER",
+    "class": "FreeAttackPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FreeAttackPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FREE_POWER_POWER",
+    "class": "FreePowerPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FreePowerPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FREE_SKILL_POWER",
+    "class": "FreeSkillPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FreeSkillPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FRIENDSHIP_POWER",
+    "class": "FriendshipPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FriendshipPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FURNACE_POWER",
+    "class": "FurnacePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/FurnacePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GALVANIC_POWER",
+    "class": "GalvanicPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/GalvanicPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GENESIS_POWER",
+    "class": "GenesisPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/GenesisPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GIGANTIFICATION_POWER",
+    "class": "GigantificationPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/GigantificationPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GOD_BYRD_POWER",
+    "class": "GodByrdPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/GodByrdPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAILSTORM_POWER",
+    "class": "HailstormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HailstormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HANG_POWER",
+    "class": "HangPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HangPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HARDENED_SHELL_POWER",
+    "class": "HardenedShellPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HardenedShellPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HARD_TO_KILL_POWER",
+    "class": "HardToKillPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HardToKillPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HATCH_POWER",
+    "class": "HatchPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HatchPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAUNT_POWER",
+    "class": "HauntPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HauntPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HEIST_POWER",
+    "class": "HeistPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HeistPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HELLO_WORLD_POWER",
+    "class": "HelloWorldPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HelloWorldPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HELLRAISER_POWER",
+    "class": "HellraiserPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HellraiserPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HEX_POWER",
+    "class": "HexPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HexPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HIBERNATE_POWER",
+    "class": "HibernatePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HibernatePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HIDDEN_ROOTS_POWER",
+    "class": "HiddenRootsPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HiddenRootsPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HIGH_VOLTAGE_POWER",
+    "class": "HighVoltagePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/HighVoltagePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ILLUSION_POWER",
+    "class": "IllusionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/IllusionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "IMBALANCED_POWER",
+    "class": "ImbalancedPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ImbalancedPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "IMPROVEMENT_POWER",
+    "class": "ImprovementPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ImprovementPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFERNO_POWER",
+    "class": "InfernoPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/InfernoPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFESTED_POWER",
+    "class": "InfestedPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/InfestedPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFINITE_BLADES_POWER",
+    "class": "InfiniteBladesPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/InfiniteBladesPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INTANGIBLE_POWER",
+    "class": "IntangiblePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/IntangiblePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ITERATION_POWER",
+    "class": "IterationPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/IterationPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "JUGGERNAUT_POWER",
+    "class": "JuggernautPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/JuggernautPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "JUGGLING_POWER",
+    "class": "JugglingPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/JugglingPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LAGAVULIN_MATRIARCH_DOMINION_POWER",
+    "class": "LagavulinMatriarchDominionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/LagavulinMatriarchDominionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LETHALITY_POWER",
+    "class": "LethalityPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/LethalityPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LIGHTNING_ROD_POWER",
+    "class": "LightningRodPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/LightningRodPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LOOP_POWER",
+    "class": "LoopPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/LoopPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MACHINE_LEARNING_POWER",
+    "class": "MachineLearningPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/MachineLearningPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MASTER_PLANNER_POWER",
+    "class": "MasterPlannerPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/MasterPlannerPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAYHEM_POWER",
+    "class": "MayhemPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/MayhemPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MIND_ROT_POWER",
+    "class": "MindRotPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/MindRotPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MINION_POWER",
+    "class": "MinionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/MinionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MONARCHS_GAZE_POWER",
+    "class": "MonarchsGazePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/MonarchsGazePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MONOLOGUE_POWER",
+    "class": "MonologuePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/MonologuePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NECRO_MASTERY_POWER",
+    "class": "NecroMasteryPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NecroMasteryPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NEMESIS_POWER",
+    "class": "NemesisPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NemesisPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NEUROSURGE_POWER",
+    "class": "NeurosurgePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NeurosurgePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NIGHTMARE_POWER",
+    "class": "NightmarePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NightmarePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NOSTALGIA_POWER",
+    "class": "NostalgiaPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NostalgiaPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NOXIOUS_FUMES_POWER",
+    "class": "NoxiousFumesPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NoxiousFumesPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NO_BLOCK_POWER",
+    "class": "NoBlockPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NoBlockPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NO_DRAW_POWER",
+    "class": "NoDrawPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/NoDrawPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OBLIVION_POWER",
+    "class": "OblivionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/OblivionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ONE_TWO_PUNCH_POWER",
+    "class": "OneTwoPunchPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/OneTwoPunchPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ORBIT_POWER",
+    "class": "OrbitPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/OrbitPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PAGESTORM_POWER",
+    "class": "PagestormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PagestormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PAINFUL_STABS_POWER",
+    "class": "PainfulStabsPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PainfulStabsPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PALE_BLUE_DOT_POWER",
+    "class": "PaleBlueDotPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PaleBlueDotPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PANACHE_POWER",
+    "class": "PanachePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PanachePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PAPER_CUTS_POWER",
+    "class": "PaperCutsPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PaperCutsPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PARRY_POWER",
+    "class": "ParryPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ParryPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PERSONAL_HIVE_POWER",
+    "class": "PersonalHivePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PersonalHivePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PHANTOM_BLADES_POWER",
+    "class": "PhantomBladesPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PhantomBladesPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PILLAR_OF_CREATION_POWER",
+    "class": "PillarOfCreationPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PillarOfCreationPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PLATING_POWER",
+    "class": "PlatingPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PlatingPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PLOW_POWER",
+    "class": "PlowPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PlowPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POISON_POWER",
+    "class": "PoisonPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PoisonPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POSSESS_SPEED_POWER",
+    "class": "PossessSpeedPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PossessSpeedPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "POSSESS_STRENGTH_POWER",
+    "class": "PossessStrengthPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PossessStrengthPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PREP_TIME_POWER",
+    "class": "PrepTimePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PrepTimePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PYRE_POWER",
+    "class": "PyrePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/PyrePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RADIANCE_POWER",
+    "class": "RadiancePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RadiancePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RAGE_POWER",
+    "class": "RagePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RagePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RAMPART_POWER",
+    "class": "RampartPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RampartPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "RAVENOUS_POWER",
     "class": "RavenousPower",
     "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RavenousPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REAPER_FORM_POWER",
+    "class": "ReaperFormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ReaperFormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REATTACH_POWER",
+    "class": "ReattachPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ReattachPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REBOUND_POWER",
+    "class": "ReboundPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ReboundPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REFLECT_POWER",
+    "class": "ReflectPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ReflectPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "REGEN_POWER",
+    "class": "RegenPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RegenPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RETAIN_HAND_POWER",
+    "class": "RetainHandPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RetainHandPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RINGING_POWER",
+    "class": "RingingPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RingingPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RITUAL_POWER",
+    "class": "RitualPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RitualPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ROLLING_BOULDER_POWER",
+    "class": "RollingBoulderPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RollingBoulderPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ROYALTIES_POWER",
+    "class": "RoyaltiesPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RoyaltiesPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RUPTURE_POWER",
+    "class": "RupturePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/RupturePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SANDPIT_POWER",
+    "class": "SandpitPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SandpitPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SEEKING_EDGE_POWER",
+    "class": "SeekingEdgePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SeekingEdgePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SELF_FORMING_CLAY_POWER",
+    "class": "SelfFormingClayPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SelfFormingClayPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SENTRY_MODE_POWER",
+    "class": "SentryModePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SentryModePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SERPENT_FORM_POWER",
+    "class": "SerpentFormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SerpentFormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHADOWMELD_POWER",
+    "class": "ShadowmeldPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ShadowmeldPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHADOW_STEP_POWER",
+    "class": "ShadowStepPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ShadowStepPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SHRIEK_POWER",
+    "class": "ShriekPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ShriekPower.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -79,9 +5252,296 @@
     "sim_exclude": false
    },
    {
+    "id": "SHROUD_POWER",
+    "class": "ShroudPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ShroudPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SIC_EM_POWER",
+    "class": "SicEmPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SicEmPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SIGNAL_BOOST_POWER",
+    "class": "SignalBoostPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SignalBoostPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SIMPLETON_POWER",
+    "class": "SimpletonPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SimpletonPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SKITTISH_POWER",
+    "class": "SkittishPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SkittishPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLEIGHT_OF_FLESH_POWER",
+    "class": "SleightOfFleshPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SleightOfFleshPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLIPPERY_POWER",
+    "class": "SlipperyPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SlipperyPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLOTH_POWER",
+    "class": "SlothPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SlothPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLOW_POWER",
+    "class": "SlowPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SlowPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLUMBER_POWER",
+    "class": "SlumberPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SlumberPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SMOGGY_POWER",
+    "class": "SmoggyPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SmoggyPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SMOKESTACK_POWER",
+    "class": "SmokestackPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SmokestackPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOAR_POWER",
+    "class": "SoarPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SoarPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPECTRUM_SHIFT_POWER",
+    "class": "SpectrumShiftPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SpectrumShiftPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPEEDSTER_POWER",
+    "class": "SpeedsterPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SpeedsterPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPINNER_POWER",
+    "class": "SpinnerPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SpinnerPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPIRIT_OF_ASH_POWER",
+    "class": "SpiritOfAshPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SpiritOfAshPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STAMPEDE_POWER",
+    "class": "StampedePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StampedePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STAR_NEXT_TURN_POWER",
+    "class": "StarNextTurnPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StarNextTurnPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STEAM_ERUPTION_POWER",
+    "class": "SteamEruptionPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SteamEruptionPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STOCK_POWER",
+    "class": "StockPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StockPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STORM_POWER",
+    "class": "StormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRANGLE_POWER",
+    "class": "StranglePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StranglePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRATAGEM_POWER",
+    "class": "StratagemPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StratagemPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "STRENGTH_POWER",
     "class": "StrengthPower",
     "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StrengthPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STRETCH_POWER",
+    "class": "StretchPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/StretchPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUBROUTINE_POWER",
+    "class": "SubroutinePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SubroutinePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUCK_POWER",
+    "class": "SuckPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SuckPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SUMMON_NEXT_TURN_POWER",
+    "class": "SummonNextTurnPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SummonNextTurnPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SURPRISE_POWER",
+    "class": "SurprisePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SurprisePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SURROUNDED_POWER",
+    "class": "SurroundedPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SurroundedPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SWIPE_POWER",
+    "class": "SwipePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SwipePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SWORD_SAGE_POWER",
+    "class": "SwordSagePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/SwordSagePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TAINTED_POWER",
+    "class": "TaintedPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TaintedPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TANGLED_POWER",
+    "class": "TangledPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TangledPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TENDER_POWER",
+    "class": "TenderPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TenderPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TERRITORIAL_POWER",
+    "class": "TerritorialPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TerritorialPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_BOMB_POWER",
+    "class": "TheBombPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TheBombPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_GAMBIT_POWER",
+    "class": "TheGambitPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TheGambitPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_HUNT_POWER",
+    "class": "TheHuntPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TheHuntPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_SEALED_THRONE_POWER",
+    "class": "TheSealedThronePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TheSealedThronePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THIEVERY_POWER",
+    "class": "ThieveryPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ThieveryPower.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -93,9 +5553,100 @@
     "sim_exclude": false
    },
    {
+    "id": "THUNDER_POWER",
+    "class": "ThunderPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ThunderPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TOOLS_OF_THE_TRADE_POWER",
+    "class": "ToolsOfTheTradePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ToolsOfTheTradePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TORIC_TOUGHNESS_POWER",
+    "class": "ToricToughnessPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ToricToughnessPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TRACKING_POWER",
+    "class": "TrackingPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TrackingPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TRASH_TO_TREASURE_POWER",
+    "class": "TrashToTreasurePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TrashToTreasurePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TYRANNY_POWER",
+    "class": "TyrannyPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/TyrannyPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "UNMOVABLE_POWER",
+    "class": "UnmovablePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/UnmovablePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VEILPIERCER_POWER",
+    "class": "VeilpiercerPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/VeilpiercerPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VICIOUS_POWER",
+    "class": "ViciousPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/ViciousPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VIGOR_POWER",
+    "class": "VigorPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/VigorPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VITAL_SPARK_POWER",
+    "class": "VitalSparkPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/VitalSparkPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VOID_FORM_POWER",
+    "class": "VoidFormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/VoidFormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "VULNERABLE_POWER",
     "class": "VulnerablePower",
     "sim_file": "sim/Sts2Sim.Core/Powers/Defs/VulnerablePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WASTE_AWAY_POWER",
+    "class": "WasteAwayPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/WasteAwayPower.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -105,9 +5656,177 @@
     "sim_file": "sim/Sts2Sim.Core/Powers/Defs/WeakPower.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
+   },
+   {
+    "id": "WELL_LAID_PLANS_POWER",
+    "class": "WellLaidPlansPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/WellLaidPlansPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WITHERING_PRESENCE_POWER",
+    "class": "WitheringPresencePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/WitheringPresencePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WRAITH_FORM_POWER",
+    "class": "WraithFormPower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/WraithFormPower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "YOU_ARE_MINE_POWER",
+    "class": "YouAreMinePower",
+    "sim_file": "sim/Sts2Sim.Core/Powers/Defs/YouAreMinePower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
    }
   ],
   "monsters": [
+   {
+    "id": "AEONGLASS",
+    "class": "Aeonglass",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Aeonglass.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ARCHITECT",
+    "class": "Architect",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Architect.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ASSASSIN_RUBY_RAIDER",
+    "class": "AssassinRubyRaider",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/AssassinRubyRaider.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AXEBOT",
+    "class": "Axebot",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Axebot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AXE_RUBY_RAIDER",
+    "class": "AxeRubyRaider",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/AxeRubyRaider.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BATTLE_FRIEND_V1",
+    "class": "BattleFriendV1",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BattleFriendV1.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BATTLE_FRIEND_V2",
+    "class": "BattleFriendV2",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BattleFriendV2.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BATTLE_FRIEND_V3",
+    "class": "BattleFriendV3",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BattleFriendV3.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOWLBUG_EGG",
+    "class": "BowlbugEgg",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BowlbugEgg.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOWLBUG_NECTAR",
+    "class": "BowlbugNectar",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BowlbugNectar.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOWLBUG_ROCK",
+    "class": "BowlbugRock",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BowlbugRock.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOWLBUG_SILK",
+    "class": "BowlbugSilk",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BowlbugSilk.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BRUTE_RUBY_RAIDER",
+    "class": "BruteRubyRaider",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BruteRubyRaider.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYGONE_EFFIGY",
+    "class": "BygoneEffigy",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/BygoneEffigy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYRDINE_MONSTER",
+    "class": "ByrdineMonster",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/ByrdineMonster.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYRDONIS",
+    "class": "Byrdonis",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Byrdonis.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYRDPIP",
+    "class": "Byrdpip",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Byrdpip.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CALCIFIED_CULTIST",
+    "class": "CalcifiedCultist",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/CalcifiedCultist.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CEREMONIAL_BEAST",
+    "class": "CeremonialBeast",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/CeremonialBeast.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHOMPER",
+    "class": "Chomper",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Chomper.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
    {
     "id": "CORPSE_SLUG",
     "class": "CorpseSlug",
@@ -116,9 +5835,198 @@
     "sim_exclude": false
    },
    {
+    "id": "CROSSBOW_RUBY_RAIDER",
+    "class": "CrossbowRubyRaider",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/CrossbowRubyRaider.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CRUSHER",
+    "class": "Crusher",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Crusher.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CUBEX_CONSTRUCT",
+    "class": "CubexConstruct",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/CubexConstruct.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DAMP_CULTIST",
+    "class": "DampCultist",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/DampCultist.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEVOTED_SCULPTOR",
+    "class": "DevotedSculptor",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/DevotedSculptor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENTOMANCER",
+    "class": "Entomancer",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Entomancer.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXOSKELETON",
+    "class": "Exoskeleton",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Exoskeleton.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EYE_WITH_TEETH",
+    "class": "EyeWithTeeth",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/EyeWithTeeth.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FABRICATOR",
+    "class": "Fabricator",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Fabricator.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FAKE_MERCHANT_MONSTER",
+    "class": "FakeMerchantMonster",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/FakeMerchantMonster.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FAT_GREMLIN",
+    "class": "FatGremlin",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/FatGremlin.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLYCONID",
+    "class": "Flyconid",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Flyconid.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOGMOG",
+    "class": "Fogmog",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Fogmog.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOSSIL_STALKER",
+    "class": "FossilStalker",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/FossilStalker.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FROG_KNIGHT",
+    "class": "FrogKnight",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/FrogKnight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "FUZZY_WURM_CRAWLER",
     "class": "FuzzyWurmCrawler",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/FuzzyWurmCrawler.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GAS_BOMB",
+    "class": "GasBomb",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/GasBomb.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GLOBE_HEAD",
+    "class": "GlobeHead",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/GlobeHead.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GREMLIN_MERC",
+    "class": "GremlinMerc",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/GremlinMerc.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GUARDBOT",
+    "class": "Guardbot",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Guardbot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAUNTED_SHIP",
+    "class": "HauntedShip",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/HauntedShip.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HUNTER_KILLER",
+    "class": "HunterKiller",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/HunterKiller.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFESTED_PRISM",
+    "class": "InfestedPrism",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/InfestedPrism.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INKLET",
+    "class": "Inklet",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Inklet.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KIN_FOLLOWER",
+    "class": "KinFollower",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/KinFollower.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KIN_PRIEST",
+    "class": "KinPriest",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/KinPriest.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KNOWLEDGE_DEMON",
+    "class": "KnowledgeDemon",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/KnowledgeDemon.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LAGAVULIN_MATRIARCH",
+    "class": "LagavulinMatriarch",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/LagavulinMatriarch.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -137,9 +6045,149 @@
     "sim_exclude": false
    },
    {
+    "id": "LIVING_FOG",
+    "class": "LivingFog",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/LivingFog.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LIVING_SHIELD",
+    "class": "LivingShield",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/LivingShield.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LOUSE_PROGENITOR",
+    "class": "LouseProgenitor",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/LouseProgenitor.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAGI_KNIGHT",
+    "class": "MagiKnight",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/MagiKnight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAWLER",
+    "class": "Mawler",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Mawler.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MECHA_KNIGHT",
+    "class": "MechaKnight",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/MechaKnight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MYSTERIOUS_KNIGHT",
+    "class": "MysteriousKnight",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/MysteriousKnight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MYTE",
+    "class": "Myte",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Myte.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "NIBBIT",
     "class": "Nibbit",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Nibbit.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NOISEBOT",
+    "class": "Noisebot",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Noisebot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OSTY",
+    "class": "Osty",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Osty.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OVICOPTER",
+    "class": "Ovicopter",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Ovicopter.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OWL_MAGISTRATE",
+    "class": "OwlMagistrate",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/OwlMagistrate.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PAELS_LEGION",
+    "class": "PaelsLegion",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/PaelsLegion.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PARAFRIGHT",
+    "class": "Parafright",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Parafright.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PHANTASMAL_GARDENER",
+    "class": "PhantasmalGardener",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/PhantasmalGardener.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PHROG_PARASITE",
+    "class": "PhrogParasite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/PhrogParasite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PUNCH_CONSTRUCT",
+    "class": "PunchConstruct",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/PunchConstruct.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "QUEEN",
+    "class": "Queen",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Queen.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ROCKET",
+    "class": "Rocket",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Rocket.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCROLL_OF_BITING",
+    "class": "ScrollOfBiting",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/ScrollOfBiting.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -151,9 +6199,37 @@
     "sim_exclude": false
    },
    {
+    "id": "SEWER_CLAM",
+    "class": "SewerClam",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SewerClam.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "SHRINKER_BEETLE",
     "class": "ShrinkerBeetle",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/ShrinkerBeetle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SKULKING_COLONY",
+    "class": "SkulkingColony",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SkulkingColony.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLIMED_BERSERKER",
+    "class": "SlimedBerserker",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SlimedBerserker.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLITHERING_STRANGLER",
+    "class": "SlitheringStrangler",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SlitheringStrangler.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -165,9 +6241,149 @@
     "sim_exclude": false
    },
    {
+    "id": "SLUMBERING_BEETLE",
+    "class": "SlumberingBeetle",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SlumberingBeetle.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SNAPPING_JAXFRUIT",
+    "class": "SnappingJaxfruit",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SnappingJaxfruit.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SNEAKY_GREMLIN",
+    "class": "SneakyGremlin",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SneakyGremlin.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOUL_FYSH",
+    "class": "SoulFysh",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SoulFysh.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOUL_NEXUS",
+    "class": "SoulNexus",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SoulNexus.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPECTRAL_KNIGHT",
+    "class": "SpectralKnight",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SpectralKnight.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPINY_TOAD",
+    "class": "SpinyToad",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/SpinyToad.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "STABBOT",
+    "class": "Stabbot",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Stabbot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TERROR_EEL",
+    "class": "TerrorEel",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TerrorEel.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TEST_SUBJECT",
+    "class": "TestSubject",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TestSubject.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_FORGOTTEN",
+    "class": "TheForgotten",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TheForgotten.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_INSATIABLE",
+    "class": "TheInsatiable",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TheInsatiable.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_LOST",
+    "class": "TheLost",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TheLost.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_OBSCURA",
+    "class": "TheObscura",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TheObscura.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THIEVING_HOPPER",
+    "class": "ThievingHopper",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/ThievingHopper.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "TOADPOLE",
     "class": "Toadpole",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Toadpole.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TORCH_HEAD_AMALGAM",
+    "class": "TorchHeadAmalgam",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TorchHeadAmalgam.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TOUGH_EGG",
+    "class": "ToughEgg",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/ToughEgg.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TRACKER_RUBY_RAIDER",
+    "class": "TrackerRubyRaider",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TrackerRubyRaider.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TUNNELER",
+    "class": "Tunneler",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Tunneler.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TURRET_OPERATOR",
+    "class": "TurretOperator",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TurretOperator.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -184,13 +6400,230 @@
     "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TwigSlimeS.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
+   },
+   {
+    "id": "TWO_TAILED_RAT",
+    "class": "TwoTailedRat",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/TwoTailedRat.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VANTOM",
+    "class": "Vantom",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Vantom.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VINE_SHAMBLER",
+    "class": "VineShambler",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/VineShambler.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WATERFALL_GIANT",
+    "class": "WaterfallGiant",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/WaterfallGiant.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WRIGGLER",
+    "class": "Wriggler",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Wriggler.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WUPPY",
+    "class": "Wuppy",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Wuppy.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ZAPBOT",
+    "class": "Zapbot",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Defs/Zapbot.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
    }
   ],
   "encounters": [
    {
+    "id": "AEONGLASS_BOSS",
+    "class": "AeonglassBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/AeonglassBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "AXEBOTS_NORMAL",
+    "class": "AxebotsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/AxebotsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOWLBUGS_NORMAL",
+    "class": "BowlbugsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/BowlbugsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BOWLBUGS_WEAK",
+    "class": "BowlbugsWeak",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/BowlbugsWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYGONE_EFFIGY_ELITE",
+    "class": "BygoneEffigyElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/BygoneEffigyElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "BYRDONIS_ELITE",
+    "class": "ByrdonisElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ByrdonisElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CEREMONIAL_BEAST_BOSS",
+    "class": "CeremonialBeastBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/CeremonialBeastBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CHOMPERS_NORMAL",
+    "class": "ChompersNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ChompersNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CONSTRUCT_MENAGERIE_NORMAL",
+    "class": "ConstructMenagerieNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ConstructMenagerieNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CORPSE_SLUGS_NORMAL",
+    "class": "CorpseSlugsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/CorpseSlugsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "CORPSE_SLUGS_WEAK",
     "class": "CorpseSlugsWeak",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/CorpseSlugsWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CUBEX_CONSTRUCT_NORMAL",
+    "class": "CubexConstructNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/CubexConstructNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "CULTISTS_NORMAL",
+    "class": "CultistsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/CultistsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DECIMILLIPEDE_ELITE",
+    "class": "DecimillipedeElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/DecimillipedeElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DENSE_VEGETATION_EVENT_ENCOUNTER",
+    "class": "DenseVegetationEventEncounter",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/DenseVegetationEventEncounter.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "DEVOTED_SCULPTOR_WEAK",
+    "class": "DevotedSculptorWeak",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/DevotedSculptorWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "ENTOMANCER_ELITE",
+    "class": "EntomancerElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/EntomancerElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXOSKELETONS_NORMAL",
+    "class": "ExoskeletonsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ExoskeletonsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "EXOSKELETONS_WEAK",
+    "class": "ExoskeletonsWeak",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ExoskeletonsWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FABRICATOR_NORMAL",
+    "class": "FabricatorNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/FabricatorNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FAKE_MERCHANT_EVENT_ENCOUNTER",
+    "class": "FakeMerchantEventEncounter",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/FakeMerchantEventEncounter.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FLYCONID_NORMAL",
+    "class": "FlyconidNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/FlyconidNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOGMOG_NORMAL",
+    "class": "FogmogNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/FogmogNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FOSSIL_STALKER_NORMAL",
+    "class": "FossilStalkerNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/FossilStalkerNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "FROG_KNIGHT_NORMAL",
+    "class": "FrogKnightNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/FrogKnightNormal.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -202,9 +6635,212 @@
     "sim_exclude": false
    },
    {
+    "id": "GLOBE_HEAD_NORMAL",
+    "class": "GlobeHeadNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/GlobeHeadNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "GREMLIN_MERC_NORMAL",
+    "class": "GremlinMercNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/GremlinMercNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HAUNTED_SHIP_NORMAL",
+    "class": "HauntedShipNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/HauntedShipNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "HUNTER_KILLER_NORMAL",
+    "class": "HunterKillerNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/HunterKillerNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INFESTED_PRISMS_ELITE",
+    "class": "InfestedPrismsElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/InfestedPrismsElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "INKLETS_NORMAL",
+    "class": "InkletsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/InkletsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KAISER_CRAB_BOSS",
+    "class": "KaiserCrabBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/KaiserCrabBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KNIGHTS_ELITE",
+    "class": "KnightsElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/KnightsElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "KNOWLEDGE_DEMON_BOSS",
+    "class": "KnowledgeDemonBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/KnowledgeDemonBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LAGAVULIN_MATRIARCH_BOSS",
+    "class": "LagavulinMatriarchBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/LagavulinMatriarchBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LIVING_FOG_NORMAL",
+    "class": "LivingFogNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/LivingFogNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "LOUSE_PROGENITOR_NORMAL",
+    "class": "LouseProgenitorNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/LouseProgenitorNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MAWLER_NORMAL",
+    "class": "MawlerNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/MawlerNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MECHA_KNIGHT_ELITE",
+    "class": "MechaKnightElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/MechaKnightElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MYSTERIOUS_KNIGHT_EVENT_ENCOUNTER",
+    "class": "MysteriousKnightEventEncounter",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/MysteriousKnightEventEncounter.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "MYTES_NORMAL",
+    "class": "MytesNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/MytesNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "NIBBITS_NORMAL",
+    "class": "NibbitsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/NibbitsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "NIBBITS_WEAK",
     "class": "NibbitsWeak",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/NibbitsWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OVERGROWTH_CRAWLERS",
+    "class": "OvergrowthCrawlers",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/OvergrowthCrawlers.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OVICOPTER_NORMAL",
+    "class": "OvicopterNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/OvicopterNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "OWL_MAGISTRATE_NORMAL",
+    "class": "OwlMagistrateNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/OwlMagistrateNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PHANTASMAL_GARDENERS_ELITE",
+    "class": "PhantasmalGardenersElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/PhantasmalGardenersElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PHROG_PARASITE_ELITE",
+    "class": "PhrogParasiteElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/PhrogParasiteElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PUNCH_CONSTRUCT_NORMAL",
+    "class": "PunchConstructNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/PunchConstructNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "PUNCH_OFF_EVENT_ENCOUNTER",
+    "class": "PunchOffEventEncounter",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/PunchOffEventEncounter.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "QUEEN_BOSS",
+    "class": "QueenBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/QueenBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "RUBY_RAIDERS_NORMAL",
+    "class": "RubyRaidersNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/RubyRaidersNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCROLLS_OF_BITING_NORMAL",
+    "class": "ScrollsOfBitingNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ScrollsOfBitingNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SCROLLS_OF_BITING_WEAK",
+    "class": "ScrollsOfBitingWeak",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ScrollsOfBitingWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SEAPUNK_NORMAL",
+    "class": "SeapunkNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SeapunkNormal.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -216,9 +6852,37 @@
     "sim_exclude": false
    },
    {
+    "id": "SEWER_CLAM_NORMAL",
+    "class": "SewerClamNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SewerClamNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "SHRINKER_BEETLE_WEAK",
     "class": "ShrinkerBeetleWeak",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ShrinkerBeetleWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SKULKING_COLONY_ELITE",
+    "class": "SkulkingColonyElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SkulkingColonyElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLIMED_BERSERKER_NORMAL",
+    "class": "SlimedBerserkerNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SlimedBerserkerNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SLIMES_NORMAL",
+    "class": "SlimesNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SlimesNormal.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    },
@@ -230,6 +6894,13 @@
     "sim_exclude": false
    },
    {
+    "id": "SLITHERING_STRANGLER_NORMAL",
+    "class": "SlitheringStranglerNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SlitheringStranglerNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "SLUDGE_SPINNER_WEAK",
     "class": "SludgeSpinnerWeak",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SludgeSpinnerWeak.cs",
@@ -237,9 +6908,142 @@
     "sim_exclude": false
    },
    {
+    "id": "SLUMBERING_BEETLE_NORMAL",
+    "class": "SlumberingBeetleNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SlumberingBeetleNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SNAPPING_JAXFRUIT_NORMAL",
+    "class": "SnappingJaxfruitNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SnappingJaxfruitNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOUL_FYSH_BOSS",
+    "class": "SoulFyshBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SoulFyshBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SOUL_NEXUS_ELITE",
+    "class": "SoulNexusElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SoulNexusElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "SPINY_TOAD_NORMAL",
+    "class": "SpinyToadNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/SpinyToadNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TERROR_EEL_ELITE",
+    "class": "TerrorEelElite",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TerrorEelElite.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TEST_SUBJECT_BOSS",
+    "class": "TestSubjectBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TestSubjectBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_INSATIABLE_BOSS",
+    "class": "TheInsatiableBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TheInsatiableBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_KIN_BOSS",
+    "class": "TheKinBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TheKinBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_LOST_AND_FORGOTTEN_NORMAL",
+    "class": "TheLostAndForgottenNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TheLostAndForgottenNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THE_OBSCURA_NORMAL",
+    "class": "TheObscuraNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TheObscuraNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "THIEVING_HOPPER_WEAK",
+    "class": "ThievingHopperWeak",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ThievingHopperWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
     "id": "TOADPOLES_WEAK",
     "class": "ToadpolesWeak",
     "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/ToadpolesWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TUNNELER_NORMAL",
+    "class": "TunnelerNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TunnelerNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TUNNELER_WEAK",
+    "class": "TunnelerWeak",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TunnelerWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TURRET_OPERATOR_WEAK",
+    "class": "TurretOperatorWeak",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TurretOperatorWeak.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "TWO_TAILED_RATS_NORMAL",
+    "class": "TwoTailedRatsNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/TwoTailedRatsNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VANTOM_BOSS",
+    "class": "VantomBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/VantomBoss.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "VINE_SHAMBLER_NORMAL",
+    "class": "VineShamblerNormal",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/VineShamblerNormal.cs",
+    "id_matches_slugify": true,
+    "sim_exclude": false
+   },
+   {
+    "id": "WATERFALL_GIANT_BOSS",
+    "class": "WaterfallGiantBoss",
+    "sim_file": "sim/Sts2Sim.Core/Monsters/Encounters/WaterfallGiantBoss.cs",
     "id_matches_slugify": true,
     "sim_exclude": false
    }
