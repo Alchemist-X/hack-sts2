@@ -355,3 +355,50 @@ def test_monitor_config_groups():
     mc = monitor_config(g)
     assert g == {"x": 1} and mc.sys and not mc.by_type
     assert monitor_config({}).by_type and not monitor_config({}).wandb
+
+
+def test_eval_hooks_in_training(tmp_path, monkeypatch):
+    """Evaluation rows inside a real (tiny) training run reach the alert engine and the W&B sink: a scripted
+    evaluate_model writes per-game summaries whose progress falls; eval_regression fires once, at the 2nd low eval."""
+    import sts2train.evaluate as E
+    two_games = {"name": "t2", "ascension": 0, "content": "ported_only",
+                 "games": [{"seed": "E1A0IC01", "character": "IRONCLAD"}, {"seed": "E1A0SI01", "character": "SILENT"}]}
+
+    levels = {1: 0.5, 2: 0.6, 3: 0.45, 4: 0.44}
+    rng = np.random.default_rng(3)
+    noise = rng.normal(0, 0.01, 12)
+
+    def scripted(model, spec, seedset, out_dir, *, weights_hash, checkpoint=None, **kw):
+        u = int(Path(out_dir).name[1:])
+        g = Path(out_dir) / "games"
+        g.mkdir(parents=True, exist_ok=True)
+        prog = [levels[u] + float(noise[i]) for i in range(12)]
+        for i, p in enumerate(prog):
+            (g / f"k{i}.summary.json").write_text(json.dumps({"key": f"k{i}", "seed": f"S{i}", "progress": p,
+                                                              "result": "loss", "act": 1, "floor": 10, "deck": 20,
+                                                              "relics": 3, "boss_entry": [{"hp": 30, "max_hp": 60}]}))
+        h = {"progress_mean": float(np.mean(prog)), "progress_ci95": [None, None], "progress_median": None, "wins": 0,
+             "games": 12, "floor_mean": 10.0, "results": {"loss": 12, "crashed": 0, "error": 0},
+             "act_reached": {"1": 12}, "replayable": 12}
+        return {"headline": h}
+
+    monkeypatch.setattr(E, "evaluate_model", scripted)
+    calls = []
+    monkeypatch.setitem(sys.modules, "wandb", _fake_wandb(calls))
+    ss = tmp_path / "t2.json"
+    ss.write_text(json.dumps(two_games))
+    run = tmp_path / "run"
+    given = {**RUN, **ARCH, "out": str(run), "max_updates": 4, "eval_every": 1, "eval_seedset": str(ss),
+             "no_best": True}
+    cfg, _, _ = plan_run(given, None, log=_quiet)
+    train(cfg, log=_quiet, given=given, monitor=MonitorConfig(wandb=True, wandb_mode="offline"))
+    fired = [a for a in read_jsonl(run / "alerts.jsonl") if a["rule"] == "eval_regression"]
+    assert [a["update"] for a in fired] == [4], fired
+    tables = [c[1] for c in calls if c[0] == "log" and any(k.startswith("eval_games/") for k in c[1])]
+    assert len(tables) == 4 and tables[0]["update"] == 1
+    tab = next(v for k, v in tables[0].items() if k.startswith("eval_games/"))
+    assert len(tab[2]) == 12 and tab[2][0][-1] == 0.5          # boss-entry HP fraction
+    assert any(c[0] == "alert" for c in calls)
+    assert (run / "wandb_run_id").exists()
+    metric_logs = [c[1] for c in calls if c[0] == "log" and "train/loss" in c[1]]
+    assert len(metric_logs) == 4 and "by_type/combat.share" in metric_logs[0]

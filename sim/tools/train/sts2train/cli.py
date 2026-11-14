@@ -471,6 +471,10 @@ def _monitor_flags(tr) -> None:
                    help=f"stratified probe sample size (default {M.probe_states})")
     g.add_argument("--diag-every", dest="mon_diag_every", type=int, metavar="N",
                    help=f"groups E (ratios, ablations) and F every N updates (default {M.diag_every})")
+    g.add_argument("--diag-ablate-states", dest="mon_ablate_states", type=int, metavar="S",
+                   help=f"group E ablation sample size (default {M.ablate_states})")
+    g.add_argument("--diag-plast-states", dest="mon_plast_states", type=int, metavar="S",
+                   help=f"group F fixed probe batch size (default {M.plast_states})")
     g.add_argument("--ref-checkpoint", dest="mon_ref_checkpoint", metavar="CKPT",
                    help="reference policy of group C (default: the run's --teacher)")
     g.add_argument("--ref-every", dest="mon_ref_every", type=int, metavar="N",
