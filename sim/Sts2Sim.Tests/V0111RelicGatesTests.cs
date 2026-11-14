@@ -107,6 +107,14 @@ public static class V0111RelicGatesTests
         Assert.Equal(1, cs.Player.Hand.Cards.Count);
     }
 
+    public static void Test_V0111RelicGates_LetterOpenerEndsCombatActiveOneSkillShort()
+    {
+        var cs = RelicGateFixtures.NewCombat();
+        var opener = RelicGateFixtures.LetterOpenerAfterTwoSkillsAndCombatEnd(cs);
+        // v0.111.0 LetterOpener.cs:285-286: Status = Normal, then IsActivating = false recomputes it from the count (2 of 3)
+        Assert.Equal(RelicStatus.Active, opener.Status);
+    }
+
     public static void Test_V0111RelicGates_OrderOnlyGatesKeepTheirEndState()
     {
         // BurningSticks (v0.111.0 :55-71), Permafrost (:57-71) and RainbowRing (:84-110) set their flag / count after the
@@ -188,6 +196,13 @@ public static class V0113RelicGateTwinTests
         {
             Assert.True(RelicGateFixtures.PowerCellTakesTheNonInnate(seed), $"seed {seed}: v0.113.0 PowerCell.cs:59-60");
         }
+    }
+
+    public static void Test_V0113RelicGateTwin_LetterOpenerEndsCombatNormal()
+    {
+        var cs = RelicGateFixtures.NewCombat();
+        var opener = RelicGateFixtures.LetterOpenerAfterTwoSkillsAndCombatEnd(cs);
+        Assert.Equal(RelicStatus.Normal, opener.Status, "v0.113.0 LetterOpener.cs:285-286 sets Status last");
     }
 
     public static void Test_V0113RelicGateTwin_JossPaperResetsThenDraws()
@@ -291,6 +306,17 @@ internal static class RelicGateFixtures
         relic.AfterCardPlayed(cs, new CardPlay(cs, attack, cs.Monsters[0]));
         relic.AfterCombatEnd(cs.Run, null);
         return relic;
+    }
+
+    public static LetterOpener LetterOpenerAfterTwoSkillsAndCombatEnd(CombatState cs)
+    {
+        var opener = Equip(cs, new LetterOpener());
+        var skill = AddCard(cs, cs.Player.Hand, Skill);
+        opener.AfterCardPlayed(cs, new CardPlay(cs, skill, null));
+        opener.AfterCardPlayed(cs, new CardPlay(cs, skill, null));
+        Assert.Equal(RelicStatus.Active, opener.Status, "one skill short of the trigger");
+        opener.AfterCombatEnd(cs.Run, null);
+        return opener;
     }
 
     public static bool PowerCellTakesTheNonInnate(ulong seed)
