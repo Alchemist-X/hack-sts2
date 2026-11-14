@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import math
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -279,6 +280,8 @@ def test_transplanted_run_learns_and_resumes(tmp_path):
     tp = tmp_path / "v2" / "checkpoints" / "ckpt-0000002.pt"
     transplant_checkpoint(v1, tp, lib, log=_quiet)
     before = torch.load(tp, map_location="cpu", weights_only=False)["model"]
+    v2_teacher = tmp_path / "v2-teacher.pt"         # the run prunes old checkpoints: a copy outside it
+    shutil.copy(tp, v2_teacher)
     # resume the transplanted checkpoint in its own run directory, with a v1 teacher (kick) on the v2 student
     run = tmp_path / "v2"
     cfg2, ck2, p2 = plan_run({"out": str(run), "max_updates": 4, "teacher": str(v1), "kick_coef": 1.0,
@@ -302,7 +305,7 @@ def test_transplanted_run_learns_and_resumes(tmp_path):
     assert s3["updates"] == 5
     # a v1 student with a v2 teacher (each reads its own buffers from the shared store)
     run4 = tmp_path / "v1-student"
-    given4 = {**RUN, **ARCH, "out": str(run4), "max_updates": 1, "teacher": str(tp), "kick_coef": 1.0,
+    given4 = {**RUN, **ARCH, "out": str(run4), "max_updates": 1, "teacher": str(v2_teacher), "kick_coef": 1.0,
               "kick_value_coef": 0.0, "kick_hold_updates": 1}
     cfg4, _, _ = plan_run(given4, None, log=_quiet)
     train(cfg4, log=_quiet, given=given4)
