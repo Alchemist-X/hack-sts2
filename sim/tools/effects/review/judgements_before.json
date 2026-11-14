@@ -1,0 +1,2719 @@
+{
+ "tables": "0eba2f6 (before this review)",
+ "rule": "right = trigger, effect, amounts, target as the text says; incomplete = nothing false, a part missing; wrong = something false",
+ "items": {
+  "cards": {
+   "ABRASIVE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ABUNDANCE": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause (reads as 2 cards); power filter missing"
+   },
+   "ACCELERANT": {
+    "verdict": "incomplete",
+    "note": "only 'apply ACCELERANT_POWER'; poison-trigger effect missing"
+   },
+   "ACCURACY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ACROBATICS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ADRENALINE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "AFTERIMAGE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ALCHEMIZE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ANOINTED": {
+    "verdict": "wrong",
+    "note": "amount 1 for 'every Rare card'; kw retain is upgrade-only (scanner reads AddKeyword)"
+   },
+   "ANTICIPATE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "APOTHEOSIS": {
+    "verdict": "wrong",
+    "note": "upgrade amount 1 for 'ALL your cards'"
+   },
+   "APPARITION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ASCENDERS_BANE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ASSASSINATE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "AUTOMATION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BACKFLIP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BACKSTAB": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BAD_LUCK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BEACON_OF_HOPE": {
+    "verdict": "incomplete",
+    "note": "multiplayer text, no clause"
+   },
+   "BEAT_DOWN": {
+    "verdict": "wrong",
+    "note": "kw unplayable (scanner reads a HasKeyword check); autoplay amount missing"
+   },
+   "BECKON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BELIEVE_IN_YOU": {
+    "verdict": "wrong",
+    "note": "energy to self, amount 0 (another player)"
+   },
+   "BLADE_DANCE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLADE_OF_INK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLADE_SYMPHONY": {
+    "verdict": "incomplete",
+    "note": "multiplayer text, no clause"
+   },
+   "BLUR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BOLAS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BOUNCING_FLASK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BRIGHTEST_FLAME": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BUBBLE_BUBBLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BULLET_TIME": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BURN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BURST": {
+    "verdict": "incomplete",
+    "note": "autoplay amount (1/2) and skill filter missing"
+   },
+   "BYRD_SWOOP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CALAMITY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CALCULATED_GAMBLE": {
+    "verdict": "incomplete",
+    "note": "per_count amounts with base 0"
+   },
+   "CALTROPS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CATASTROPHE": {
+    "verdict": "wrong",
+    "note": "kw unplayable (scanner reads a HasKeyword check)"
+   },
+   "CLASH": {
+    "verdict": "incomplete",
+    "note": "play condition as other"
+   },
+   "CLOAK_AND_DAGGER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CLUMSY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CONCOCT": {
+    "verdict": "incomplete",
+    "note": "multiplayer; poison amount unresolved"
+   },
+   "COORDINATE": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "CORROSIVE_WAVE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CURSE_OF_THE_BELL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DAGGER_SPRAY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DAGGER_THROW": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DARK_SHACKLES": {
+    "verdict": "wrong",
+    "note": "Strength loss scoped to self, text says the enemy"
+   },
+   "DASH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DAZED": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DEADLY_POISON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DEBT": {
+    "verdict": "wrong",
+    "note": "lose_gold 0xCount, text says 10 Gold"
+   },
+   "DECAY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DEFEND_SILENT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DEFLECT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DISCOVERY": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "DISTRACTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DODGE_AND_ROLL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DOUBT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DOWSING": {
+    "verdict": "incomplete",
+    "note": "count of ? rooms (5) missing"
+   },
+   "DRAMATIC_ENTRANCE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DUAL_WIELD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ECHOING_SLASH": {
+    "verdict": "incomplete",
+    "note": "repeat per kill missing"
+   },
+   "ENLIGHTENMENT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENTHRALLED": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENTRENCH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENTROPY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENVENOM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "EQUILIBRIUM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ESCAPE_PLAN": {
+    "verdict": "incomplete",
+    "note": "condition 'if you draw a Skill' as other"
+   },
+   "ETERNAL_ARMOR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "EXPERTISE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DEBRIS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "EXPOSE": {
+    "verdict": "incomplete",
+    "note": "'remove all Artifact and Block from the enemy' missing"
+   },
+   "EXTERMINATE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FADE": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "FAN_OF_KNIVES": {
+    "verdict": "incomplete",
+    "note": "'Shivs now hit ALL enemies' missing"
+   },
+   "FASTEN": {
+    "verdict": "wrong",
+    "note": "immediate block on play; text is a modifier on Defend cards"
+   },
+   "FEEDING_FRENZY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FINESSE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FINISHER": {
+    "verdict": "incomplete",
+    "note": "'for each Attack played this turn' count missing"
+   },
+   "FISTICUFFS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FLANKING": {
+    "verdict": "incomplete",
+    "note": "multiplayer text, no clause"
+   },
+   "FLASH_OF_STEEL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FLECHETTES": {
+    "verdict": "incomplete",
+    "note": "per-count: what it counts (Skills in hand) missing"
+   },
+   "FLICK_FLACK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FOLLY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FOOTWORK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FRANTIC_ESCAPE": {
+    "verdict": "incomplete",
+    "note": "cost increase amount and Sandpit power id missing"
+   },
+   "GANG_UP": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amounts unresolved"
+   },
+   "GOLD_AXE": {
+    "verdict": "incomplete",
+    "note": "equal-to: what it counts missing"
+   },
+   "GRAND_FINALE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GREED": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GUILTY": {
+    "verdict": "incomplete",
+    "note": "count of combats (5) missing"
+   },
+   "HAND_OF_GREED": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HAND_TRICK": {
+    "verdict": "incomplete",
+    "note": "'add Sly to a Skill' missing"
+   },
+   "HAZE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HELLO_WORLD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HIDDEN_DAGGERS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HIDDEN_GEM": {
+    "verdict": "wrong",
+    "note": "replay clause x3 (duplicates), amount missing; kw unplayable false"
+   },
+   "HUDDLE_UP": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "IMPATIENCE": {
+    "verdict": "incomplete",
+    "note": "condition 'no Attacks in hand' as other"
+   },
+   "INFECTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "INFINITE_BLADES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "INJURY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "INTERCEPT": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "JACKPOT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "JACK_OF_ALL_TRADES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "KNIFE_TRAP": {
+    "verdict": "wrong",
+    "note": "spurious code-only upgrade clause"
+   },
+   "KNOCKDOWN": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "LEADING_STRIKE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LEG_SWEEP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LIFT": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "LUMINESCE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MAD_SCIENCE": {
+    "verdict": "wrong",
+    "note": "variant card: union of all riders, Dexterity / energy_mod at combat_end false"
+   },
+   "MALAISE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MASTER_OF_STRATEGY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MASTER_PLANNER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MAUL": {
+    "verdict": "incomplete",
+    "note": "damage_mod amount (2/3) missing, scope self"
+   },
+   "MAYHEM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MEMENTO_MORI": {
+    "verdict": "incomplete",
+    "note": "per-discard count missing"
+   },
+   "METAMORPHOSIS": {
+    "verdict": "incomplete",
+    "note": "'free to play this combat' missing"
+   },
+   "MIMIC": {
+    "verdict": "incomplete",
+    "note": "equal-to: what it counts missing"
+   },
+   "MIND_BLAST": {
+    "verdict": "incomplete",
+    "note": "equal-to: what it counts missing"
+   },
+   "MIRAGE": {
+    "verdict": "incomplete",
+    "note": "equal-to: what it counts missing"
+   },
+   "MURDER": {
+    "verdict": "incomplete",
+    "note": "per-count: what it counts missing"
+   },
+   "NEOWS_FURY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NEUTRALIZE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NIGHTMARE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NORMALITY": {
+    "verdict": "incomplete",
+    "note": "limit 3 missing"
+   },
+   "NOSTALGIA": {
+    "verdict": "wrong",
+    "note": "trigger on_play; text: the first Attack or Skill played each turn"
+   },
+   "NOXIOUS_FUMES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "OMNISLICE": {
+    "verdict": "incomplete",
+    "note": "second damage 0xCount without scope"
+   },
+   "OUTBREAK": {
+    "verdict": "incomplete",
+    "note": "'Poison triggers immediately' missing"
+   },
+   "OUTMANEUVER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PANACHE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PANIC_BUTTON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PECK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PHANTOM_BLADES": {
+    "verdict": "wrong",
+    "note": "'Shivs gain Retain' decoded as retain on play (power card text read as on_play)"
+   },
+   "PIERCING_WAIL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PINPOINT": {
+    "verdict": "incomplete",
+    "note": "cost reduction per Skill missing amount / count"
+   },
+   "POISONED_STAB": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POOR_SLEEP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POUNCE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PRECISE_CUT": {
+    "verdict": "incomplete",
+    "note": "'2 less damage per other card in hand' missing"
+   },
+   "PREDATOR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PREPARED": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PREP_TIME": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PRODUCTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PROLONG": {
+    "verdict": "incomplete",
+    "note": "equal-to: what it counts missing"
+   },
+   "PROWESS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PURITY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RALLY": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "REBOUND": {
+    "verdict": "right",
+    "note": ""
+   },
+   "REFLEX": {
+    "verdict": "right",
+    "note": ""
+   },
+   "REGRET": {
+    "verdict": "incomplete",
+    "note": "per-count: what it counts missing"
+   },
+   "RELAX": {
+    "verdict": "right",
+    "note": ""
+   },
+   "REND": {
+    "verdict": "incomplete",
+    "note": "base damage / count missing"
+   },
+   "RESTLESSNESS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RICOCHET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RIP_AND_TEAR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ROLLING_BOULDER": {
+    "verdict": "incomplete",
+    "note": "growth +5 missing"
+   },
+   "SALVO": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SCRAWL": {
+    "verdict": "wrong",
+    "note": "draw 1; text: until your hand is full"
+   },
+   "SECRET_TECHNIQUE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SECRET_WEAPON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SEEKER_STRIKE": {
+    "verdict": "wrong",
+    "note": "choose-from-draw read as two create_card clauses"
+   },
+   "SERPENT_FORM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHADOWMELD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHADOW_STEP": {
+    "verdict": "incomplete",
+    "note": "'double damage' amount missing"
+   },
+   "SHAME": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHIV": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHOCKWAVE": {
+    "verdict": "incomplete",
+    "note": "Vulnerable clause missing"
+   },
+   "SIDESTEP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SKEWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SLICE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SLIMED": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SNAKEBITE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SNEAKY": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "SOOT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SOUL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SPEEDSTER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SPLASH": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "SPORE_MIND": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SQUASH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STACK": {
+    "verdict": "incomplete",
+    "note": "equal-to count and +3 upgrade missing"
+   },
+   "STORM_OF_STEEL": {
+    "verdict": "incomplete",
+    "note": "per-count: what it counts missing"
+   },
+   "STRANGLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STRATAGEM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STRIKE_SILENT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SUCKER_PUNCH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SUPPRESS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SURVIVOR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TACTICIAN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TAG_TEAM": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "THE_BALL": {
+    "verdict": "incomplete",
+    "note": "multiplayer; amount unresolved"
+   },
+   "THE_BOMB": {
+    "verdict": "wrong",
+    "note": "damage on play; text: at the end of 3 turns"
+   },
+   "THE_GAMBIT": {
+    "verdict": "incomplete",
+    "note": "'die' as other"
+   },
+   "THE_HUNT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "THINKING_AHEAD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "THRUMMING_HATCHET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TOOLS_OF_THE_TRADE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TORIC_TOUGHNESS": {
+    "verdict": "wrong",
+    "note": "second Block on play; text: start of the next 2 turns"
+   },
+   "TOXIC": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TRACKING": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ULTIMATE_DEFEND": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ULTIMATE_STRIKE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "UNTOUCHABLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "UP_MY_SLEEVE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VOID": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VOLLEY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WELL_LAID_PLANS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WHISTLE": {
+    "verdict": "wrong",
+    "note": "stun scoped to self"
+   },
+   "WISH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WITHER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WOUND": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WRAITH_FORM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WRITHE": {
+    "verdict": "right",
+    "note": ""
+   }
+  },
+  "relics": {
+   "AKABEKO": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ALCHEMICAL_COFFER": {
+    "verdict": "incomplete",
+    "note": "'filled with random Potions' missing"
+   },
+   "AMETHYST_AUBERGINE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ANCHOR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ARCANE_SCROLL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ARCHAIC_TOOTH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ART_OF_WAR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ASTROLABE": {
+    "verdict": "wrong",
+    "note": "upgrade amount 1; text upgrades the 3 transformed cards"
+   },
+   "BAG_OF_MARBLES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BAG_OF_PREPARATION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BEATING_REMNANT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BEAUTIFUL_BRACELET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BELLOWS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BELT_BUCKLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BIG_MUSHROOM": {
+    "verdict": "wrong",
+    "note": "draw_mod +2; text: 2 fewer cards"
+   },
+   "BIIIG_HUG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BING_BONG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLACK_BLOOD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLACK_STAR": {
+    "verdict": "incomplete",
+    "note": "elite condition missing"
+   },
+   "BLESSED_ANTLER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLOOD_SOAKED_ROSE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLOOD_VIAL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BONE_TEA": {
+    "verdict": "incomplete",
+    "note": "number of combats missing (renders 0)"
+   },
+   "BOOK_OF_FIVE_RINGS": {
+    "verdict": "incomplete",
+    "note": "'every 5 cards' missing"
+   },
+   "BOOMING_CONCH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BOWLER_HAT": {
+    "verdict": "incomplete",
+    "note": "amount 1.25 rounds to 1 (25%)"
+   },
+   "BREAD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BRILLIANT_SCARF": {
+    "verdict": "wrong",
+    "note": "cost_change 5; text: the 5th card each turn is free"
+   },
+   "BRONZE_SCALES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BURNING_STICKS": {
+    "verdict": "wrong",
+    "note": "extra passive exhaust clause"
+   },
+   "BYRDPIP": {
+    "verdict": "wrong",
+    "note": "transform on pickup; text: gain the card Byrd Swoop"
+   },
+   "CALLING_BELL": {
+    "verdict": "incomplete",
+    "note": "curse missing"
+   },
+   "CANDELABRA": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CAPTAINS_WHEEL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CAULDRON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CENTENNIAL_PUZZLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CHANDELIER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CHEMICAL_X": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CHOICES_PARADOX": {
+    "verdict": "incomplete",
+    "note": "retain as a separate passive clause"
+   },
+   "CHOSEN_CHEESE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CIRCLET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CLAWS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CLOAK_CLASP": {
+    "verdict": "incomplete",
+    "note": "per-count: what it counts missing"
+   },
+   "CROSSBOW": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CURSED_PEARL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DARKSTONE_PERIAPT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DAUGHTER_OF_THE_WIND": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DELICATE_FROND": {
+    "verdict": "incomplete",
+    "note": "\"fill all empty slots\" as 1 potion"
+   },
+   "DIAMOND_DIADEM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DINGY_RUG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DISTINGUISHED_CAPE": {
+    "verdict": "wrong",
+    "note": "Apparition x2 (text: 2 curses and 3 Apparitions)"
+   },
+   "DIVINE_DESTINY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DOLLYS_MIRROR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DOWSING_ROD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DRAGON_FRUIT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DREAM_CATCHER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DRIFTWOOD": {
+    "verdict": "wrong",
+    "note": "spurious rest_mod clause"
+   },
+   "DUSTY_TOME": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ECTOPLASM": {
+    "verdict": "wrong",
+    "note": "spurious lose_gold clause"
+   },
+   "ELECTRIC_SHRYMP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "EMBER_TEA": {
+    "verdict": "incomplete",
+    "note": "number of combats missing"
+   },
+   "EMPTY_CAGE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ETERNAL_FEATHER": {
+    "verdict": "incomplete",
+    "note": "per-count: what it counts missing"
+   },
+   "FAKE_ANCHOR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_BLOOD_VIAL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_HAPPY_FLOWER": {
+    "verdict": "incomplete",
+    "note": "every N turns: N missing"
+   },
+   "FAKE_LEES_WAFFLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_MANGO": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_MERCHANTS_RUG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_ORICHALCUM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_SNECKO_EYE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_STRIKE_DUMMY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAKE_VENERABLE_TEA_SET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FESTIVE_POPPER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FIDDLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FISHING_ROD": {
+    "verdict": "incomplete",
+    "note": "'every 3 normal combats' missing"
+   },
+   "FORGOTTEN_SOUL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FRAGRANT_MUSHROOM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FRESNEL_LENS": {
+    "verdict": "incomplete",
+    "note": "block-card filter missing"
+   },
+   "FROZEN_EGG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FUR_COAT": {
+    "verdict": "wrong",
+    "note": "spurious heal clause"
+   },
+   "GAMBLING_CHIP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GAME_PIECE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GHOST_SEED": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "GIRYA": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GLASS_EYE": {
+    "verdict": "incomplete",
+    "note": "amount 2 of 5 cards"
+   },
+   "GLITTER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GNARLED_HAMMER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GOLDEN_COMPASS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GOLDEN_PEARL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GORGET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GREMLIN_HORN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HAND_DRILL": {
+    "verdict": "incomplete",
+    "note": "'break an enemy's Block' read as any attack"
+   },
+   "HAPPY_FLOWER": {
+    "verdict": "incomplete",
+    "note": "every N turns: N missing"
+   },
+   "HEFTY_TABLET": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause for one chosen card"
+   },
+   "HELICAL_DART": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HISTORY_COURSE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HORN_CLEAT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ICE_CREAM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "INFUSED_CORE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "INTIMIDATING_HELMET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "IRON_CLUB": {
+    "verdict": "wrong",
+    "note": "'every 4 cards' lost: reads as draw on every card"
+   },
+   "JEWELED_MASK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "JEWELRY_BOX": {
+    "verdict": "right",
+    "note": ""
+   },
+   "JOSS_PAPER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "JUZU_BRACELET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "KALEIDOSCOPE": {
+    "verdict": "wrong",
+    "note": "2 cards to deck; text: 2 card rewards"
+   },
+   "KIFUDA": {
+    "verdict": "right",
+    "note": ""
+   },
+   "KUNAI": {
+    "verdict": "right",
+    "note": ""
+   },
+   "KUSARIGAMA": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LANTERN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LARGE_CAPSULE": {
+    "verdict": "incomplete",
+    "note": "Strike and Defend counted as 1 card"
+   },
+   "LASTING_CANDY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LAVA_LAMP": {
+    "verdict": "incomplete",
+    "note": "'if you took no damage' missing"
+   },
+   "LAVA_ROCK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LEAD_PAPERWEIGHT": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "LEAFY_POULTICE": {
+    "verdict": "incomplete",
+    "note": "transform amount 1 (2 cards)"
+   },
+   "LEES_WAFFLE": {
+    "verdict": "incomplete",
+    "note": "heal-all as 0xCount"
+   },
+   "LETTER_OPENER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LIZARD_TAIL": {
+    "verdict": "wrong",
+    "note": "heal 50 flat; text: 50% of Max HP"
+   },
+   "LOOMING_FRUIT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LORDS_PARASOL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LOST_COFFER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LOST_WISP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LUCKY_FYSH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MANGO": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MAW_BANK": {
+    "verdict": "incomplete",
+    "note": "'no longer works when you spend Gold at the shop' missing"
+   },
+   "MEAL_TICKET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MEAT_CLEAVER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MEAT_ON_THE_BONE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MEMBERSHIP_CARD": {
+    "verdict": "wrong",
+    "note": "duplicate price_mod clause"
+   },
+   "MERCURY_HOURGLASS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MINIATURE_CANNON": {
+    "verdict": "incomplete",
+    "note": "'Upgraded' filter missing"
+   },
+   "MINIATURE_TENT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MOLTEN_EGG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MR_STRUGGLES": {
+    "verdict": "incomplete",
+    "note": "equal-to: what it counts missing"
+   },
+   "MUMMIFIED_HAND": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MUSIC_BOX": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MYSTIC_LIGHTER": {
+    "verdict": "wrong",
+    "note": "spurious passive enchant clause"
+   },
+   "NEOWS_BONES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NEOWS_SACRIFICE": {
+    "verdict": "incomplete",
+    "note": "Ambergris potion missing"
+   },
+   "NEOWS_TALISMAN": {
+    "verdict": "incomplete",
+    "note": "upgrade amount 1 (2 cards)"
+   },
+   "NEOWS_TORMENT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NEW_LEAF": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NINJA_SCROLL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NUNCHAKU": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NUTRITIOUS_OYSTER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NUTRITIOUS_SOUP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ODDLY_SMOOTH_STONE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "OLD_COIN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ORICHALCUM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ORNAMENTAL_FAN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ORRERY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAELS_BLOOD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAELS_CLAW": {
+    "verdict": "wrong",
+    "note": "duplicate enchant clause"
+   },
+   "PAELS_EYE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAELS_FLESH": {
+    "verdict": "incomplete",
+    "note": "'and every turn after that' missing"
+   },
+   "PAELS_GROWTH": {
+    "verdict": "wrong",
+    "note": "duplicate enchant clause"
+   },
+   "PAELS_HORN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAELS_LEGION": {
+    "verdict": "incomplete",
+    "note": "Block filter and sleep 2 turns missing"
+   },
+   "PAELS_TEARS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAELS_TOOTH": {
+    "verdict": "incomplete",
+    "note": "add-back after each combat missing"
+   },
+   "PAELS_WING": {
+    "verdict": "incomplete",
+    "note": "'every 2 sacrifices' missing"
+   },
+   "PANDORAS_BOX": {
+    "verdict": "wrong",
+    "note": "passive transform 1; text: transform ALL Strikes and Defends (pickup)"
+   },
+   "PANTOGRAPH": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAPER_KRANE": {
+    "verdict": "incomplete",
+    "note": "amount 40% missing"
+   },
+   "PARRYING_SHIELD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PEAR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PENDULUM": {
+    "verdict": "incomplete",
+    "note": "every N turns: N missing"
+   },
+   "PEN_NIB": {
+    "verdict": "incomplete",
+    "note": "double amount missing"
+   },
+   "PERMAFROST": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PETRIFIED_TOAD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PHIAL_HOLSTER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PHILOSOPHERS_STONE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PHYLACTERY_UNBOUND": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PLANISPHERE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POCKETWATCH": {
+    "verdict": "incomplete",
+    "note": "trigger / 3-card count imprecise"
+   },
+   "POLLINOUS_CORE": {
+    "verdict": "incomplete",
+    "note": "every N turns: N missing"
+   },
+   "POMANDER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POTION_BELT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PRAYER_WHEEL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PRECARIOUS_SHEARS": {
+    "verdict": "right",
+    "note": "",
+    "correction": "first pass said 'lose 16 HP missing'; the clause is present in the 0eba2f6 table (judging error)"
+   },
+   "PRECISE_SCISSORS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PRESERVED_FOG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PRISMATIC_GEM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PUMPKIN_CANDLE": {
+    "verdict": "incomplete",
+    "note": "'extinguishes after 5 combats' missing"
+   },
+   "PUNCH_DAGGER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RADIANT_PEARL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RAINBOW_RING": {
+    "verdict": "incomplete",
+    "note": "filter holds attack only (Attack, Skill and Power)"
+   },
+   "RAZOR_TOOTH": {
+    "verdict": "incomplete",
+    "note": "filter holds attack only (Attack or Skill)"
+   },
+   "RED_MASK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "REGAL_PILLOW": {
+    "verdict": "right",
+    "note": ""
+   },
+   "REPTILE_TRINKET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RINGING_TRIANGLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RING_OF_THE_DRAKE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RING_OF_THE_SNAKE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RIPPLE_BASIN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ROYAL_POISON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ROYAL_STAMP": {
+    "verdict": "wrong",
+    "note": "duplicate enchant clause"
+   },
+   "RUNIC_PYRAMID": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SAI": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SAND_CASTLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SCREAMING_FLAGON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SCROLL_BOXES": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "SEAL_OF_GOLD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SEA_GLASS": {
+    "verdict": "incomplete",
+    "note": "when it happens / count unclear"
+   },
+   "SERE_TALON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHOVEL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHURIKEN": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SIGNET_RING": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SILKEN_TRESS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SILVER_CRUCIBLE": {
+    "verdict": "incomplete",
+    "note": "limits (first 3, first chest) imprecise"
+   },
+   "SLING_OF_COURAGE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SMALL_CAPSULE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SNECKO_EYE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SNECKO_SKULL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SOZU": {
+    "verdict": "wrong",
+    "note": "spurious gain_potion clause (text: can no longer obtain Potions)"
+   },
+   "SPARKLING_ROUGE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SPIKED_GAUNTLETS": {
+    "verdict": "incomplete",
+    "note": "power filter and +1 missing"
+   },
+   "STONE_CALENDAR": {
+    "verdict": "wrong",
+    "note": "'at the end of turn 7' lost: reads as every turn"
+   },
+   "STONE_CRACKER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STONE_HUMIDIFIER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STORYBOOK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STRAWBERRY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STRIKE_DUMMY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STURDY_CLAMP": {
+    "verdict": "incomplete",
+    "note": "'up to 10' missing"
+   },
+   "SWORD_OF_JADE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SWORD_OF_STONE": {
+    "verdict": "wrong",
+    "note": "transform cards; the relic itself transforms"
+   },
+   "TANXS_WHISTLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TEA_OF_DISCOURTESY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "THE_ABACUS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "THE_BOOT": {
+    "verdict": "wrong",
+    "note": "hp_loss_mod to self; text raises your low unblocked attack damage to 5"
+   },
+   "THE_COURIER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "THROWING_AXE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TINGSHA": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TINY_MAILBOX": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TOASTY_MITTENS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TOOLBOX": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "TOUCH_OF_OROBAS": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "TOUGH_BANDAGES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TOXIC_EGG": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TOY_BOX": {
+    "verdict": "wrong",
+    "note": "spurious card_reward clause"
+   },
+   "TRI_BOOMERANG": {
+    "verdict": "incomplete",
+    "note": "passive, count 3 missing"
+   },
+   "TUNGSTEN_ROD": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TUNING_FORK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TWISTED_FUNNEL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "UNCEASING_TOP": {
+    "verdict": "right",
+    "note": ""
+   },
+   "UNSETTLING_LAMP": {
+    "verdict": "incomplete",
+    "note": "debuff filter missing"
+   },
+   "VAJRA": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VAMBRACE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VELVET_CHOKER": {
+    "verdict": "incomplete",
+    "note": "limit 6 missing"
+   },
+   "VENERABLE_TEA_SET": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VERY_HOT_COCOA": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VEXING_PUZZLEBOX": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WAR_HAMMER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WAR_PAINT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WHETSTONE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WHISPERING_EARRING": {
+    "verdict": "wrong",
+    "note": "autoplay every turn start; text: first turn only"
+   },
+   "WHITE_BEAST_STATUE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WHITE_STAR": {
+    "verdict": "incomplete",
+    "note": "elite condition missing"
+   },
+   "WINGED_BOOTS": {
+    "verdict": "incomplete",
+    "note": "'3 times' missing"
+   },
+   "WING_CHARM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WONGOS_MYSTERY_TICKET": {
+    "verdict": "incomplete",
+    "note": "'after 5 combats' missing"
+   },
+   "WONGO_CUSTOMER_APPRECIATION_BADGE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "YUMMY_COOKIE": {
+    "verdict": "right",
+    "note": ""
+   }
+  },
+  "potions": {
+   "AMBERGRIS": {
+    "verdict": "incomplete",
+    "note": "'if used in combat' as other"
+   },
+   "ASHWATER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ATTACK_POTION": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "BEETLE_JUICE": {
+    "verdict": "incomplete",
+    "note": "30% and 4 turns missing"
+   },
+   "BLESSING_OF_THE_FORGE": {
+    "verdict": "wrong",
+    "note": "upgrade amount 1; text: all cards in hand"
+   },
+   "BLOCK_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLOOD_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BONE_BREW": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BOTTLED_POTENTIAL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CLARITY": {
+    "verdict": "wrong",
+    "note": "second draw on use; text: start of the next 3 turns"
+   },
+   "COLORLESS_POTION": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "COSMIC_CONCOCTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CUNNING_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CURE_ALL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DEXTERITY_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DISTILLED_CHAOS": {
+    "verdict": "incomplete",
+    "note": "count 3 missing"
+   },
+   "DROPLET_OF_PRECOGNITION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DUPLICATOR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENERGY_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENTROPIC_BREW": {
+    "verdict": "incomplete",
+    "note": "'fill all empty slots' as 1 potion"
+   },
+   "ESSENCE_OF_DARKNESS": {
+    "verdict": "wrong",
+    "note": "spurious orb_slot clause"
+   },
+   "EXPLOSIVE_AMPOULE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAIRY_IN_A_BOTTLE": {
+    "verdict": "wrong",
+    "note": "heal on use; text: heal 30% when you would die"
+   },
+   "FIRE_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FLEX_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FOCUS_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FORTIFIER": {
+    "verdict": "incomplete",
+    "note": "'triple' amount missing"
+   },
+   "FOUL_POTION": {
+    "verdict": "incomplete",
+    "note": "merchant alternative read as gold on use"
+   },
+   "FRUIT_JUICE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FYSH_OIL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GAMBLERS_BREW": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GHOST_IN_A_JAR": {
+    "verdict": "right",
+    "note": ""
+   },
+   "GIGANTIFICATION_POTION": {
+    "verdict": "incomplete",
+    "note": "'triple damage' amount missing"
+   },
+   "GLOWWATER_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HEART_OF_IRON": {
+    "verdict": "right",
+    "note": ""
+   },
+   "KINGS_COURAGE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LIQUID_BRONZE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LIQUID_MEMORIES": {
+    "verdict": "right",
+    "note": ""
+   },
+   "LUCKY_TONIC": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MAZALETHS_GIFT": {
+    "verdict": "right",
+    "note": ""
+   },
+   "OROBIC_ACID": {
+    "verdict": "incomplete",
+    "note": "one card instead of three; free missing"
+   },
+   "POISON_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POTION_OF_BINDING": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POTION_OF_CAPACITY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POTION_OF_DOOM": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POTION_SHAPED_ROCK": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POT_OF_GHOULS": {
+    "verdict": "right",
+    "note": ""
+   },
+   "POWDERED_DEMISE": {
+    "verdict": "wrong",
+    "note": "HP loss on use; text: at the end of each of the enemy's turns"
+   },
+   "POWER_POTION": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "RADIANT_TINCTURE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "REGEN_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHACKLING_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHIP_IN_A_BOTTLE": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SKILL_POTION": {
+    "verdict": "wrong",
+    "note": "duplicate create_card clause"
+   },
+   "SNECKO_OIL": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SOLDIERS_STEW": {
+    "verdict": "incomplete",
+    "note": "Strike filter and amount missing"
+   },
+   "SPEED_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STABLE_SERUM": {
+    "verdict": "incomplete",
+    "note": "'for 2 turns' missing"
+   },
+   "STAR_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STRENGTH_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SWIFT_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TOUCH_OF_INSANITY": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VULNERABLE_POTION": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WEAK_POTION": {
+    "verdict": "right",
+    "note": ""
+   }
+  },
+  "powers": {
+   "ACCELERANT_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ACCURACY_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ADAPTABLE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "AFTERIMAGE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "AMBERGRIS_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ANTICIPATE_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious apply-to-enemy and power_applied clauses"
+   },
+   "ARTIFACT_POWER": {
+    "verdict": "incomplete",
+    "note": "power_mod without amount"
+   },
+   "ASLEEP_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "AUTOMATION_POWER": {
+    "verdict": "wrong",
+    "note": "'every N cards' lost: energy per card drawn"
+   },
+   "BACK_ATTACK_LEFT_POWER": {
+    "verdict": "incomplete",
+    "note": "50% and 'from behind' missing"
+   },
+   "BACK_ATTACK_RIGHT_POWER": {
+    "verdict": "incomplete",
+    "note": "50% and 'from behind' missing"
+   },
+   "BLOCK_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BLUR_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BUFFER_POWER": {
+    "verdict": "wrong",
+    "note": "prevent_death; text prevents HP loss"
+   },
+   "BURROWED_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "BURST_POWER": {
+    "verdict": "incomplete",
+    "note": "Skill filter missing"
+   },
+   "CALAMITY_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CHAINS_OF_BINDING_POWER": {
+    "verdict": "incomplete",
+    "note": "first N cards drawn as once_per_turn"
+   },
+   "CLARITY_POWER": {
+    "verdict": "wrong",
+    "note": "passive draw; text: at the start of the next N turns"
+   },
+   "CONFUSED_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CORROSIVE_WAVE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "CRAB_RAGE_POWER": {
+    "verdict": "incomplete",
+    "note": "Block missing; extra other clause"
+   },
+   "CURIOUS_POWER": {
+    "verdict": "wrong",
+    "note": "energy_mod; text: Powers cost less"
+   },
+   "CURL_UP_POWER": {
+    "verdict": "wrong",
+    "note": "trigger card_played; text: upon first being hit"
+   },
+   "DAMPEN_POWER": {
+    "verdict": "incomplete",
+    "note": "condition as other"
+   },
+   "DARK_SHACKLES_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "DEMISE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DEXTERITY_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DOOM_POWER": {
+    "verdict": "incomplete",
+    "note": "condition and effect as other"
+   },
+   "DOUBLE_DAMAGE_POWER": {
+    "verdict": "incomplete",
+    "note": "double amount missing"
+   },
+   "DRAW_CARDS_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "DUPLICATION_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENERGY_NEXT_TURN_POWER": {
+    "verdict": "incomplete",
+    "note": "self-reference instead of energy next turn"
+   },
+   "ENRAGE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENTROPY_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ENVENOM_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ESCAPE_ARTIST_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FAN_OF_KNIVES_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FASTEN_POWER": {
+    "verdict": "wrong",
+    "note": "passive block; text: modifier on Defend cards"
+   },
+   "FEEDING_FRENZY_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "FLEX_POTION_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "FLUTTER_POWER": {
+    "verdict": "incomplete",
+    "note": "amounts missing"
+   },
+   "FOCUS_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "FRAIL_POWER": {
+    "verdict": "incomplete",
+    "note": "25% missing"
+   },
+   "FREE_SKILL_POWER": {
+    "verdict": "incomplete",
+    "note": "Skill filter missing"
+   },
+   "GALVANIC_POWER": {
+    "verdict": "incomplete",
+    "note": "Power filter missing"
+   },
+   "GIGANTIFICATION_POWER": {
+    "verdict": "incomplete",
+    "note": "triple amount missing"
+   },
+   "HARDENED_SHELL_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HARD_TO_KILL_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HELICAL_DART_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "HELLO_WORLD_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "HEX_POWER": {
+    "verdict": "incomplete",
+    "note": "condition as other"
+   },
+   "IMBALANCED_POWER": {
+    "verdict": "incomplete",
+    "note": "condition as other"
+   },
+   "IMPROVEMENT_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "INFESTED_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "INFINITE_BLADES_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "INTANGIBLE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MASTER_PLANNER_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MAYHEM_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "MINION_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NEMESIS_POWER": {
+    "verdict": "incomplete",
+    "note": "'every other turn' missing"
+   },
+   "NIGHTMARE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NOSTALGIA_POWER": {
+    "verdict": "incomplete",
+    "note": "Attack/Skill filter missing"
+   },
+   "NOXIOUS_FUMES_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NO_BLOCK_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "NO_DRAW_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAINFUL_STABS_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PANACHE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PAPER_CUTS_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PERSONAL_HIVE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "PHANTOM_BLADES_POWER": {
+    "verdict": "incomplete",
+    "note": "Shiv filter on retain missing"
+   },
+   "PIERCING_WAIL_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "PLATING_POWER": {
+    "verdict": "incomplete",
+    "note": "decay missing"
+   },
+   "PLOW_POWER": {
+    "verdict": "incomplete",
+    "note": "threshold and Strength loss missing"
+   },
+   "POISON_POWER": {
+    "verdict": "incomplete",
+    "note": "decay missing"
+   },
+   "POSSESS_SPEED_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "POSSESS_STRENGTH_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "PREP_TIME_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RADIANCE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RAMPART_POWER": {
+    "verdict": "wrong",
+    "note": "Block scoped to all_enemies (the holder's ally gains it)"
+   },
+   "REBOUND_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "REGEN_POWER": {
+    "verdict": "incomplete",
+    "note": "decay missing"
+   },
+   "REPTILE_TRINKET_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "RETAIN_HAND_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RINGING_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "RITUAL_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "ROLLING_BOULDER_POWER": {
+    "verdict": "incomplete",
+    "note": "growth missing"
+   },
+   "SANDPIT_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "SERPENT_FORM_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHACKLING_POTION_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "SHADOWMELD_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SHADOW_STEP_POWER": {
+    "verdict": "incomplete",
+    "note": "double amount missing"
+   },
+   "SHRIEK_POWER": {
+    "verdict": "incomplete",
+    "note": "HP threshold missing"
+   },
+   "SHRINK_POWER": {
+    "verdict": "incomplete",
+    "note": "amount missing"
+   },
+   "SKITTISH_POWER": {
+    "verdict": "wrong",
+    "note": "trigger attack_dealt; text: when this creature is hit"
+   },
+   "SLIPPERY_POWER": {
+    "verdict": "wrong",
+    "note": "passive lose_hp 1; text caps HP loss at 1"
+   },
+   "SLOW_POWER": {
+    "verdict": "incomplete",
+    "note": "10% per card missing"
+   },
+   "SLUMBER_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "SMOGGY_POWER": {
+    "verdict": "incomplete",
+    "note": "Skill filter / limit missing"
+   },
+   "SOAR_POWER": {
+    "verdict": "incomplete",
+    "note": "amount missing"
+   },
+   "SPEEDSTER_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SPEED_POTION_POWER": {
+    "verdict": "wrong",
+    "note": "temporary-stat power: spurious clauses"
+   },
+   "STEAM_ERUPTION_POWER": {
+    "verdict": "incomplete",
+    "note": "death trigger missing"
+   },
+   "STOCK_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "STRANGLE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STRATAGEM_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "STRENGTH_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SUCK_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "SURROUNDED_POWER": {
+    "verdict": "incomplete",
+    "note": "amount / condition missing"
+   },
+   "SWIPE_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other"
+   },
+   "TAINTED_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TANGLED_POWER": {
+    "verdict": "incomplete",
+    "note": "Attack filter missing"
+   },
+   "TENDER_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TERRITORIAL_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "THE_BOMB_POWER": {
+    "verdict": "incomplete",
+    "note": "turn count and damage missing"
+   },
+   "THE_GAMBIT_POWER": {
+    "verdict": "incomplete",
+    "note": "'die' as other"
+   },
+   "THE_HUNT_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "THORNS_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TOOLS_OF_THE_TRADE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "TORIC_TOUGHNESS_POWER": {
+    "verdict": "wrong",
+    "note": "trigger block_event, amount 0; text: start of the next N turns"
+   },
+   "TRACKING_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VIGOR_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "VITAL_SPARK_POWER": {
+    "verdict": "incomplete",
+    "note": "Skill filter missing"
+   },
+   "VULNERABLE_POWER": {
+    "verdict": "incomplete",
+    "note": "percent missing"
+   },
+   "WEAK_POWER": {
+    "verdict": "incomplete",
+    "note": "25% missing"
+   },
+   "WELL_LAID_PLANS_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WITHERING_PRESENCE_POWER": {
+    "verdict": "right",
+    "note": ""
+   },
+   "WRAITH_FORM_POWER": {
+    "verdict": "right",
+    "note": ""
+   }
+  }
+ },
+ "corrections": [
+  "relic:PRECARIOUS_SHEARS (judging error, the lose_hp 16 clause was present)"
+ ],
+ "review_set_note": "judged on the first review set (675 items); 17 multiplayer-only cards were then removed from the set (CardPool.GetUnlockedCards drops them in single-player); counts below are on the final 658-item set"
+}
