@@ -325,7 +325,8 @@ def amount_of(cb, cd, expr: str, vt: VarTable, item_kind: str):
             return sign * got[0], sign * got[1], kind, name
         return 0, 0, 'flat', name
     if re.search(r'\bAmount\b', e) and item_kind == 'power':
-        return 1, 1, 'per_stack', 'Amount'
+        s = -1 if re.match(r'^\s*-', e) or re.search(r'-\s*Sign\s*\*', e) else 1
+        return s, s, 'per_stack', 'Amount'
     v = cb.const(cd, e.lstrip('(').rstrip(')'))
     if isinstance(v, (int, float)):
         return v, v, 'flat', ''

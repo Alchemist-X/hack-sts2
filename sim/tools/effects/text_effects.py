@@ -90,7 +90,7 @@ TRIGGER_RULES = [
     (r'whenever you draw this card|when(?:ever)? this card is drawn', 'on_draw_self', {}),
     (r'when(?:ever)? this (?:card )?is exhausted', 'on_exhaust_self', {}),
     (r'when(?:ever)? this (?:card )?is discarded', 'on_discard_self', {}),
-    (r'(?:whenever|every time|each time|the first time) you play (?:an? |a card that costs|(\{\w+\}|\d+) )?(?:or fewer )?(\w+)?', 'card_played', {}),
+    (r'(?:whenever|every time|each time|the first time|when) you play (?:an? |a card that costs|(\{\w+\}|\d+) )?(?:or fewer )?(\w+)?', 'card_played', {}),
     (r'every (\{\w+\}|\d+)(?:th)? (?:cards?|attacks?|skills?|powers?) you play|the (\d+)(?:st|nd|rd|th) card you play|the first (?:card|attack|skill|power)s? (?:you play|each)', 'card_played', {}),
     (r'(?:whenever|every time) you draw|every (\{\w+\}|\d+) cards you draw', 'card_drawn', {}),
     (r'(?:whenever|every time|the first time|times) you exhaust', 'card_exhausted', {}),
@@ -210,6 +210,7 @@ EFFECT_RULES = [
     (r'remove (\{\w+\}|\d+|a|an) (?:cards? )?(?:from your deck|cards?)', 'remove_card', 1, {'scope': 'cards'}),
     (r'\benchant', 'enchant', None, {'scope': 'cards'}),
     (r'\bexhaust\b(?! pile)', 'exhaust', None, {'scope': 'cards'}),
+    (r'no longer discard your hand|retain your hand', 'retain', None, {'scope': 'cards', 'amount_kind': 'per_count'}),
     (r'\bdiscard\b(?! pile)', 'discard', None, {'scope': 'cards'}),
     (r'\bretain\b', 'retain', None, {'scope': 'cards'}),
     (r'(?:put|return) .*?(?:into your hand|on top of your draw pile|to your hand)', 'select_to_hand', None, {'scope': 'cards'}),
@@ -392,6 +393,15 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                     c.amount, c.amount_upg, c.amount_kind = x['default'], x['default'], 'flat'
                 if x.get('neg'):
                     c.amount, c.amount_upg = -c.amount, -c.amount_upg
+                if eff == 'damage' and 'additional' in body[m.start():m.end()] and not re.match(r'\s*deals?\b', low[:m.start() + 6]) \
+                        and (trig != default_trig or not low.startswith('deal')):
+                    c.effect = eff = 'damage_mod'
+                    c.scope = 'none'
+                    for w in re.findall(r'[a-z]+', low[:m.start()]):
+                        if w in FILTER_WORDS and c.trig_filter == 'any':
+                            c.trig_filter = FILTER_WORDS[w]
+                if eff == 'lose_hp' and re.search(r'enem(?:y|ies)', low[max(0, m.start() - 25):m.start()]):
+                    c.scope = 'all_enemies' if 'all enemies' in low[max(0, m.start() - 25):m.start()] else 'one_enemy'
                 if eff == 'damage':
                     c.scope = _scope(low, m.start(), 'deal', item_kind, target_type)
                     tail = low[m.end():m.end() + 40]
@@ -403,14 +413,14 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                         if rr and rr[2] == 'flat':
                             c.repeat = int(rr[0])
                         elif rr and rr[2] == 'x_cost':
-                            c.amount_kind = 'x_cost'
+                            c.repeat = -1
                 if eff == 'damage_mod':
                     c.scope = 'all_enemies' if 'enem' in low else 'self'
                 if eff == 'create_card':
                     pile = m.group(1) if m.groups() and m.group(1) else x.get('pile', '')
                     c.pile = {'hand': 'hand', 'draw pile': 'draw', 'discard pile': 'discard', 'deck': 'deck'}.get(pile, 'hand' if 'hand' in low[m.start():] else 'none')
                     seg = s[m.start():m.end()] if len(s) >= m.end() else s
-                    am = re.search(r'(?:add|shuffle|create|obtain) (\{\w+\}|\d+|an?|one)\b', body[m.start():m.end()])
+                    am = re.search(r'(?:add|shuffle|create|obtain) (\{\w+\}|\d+|an?|one)(?!\w)', body[m.start():m.end()])
                     if am:
                         r2 = _resolve_amount(am.group(1), vars_get, item_kind)
                         if r2:
@@ -427,7 +437,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                     if c.pile == 'deck' and trig == 'on_play' and item_kind == 'card':
                         pass
                 if eff in ('upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'remove_card', 'retain') and c.amount_kind == 'none':
-                    am = re.match(r'\s*(?:up to )?(\{\w+\}|\d+|an?|one|all|your hand)\b', body[m.end():m.end() + 20])
+                    am = re.match(r'\s*(?:up to )?(\{\w+\}|\d+|an?|one|all|your hand)(?!\w)', body[m.end():m.end() + 20])
                     if am:
                         if am.group(1) in ('all', 'your hand'):
                             c.amount_kind = 'per_count'

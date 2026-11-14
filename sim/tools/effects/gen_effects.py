@@ -96,7 +96,7 @@ def power_type(cd):
     return m.group(1) if m else ''
 
 
-def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False):
+def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_text=False):
     """Text is the player-readable truth for trigger / condition / frequency; code for effect, amounts and scope."""
     used = set()
     merged = []
@@ -141,7 +141,7 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False):
             m.card = t.card
         if m.pile == 'none' and t.pile != 'none':
             m.pile = t.pile
-        if not m.repeat and t.repeat:
+        if t.repeat and (not m.repeat or t.repeat < 0):
             m.repeat = t.repeat
         merged.append(m)
     text_trigs = {t.trigger for t in text}
@@ -149,7 +149,7 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False):
     for i, c in enumerate(code):
         if i in used:
             continue
-        if not text or c.trigger in text_trigs or c.source & 8 or keep(c):
+        if not text or keep(c) or (partial_text and c.trigger in text_trigs and c.effect not in ('other',)):
             merged.append(c)
         else:
             dropped_code.append(c)
@@ -202,7 +202,9 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
                     q = Clause(**{f: getattr(pc, f) for f in pc.__dataclass_fields__})
                     q.source = 8
                     if q.amount_kind == 'per_stack':
-                        q.amount, q.amount_upg, q.amount_kind = c.amount, c.amount_upg, 'flat' if c.amount else 'per_stack'
+                        sign = -1 if pc.amount < 0 else 1
+                        q.amount, q.amount_upg = sign * c.amount, sign * c.amount_upg
+                        q.amount_kind = 'flat' if c.amount else 'per_stack'
                     code.append(q)
     lowmap = {k.lower(): k for k in vt.base}
     def get(name):
@@ -215,7 +217,8 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
     item.text_view = text
     is_power_card = kind == 'cards' and meta.get('type') == 'Power'
     merged, dropped = merge(code, text, item, keep=lambda c: is_power_card and c.trigger == 'on_play'
-                            and c.effect == 'apply_power' and c.scope == 'self')
+                            and c.effect == 'apply_power' and c.scope == 'self',
+                            partial_text=info['covered'] < info['sentences'])
     item.clauses = merged
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':

@@ -189,7 +189,7 @@ class Clause:
                 a += f'/{_fmt(self.amount_upg)}'
             amt = {'flat': a, 'per_stack': f'{a}xStacks', 'percent': f'{a}%', 'x_cost': f'{a}xX',
                    'per_count': f'{a}xCount', 'equal_to': 'equal-to', 'times': f'x{a}'}.get(self.amount_kind, a)
-        parts.append(f'DO {eff}' + (f' {amt}' if amt else '') + (f' x{self.repeat}' if self.repeat > 1 else '')
+        parts.append(f'DO {eff}' + (f' {amt}' if amt else '') + (f' x{self.repeat}' if self.repeat > 1 else ' xX' if self.repeat < 0 else '')
                      + (f' TO {self.scope}' if self.scope != 'none' else ''))
         return ' '.join(parts)
 
