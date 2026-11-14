@@ -41,8 +41,11 @@ public sealed class NightmarePower : PowerModel
     {
         var cardModel = CreateClone(cs, card);
         CardCmd.ClearAffliction(cardModel);
-        // v0.113.0: Models.Powers/NightmarePower.cs:170
-        cardModel.EndOfTurnCleanup();
+        // v0.113.0: Models.Powers/NightmarePower.cs:170 (absent in v0.111.0: the copy keeps this-turn cost changes)
+        if (cs.IsV0113)
+        {
+            cardModel.EndOfTurnCleanup();
+        }
         _selectedCard = cardModel;
     }
 

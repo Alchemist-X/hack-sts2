@@ -16,6 +16,8 @@ public sealed class Tunneler : MonsterDef
     public const int BlockGainTough = 37;
     public const int FromBelowDamageBase = 24;
     public const int FromBelowDamageDeadly = 28;
+    public const int BelowDamageBaseV0111 = 23; // v0.111.0 Tunneler.cs BELOW_MOVE
+    public const int BelowDamageDeadlyV0111 = 26;
 
     public Tunneler()
         : base(MonsterIdEntry)
@@ -31,7 +33,9 @@ public sealed class Tunneler : MonsterDef
     public static int BlockGain(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.ToughEnemies, BlockGainTough, BlockGainBase);
 
     // v0.113.0: BELOW_MOVE renamed FROM_BELOW_MOVE, damage 23/26 -> 24/28 (Tunneler.cs:523, 543).
-    public static int FromBelowDamage(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, FromBelowDamageDeadly, FromBelowDamageBase);
+    public static int FromBelowDamage(CombatState cs) => cs.IsV0113
+        ? cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, FromBelowDamageDeadly, FromBelowDamageBase)
+        : cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, BelowDamageDeadlyV0111, BelowDamageBaseV0111);
 
     public override MonsterMoveStateMachineDef GenerateMoveStateMachine(CombatState cs, MonsterState self)
     {
