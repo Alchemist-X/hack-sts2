@@ -4,8 +4,10 @@
       replays each game's recorded actions (games/<KEY>.summary.json of an eval: seed, character, ascension, content,
       history_actions) on a fresh env of the library in use, and records per decision every named observation field
       (rows that are all zero dropped; *_id fields also as vocabulary names) and the candidate list.
-  python scripts/analysis/obs_trace.py diff A.json B.json --out OUT.json
-      first decision where two traces differ, on the fields both libraries have, with the differing rows.
+  python scripts/analysis/obs_trace.py diff A.json B.json --out OUT.json [--ignore BUF,BUF]
+      first decision where two traces differ, on the fields both libraries have, with the differing rows; --ignore
+      skips buffers (e.g. reward_choices,map_routes,event_option_values: the inputs-v2 buffers a version-1 model does
+      not read).
 
 Standard library + the binding only (no torch): run it under each library (old tree / new tree) and diff the outputs.
 The env's rules version follows STS2SIM_GAME_VERSION on libraries that have the switch.
@@ -98,13 +100,14 @@ def _strip(rows: list, fields: set) -> list:
 
 def cmd_diff(a) -> int:
     A, B = json.loads(Path(a.a).read_text()), json.loads(Path(a.b).read_text())
-    out = {"a": a.a, "b": a.b, "library_a": A["library"], "library_b": B["library"], "games": {}}
+    ignore = set(filter(None, a.ignore.split(",")))
+    out = {"a": a.a, "b": a.b, "ignored": sorted(ignore), "library_a": A["library"], "library_b": B["library"], "games": {}}
     for key in sorted(set(A["games"]) & set(B["games"])):
         sa, sb = A["games"][key], B["games"][key]
         first = None
         for x, y in zip(sa, sb):
             diffs = {}
-            for buf in sorted(set(x["obs"]) & set(y["obs"])):
+            for buf in sorted((set(x["obs"]) & set(y["obs"])) - ignore):
                 fa = set().union(*[r.keys() for r in x["obs"][buf]]) if x["obs"][buf] else set()
                 fb = set().union(*[r.keys() for r in y["obs"][buf]]) if y["obs"][buf] else set()
                 common = (fa & fb) or (fa | fb)
@@ -139,6 +142,7 @@ def main(argv=None) -> int:
     f.add_argument("a")
     f.add_argument("b")
     f.add_argument("--out", required=True)
+    f.add_argument("--ignore", default="")
     a = ap.parse_args(argv)
     return cmd_dump(a) if a.cmd == "dump" else cmd_diff(a)
 
