@@ -45,11 +45,27 @@ ITEM_CAT_EMB = 4            # per categorical item-level column (parse_status)
 KIND_EMB = 8
 CLAUSE_H = 64
 ITEM_H = 128
-# Clause columns that hold a reference to another vocabulary id (-> the model's own embedding table of that kind).
-REF_FIELDS = {"power_id": "powers", "card_id": "cards"}
-# Clause bit-mask columns -> how their width is read from the manifest: an enum (one bit per member) or the
-# "source_bits" record (bit values).
-BIT_FIELDS = {"filter_mask": ("enum", "trig_filter"), "source": ("source_bits", None)}
+# How a clause column is read: ("enum", E) an embedding of the manifest's enum E (size = len(enums[E])), ("bits", E)
+# one bit per member of enum E (a mask), ("source_bits", None) the bit values of the manifest's "source_bits",
+# ("ref", kind) an id of the model's own `kind` vocabulary (through a linear map of its embedding row), ("num", None) a
+# number (symlog + presence). A manifest from descriptor version 4 on (gen_effects.py, 2026-11-14 night) states this for
+# every clause column ("clause_columns"); for an older manifest the rule is: the names below, else a column named like
+# an enum is that enum, else a number (exactly the descriptor-version-2 encoder of model/v0113-effects).
+CLAUSE_COLUMN_FALLBACK = {
+    "power_id": ("ref", "powers"), "card_id": ("ref", "cards"),
+    "filter_mask": ("bits", "trig_filter"), "source": ("source_bits", None),
+    # descriptor version 3
+    "obj_mask": ("bits", "trig_filter"),
+    # descriptor version 4: the upgraded copies read the base column's enum; trig_power / trig_card are ids
+    "freq_n_kind": ("enum", "amount_kind"), "freq_upg": ("enum", "freq"), "amount_kind_upg": ("enum", "amount_kind"),
+    "obj_mask_upg": ("bits", "trig_filter"), "duration_upg": ("enum", "duration"), "pile_to": ("enum", "pile"),
+    "trig_power": ("ref", "powers"), "trig_card": ("ref", "cards"),
+}
+COLUMN_HOW = ("enum", "bits", "source_bits", "ref", "num")
+# kept for readers of the old names
+REF_FIELDS = {k: v[1] for k, v in CLAUSE_COLUMN_FALLBACK.items() if v[0] == "ref"}
+BIT_FIELDS = {k: (("enum", v[1]) if v[0] == "bits" else ("source_bits", None))
+              for k, v in CLAUSE_COLUMN_FALLBACK.items() if v[0] in ("bits", "source_bits")}
 _CLAUSE_COL = re.compile(r"^c(\d+)\.(.+)$")
 
 
@@ -71,17 +87,51 @@ class EffectTables:
 
 
 def layout_of(manifest: dict) -> dict:
-    """What the encoder's shape depends on (the manifest's column names, enum sizes, text width) + provenance."""
-    return {"descriptor_version": manifest["descriptor_version"], "game_version": manifest["game_version"],
-            "fields": list(manifest["fields"]), "max_clauses": int(manifest["max_clauses"]),
-            "clause_fields": list(manifest["clause_fields"]) + list(manifest.get("clause_fields_v2", [])),
-            "enums": {k: len(v) for k, v in manifest["enums"].items()},
-            "source_bits": dict(manifest.get("source_bits", {})), "text_dim": int(manifest["text_dim"])}
+    """What the encoder's shape depends on (the manifest's column names, enum sizes, text width, and, from descriptor
+    version 4 on, how each clause column is read) + provenance. The clause columns are every `clause_fields*` list of
+    the manifest (v1, v2, v3, v4, ... in that order; each version appends)."""
+    cf = list(manifest["clause_fields"])
+    extra = sorted((k for k in manifest if re.fullmatch(r"clause_fields_v\d+", k)), key=lambda k: int(k[15:]))
+    for k in extra:
+        cf += list(manifest[k])
+    out = {"descriptor_version": manifest["descriptor_version"], "game_version": manifest["game_version"],
+           "fields": list(manifest["fields"]), "max_clauses": int(manifest["max_clauses"]), "clause_fields": cf,
+           "enums": {k: len(v) for k, v in manifest["enums"].items()},
+           "source_bits": dict(manifest.get("source_bits", {})), "text_dim": int(manifest["text_dim"])}
+    if manifest.get("clause_columns"):
+        out["clause_columns"] = {k: list(v) for k, v in manifest["clause_columns"].items()}
+    return out
 
 
 def same_layout(a: dict, b: dict) -> bool:
     keys = ("fields", "max_clauses", "clause_fields", "enums", "source_bits", "text_dim")
-    return all(a.get(k) == b.get(k) for k in keys)
+    return all(a.get(k) == b.get(k) for k in keys) and clause_columns(a) == clause_columns(b)
+
+
+def clause_columns(layout: dict) -> dict:
+    """{clause column: (how, enum or kind)} for every clause column of `layout` (see CLAUSE_COLUMN_FALLBACK): the
+    manifest's own "clause_columns" when it has them, else the fallback rule. Raises on a column the layout cannot
+    read (an unknown enum, an unknown way of reading)."""
+    stated = layout.get("clause_columns") or {}
+    enums = layout["enums"]
+    out = {}
+    for cf in layout["clause_fields"]:
+        if cf in stated:
+            how, arg = stated[cf][0], (stated[cf][1] if len(stated[cf]) > 1 else None)
+        elif cf in CLAUSE_COLUMN_FALLBACK:
+            how, arg = CLAUSE_COLUMN_FALLBACK[cf]
+        elif cf in enums:
+            how, arg = "enum", cf
+        else:
+            how, arg = "num", None
+        if how not in COLUMN_HOW:
+            raise ValueError(f"effect descriptors: clause column {cf}: unknown way of reading {how!r}")
+        if how in ("enum", "bits") and arg not in enums:
+            raise ValueError(f"effect descriptors: clause column {cf} reads enum {arg!r}, which the manifest lacks")
+        if how == "ref" and arg not in ("cards", "powers", "relics", "potions"):
+            raise ValueError(f"effect descriptors: clause column {cf} refers to an unknown vocabulary {arg!r}")
+        out[cf] = (how, arg)
+    return out
 
 
 @functools.lru_cache(maxsize=4)
@@ -163,8 +213,10 @@ def table_report(record: dict | None, tables: EffectTables) -> list[str]:
     out = []
     if not same_layout(record, tables.layout):
         out.append(f"effect descriptors: the model's column layout (descriptor version {record.get('descriptor_version')}"
-                   f") differs from {tables.source} (version {tables.layout['descriptor_version']}); the model keeps "
-                   "its tables (refresh-effects needs the same layout)")
+                   f", {len(record.get('fields', []))} columns, {record.get('game_version')}) differs from "
+                   f"{tables.source} (version {tables.layout['descriptor_version']}, {len(tables.layout['fields'])} "
+                   "columns); the model keeps its tables (`sts2train refresh-effects --new-layout` rebuilds the encoder "
+                   "for the new layout and zeroes the outlets)")
         return out
     for k in EFFECT_KINDS:
         rk = record["kinds"][k]
@@ -201,24 +253,31 @@ class EffectEncoder(nn.Module):
         enums = layout["enums"]
         self.K = K
         self.cat, self.ref, self.bit, self.num = [], [], [], []      # (field, columns [K]) per group
+        self.columns = clause_columns(layout)                         # {field: (how, enum / kind)}, by name
         bit_w = {}
         for cf in layout["clause_fields"]:
             idx = [f[f"c{k}.{cf}"] for k in range(K)]
-            if cf in REF_FIELDS:
+            how, arg = self.columns[cf]
+            if how == "ref":
                 self.ref.append((cf, idx))
-            elif cf in BIT_FIELDS:
-                how, name = BIT_FIELDS[cf]
-                bit_w[cf] = enums[name] if how == "enum" else max(1, max(layout["source_bits"].values()).bit_length())
+            elif how == "bits":
+                bit_w[cf] = enums[arg]
                 self.bit.append((cf, idx))
-            elif cf in enums:
+            elif how == "source_bits":
+                bit_w[cf] = max(1, max(layout["source_bits"].values()).bit_length())
+                self.bit.append((cf, idx))
+            elif how == "enum":
                 self.cat.append((cf, idx))
             else:
                 self.num.append((cf, idx))
         self.bit_w = bit_w
         for name, idx in self.cat + self.ref + self.bit + self.num:
             self.register_buffer(f"_ix_c_{name}", torch.tensor(idx, dtype=torch.long), persistent=False)
-        self.cat_emb = nn.ModuleDict({name: nn.Embedding(max(enums[name], 1), CLAUSE_EMB) for name, _ in self.cat})
-        self.ref_proj = nn.ModuleDict({name: nn.Linear(ref_dims[REF_FIELDS[name]], REF_DIM, bias=False)
+        # embedding sizes follow the manifest's enum lists (an "_upg" column reads its base column's enum)
+        self.cat_emb = nn.ModuleDict({name: nn.Embedding(max(enums[self.columns[name][1]], 1), CLAUSE_EMB)
+                                      for name, _ in self.cat})
+        self.ref_kind = {name: self.columns[name][1] for name, _ in self.ref}
+        self.ref_proj = nn.ModuleDict({name: nn.Linear(ref_dims[self.ref_kind[name]], REF_DIM, bias=False)
                                        for name, _ in self.ref})
         clause_in = (len(self.cat) * CLAUSE_EMB + len(self.ref) * REF_DIM + sum(bit_w.values()) + 2 * len(self.num))
         self.clause_mlp = nn.Sequential(nn.Linear(clause_in, CLAUSE_H), nn.ReLU(), nn.Linear(CLAUSE_H, CLAUSE_H),
@@ -250,7 +309,7 @@ class EffectEncoder(nn.Module):
         for name, _ in self.cat:
             parts.append(self.cat_emb[name](col(name).clamp(0, self.cat_emb[name].num_embeddings - 1).long()))
         for name, _ in self.ref:
-            table = refs[REF_FIELDS[name]]
+            table = refs[self.ref_kind[name]]
             ids = col(name).long()
             ids = torch.where((ids >= 0) & (ids < table.shape[0]), ids, torch.ones_like(ids))   # outside: "?"
             parts.append(self.ref_proj[name](F.embedding(ids, table)))

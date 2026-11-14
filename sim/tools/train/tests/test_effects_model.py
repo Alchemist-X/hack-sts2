@@ -184,13 +184,57 @@ def test_encoder_reads_columns_by_name(tables):
 
 
 def test_encoder_layout_comes_from_the_manifest(tables):
+    """Every clause column of every descriptor version (v1 .. v4) is read, the way the manifest's "clause_columns" says,
+    and every embedding / bit width follows the manifest's enum lists."""
     man = json.loads((Path(tables.source) / "manifest.json").read_text())
+    assert man["descriptor_version"] >= 4 and len(man["fields"]) == 460
     enc = E.EffectEncoder(tables.layout, {"cards": 48, "powers": 32})
-    clause = set(man["clause_fields"]) | set(man["clause_fields_v2"])
-    assert {n for n, _ in enc.cat + enc.ref + enc.bit + enc.num} == clause
-    assert {n for n, _ in enc.cat} == clause & set(man["enums"])
-    assert enc.bit_w["filter_mask"] == len(man["enums"]["trig_filter"])
+    clause = [f for k in ("clause_fields", "clause_fields_v2", "clause_fields_v3", "clause_fields_v4") for f in man[k]]
+    assert {n for n, _ in enc.cat + enc.ref + enc.bit + enc.num} == set(clause)
+    how = man["clause_columns"]
+    assert set(how) == set(clause)
+    assert {n for n, _ in enc.cat} == {f for f in clause if how[f][0] == "enum"}
+    assert {n for n, _ in enc.ref} == {f for f in clause if how[f][0] == "ref"} == {"power_id", "card_id", "trig_power",
+                                                                                     "trig_card"}
+    for name, emb in enc.cat_emb.items():
+        assert emb.num_embeddings == max(1, len(man["enums"][how[name][1]])), name
+    for name in ("orb", "enchant", "duration", "room", "freq_upg", "amount_kind_upg", "duration_upg", "pile_to",
+                 "freq_n_kind"):
+        assert name in enc.cat_emb, name
+    for name in ("filter_mask", "obj_mask", "obj_mask_upg"):
+        assert enc.bit_w[name] == len(man["enums"]["trig_filter"]), name
+    assert enc.ref_kind == {"power_id": "powers", "card_id": "cards", "trig_power": "powers", "trig_card": "cards"}
+    assert {n for n, _ in enc.num} >= {"repeat_upg", "duration_n", "freq_n_upg", "duration_n_upg"}
     assert len(enc.multi) + len(enc.item_cat) + len(enc.item_num) + man["max_clauses"] * len(clause) == len(man["fields"])
+    # a manifest without "clause_columns" (written before 2026-11-14 night) is read by the fallback rule: same encoder
+    lay = {k: v for k, v in tables.layout.items() if k != "clause_columns"}
+    assert E.clause_columns(lay) == E.clause_columns(tables.layout)
+    # an enum the manifest lacks is refused, not guessed
+    bad = dict(tables.layout, clause_columns=dict(tables.layout["clause_columns"], orb=["enum", "no_such_enum"]))
+    with pytest.raises(ValueError, match="no_such_enum"):
+        E.EffectEncoder(bad, {"cards": 48, "powers": 32})
+
+
+def _v2_tables_dir(tables, out: Path) -> Path:
+    """The library's tables cut down to the descriptor-version-2 layout (349 columns and the v2 enum sizes, pinned by
+    sim/tools/effects/tests/fixtures/manifest_v2_layout.json; no "clause_columns" record), each column taken by name
+    from the version-4 rows: the shape of what a model/v0113-effects checkpoint carries."""
+    man = json.loads((Path(tables.source) / "manifest.json").read_text())
+    fx = json.loads((Path(__file__).resolve().parents[2] / "effects" / "tests" / "fixtures" /
+                     "manifest_v2_layout.json").read_text())
+    fields = list(fx["fields"])
+    pos = [man["fields"].index(f) for f in fields]
+    m2 = {k: v for k, v in man.items() if k not in ("clause_columns", "clause_fields_v3", "clause_fields_v4")}
+    m2.update(descriptor_version=2, fields=fields,
+              enums={k: [f"{k}{i}" for i in range(len(v))] for k, v in fx["enums"].items()})
+    out.mkdir(parents=True, exist_ok=True)
+    for k in E.EFFECT_KINDS:
+        rows = tables.rows[k][:, pos].tolist()
+        (out / man["tables"][k]["json"]).write_text(json.dumps({"fields": fields, "vocab": tables.vocab[k], "rows": rows}))
+        (out / man["tables"][k]["text"]).write_text(json.dumps({"vocab": tables.vocab[k],
+                                                                "rows": tables.text[k].tolist()}))
+    (out / "manifest.json").write_text(json.dumps(m2))
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ (c) equality
@@ -383,7 +427,7 @@ def test_refusals(pair, lib, names, tmp_path):
 
 RAW = {"card_emb", "relic_emb", "potion_emb", "power_emb", "item_emb"}
 HELPERS = {"_emb", "_table", "_item", "id_tables", "card_table", "__init__", "_init_effects", "set_card_static",
-           "_init_inputs_v2"}
+           "_init_inputs_v2", "_effect_residuals", "_eff_path_tensors"}
 META = {"num_embeddings", "embedding_dim"}
 
 
@@ -421,3 +465,152 @@ def test_no_raw_id_embedding_lookup_outside_the_helpers():
     probe = ast.parse("def f(self):\n    return self.relic_emb(x) + self.card_emb.weight")
     hits = [n for n in ast.walk(probe) if isinstance(n, ast.Attribute) and n.attr in RAW]
     assert len(hits) == 2
+
+
+# ------------------------------------------------------------------------------------------------ (f) v2 -> v4 tables
+
+
+def test_v2_table_checkpoint_is_reported_and_refreshed(lib, tables, names, tmp_path, monkeypatch):
+    """A checkpoint transplanted with descriptor-version-2 tables (349 columns, model/v0113-effects) on a library whose
+    tables are version 4 (460): loading keeps its tables and encoder and reports the layout difference; refresh-effects
+    refuses without --new-layout and, with it, rebuilds the encoder for 460 columns and zeroes the outlets (the model
+    then computes exactly the model without descriptors)."""
+    v2dir = _v2_tables_dir(tables, tmp_path / "v2tables")
+    t2 = E.load_tables(v2dir)
+    assert len(t2.layout["fields"]) == 349 and t2.layout["descriptor_version"] == 2
+    arch = {**ARCH, "inputs_v2": True}
+    _checkpoint(lib, tmp_path / "old.pt", arch)
+    monkeypatch.setenv("STS2_EFFECTS_DIR", str(v2dir))
+    transplant_effects_checkpoint(tmp_path / "old.pt", tmp_path / "v2.pt", lib, vocab_names=names, log=_quiet)
+    monkeypatch.delenv("STS2_EFFECTS_DIR")
+    m2, spec2, ck2 = load_checkpoint(tmp_path / "v2.pt", library=lib)
+    assert m2.eff_rows_cards.shape[1] == 349 and spec2.effects["descriptor_version"] == 2
+    assert any("column layout" in r and "--new-layout" in r for r in ck2["effects_report"]), ck2["effects_report"]
+    # make the outlets non-zero (a trained v2 model): the refresh says what it drops
+    ck = torch.load(tmp_path / "v2.pt", map_location="cpu", weights_only=False)
+    ck["model"]["eff_out_cards.weight"] = torch.randn_like(ck["model"]["eff_out_cards.weight"]) * 0.1
+    torch.save(ck, tmp_path / "v2t.pt")
+    with pytest.raises(ValueError, match="--new-layout"):
+        refresh_effects_checkpoint(tmp_path / "v2t.pt", tmp_path / "r.pt", log=_quiet)
+    lines = []
+    refresh_effects_checkpoint(tmp_path / "v2t.pt", tmp_path / "v4.pt", new_layout=True, log=lines.append)
+    assert any("NON-ZERO" in s for s in lines), lines
+    m4, spec4, ck4 = load_checkpoint(tmp_path / "v4.pt", library=lib)
+    assert ck4["effects_report"] == [] and m4.eff_rows_cards.shape[1] == 460
+    assert spec4.effects["descriptor_version"] == tables.layout["descriptor_version"]
+    assert ck4["effects_refresh"][-1]["layout_changed"] and not ck4["effects_refresh"][-1]["outlets_were_zero"]
+    assert all(not getattr(m4, n).weight.any() for n in EFFECT_OUTLETS)
+    old, _, _ = load_checkpoint(tmp_path / "old.pt", library=lib)
+    b = _batches(lib, m4)["all_ids"]
+    with torch.no_grad():
+        assert torch.equal(old(b)[0], m4(b)[0]) and torch.equal(old(b)[1], m4(b)[1])
+    # every other weight is unchanged; the optimizer state of the encoder / outlets was dropped, the rest kept
+    sd2 = torch.load(tmp_path / "v2t.pt", map_location="cpu", weights_only=False)["model"]
+    for k, v in m4.state_dict().items():
+        if not k.startswith("eff_"):
+            assert torch.equal(sd2[k], v), k
+    names4 = [n for n, _ in m4.named_parameters()]
+    st = ck4["optimizer"]["state"]
+    assert st and all(not (names4[i].startswith("eff_enc.") or names4[i].startswith("eff_out_")) for i in st)
+    assert len(ck4["optimizer"]["param_groups"][0]["params"]) == len(names4)
+
+
+# ------------------------------------------------------------------------------------------------ (g) residual cache
+
+
+def _live(m):
+    with torch.no_grad():
+        for n in EFFECT_OUTLETS:
+            getattr(m, n).weight.normal_(0, 0.3)
+    return m
+
+
+def _fwd(m, b, cache: bool):
+    m.eff_cache_enabled = cache
+    try:
+        with torch.no_grad():
+            return m(b, aux=True)
+    finally:
+        m.eff_cache_enabled = True
+
+
+def _same(a, b):
+    return torch.equal(a[0], b[0]) and torch.equal(a[1], b[1]) and all(torch.equal(a[2][k], b[2][k]) for k in a[2])
+
+
+def test_residual_cache_is_bit_identical_and_invalidated(pair, lib, tables):
+    _, new, *_ = pair
+    torch.manual_seed(3)
+    m = _live(copy.deepcopy(new)).eval()
+    b = _batches(lib, m)["all_ids"]
+    ref = _fwd(m, b, cache=False)
+    assert m._eff_cache is None                      # disabled: nothing stored
+    a1 = _fwd(m, b, cache=True)
+    key = m._eff_cache[0]
+    a2 = _fwd(m, b, cache=True)                      # served from the cache
+    assert m._eff_cache[0] == key and _same(ref, a1) and _same(ref, a2)
+
+    def check(what):
+        got = _fwd(m, b, cache=True)
+        want = _fwd(m, b, cache=False)
+        assert _same(got, want), what
+        return got
+
+    # an optimizer step (gradients: the cache is neither read nor written during the update)
+    m.train()
+    assert m._eff_cache is None                      # train / eval switch clears it
+    opt = torch.optim.Adam(m.parameters(), lr=1e-2)
+    logits, value = m(b)
+    assert m._eff_cache is None
+    assert m.id_tables()["cards"].requires_grad
+    (torch.where(logits > -1e8, logits, torch.zeros_like(logits)).sum() * 0.01 + value.sum()).backward()
+    opt.step()
+    m.eval()
+    after_step = check("after an optimizer step")
+    assert not _same(after_step, ref)                # the step did change the outputs
+    # an in-place change of one buffer / parameter without any explicit call
+    with torch.no_grad():
+        m.eff_text_relics.add_(0.5)
+    check("after an in-place buffer change")
+    with torch.no_grad():
+        m.power_emb.weight[3].add_(1.0)
+    check("after an in-place change of a referenced embedding")
+    # load_state_dict
+    m.load_state_dict(new.state_dict())
+    assert m._eff_cache is None
+    assert _same(check("after load_state_dict"), _fwd(new, b, cache=False))
+    # refresh (set_effect_tables) and a layout change
+    _live(m)
+    _fwd(m, b, cache=True)
+    m.set_effect_tables(tables)
+    assert m._eff_cache is None
+    check("after set_effect_tables")
+    # a forward hook on the path (ablation by hook) is never bypassed by the cache
+    h = m.eff_out_cards.register_forward_hook(lambda _m, _i, o: o * 0)
+    try:
+        check("with a forward hook on an outlet")
+    finally:
+        h.remove()
+    # a move (.to / .double) clears it too
+    _fwd(m, b, cache=True)
+    m.double()
+    assert m._eff_cache is None
+    m.float()
+
+
+def test_residual_cache_never_used_with_gradients(pair, lib):
+    _, new, *_ = pair
+    m = _live(copy.deepcopy(new)).train()
+    b = _batches(lib, m)["random"]
+    with torch.no_grad():
+        m(b)
+    stored = m._eff_cache
+    assert stored is not None
+    T = m.id_tables()                                # grad enabled: recomputed, attached to the graph
+    assert T["relics"].requires_grad and T["item_relics"].requires_grad and m._eff_cache is stored
+    # requires_grad switched off for the whole path: the cache may serve even with grad mode on
+    for t in m._eff_path_tensors():
+        t.requires_grad_(False)
+    res = m._effect_residuals()
+    assert res is stored[1] and not res["relics"].requires_grad and m._eff_cache is stored
+

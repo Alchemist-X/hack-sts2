@@ -714,6 +714,11 @@ def main(argv=None) -> int:
     rf.add_argument("--out", required=True, help="output checkpoint path")
     rf.add_argument("--tables", default=None, help="descriptor directory (default: the library's, "
                                                    "sim/tools/effects/out/<game version> or $STS2_EFFECTS_DIR)")
+    rf.add_argument("--new-layout", dest="new_layout", action="store_true",
+                    help="accept another column layout (e.g. descriptor version 2 -> 4): the encoder is rebuilt and "
+                         "the outlets are zeroed (the model then computes exactly the model without descriptors)")
+    rf.add_argument("--init-seed", dest="init_seed", type=int, default=0,
+                    help="seed of the rebuilt encoder's init (--new-layout only; default 0)")
     _bench_parser(sub)
     _card_parsers(sub)
     a = ap.parse_args(argv)
@@ -737,7 +742,8 @@ def main(argv=None) -> int:
         from .ppo import refresh_effects_checkpoint
 
         try:
-            refresh_effects_checkpoint(a.checkpoint, a.out, tables_dir=a.tables)
+            refresh_effects_checkpoint(a.checkpoint, a.out, tables_dir=a.tables, new_layout=a.new_layout,
+                                       init_seed=a.init_seed)
         except ValueError as e:
             print(f"error: {e}", flush=True)
             return 2

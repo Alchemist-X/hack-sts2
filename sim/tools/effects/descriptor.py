@@ -246,6 +246,34 @@ ENUM_OF_FIELD = {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS
                  'freq_n_kind': AMOUNT_KINDS, 'freq_upg': FREQS, 'amount_kind_upg': AMOUNT_KINDS,
                  'duration_upg': DURATIONS, 'pile_to': PILES, 'room': ROOMS}
 
+# How a model reads each clause column (written to manifest.json as "clause_columns"; sts2train.effects reads every
+# column by this record): [how, arg] with how = enum (arg = the manifest enum list; embedding size = its length),
+# bits (a mask over the enum arg), source_bits (the manifest's source_bits), ref (an id of the vocabulary arg), num.
+_MANIFEST_ENUM = {id(v): k for k, v in (('trigger', TRIGGERS), ('trig_filter', CARD_FILTERS), ('freq', FREQS),
+                                         ('cond', CONDITIONS), ('effect', EFFECTS), ('scope', SCOPES),
+                                         ('family', FAMILIES), ('pile', PILES), ('amount_kind', AMOUNT_KINDS),
+                                         ('count_of', COUNTS), ('duration', DURATIONS), ('room', ROOMS))}
+
+
+def clause_columns() -> dict:
+    out = {}
+    for f in CLAUSE_FIELDS + CLAUSE_FIELDS_V2 + CLAUSE_FIELDS_V3 + CLAUSE_FIELDS_V4:
+        if f in ('power_id', 'trig_power'):
+            out[f] = ['ref', 'powers']
+        elif f in ('card_id', 'trig_card'):
+            out[f] = ['ref', 'cards']
+        elif f in ('filter_mask', 'obj_mask', 'obj_mask_upg'):
+            out[f] = ['bits', 'trig_filter']
+        elif f == 'source':
+            out[f] = ['source_bits', None]
+        elif f in ('orb', 'enchant'):
+            out[f] = ['enum', f]
+        elif f in ENUM_OF_FIELD:
+            out[f] = ['enum', _MANIFEST_ENUM[id(ENUM_OF_FIELD[f])]]
+        else:
+            out[f] = ['num', None]
+    return out
+
 ITEM_FIELDS = ['has_def', 'has_text', 'parse_status', 'n_clauses', 'n_dropped']
 
 

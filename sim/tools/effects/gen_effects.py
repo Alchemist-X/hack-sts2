@@ -37,6 +37,7 @@ from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CLAUSE_FIELDS
                         TRIGGERS, Clause, ItemDesc, row_fields)
 from descriptor import CLAUSE_FIELDS_V3, DURATIONS, ENCHANT_IDS, ORB_IDS, encode_clause_v3  # noqa: E402
 from descriptor import CLAUSE_FIELDS_V4, ROOMS, encode_clause_v4  # noqa: E402
+import descriptor  # noqa: E402
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
 import rules_v3  # noqa: E402
 
@@ -690,6 +691,7 @@ def write_tables(results, vocabs, args, out_dir):
                           'slots': SLOTS, 'keywords': KEYWORDS, 'duration': DURATIONS, 'orb': ORB_IDS,
                           'enchant': ENCHANT_IDS, 'room': ROOMS},
                 'source_bits': {'code': 1, 'text': 2, 'override': 4, 'inherited_from_power': 8},
+                'clause_columns': descriptor.clause_columns(),
                 'tables': {}}
     for kind in KINDS:
         rows = [[0] * len(fields), [0] * len(fields)] + [encode_item(it, vocabs) for it in results[kind]]

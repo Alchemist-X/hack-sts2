@@ -123,7 +123,8 @@ from .isolation import IsolationGuard, check_blind_eval, check_legacy_pool, chec
 from .explore import LOGP_MODES as EXPLORE_LOGP_MODES
 from .explore import KindExplorer, format_kinds, parse_kinds
 from .loopbreak import LoopBreaker
-from .model import (EFFECT_BUFFERS, PRESETS, Policy, activation_bytes_per_sample, arch_of, model_arch, param_count,
+from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, PRESETS, Policy, activation_bytes_per_sample, arch_of, model_arch,
+                    param_count,
                     transplant_effects_state_dict, transplant_optimizer_state, transplant_state_dict, widen_state_dict,
                     widened_tensors)
 from .objective import OBJECTIVES, EpisodeRewards, annotate_shaping, boss_hp_stats, make_shaper
@@ -1007,10 +1008,15 @@ def transplant_effects_checkpoint(src, dst, library: ModelSpec, *, init_seed: in
     return record
 
 
-def refresh_effects_checkpoint(src, dst, *, tables_dir=None, log=print) -> dict:
+def refresh_effects_checkpoint(src, dst, *, tables_dir=None, new_layout: bool = False, init_seed: int = 0,
+                               log=print) -> dict:
     """`sts2train refresh-effects`: replace an effect-descriptor checkpoint's tables by the library's current ones
-    (`tables_dir`, default `effects.effects_dir()`; the column layout must be the same; the rows are the first ones of
-    each table, as many as the checkpoint's vocabulary). Everything else is kept. Returns {kind: {"from", "to"}}."""
+    (`tables_dir`, default `effects.effects_dir()`; the rows are the first ones of each table, as many as the
+    checkpoint's vocabulary). Same column layout: everything else is kept. Another layout (a checkpoint with
+    descriptor-version-2 tables and the library's version-4 ones) needs `new_layout`: the encoder is rebuilt for the new
+    layout from `init_seed` and the outlets are zeroed (the model then computes exactly the model without effect
+    descriptors; `Policy.set_effect_tables`); the optimizer keeps the state of every other parameter, the encoder and
+    the outlets start fresh. Returns {kind: {"from", "to"}}."""
     src, dst = Path(src), Path(dst)
     ck = torch.load(src, map_location="cpu", weights_only=False)
     arch = arch_of(ck.get("arch") or ck.get("config"))
@@ -1020,17 +1026,40 @@ def refresh_effects_checkpoint(src, dst, *, tables_dir=None, log=print) -> dict:
     model = Policy(spec, **arch)
     model.load_state_dict(ck["model"])
     before = copy.deepcopy(model.spec.effects)
+    old_names = [n for n, _ in model.named_parameters()]
     tables = effects_mod.load_tables(tables_dir)
-    model.set_effect_tables(tables)
+    info = model.set_effect_tables(tables, new_layout=new_layout, init_seed=init_seed)
     after = model.spec.effects
     change = {k: {"from": before["kinds"][k]["hash"], "to": after["kinds"][k]["hash"]} for k in effects_mod.EFFECT_KINDS}
     out = dict(ck)
     out.update(spec=model.spec.to_json(), model={k: v.detach().cpu() for k, v in model.state_dict().items()},
                weights_hash=weights_hash(model))
-    out.setdefault("effects_refresh", []).append({"from": str(src), "source": tables.source, "tables": change,
-                                                  "game_version": after["game_version"], "at": _now_iso()})
+    rec = {"from": str(src), "source": tables.source, "tables": change, "game_version": after["game_version"],
+           "at": _now_iso()}
+    if info["layout_changed"]:
+        rec.update(layout_changed=True, descriptor_version={"from": before.get("descriptor_version"),
+                                                            "to": after.get("descriptor_version")},
+                   columns={"from": len(before.get("fields", [])), "to": len(after.get("fields", []))},
+                   outlets_were_zero=info["outlets_were_zero"], init_seed=int(init_seed))
+        out["params"] = param_count(model)
+        out["config"] = dict(ck.get("config") or {})
+        if ck.get("optimizer"):
+            fresh = lambda n: n.startswith("eff_enc.") or n.split(".")[0] in EFFECT_OUTLETS  # noqa: E731
+            new_names = [n for n, _ in model.named_parameters()]
+            pos = {n: i for i, n in enumerate(new_names)}
+            opt = ck["optimizer"]
+            g = dict(opt["param_groups"][0])
+            g["params"] = list(range(len(new_names)))
+            out["optimizer"] = {"state": {pos[old_names[i]]: v for i, v in opt.get("state", {}).items()
+                                          if not fresh(old_names[i]) and old_names[i] in pos},
+                                "param_groups": [g]}
+    out.setdefault("effects_refresh", []).append(rec)
     dst.parent.mkdir(parents=True, exist_ok=True)
     atomic_torch_save(out, dst)
+    if info["layout_changed"]:
+        log(f"refresh-effects: column layout changed (descriptor version {rec['descriptor_version']['from']} -> "
+            f"{rec['descriptor_version']['to']}, {rec['columns']['from']} -> {rec['columns']['to']} columns): encoder "
+            f"rebuilt (seed {init_seed}), outlets zeroed (they were {'zero' if info['outlets_were_zero'] else 'NON-ZERO: what the old encoder taught them is dropped'})")
     log(f"refresh-effects: {src} -> {dst}: tables of {tables.source} ({after['game_version']}); "
         + "; ".join(f"{k} {v['from']} -> {v['to']}" + (" (same)" if v["from"] == v["to"] else "")
                     for k, v in change.items()))

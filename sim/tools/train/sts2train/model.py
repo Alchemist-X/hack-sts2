@@ -414,8 +414,10 @@ class Policy(nn.Module):
         if shop is None and spec.enums.get("ShopCategory") == len(SHOP_CATEGORY_NAMES):
             shop = list(SHOP_CATEGORY_NAMES)
         self._eff_shop = [(shop.index(n), k) for n, k in SHOP_ITEM_KINDS.items() if n in (shop or [])]
+        self._eff_cache = None          # (key, {kind: residual, "item_<kind>": residual}): `_effect_residuals`
+        self.eff_cache_enabled = True
         self.sync_effects_spec()
-        self.register_load_state_dict_post_hook(lambda m, _keys: m.sync_effects_spec())
+        self.register_load_state_dict_post_hook(Policy._after_load)
 
     def effects_record(self) -> dict:
         """The spec record of the tables this model holds (its buffers): the layout, and per kind rows and hash."""
@@ -434,12 +436,25 @@ class Policy(nn.Module):
         if self.inputs_effects:
             self.spec.effects = self.effects_record()
 
-    def set_effect_tables(self, tables) -> None:
-        """Replace the model's descriptor tables by `tables` (`effects.EffectTables` of the same layout; the first rows
-        of each, as many as the vocabulary): `sts2train refresh-effects`."""
-        if not same_layout(self.spec.effects or {}, tables.layout):
-            raise ValueError(f"the tables of {tables.source} have another column layout than the model's (descriptor "
-                             f"version {tables.layout['descriptor_version']} vs {(self.spec.effects or {}).get('descriptor_version')})")
+    def set_effect_tables(self, tables, *, new_layout: bool = False, init_seed: int = 0) -> dict:
+        """Replace the model's descriptor tables by `tables` (`effects.EffectTables`; the first rows of each, as many as
+        the vocabulary): `sts2train refresh-effects`. Same column layout: only the table buffers change. Another
+        layout (e.g. a checkpoint with descriptor-version-2 tables, 349 columns, and the library's version-4 ones, 460)
+        is refused unless `new_layout`: then the encoder is rebuilt for the new layout (drawn from `init_seed`; an
+        encoder cannot be carried across layouts) and the outlets are set to zero, so the model computes exactly the
+        model without effect descriptors again (what it learned through the old encoder is dropped; the record says
+        whether the outlets were non-zero). Returns {"layout_changed", "outlets_were_zero"}."""
+        info = {"layout_changed": not same_layout(self.spec.effects or {}, tables.layout), "outlets_were_zero": True}
+        if info["layout_changed"]:
+            if not new_layout:
+                raise ValueError(
+                    f"the tables of {tables.source} have another column layout than the model's (descriptor version "
+                    f"{tables.layout['descriptor_version']} vs {(self.spec.effects or {}).get('descriptor_version')}); "
+                    "`sts2train refresh-effects --new-layout` rebuilds the encoder and zeroes the outlets")
+            info["outlets_were_zero"] = all(not bool(getattr(self, n).weight.detach().any()) for n in EFFECT_OUTLETS)
+            self._rebuild_effect_encoder(tables, init_seed)
+            self.invalidate_effect_cache()
+            return info
         for k in EFFECT_KINDS:
             b = getattr(self, f"eff_rows_{k}")
             r, t = fit(tables, k, b.shape[0])
@@ -448,6 +463,88 @@ class Policy(nn.Module):
             self._eff_lib_vocab[k] = vocab_hash(tables.vocab[k][: b.shape[0]])
         self.spec.effects = dict(tables.layout, source=tables.source, kinds={})     # vocab hashes: the new tables'
         self.sync_effects_spec()
+        self.invalidate_effect_cache()
+        return info
+
+    def _rebuild_effect_encoder(self, tables, init_seed: int) -> None:
+        """New table buffers (the new layout's widths), a new encoder for that layout, zero outlets (set_effect_tables
+        with new_layout)."""
+        dev = self.eff_rows_cards.device
+        dt = next(self.eff_enc.parameters()).dtype
+        for k in EFFECT_KINDS:
+            n = getattr(self, f"eff_rows_{k}").shape[0]
+            r, t = fit(tables, k, n)
+            self.register_buffer(f"eff_rows_{k}", torch.as_tensor(r.copy(), dtype=torch.int32, device=dev))
+            self.register_buffer(f"eff_text_{k}", torch.as_tensor(t.copy(), dtype=torch.float32, device=dev))
+            self._eff_lib_vocab[k] = vocab_hash(tables.vocab[k][:n])
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(int(init_seed))
+            enc = EffectEncoder(tables.layout, {"cards": self.card_emb.embedding_dim,
+                                                "powers": self.power_emb.embedding_dim})
+        self.eff_enc = enc.to(device=dev, dtype=dt)
+        with torch.no_grad():
+            for name in EFFECT_OUTLETS:
+                getattr(self, name).weight.zero_()
+        self.spec.effects = dict(tables.layout, source=tables.source, kinds={})
+        self.sync_effects_spec()
+
+    # -------------------------------------------------------------------------- residual cache (effect descriptors)
+    # The effect path re-encodes every id of the four tables (about 21 ms on a CPU) although its inputs only change
+    # when a parameter or buffer of the path changes (an optimizer step, a load, a refresh, a widening, a move). Without
+    # gradients the per-kind residual tables are cached under a key over every tensor of the path (identity, storage,
+    # in-place version counter, dtype, device) and the train / eval mode; every explicit change point also clears it.
+    # With gradients (a PPO update) the cache is never read nor written. Bit-identical by construction (the cached
+    # tensors are the ones the same ops produced); tests/test_effects_model.py checks it.
+
+    def _eff_path_tensors(self) -> list:
+        ts = list(self.eff_enc.parameters()) + list(self.eff_enc.buffers())
+        ts += [getattr(self, n).weight for n in EFFECT_OUTLETS] + [self.card_emb.weight, self.power_emb.weight]
+        ts += [getattr(self, b) for b in EFFECT_BUFFERS]
+        return ts
+
+    def _eff_hooked(self) -> bool:
+        mods = [self.eff_enc, *self.eff_enc.modules()] + [getattr(self, n) for n in EFFECT_OUTLETS]
+        return any(m._forward_hooks or m._forward_pre_hooks for m in mods)
+
+    @staticmethod
+    def _after_load(m, _keys) -> None:
+        m.sync_effects_spec()
+        m.invalidate_effect_cache()
+
+    def invalidate_effect_cache(self) -> None:
+        if getattr(self, "_eff_cache", None) is not None:
+            self._eff_cache = None
+
+    def train(self, mode: bool = True):
+        self.invalidate_effect_cache()
+        return super().train(mode)
+
+    def _apply(self, fn, *args, **kwargs):
+        self.invalidate_effect_cache()
+        return super()._apply(fn, *args, **kwargs)
+
+    def _effect_residuals(self) -> dict:
+        """{kind: residual [V, d] (padding row zero), "item_<kind>": residual on item_emb} of the effect descriptors;
+        cached when no gradient of the path can be needed (see above)."""
+        ts = self._eff_path_tensors()
+        use = (self.eff_cache_enabled and not self._eff_hooked()
+               and (not torch.is_grad_enabled() or not any(t.requires_grad for t in ts)))
+        key = None
+        if use:
+            key = (self.training, tuple((id(t), t.data_ptr(), t._version, t.dtype, t.device) for t in ts))
+            c = self._eff_cache
+            if c is not None and c[0] == key:
+                return c[1]
+        refs = {"cards": self.card_emb.weight, "powers": self.power_emb.weight}
+        out = {}
+        for i, k in enumerate(EFFECT_KINDS):
+            enc = self.eff_enc(getattr(self, f"eff_rows_{k}"), getattr(self, f"eff_text_{k}"), i, refs)
+            out[k] = self._no_pad(getattr(self, f"eff_out_{k}")(enc))
+            if k in ITEM_KINDS_EFF:
+                out[f"item_{k}"] = self._no_pad(getattr(self, f"eff_out_item_{k}")(enc))
+        if use:
+            self._eff_cache = (key, out)
+        return out
 
     def id_tables(self) -> dict:
         """The id embedding tables every card / relic / potion / power read uses, computed once per forward:
@@ -457,13 +554,12 @@ class Policy(nn.Module):
         T = {"cards": self.card_table() if self.inputs_v2 else None, "relics": None, "potions": None, "powers": None}
         if not self.inputs_effects:
             return T
-        refs = {"cards": self.card_emb.weight, "powers": self.power_emb.weight}
-        for i, k in enumerate(EFFECT_KINDS):
-            enc = self.eff_enc(getattr(self, f"eff_rows_{k}"), getattr(self, f"eff_text_{k}"), i, refs)
+        res = self._effect_residuals()
+        for k in EFFECT_KINDS:
             base = getattr(self, ID_EMBEDDINGS[k]).weight if T[k] is None else T[k]
-            T[k] = base + self._no_pad(getattr(self, f"eff_out_{k}")(enc))
+            T[k] = base + res[k]
             if k in ITEM_KINDS_EFF:
-                T[f"item_{k}"] = self._no_pad(getattr(self, f"eff_out_item_{k}")(enc))
+                T[f"item_{k}"] = res[f"item_{k}"]
         return T
 
     @staticmethod

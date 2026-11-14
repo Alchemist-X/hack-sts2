@@ -908,6 +908,160 @@
   "override": 4,
   "inherited_from_power": 8
  },
+ "clause_columns": {
+  "trigger": [
+   "enum",
+   "trigger"
+  ],
+  "trig_filter": [
+   "enum",
+   "trig_filter"
+  ],
+  "trig_n": [
+   "num",
+   null
+  ],
+  "freq": [
+   "enum",
+   "freq"
+  ],
+  "freq_n": [
+   "num",
+   null
+  ],
+  "cond": [
+   "enum",
+   "cond"
+  ],
+  "cond_n": [
+   "num",
+   null
+  ],
+  "effect": [
+   "enum",
+   "effect"
+  ],
+  "scope": [
+   "enum",
+   "scope"
+  ],
+  "power_id": [
+   "ref",
+   "powers"
+  ],
+  "family": [
+   "enum",
+   "family"
+  ],
+  "card_id": [
+   "ref",
+   "cards"
+  ],
+  "pile": [
+   "enum",
+   "pile"
+  ],
+  "amount": [
+   "num",
+   null
+  ],
+  "amount_upg": [
+   "num",
+   null
+  ],
+  "amount_kind": [
+   "enum",
+   "amount_kind"
+  ],
+  "repeat": [
+   "num",
+   null
+  ],
+  "source": [
+   "source_bits",
+   null
+  ],
+  "count_of": [
+   "enum",
+   "count_of"
+  ],
+  "filter_mask": [
+   "bits",
+   "trig_filter"
+  ],
+  "unknown": [
+   "num",
+   null
+  ],
+  "obj_mask": [
+   "bits",
+   "trig_filter"
+  ],
+  "repeat_upg": [
+   "num",
+   null
+  ],
+  "orb": [
+   "enum",
+   "orb"
+  ],
+  "enchant": [
+   "enum",
+   "enchant"
+  ],
+  "duration": [
+   "enum",
+   "duration"
+  ],
+  "duration_n": [
+   "num",
+   null
+  ],
+  "freq_n_kind": [
+   "enum",
+   "amount_kind"
+  ],
+  "freq_upg": [
+   "enum",
+   "freq"
+  ],
+  "freq_n_upg": [
+   "num",
+   null
+  ],
+  "amount_kind_upg": [
+   "enum",
+   "amount_kind"
+  ],
+  "obj_mask_upg": [
+   "bits",
+   "trig_filter"
+  ],
+  "duration_upg": [
+   "enum",
+   "duration"
+  ],
+  "duration_n_upg": [
+   "num",
+   null
+  ],
+  "pile_to": [
+   "enum",
+   "pile"
+  ],
+  "trig_power": [
+   "ref",
+   "powers"
+  ],
+  "trig_card": [
+   "ref",
+   "cards"
+  ],
+  "room": [
+   "enum",
+   "room"
+  ]
+ },
  "tables": {
   "cards": {
    "rows": 719,
