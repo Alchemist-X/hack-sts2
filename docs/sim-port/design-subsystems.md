@@ -485,7 +485,7 @@ All content queries (window: T = this turn, L = last player turn, C = whole comb
 | `Models.Cards/Ftl.cs:139` | PlayFinished | count | T | own | `< PlayMax` |
 | `Models.Cards/GangUp.cs:99` | DamageReceived | count | T | receiver = target, powered, dealer ≠ owner, same side | damage multiplier |
 | `Models.Cards/GoldAxe.cs:96` | PlayFinished | count | C | all | damage multiplier |
-| `Models.Cards/HelixDrill.cs:108` | EnergySpent | sum | T | own | energy computation |
+| `Models.Cards/HelixDrill.cs:108` | EnergySpent | sum | T | own | energy computation; v0.113.0 (`:109-112`) also reads PlayStarted · last · T (own, this card) and PlayFinished · any · T to subtract the in-flight play's `Resources.EnergySpent` |
 | `Models.Cards/LunarBlast.cs:100` | PlayFinished | count | T | Skill, own | hits multiplier |
 | `Models.Cards/MakeItSo.cs:58` | PlayFinished | count | T | Skill, own | every N-th skill returns it |
 | `Models.Cards/MementoMori.cs:97` | CardDiscarded | count | T | actor = owner | damage multiplier (v0.111.0 only; v0.113.0 rewrite reads no history) |
