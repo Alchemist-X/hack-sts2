@@ -90,12 +90,15 @@ def _nonzero_ids(spec, x: dict, seed: int) -> dict:
     g = torch.Generator().manual_seed(seed)
     x = {k: v.clone() for k, v in x.items()}
 
+    def cols(buf):
+        return spec.cols.get(buf) or spec.cols["hand"]          # card_reward rows use the hand's columns
+
     def fill(buf, col, kind):
-        c = spec.cols[buf][col]
+        c = cols(buf)[col]
         x[buf][..., c] = torch.randint(1, spec.vocab[kind], x[buf][..., c].shape, generator=g).to(x[buf].dtype)
 
     for buf in ("hand", "deck", "card_reward", "relics", "potions", "powers_player", "enemy_powers", "cand"):
-        for col in spec.cols[buf]:
+        for col in cols(buf):
             if col in ID_COLS:
                 fill(buf, col, ID_COLS[col])
     fill("global_i", "treasure_relic_id", "relics")
