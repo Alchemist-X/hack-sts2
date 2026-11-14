@@ -17,4 +17,6 @@ public static class StateCanonicalTags
     public const ushort AllyList = 0x530D;
     public const ushort CombatKernel = 0x530E;
     public const ushort CombatEncounter = 0x530F;
+    // Appended (v0.113.0 Fool arrows): written only for a player with at least one arrow slot.
+    public const ushort PlayerArrows = 0x5310;
 }

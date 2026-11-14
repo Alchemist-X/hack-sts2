@@ -250,7 +250,8 @@ public static partial class CreatureCmd
         }
         if (killedCreatures != null)
         {
-            Kill(cs, killedCreatures);
+            // v0.113.0 Commands/CreatureCmd.cs:491 (decompiled-d009478a): the damage's card source reaches Kill and AfterDeath.
+            Kill(cs, killedCreatures, cardSource);
         }
         return results;
     }
@@ -544,10 +545,23 @@ public static partial class CreatureCmd
 
     public static void Kill(CombatState cs, CreatureState creature, bool force = false)
     {
-        Kill(cs, new[] { creature }, force);
+        Kill(cs, new[] { creature }, null, force);
+    }
+
+    // v0.113.0 Commands/CreatureCmd.cs:512-515 (decompiled-d009478a): Kill(creature, CardModel? cardSource, force).
+    public static void Kill(CombatState cs, CreatureState creature, CardInstance? cardSource, bool force = false)
+    {
+        Kill(cs, new[] { creature }, cardSource, force);
     }
 
     public static void Kill(CombatState cs, IReadOnlyList<CreatureState> creatures, bool force = false)
+    {
+        Kill(cs, creatures, null, force);
+    }
+
+    // v0.113.0 Commands/CreatureCmd.cs:533-588: the card source is threaded to KillWithoutCheckingWinCondition and AfterDeath.
+    // Kills that are not caused by card damage pass null, as in the game.
+    public static void Kill(CombatState cs, IReadOnlyList<CreatureState> creatures, CardInstance? cardSource, bool force = false)
     {
         if (creatures.Count == 0)
         {
@@ -562,7 +576,7 @@ public static partial class CreatureCmd
         }
         for (int i = 0; i < snapshot.Length; i++)
         {
-            KillWithoutCheckingWinCondition(cs, snapshot[i], force, 0);
+            KillWithoutCheckingWinCondition(cs, snapshot[i], cardSource, force, 0);
         }
         if (anyPlayer && CombatStatus.AllPlayersDead(cs))
         {
@@ -581,7 +595,7 @@ public static partial class CreatureCmd
         }
     }
 
-    private static void KillWithoutCheckingWinCondition(CombatState cs, CreatureState creature, bool force, int recursion)
+    private static void KillWithoutCheckingWinCondition(CombatState cs, CreatureState creature, CardInstance? cardSource, bool force, int recursion)
     {
         var combatState = CombatStatus.CombatOf(cs, creature);
         if (combatState == null && !creature.IsPlayer)
@@ -606,7 +620,7 @@ public static partial class CreatureCmd
         {
             InvokeDiedEvent(cs, creature);
             bool shouldRemoveFromCombat = combatState != null && Hook.ShouldCreatureBeRemovedFromCombatAfterDeath(combatState, creature);
-            Hook.AfterDeath(rs, combatState, creature, false);
+            Hook.AfterDeath(rs, combatState, creature, cardSource, false);
             var teammates = new List<CreatureState>(4);
             if (combatState != null)
             {
@@ -632,7 +646,7 @@ public static partial class CreatureCmd
             {
                 if (isPrimaryEnemy && teammates.Count != 0 && AllSecondaryEnemies(teammates))
                 {
-                    Kill(cs, teammates);
+                    Kill(cs, teammates, cardSource);
                 }
             }
             else if (creature is PlayerState player)
@@ -654,11 +668,11 @@ public static partial class CreatureCmd
         {
             throw new InvalidOperationException("Combat is ending, but something is continually preventing the last creature from being killed!");
         }
-        Hook.AfterDeath(rs, combatState, creature, true);
+        Hook.AfterDeath(rs, combatState, creature, cardSource, true);
         Hook.AfterPreventingDeath(rs, combatState, preventer!, creature);
         if (creature.IsDead)
         {
-            KillWithoutCheckingWinCondition(cs, creature, force, recursion + 1);
+            KillWithoutCheckingWinCondition(cs, creature, cardSource, force, recursion + 1);
         }
     }
 
@@ -730,6 +744,9 @@ public static partial class CreatureCmd
         {
             throw new InvalidOperationException("CreatureCmd.Escape: the sim cannot remove a player from its combat (Combat/CombatState.cs:739-768 removes it from _allies and unattaches it).");
         }
+        // v0.113.0 Commands/CreatureCmd.cs:696-699 (decompiled-d009478a; :1706-1815 in output/decompiled/v0.113.0): every IMPALED_POWER
+        // on the escaping creature gives its arrows back first (source null). No IMPALED_POWER exists under v0.111.0 rules.
+        ArrowCmd.DislodgeAllArrowsOnEscape(cs, escaping);
         var removed = new List<PowerModel>(creature.Powers.Count);
         CreatureInternals.RemoveAllPowersInternal(creature, removed);
         MonsterLifecycle.RemoveCreature(cs, escaping);
