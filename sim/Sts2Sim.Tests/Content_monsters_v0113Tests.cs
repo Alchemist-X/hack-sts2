@@ -35,6 +35,7 @@ public static class Content_monsters_v0113Tests
     {
         var cs = NewCombat(0, 5UL);
         var rocket = SpawnAndAdd(cs, new MonsterSpawn(MonsterRegistry.Get(Rocket.MonsterIdEntry)));
+        MonsterLifecycle.AfterCreatureAdded(cs, rocket);
         Assert.Equal(Rocket.CalculatingMoveId, rocket.Ai.NextMove!.Id);
         string[] expected = { Rocket.PreciseSmashMoveId, Rocket.ChargeUpMoveId, Rocket.RocketClawMoveId, Rocket.RechargeMoveId, Rocket.CalculatingMoveId };
         foreach (var id in expected)
@@ -49,6 +50,7 @@ public static class Content_monsters_v0113Tests
     {
         var cs = NewCombat(0, 7UL);
         var prism = SpawnAndAdd(cs, new MonsterSpawn(MonsterRegistry.Get(InfestedPrism.MonsterIdEntry)));
+        MonsterLifecycle.AfterCreatureAdded(cs, prism);
         Assert.Equal(InfestedPrism.JabMoveId, prism.Ai.NextMove!.Id);
         MonsterLifecycle.PerformMove(cs, prism);
         MonsterLifecycle.RollMove(cs, prism);
