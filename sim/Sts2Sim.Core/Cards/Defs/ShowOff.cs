@@ -26,7 +26,7 @@ public sealed class ShowOff : CardDef
     public const int BaseAim = 5;
     public const decimal BaseShowOffPower = 2m;
     public const decimal ShowOffPowerUpgrade = 1m;
-    public const ushort ExtraStateTag = 0xCF03;
+    public const ushort ExtraStateTag = CardCanonicalTags.ShowOffState;
 
     private static readonly ReadOnlyCollection<CardKeyword> Keywords = Array.AsReadOnly(new[] { CardKeyword.Exhaust });
 

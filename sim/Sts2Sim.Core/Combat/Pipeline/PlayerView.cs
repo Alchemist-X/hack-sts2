@@ -147,6 +147,11 @@ public static class PlayerView
             case ImpaledPower impaled:
                 amount = impaled.HitCounter;
                 return true;
+            // v0.113.0 Models.Powers/EncorePower.cs:104-106 `DisplayAmount => PlaysRemaining` = Max(0, Amount - plays since
+            // applied): the player sees the plays left, not the limit.
+            case EncorePower encore:
+                amount = encore.PlaysRemaining;
+                return true;
         }
         amount = 0;
         return false;

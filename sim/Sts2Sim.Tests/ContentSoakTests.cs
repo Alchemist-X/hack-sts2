@@ -7,6 +7,8 @@ using Sts2Sim.Core.Random;
 using Sts2Sim.Core.Registry;
 using Sts2Sim.Core.Relics;
 using Sts2Sim.Core.State;
+using Sts2Sim.Core.Run;
+using Sts2Sim.Core.Unlocks;
 
 namespace Sts2Sim.Tests;
 
@@ -49,6 +51,12 @@ public sealed record ContentSoakOptions
     public int CardStrikes { get; init; } = 4;
 
     public string WeakEncounterId { get; init; } = ContentSoak.DefaultWeakEncounterId;
+
+    /// <summary>The character that plays the soak combats. Null (default): the historical Ironclad combat set-up
+    /// (CombatLoop.SetUpCombat, default profile), unchanged. A character id (e.g. "FOOL"): a standalone run as that
+    /// character with the Fool-unlocked profile, its starting HP / energy / arrow slots and its first starting card as
+    /// the filler (STRIKE_FOOL for the Fool), so Shoot and melody cards play with real arrow slots.</summary>
+    public string? CharacterId { get; init; }
 }
 
 public sealed class ContentSoakReport
@@ -144,13 +152,13 @@ public static class ContentSoak
             }
             for (int i = 0; i < options.CardStrikes; i++)
             {
-                deck.Add(new CardSpec(StrikeIronclad.CardId, false));
+                deck.Add(new CardSpec(FillerCardId(options), false));
             }
             for (int s = 0; s < options.CardSeeds; s++)
             {
                 ulong seed = CaseSeed(id, s);
                 var random = new System.Random(unchecked((int)seed));
-                RunCase(report, $"{id}/{seed}", random, options.CardStepCap, () => CombatSim.Create(new RunRngSet(seed), deck, options.WeakEncounterId, 0, null, null), null);
+                RunCase(report, $"{id}/{seed}", random, options.CardStepCap, () => CreateCombat(options, seed, deck), null);
             }
         }
     }
@@ -169,7 +177,7 @@ public static class ContentSoak
                 ulong seed = CaseSeed(id, s);
                 var random = new System.Random(unchecked((int)seed));
                 var deck = RandomDeck(pool, options.RandomDeckSize, random);
-                RunCase(report, $"{id}/{seed}", random, options.ModelStepCap, () => CombatSim.Create(new RunRngSet(seed), deck, options.WeakEncounterId, 0, null, null),
+                RunCase(report, $"{id}/{seed}", random, options.ModelStepCap, () => CreateCombat(options, seed, deck),
                     sim => Content_relics_9_1Tests.WithObtainPrompts(sim.State.Run, sim.State.Player, seed.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         () => RelicCmd.Obtain(sim.State.Run, RelicRegistry.Create(id), sim.State.Player)));
             }
@@ -190,7 +198,7 @@ public static class ContentSoak
                 ulong seed = CaseSeed(id, s);
                 var random = new System.Random(unchecked((int)seed));
                 var deck = RandomDeck(pool, options.RandomDeckSize, random);
-                RunCase(report, $"{id}/{seed}", random, options.ModelStepCap, () => CombatSim.Create(new RunRngSet(seed), deck, options.WeakEncounterId, 0, null, null),
+                RunCase(report, $"{id}/{seed}", random, options.ModelStepCap, () => CreateCombat(options, seed, deck),
                     sim =>
                     {
                         var result = PotionCmd.TryToProcure(sim.State.Run, PotionRegistry.Create(id), sim.State.Player, 0);
@@ -239,7 +247,36 @@ public static class ContentSoak
         report.Steps += steps;
     }
 
-    private static List<CardSpec> RandomDeckPool(ContentSoakOptions options)
+    private static string FillerCardId(ContentSoakOptions options)
+        => options.CharacterId == null ? StrikeIronclad.CardId : CharacterRegistry.Get(options.CharacterId).StartingDeck[0];
+
+    private static CombatSim CreateCombat(ContentSoakOptions options, ulong seed, IReadOnlyList<CardSpec> deck)
+    {
+        if (options.CharacterId == null)
+        {
+            return CombatSim.Create(new RunRngSet(seed), deck, options.WeakEncounterId, 0, null, null);
+        }
+        var character = CharacterRegistry.Get(options.CharacterId);
+        var player = new PlayerState(0, character.Id, character.StartingHp, character.StartingHp, character.MaxEnergy);
+        var run = RunState.CreateStandalone(player, new RunRngSet(seed), 0, UnlockProfile.AllIncludingFool.ForRunAs(character.Id, GameVersions.Current));
+        for (int i = 0; i < deck.Count; i++)
+        {
+            var def = CardInstance.ResolveDef(deck[i]);
+            var card = new CardInstance(def, run.AllocateCardInstanceId());
+            card.AttachTo(player);
+            def.AfterCreated(card);
+            if (deck[i].Upgraded)
+            {
+                card.Upgrade();
+            }
+            card.FloorAddedToDeck = 1;
+            player.Deck.Add(card);
+        }
+        return CombatSim.FromSetUp(Sts2Sim.Core.Combat.Loop.CombatLoop.SetUpCombat(run, player, options.WeakEncounterId, CombatRunContext.Default));
+    }
+
+    /// <summary>The cards a random soak deck draws from: every registered card a real deck can hold.</summary>
+    internal static List<CardSpec> RandomDeckPool(ContentSoakOptions options)
     {
         var pool = new List<CardSpec>();
         foreach (var id in CardRegistry.AllIds)
@@ -249,7 +286,22 @@ public static class ContentSoak
             {
                 continue;
             }
+            // Root cause of the ENTROPY / DEPRECATED_CARD soak failure (fool/c1 REQUESTS 3, fixed by fool/int): DEPRECATED_CARD
+            // is no card a deck can hold. The game creates it only in place of a saved card id that no longer exists
+            // (v0.113.0 Models.Cards/DeprecatedCard.cs:118 Status rarity, shouldShowInCardLibrary false; its pool
+            // Models.CardPools/DeprecatedCardPool.cs holds only itself). Any transform of it (ENTROPY_POWER, Astrolabe, ...)
+            // throws in the game too: Factories/CardFactory.cs:124-126 takes the options from its own pool, :154 removes the
+            // card itself, :158 throws on an empty list. The soak put it into random decks, so any deck shift that drew it
+            // next to a transform effect "failed" a content case; nothing in the rules was wrong.
+            if (ReferenceEquals(CardPools.PoolOf(id), CardPools.Deprecated))
+            {
+                continue;
+            }
             pool.Add(new CardSpec(id, false));
+        }
+        if (options.CharacterId != null)
+        {
+            return pool;
         }
         if (!pool.Exists(c => c.Id == StrikeIronclad.CardId))
         {
@@ -287,6 +339,48 @@ public static class ContentSoak
 
 public static class ContentSoakTests
 {
+    // Fool coverage (fool/int): every card, relic and potion played by the Fool (arrow slot, Fool profile, STRIKE_FOOL filler),
+    // four seeds each. Every Fool card, relic and potion is registered, so "every registered id" covers all of them.
+    public static void Test_ContentSoak_EveryCardRelicPotionAsTheFool()
+    {
+        var options = new ContentSoakOptions { CharacterId = "FOOL", CardSeeds = 4, RelicSeeds = 4, PotionSeeds = 4 };
+        foreach (var (name, run) in new (string, Action<ContentSoakOptions, ContentSoakReport>)[]
+        {
+            ("cards", ContentSoak.RunCards), ("relics", ContentSoak.RunRelics), ("potions", ContentSoak.RunPotions)
+        })
+        {
+            var report = new ContentSoakReport();
+            run(options, report);
+            Console.WriteLine($"     ContentSoak as the Fool, {name}: {report.Summary}");
+            report.AssertClean();
+        }
+        foreach (var id in CardPools.Fool.AllCardIds)
+        {
+            Assert.True(CardRegistry.TryGet(id, out var def) && def is not UnportedCardDef, id + " (Fool pool) is ported, so the card soak plays it");
+        }
+        foreach (var id in RelicPools.Get(RelicPools.FoolRelicPool).AllRelicIds)
+        {
+            Assert.True(RelicRegistry.AllIds.Contains(id), id + " (Fool relic pool) is registered");
+        }
+        foreach (var p in PotionPools.Get(PotionPools.FoolPotionPool).AllPotions)
+        {
+            Assert.True(PotionRegistry.AllIds.Contains(p.Id), p.Id + " (Fool potion pool) is registered");
+        }
+    }
+
+    public static void Test_ContentSoak_DeckPoolHoldsNoDeprecatedCardWhichNoTransformCanTake()
+    {
+        // The root cause of the ENTROPY / DEPRECATED_CARD soak failure (see ContentSoak.RandomDeckPool): the game itself throws
+        // when it transforms DEPRECATED_CARD (Factories/CardFactory.cs:158), so a soak deck must never hold it.
+        var pool = ContentSoak.RandomDeckPool(new ContentSoakOptions());
+        Assert.False(pool.Exists(c => c.Id == DeprecatedCard.CardId), "DEPRECATED_CARD is no deck card");
+        Assert.True(pool.Exists(c => c.Id == StrikeFool.CardId) && pool.Exists(c => c.Id == "THE_SHOT"), "the Fool cards are legitimate deck cards now");
+        var sim = CombatSim.Create(new RunRngSet(9524UL), new[] { new CardSpec(DeprecatedCard.CardId, false) }, ContentSoak.DefaultWeakEncounterId, 0, null, null);
+        var card = sim.State.Player.Deck.First(c => c.Id == DeprecatedCard.CardId);
+        var ex = Assert.Throws<InvalidOperationException>(() => CardFactory.GetDefaultTransformationOptions(sim.State.Run, card, true));
+        Assert.True(ex.Message.Contains("All transformation options provided are invalid", StringComparison.Ordinal), ex.Message);
+    }
+
     public static void Test_ContentSoak_EveryEncounter()
     {
         var report = new ContentSoakReport();

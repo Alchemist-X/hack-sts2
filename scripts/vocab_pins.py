@@ -16,6 +16,15 @@ Blocks:
 
 Ids the delta manifest does not carry (no model of their own) must be passed with --add on every regeneration:
   --add RestOption=EVOLVE,RESTORE   (v0.113.0 Entities.RestSite/EvolveRestSiteOption.cs, RestoreRestSiteOption.cs)
+  --add card_vars=AimMultiplier,AimPower,AllIsWellPower,BaseAim,CalculatedStretch,ChoBarbsPower,DislikeYouPower,EncorePower,\
+EnnuiPower,ExplosiveArrowsPower,HiddenRootsPower,HitCount,HoningPower,Joy,KiVersePower,LostLutePower,LullabyPower,MotifPower,\
+OnKillDamage,QuietusPower,Sadness,SerratedArrowsPower,ShowOffPower,SimpletonPower,SongPathPower,StretchPower,Threshold,\
+ViolentChordPower
+                                    (the dynamic-variable names of the Fool cards, fool/int 2026-11-14; the delta manifest
+                                    carries model ids only. Delta manifest used: night/env/delta/manifest.json.)
+
+APPEND-ONLY CAVEAT: a block is written sorted. Once a checkpoint was trained on a block, an id added LATER must not be sorted
+into that block (it would move the ids after it): add a new block for it instead (extend this script before doing so).
 """
 from __future__ import annotations
 

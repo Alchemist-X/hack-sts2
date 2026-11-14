@@ -273,6 +273,12 @@ public static class RunImporter
         if (saved.Props != null)
         {
             FillProperties(card.Extra ?? throw new NotSupportedException($"Card {saved.Id} has saved properties but no extra state."), saved.Props);
+            if (def is ShowOff)
+            {
+                // v0.113.0 Models.Cards/ShowOff.cs:133-140: the CurrentAim setter also writes DynamicVars["AimPower"]; the
+                // reflection fill above set only the stored value.
+                ShowOff.SetCurrentAim(card, ShowOff.GetCurrentAim(card));
+            }
         }
         if (saved.Enchantment != null)
         {

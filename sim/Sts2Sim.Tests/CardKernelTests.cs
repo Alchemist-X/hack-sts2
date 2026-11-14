@@ -1088,6 +1088,39 @@ public static class CardKernelTests
         Assert.Equal(CardMultiplayerConstraint.SingleplayerOnly, CardPools.MultiplayerConstraintFor(NewCombat().Run));
     }
 
+    public static void Test_CardKernel_ExtraStateTagsAreListedAndUnique()
+    {
+        // Every card def's extra-state tag constant (a const ushort named *StateTag) is in CardCanonicalTags.ExtraStateTags.
+        var listed = CardCanonicalTags.ExtraStateTags.Select(r => r.Tag).ToHashSet();
+        int constants = 0;
+        foreach (var type in typeof(CardDef).Assembly.GetTypes().Where(t => typeof(CardDef).IsAssignableFrom(t)))
+        {
+            foreach (var f in type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+                .Where(f => f.IsLiteral && f.FieldType == typeof(ushort) && f.Name.EndsWith("StateTag", StringComparison.Ordinal)))
+            {
+                constants++;
+                Assert.True(listed.Contains((ushort)f.GetRawConstantValue()!), $"{type.Name}.{f.Name} is not in CardCanonicalTags.ExtraStateTags");
+            }
+        }
+        Assert.True(constants >= 16, constants.ToString());
+        // Unique, except the grandfathered pre-Fool pairs (changing them would move pinned hashes of non-Fool states).
+        foreach (var g in CardCanonicalTags.ExtraStateTags.GroupBy(r => r.Tag))
+        {
+            if (g.Count() > 1)
+            {
+                Assert.True(CardCanonicalTags.LegacySharedExtraStateTags.Contains(g.Key) && g.Count() == 2,
+                    $"extra-state tag 0x{g.Key:X4} is shared by {string.Join(", ", g.Select(r => r.Owner))}");
+            }
+        }
+        // ... and none collides with the fixed card tags.
+        var fixedTags = typeof(CardCanonicalTags).GetFields().Where(f => f.IsLiteral && f.FieldType == typeof(ushort)
+            && f.Name != nameof(CardCanonicalTags.SovereignBladeState) && f.Name != nameof(CardCanonicalTags.TheShotState) && f.Name != nameof(CardCanonicalTags.ShowOffState))
+            .Select(f => (ushort)f.GetRawConstantValue()!).ToList();
+        Assert.Equal(0, fixedTags.Count(listed.Contains), "an extra-state tag equals a fixed CardCanonicalTags tag");
+        Assert.Equal(0xCA40, CardCanonicalTags.TheShotState);
+        Assert.Equal(0xCA41, CardCanonicalTags.ShowOffState);
+    }
+
     public static void Test_CardKernel_RegisteredDefsAgreeWithTheCatalog()
     {
         int checkedDefs = 0;

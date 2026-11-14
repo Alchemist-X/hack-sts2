@@ -18,8 +18,8 @@ public sealed class TheShot : CardDef
     public const decimal CalculationBase = 0m;
     public const decimal BaseExtraDamage = 10m;
     public const decimal ExtraDamageUpgrade = 3m;
-    // Card extra-state tag (cards canonical range 0xCAxx; 0xCA31-0xCA34 are taken).
-    public const ushort ExtraStateTag = 0xCA40;
+    // Card extra-state tag: listed in CardCanonicalTags.ExtraStateTags (unique, tested).
+    public const ushort ExtraStateTag = CardCanonicalTags.TheShotState;
 
     private static readonly ReadOnlyCollection<CardTag> Tags = Array.AsReadOnly(new[] { CardTag.Shoot });
 

@@ -1,6 +1,7 @@
 using Sts2Sim.Core;
 using Sts2Sim.Core.Cards;
 using Sts2Sim.Core.Combat.Pipeline;
+using Sts2Sim.Core.Powers;
 using Sts2Sim.Core.State;
 
 namespace Sts2Sim.Vec;
@@ -43,6 +44,15 @@ public static partial class ObservationEncoder
         arrows[ArrowCol.Retrieved] = retrieved;
         arrows[ArrowCol.Away] = away;
         arrows[ArrowCol.Destroyed] = destroyed;
+        // ENCORE_POWER / MYTHIC_FORM_POWER (fool/int): the icon number and the tooltip's upgraded count, 0 without them.
+        if (player.GetPower<EncorePower>() is { } encore)
+        {
+            arrows[ArrowCol.EncorePlaysLeft] = encore.PlaysRemaining;
+        }
+        if (player.GetPower<MythicFormPower>() is { } mythic)
+        {
+            arrows[ArrowCol.MythicFormUpgraded] = mythic.Upgraded;
+        }
         if (cs.History.CardPlaysFinished.Count == 0)
         {
             return;

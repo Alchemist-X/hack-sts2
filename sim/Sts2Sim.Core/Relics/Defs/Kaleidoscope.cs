@@ -42,7 +42,7 @@ public sealed class Kaleidoscope : RelicModel
         for (int i = 0; i < DynamicVars.Cards.IntValue; i++)
         {
             var val2 = new List<CardInstance>();
-            // v0.113.0 Kaleidoscope.cs:56: UnlockState.CharacterCardPools (the Fool pool joins once the Fool is ported).
+            // v0.113.0 Kaleidoscope.cs:56: UnlockState.CharacterCardPools (the Fool pool joins when FOOL1_EPOCH is revealed).
             var enumerable = rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Where(p => !ReferenceEquals(p, ownPool)).ToList()
                 .StableShuffle(NonCombatGenerationRng(rs), ComparePools).Take(PoolsPerReward);
             foreach (var current in enumerable)

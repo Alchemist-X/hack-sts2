@@ -11,7 +11,7 @@ namespace Sts2Sim.Tests;
 
 // MODEL-01: the Fool joins ModelDb.AllCharacters (v0.113.0 Models/ModelDb.cs:130-138) and UnlockState.Characters when
 // FOOL1_EPOCH is revealed (Unlocks/UnlockState.cs:52-55). Since the Fool skeleton (fool/skeleton) the Fool pools exist and a
-// run with the Fool unlocked is accepted; the default profile keeps the Fool locked until UnlockProfile.FoolContentComplete.
+// run with the Fool unlocked is accepted; since fool/int the default v0.113.0 profile has the Fool unlocked (UnlockProfile.DefaultFor; STS2_FOOL_LOCKED selects the old one).
 public static class V0113UnlockTests
 {
     private static readonly string[] FiveCharacters = { "IRONCLAD", "SILENT", "REGENT", "NECROBINDER", "DEFECT" };

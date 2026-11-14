@@ -45,15 +45,72 @@ public sealed class UnlockProfile
     });
 
     /// <summary>
-    /// THE ONE SWITCH for the default profile. While false, <see cref="Default"/> is <see cref="All"/> ("everything unlocked
-    /// except the Fool": the 57 v0.111.0 epochs), the profile every run used before the Fool was ported, so states without
-    /// Fool content hash exactly as before. The final Fool integrator sets it to true once every Fool model is merged:
-    /// <see cref="Default"/> then becomes <see cref="AllIncludingFool"/> (the game's UnlockState.all, 66 epochs), which
-    /// changes Neow (Kaleidoscope needs six unlocked pools), Orobas, Prismatic Gem, Splash, The Lovers, Colorful
-    /// Philosophers, Ocarina, Bottled Song and every recorded hash of a v0.113.0 run. The recordings parity tool also stops
-    /// using its Ironclad proxy for Fool runs on this switch (Sts2Sim.Diff RecordingParity.CharacterPorted).
+    /// The Fool content switch, set by the final Fool integrator (fool/int, 2026-11-14) once every Fool model was merged.
+    /// True: <see cref="DefaultFor"/> gives <see cref="AllIncludingFool"/> (the game's UnlockState.all on v0.113.0, 66 epochs,
+    /// the profile the user's real game has) to every v0.113.0 run that names no profile. That changes Neow (Kaleidoscope
+    /// needs six unlocked pools), Orobas, Prismatic Gem, Splash, The Lovers, Colorful Philosophers, Ocarina, Bottled Song and
+    /// every recorded hash of a default-profile v0.113.0 run. v0.111.0 runs keep <see cref="All"/> (the game had no Fool),
+    /// and <see cref="FoolLockedEnvVar"/> (or <see cref="UseFoolLocked"/>) selects the old Fool-locked default on v0.113.0
+    /// for regression checks. The recordings parity tool runs the Fool itself on this switch (RecordingParity.CharacterPorted).
     /// </summary>
-    public const bool FoolContentComplete = false;
+    public const bool FoolContentComplete = true;
+
+    /// <summary>
+    /// Environment variable that selects the Fool-LOCKED default profile (<see cref="All"/>) for v0.113.0 runs that name no
+    /// profile: "1" / "true" / "yes" = locked, "0" / "false" / "no" / unset = the normal default (<see cref="AllIncludingFool"/>);
+    /// any other value fails loudly. Read once per process (vec workers, the play server, sts2train eval all follow it), in the
+    /// style of <see cref="GameVersions.ProcessVersionEnvVar"/>. Use it to check that the Fool content does not leak into a
+    /// profile without the Fool: STS2_FOOL_LOCKED=1 reproduces every pre-Fool v0.113.0 reference run exactly.
+    /// </summary>
+    public const string FoolLockedEnvVar = "STS2_FOOL_LOCKED";
+
+    /// <summary>The process-wide value of <see cref="FoolLockedEnvVar"/> (false when unset).</summary>
+    public static readonly bool ProcessFoolLocked = ParseFoolLocked(Environment.GetEnvironmentVariable(FoolLockedEnvVar));
+
+    private static readonly AsyncLocal<bool?> FoolLockedOverride = new();
+
+    /// <summary>True when v0.113.0 runs that name no profile get the Fool-locked <see cref="All"/>: a <see cref="UseFoolLocked"/>
+    /// scope on this async flow, else <see cref="ProcessFoolLocked"/>.</summary>
+    public static bool DefaultFoolLocked => FoolLockedOverride.Value ?? ProcessFoolLocked;
+
+    /// <summary>Parses a <see cref="FoolLockedEnvVar"/> value (null / blank = false).</summary>
+    public static bool ParseFoolLocked(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "1":
+            case "true":
+            case "yes":
+                return true;
+            case "0":
+            case "false":
+            case "no":
+                return false;
+            default:
+                throw new ArgumentException($"{FoolLockedEnvVar}={value} is not a boolean (use 1 / 0)");
+        }
+    }
+
+    /// <summary>Runs the rest of this async flow (until disposed) with <see cref="DefaultFoolLocked"/> = <paramref name="locked"/>.</summary>
+    public static IDisposable UseFoolLocked(bool locked = true)
+    {
+        var previous = FoolLockedOverride.Value;
+        FoolLockedOverride.Value = locked;
+        return new RestoreFoolLocked(previous);
+    }
+
+    private sealed class RestoreFoolLocked : IDisposable
+    {
+        private readonly bool? _previous;
+
+        public RestoreFoolLocked(bool? previous) => _previous = previous;
+
+        public void Dispose() => FoolLockedOverride.Value = _previous;
+    }
 
     private static readonly ReadOnlyCollection<string> EpochIds = Array.AsReadOnly(new[]
     {
@@ -95,7 +152,7 @@ public sealed class UnlockProfile
 
     // v0.113.0 adds nine epochs (Timeline.Epochs/BlitzEpoch.cs, DreadEpoch.cs, Fool1Epoch.cs .. Fool7Epoch.cs). They are valid
     // ids (a v0.113.0 save may carry them) but are NOT part of All / AllEpochIds: All is "everything unlocked except the
-    // Fool", the default profile on both versions until FoolContentComplete flips Default to AllIncludingFool. The other eight are rule-neutral for a non-Fool run:
+    // Fool", the default profile of v0.111.0 runs and of Fool-locked v0.113.0 runs (DefaultFor). The other eight are rule-neutral for a non-Fool run:
     // BLITZ / DREAD only enable menu modes (Nodes.Screens.MainMenu/NSingleplayerSubmenu.cs:158-163), FOOL2..FOOL7 only
     // gate Fool pool content (Models.CardPools/FoolCardPool.cs, Models.RelicPools/FoolRelicPool.cs,
     // Models.PotionPools/FoolPotionPool.cs), which a run sees only when FOOL1_EPOCH unlocks the Fool.
@@ -110,16 +167,31 @@ public sealed class UnlockProfile
     public static readonly UnlockProfile None = new(Array.Empty<string>(), Array.Empty<string>(), 0);
 
     /// <summary>Every v0.111.0 epoch revealed. On v0.113.0 this is "everything unlocked except the Fool" (FOOL1_EPOCH not
-    /// revealed); it is <see cref="Default"/> while <see cref="FoolContentComplete"/> is false, and the real game must use the
-    /// same profile to match a run made with it.</summary>
+    /// revealed); it is the default of v0.111.0 runs and of Fool-locked v0.113.0 runs (<see cref="DefaultFor"/>), and the real
+    /// game must use the same profile to match a run made with it.</summary>
     public static readonly UnlockProfile All = new(EpochIds, EncounterIds, AllNumberOfRuns);
 
     /// <summary>The game's UnlockState.all on v0.113.0 (Unlocks/UnlockState.cs:17: every epoch, the Fool included).</summary>
     public static readonly UnlockProfile AllIncludingFool = new(EpochIds.Concat(EpochIdsV0113Only), EncounterIds, AllNumberOfRuns);
 
-    /// <summary>The profile of a run that names none (<see cref="RunConfig.Unlocks"/>, <see cref="RunState"/> factories):
-    /// <see cref="All"/> while <see cref="FoolContentComplete"/> is false, <see cref="AllIncludingFool"/> after.</summary>
-    public static readonly UnlockProfile Default = FoolContentComplete ? AllIncludingFool : All;
+    /// <summary>The profile of a run that names none on the current rules (<see cref="GameVersions.Current"/>); see
+    /// <see cref="DefaultFor"/>.</summary>
+    public static UnlockProfile Default => DefaultFor(GameVersions.Current);
+
+    /// <summary>
+    /// The profile of a run on <paramref name="gameVersion"/> rules that names none (<see cref="RunConfig.Unlocks"/>,
+    /// <see cref="RunState"/> factories): v0.111.0 = <see cref="All"/> (unchanged since before the Fool); v0.113.0 =
+    /// <see cref="AllIncludingFool"/> (the game's UnlockState.all, the user's profile), or <see cref="All"/> when
+    /// <see cref="DefaultFoolLocked"/> (<see cref="FoolLockedEnvVar"/>).
+    /// </summary>
+    public static UnlockProfile DefaultFor(string gameVersion)
+    {
+        if (!FoolContentComplete || !GameVersions.IsV0113(gameVersion) || DefaultFoolLocked)
+        {
+            return All;
+        }
+        return AllIncludingFool;
+    }
 
     private readonly IdNode? _unlockedEpochIds;
     private readonly int _unlockedEpochCount;

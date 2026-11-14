@@ -72,7 +72,7 @@ public sealed class Orobas : AncientEventModel
         string character = player.CharacterId;
         var others = new List<string>();
         // v0.113.0 Models.Events/Orobas.cs:226: Rng.NextItem over UnlockState.Characters minus the player's (ModelDb order;
-        // the Fool is in the list only when FOOL1_EPOCH is revealed, which runs refuse until the Fool is ported).
+        // the Fool is in the list only when FOOL1_EPOCH is revealed: the default v0.113.0 profile, UnlockProfile.DefaultFor).
         var characters = rs.Unlocks.CharactersFor(rs.IsV0113);
         for (int i = 0; i < characters.Count; i++)
         {

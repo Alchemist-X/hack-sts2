@@ -65,7 +65,8 @@ public static class V0113FoolArrowKernelTests
         Assert.Equal(0, p.Arrows.Count, "the arrows end with the combat");
         foreach (var id in CharacterRegistry.AllIds)
         {
-            Assert.Equal(0, CharacterRegistry.Get(id).BaseArrowSlotCount, id + ": only the Fool (not ported) has a base arrow slot");
+            // v0.113.0 Models.Characters/Fool.cs:42 BaseArrowSlotCount 1; every other character has none.
+            Assert.Equal(id == "FOOL" ? 1 : 0, CharacterRegistry.Get(id).BaseArrowSlotCount, id + ": only the Fool has a base arrow slot");
         }
     }
 

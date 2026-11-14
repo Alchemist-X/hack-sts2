@@ -21,13 +21,12 @@ public sealed class ColorfulPhilosophers : EventModel
     public override string Id => EventId;
 
     // v0.113.0 ColorfulPhilosophers.cs:96-104: FoolCardPool joins the colour order (4th); IsAllowed does not count it.
-    // The Fool pool is not ported: until it exists TryGetForCharacter skips it (and runs refuse a Fool-unlocked profile).
+    // The Fool pool is modelled (CardPools.Fool, fool/skeleton); it joins when the profile has FOOL1_EPOCH revealed.
     private const string FoolCharacterId = CardPools.FoolCharacterId;
 
     public override bool IsAllowed(RunState runState)
     {
-        // v0.113.0 ColorfulPhilosophers.cs:110: unlocked character pools other than the Fool's > 1 (counted on ids, so the
-        // unported Fool pool is never built).
+        // v0.113.0 ColorfulPhilosophers.cs:110: unlocked character pools other than the Fool's > 1 (counted on ids).
         return runState.Unlocks.CharactersFor(runState.IsV0113).Count(c => !string.Equals(c, FoolCharacterId, StringComparison.Ordinal)) > 1;
     }
 

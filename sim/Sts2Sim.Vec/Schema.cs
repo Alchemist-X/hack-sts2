@@ -220,10 +220,14 @@ public static class Schema
     /// Nodes.Combat/NFoolCombatUi.cs, NFoolArrowUi.cs): arrow slots (all, Destroyed included), Retrieved (ready, white
     /// icon), Away (impaled in an enemy, faded icon), Destroyed (icon hidden), then the Wah / Cho / Ki symbols lit this
     /// turn (MelodyCmd.PlayedThisTurn) and how many are lit. Combat only; all zero for a player without arrows or
-    /// melodies (every non-Fool state without a Shoot card).
+    /// melodies (every non-Fool state without a Shoot card). Appended by fool/int (2026-11-14): <c>encore_plays_left</c>,
+    /// the number on the player's ENCORE_POWER icon (EncorePower.cs:104 DisplayAmount = PlaysRemaining; 0 without the power)
+    /// and <c>mythic_form_upgraded</c>, MYTHIC_FORM_POWER's "Upgraded" var shown in its tooltip (MythicFormPower.cs:144;
+    /// how many of each turn's tarots come upgraded; 0 without the power).
     /// </summary>
     public static readonly string[] ArrowFields =
-        { "slots", "retrieved", "away", "destroyed", "melody_wah", "melody_cho", "melody_ki", "melody_n" };
+        { "slots", "retrieved", "away", "destroyed", "melody_wah", "melody_cho", "melody_ki", "melody_n",
+          "encore_plays_left", "mythic_form_upgraded" };
 
     /// <summary>
     /// <c>enemy_arrows</c> (row j = <c>enemies</c> row j): the player's IMPALED_POWER on that enemy: the arrows it holds
@@ -651,7 +655,8 @@ public static class ArrowCol
 {
     private static int C(string n) => Schema.Col(Schema.ArrowFields, n);
     public static readonly int Slots = C("slots"), Retrieved = C("retrieved"), Away = C("away"), Destroyed = C("destroyed"),
-        MelodyWah = C("melody_wah"), MelodyCho = C("melody_cho"), MelodyKi = C("melody_ki"), MelodyN = C("melody_n");
+        MelodyWah = C("melody_wah"), MelodyCho = C("melody_cho"), MelodyKi = C("melody_ki"), MelodyN = C("melody_n"),
+        EncorePlaysLeft = C("encore_plays_left"), MythicFormUpgraded = C("mythic_form_upgraded");
 }
 
 /// <summary>enemy_arrows columns (appended 2026-11-14; row j = <c>enemies</c> row j).</summary>

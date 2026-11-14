@@ -302,23 +302,59 @@ public static class V0113FoolSkeletonTests
             Assert.False(UnlockProfile.All.IsEpochRevealed(id), id + " is not in the default profile");
             Assert.True(UnlockProfile.AllIncludingFool.IsEpochRevealed(id), id);
         }
-        Assert.False(UnlockProfile.FoolContentComplete, "the default flips only when every Fool model is merged");
-        Assert.True(ReferenceEquals(UnlockProfile.All, UnlockProfile.Default), "default profile: Fool locked (57 v0.111.0 epochs)");
-        Assert.True(ReferenceEquals(UnlockProfile.Default, new RunConfig("X", CardPools.SilentCharacterId, 0).Unlocks));
-        Assert.True(ReferenceEquals(UnlockProfile.Default, RunState.CreateStandalone(new PlayerState(0, CardPools.SilentCharacterId, 70, 70, 3), new RunRngSet("X"), 0).Unlocks));
+        // fool/int flipped the switch: v0.113.0 runs that name no profile have the Fool unlocked (the game's UnlockState.all,
+        // the user's profile); v0.111.0 runs keep All; STS2_FOOL_LOCKED / UseFoolLocked select All on v0.113.0.
+        Assert.True(UnlockProfile.FoolContentComplete, "every Fool model is merged (fool/int)");
+        Assert.True(ReferenceEquals(UnlockProfile.AllIncludingFool, UnlockProfile.DefaultFor(GameVersions.V0113)) != UnlockProfile.ProcessFoolLocked,
+            "v0.113.0 default: the Fool unlocked (unless STS2_FOOL_LOCKED is set for this process)");
+        Assert.True(ReferenceEquals(UnlockProfile.All, UnlockProfile.DefaultFor(GameVersions.V0111)), "v0.111.0 default: All (no Fool)");
+        using (UnlockProfile.UseFoolLocked(false))
+        {
+            Assert.True(ReferenceEquals(UnlockProfile.AllIncludingFool, UnlockProfile.DefaultFor(GameVersions.V0113)));
+            Assert.True(ReferenceEquals(UnlockProfile.AllIncludingFool, new RunConfig("X", CardPools.SilentCharacterId, 0) { GameVersion = GameVersions.V0113 }.Unlocks));
+            Assert.True(ReferenceEquals(UnlockProfile.All, new RunConfig("X", CardPools.SilentCharacterId, 0) { GameVersion = GameVersions.V0111 }.Unlocks),
+                "a config on v0.111.0 rules takes the v0.111.0 default whatever the process rules are");
+            Assert.True(ReferenceEquals(UnlockProfile.All, new RunConfig("X", CardPools.SilentCharacterId, 0) { Unlocks = UnlockProfile.All, GameVersion = GameVersions.V0113 }.Unlocks),
+                "an explicit profile wins");
+            using (GameVersions.Use(GameVersions.V0113))
+            {
+                Assert.True(ReferenceEquals(UnlockProfile.AllIncludingFool, UnlockProfile.Default));
+                Assert.True(ReferenceEquals(UnlockProfile.AllIncludingFool, RunState.CreateStandalone(new PlayerState(0, CardPools.SilentCharacterId, 70, 70, 3), new RunRngSet("X"), 0).Unlocks));
+            }
+            using (GameVersions.Use(GameVersions.V0111))
+            {
+                Assert.True(ReferenceEquals(UnlockProfile.All, UnlockProfile.Default));
+            }
+            using (UnlockProfile.UseFoolLocked())
+            {
+                Assert.True(ReferenceEquals(UnlockProfile.All, UnlockProfile.DefaultFor(GameVersions.V0113)), "Fool-locked switch");
+                Assert.True(ReferenceEquals(UnlockProfile.All, new RunConfig("X", CardPools.SilentCharacterId, 0) { GameVersion = GameVersions.V0113 }.Unlocks));
+            }
+        }
+        Assert.False(UnlockProfile.ParseFoolLocked(null));
+        Assert.False(UnlockProfile.ParseFoolLocked("0"));
+        Assert.True(UnlockProfile.ParseFoolLocked(" TRUE "));
+        Assert.True(UnlockProfile.ParseFoolLocked("1"));
+        Assert.Throws<ArgumentException>(() => UnlockProfile.ParseFoolLocked("maybe"));
+        Assert.Equal("STS2_FOOL_LOCKED", UnlockProfile.FoolLockedEnvVar);
     }
 
     public static void Test_V0113FoolSkeleton_DefaultProfileKeepsTheOldBehaviourForOtherCharacters()
     {
         foreach (var character in CardPools.AllCharacterIds)
         {
-            var rs = RunLoop.CreateForNewRun(new RunConfig("FOOLSKEL3", character, 0) { GameVersion = GameVersions.V0113 });
-            Assert.True(ReferenceEquals(UnlockProfile.All, rs.Unlocks), character + ": the run keeps the default profile");
+            // The Fool-locked switch (STS2_FOOL_LOCKED) restores the pre-Fool default exactly.
+            RunState rs;
+            using (UnlockProfile.UseFoolLocked())
+            {
+                rs = RunLoop.CreateForNewRun(new RunConfig("FOOLSKEL3", character, 0) { GameVersion = GameVersions.V0113 });
+            }
+            Assert.True(ReferenceEquals(UnlockProfile.All, rs.Unlocks), character + ": the Fool-locked run keeps the old default profile");
             Assert.SequenceEqual(CardPools.AllCharacterIds, rs.Unlocks.CharactersFor(true), character);
             Assert.SequenceEqual(CardPools.AllCharacterCardPools, rs.Unlocks.CharacterCardPoolsFor(true), character + ": five pools, no Fool pool");
             Assert.False(rs.Fidelity.Entries.Any(e => e.Site.StartsWith(RunLoop.UnportedStartingRelicSite, StringComparison.Ordinal)), character);
         }
-        var silent = NewRun("FOOLSKEL4", CardPools.SilentCharacterId, null);
+        var silent = NewRun("FOOLSKEL4", CardPools.SilentCharacterId, UnlockProfile.All);
         Assert.False(RelicRegistry.Create(Kaleidoscope.RelicId).IsAllowedAtNeow(silent, silent.Players[0]), "Fool locked: 5 pools != 6 characters");
     }
 

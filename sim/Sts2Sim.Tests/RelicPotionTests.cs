@@ -356,12 +356,14 @@ public static class RelicPotionTests
             new[]
             {
                 RelicPools.IroncladRelicPool, RelicPools.SilentRelicPool, RelicPools.RegentRelicPool, RelicPools.NecrobinderRelicPool,
-                RelicPools.DefectRelicPool, RelicPools.DeprecatedRelicPool, RelicPools.EventRelicPool, RelicPools.FallbackRelicPool, RelicPools.SharedRelicPool
+                RelicPools.DefectRelicPool, RelicPools.FoolRelicPool, RelicPools.DeprecatedRelicPool, RelicPools.EventRelicPool,
+                RelicPools.FallbackRelicPool, RelicPools.SharedRelicPool
             },
             RelicPools.AllRelicPools.Select(p => p.Id));
         // v0.113.0 Models.RelicPools/EventRelicPool.cs: 151 (v0.111.0: 142; +BATH_ROBES, BATH_TOWEL, BYRDINE, MIGHTY_WINGS,
-        // OBSIDIAN_VICE, STORYTELLER, THUMBSCREW, TORMENTOUS_COLLAR, WUPPY)
-        Assert.SequenceEqual(new[] { 8, 8, 8, 8, 8, 1, 151, 1, 118 }, RelicPools.AllRelicPools.Select(p => p.AllRelicIds.Count));
+        // OBSIDIAN_VICE, STORYTELLER, THUMBSCREW, TORMENTOUS_COLLAR, WUPPY). v0.113.0 Models/ModelDb.cs:203-205: the character
+        // pools in AllCharacters order (the Fool sixth), then the shared ones; Models.RelicPools/FoolRelicPool.cs has 8 relics.
+        Assert.SequenceEqual(new[] { 8, 8, 8, 8, 8, 8, 1, 151, 1, 118 }, RelicPools.AllRelicPools.Select(p => p.AllRelicIds.Count));
         Assert.SequenceEqual(
             new[] { "BRIMSTONE", "BURNING_BLOOD", "CHARONS_ASHES", "DEMON_TONGUE", "PAPER_PHROG", "RED_SKULL", "RUINED_HELMET", "SELF_FORMING_CLAY" },
             RelicPools.Get(RelicPools.IroncladRelicPool).AllRelicIds);
@@ -386,11 +388,12 @@ public static class RelicPotionTests
             new[]
             {
                 PotionPools.IroncladPotionPool, PotionPools.SilentPotionPool, PotionPools.RegentPotionPool, PotionPools.NecrobinderPotionPool,
-                PotionPools.DefectPotionPool, PotionPools.DeprecatedPotionPool, PotionPools.EventPotionPool, PotionPools.MockPotionPool,
-                PotionPools.SharedPotionPool, PotionPools.TokenPotionPool
+                PotionPools.DefectPotionPool, PotionPools.FoolPotionPool, PotionPools.DeprecatedPotionPool, PotionPools.EventPotionPool,
+                PotionPools.MockPotionPool, PotionPools.SharedPotionPool, PotionPools.TokenPotionPool
             },
             PotionPools.AllPotionPools.Select(p => p.Id));
-        Assert.SequenceEqual(new[] { 3, 3, 3, 3, 3, 1, 3, 1, 45, 1 }, PotionPools.AllPotionPools.Select(p => p.AllPotions.Count));
+        // v0.113.0 Models/ModelDb.cs:184-186 (the Fool pool sixth); Models.PotionPools/FoolPotionPool.cs = Fool4Epoch.Potions (3).
+        Assert.SequenceEqual(new[] { 3, 3, 3, 3, 3, 3, 1, 3, 1, 45, 1 }, PotionPools.AllPotionPools.Select(p => p.AllPotions.Count));
         Assert.SequenceEqual(new[] { "BLOOD_POTION", "SOLDIERS_STEW", "ASHWATER" }, PotionPools.Get(PotionPools.IroncladPotionPool).AllPotions.Select(p => p.Id));
         var shared = PotionPools.Get(PotionPools.SharedPotionPool).AllPotions;
         Assert.Equal(15, shared.Count(p => p.Rarity == PotionRarity.Common));
@@ -399,7 +402,7 @@ public static class RelicPotionTests
         Assert.SequenceEqual(
             new[] { "FAIRY_IN_A_BOTTLE", "FRUIT_JUICE", "REGEN_POTION" },
             PotionPools.AllCanonicalPotions.Where(p => !p.CanBeGeneratedInCombat).Select(p => p.Id).OrderBy(id => id, StringComparer.Ordinal));
-        Assert.Equal(66, PotionPools.AllCanonicalPotions.Count);
+        Assert.Equal(69, PotionPools.AllCanonicalPotions.Count, "66 + PRECISION_POTION, BOTTLED_SONG, CRYSTALLINE_EUPHORIA");
         foreach (var id in PotionRegistry.AllIds)
         {
             var potion = PotionRegistry.Create(id);
