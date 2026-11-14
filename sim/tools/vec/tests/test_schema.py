@@ -110,7 +110,8 @@ def test_vocab_reverse_maps(schema):
         k.index_of("NotAKind")
     assert schema.vocab.enums["EndKind"] == ["None", "Terminal", "Truncated", "ContentGap", "SimError", "FloorStall"]
     assert "Prompt" in schema.vocab.enums["RunPhase"]
-    assert len(schema.card_vars) == 133 and schema.card_vars[:2] == ["", "?"]
+    # 133 = "", "?" + the 131 pinned v0.111.0 names; + 28 Fool card_vars appended (fool/int, scripts/vocab_pins.py)
+    assert len(schema.card_vars) == 161 and schema.card_vars[:2] == ["", "?"] and schema.card_vars[133:135] == ["AimMultiplier", "AimPower"]
     assert schema.playable_reason_bits["None"] == 0
     bits = schema.playable_reason_bits
     two = [n for n, b in bits.items() if b][:2]

@@ -66,9 +66,10 @@ def test_preset_sizes(spec):
     # since e9baaefc39811631 RunActionKind has 23 members (21 before: 948,750 / 1,175,150 / 15,804,270); since the v0.113.0
     # migration (2026-11-14) the pinned vocabularies gained the v0.113.0 ids and RewardType UpgradeCard (on 3b73317739c650bd:
     # 948,974 / 1,175,438 / 2,827,406 / 4,161,998 / 15,805,070), and RestOption +EVOLVE, +RESTORE (wave 2: +32 each;
-    # 960,766 / 1,187,230 / 2,839,198 / 4,173,790 / 15,816,862 before)
-    assert sizes == {"smoke": 960_798, "small": 1_187_262, "mid": 2_839_230, "mid-deep": 4_173_822,
-                     "large": 15_816_894}, sizes
+    # 960,766 / 1,187,230 / 2,839,198 / 4,173,790 / 15,816,862 before), and the 28 Fool card_vars (fool/int: +224 each,
+    # 28 x 8-wide var embedding; 960,798 / 1,187,262 / 2,839,230 / 4,173,822 / 15,816,894 before)
+    assert sizes == {"smoke": 961_022, "small": 1_187_486, "mid": 2_839_454, "mid-deep": 4_174_046,
+                     "large": 15_817_118}, sizes
 
 
 @pytest.mark.parametrize("arch", [None, TINY_TRUNK], ids=["smoke", "trunk"])
