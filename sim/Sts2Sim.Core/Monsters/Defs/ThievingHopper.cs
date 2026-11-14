@@ -42,8 +42,9 @@ public sealed class ThievingHopper : MonsterDef
     {
         c => c.Enchantment is not Imbued && c.Rarity == CardRarity.Uncommon,
         c => c.Enchantment is not Imbued && c.Rarity is CardRarity.Common or CardRarity.Rare or CardRarity.Event,
-        // v0.113.0 ThievingHopper.cs:840: Basic only (Quest cards are now excluded from the candidates, line 640).
-        c => c.Enchantment is not Imbued && c.Rarity == CardRarity.Basic,
+        // v0.111.0 ThievingHopper.cs:843: Basic or Quest. v0.113.0 ThievingHopper.cs:840 tests Basic only, but its candidates
+        // already exclude Quest cards (line 640, the filter in ThieveryMove), so this one predicate serves both versions.
+        c => c.Enchantment is not Imbued && c.Rarity is CardRarity.Basic or CardRarity.Quest,
         c => c.Rarity == CardRarity.Ancient || c.Enchantment is Imbued
     };
 
@@ -98,7 +99,7 @@ public sealed class ThievingHopper : MonsterDef
             }
             var player = current2 as PlayerState ?? CombatStatus.FindCreature(cs, ((MonsterState)current2).PetOwnerId) as PlayerState;
             ArgumentNullException.ThrowIfNull(player);
-            var val7 = player.DrawPile.Cards.Concat(player.DiscardPile.Cards).Where(c => c.FindDeckVersion() != null && c.Rarity != CardRarity.Quest).ToList();
+            var val7 = player.DrawPile.Cards.Concat(player.DiscardPile.Cards).Where(c => c.FindDeckVersion() != null && (!cs.IsV0113 || c.Rarity != CardRarity.Quest)).ToList(); // v0.111.0: Quest cards stealable
             IEnumerable<CardInstance> enumerable = val7;
             foreach (var priority in StealPriorities)
             {

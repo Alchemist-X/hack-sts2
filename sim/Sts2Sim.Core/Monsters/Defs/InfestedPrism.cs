@@ -20,6 +20,16 @@ public sealed class InfestedPrism : MonsterDef
     public const int WhirlwindDamageDeadly = 6;
     public const int WhirlwindRepeat = 3;
 
+    // v0.111.0 (output/server-bootstrap/linux-decompiled/MegaCrit.Sts2.Core.Models.Monsters/InfestedPrism.cs:488-492, :516-523):
+    // the second slot was RADIATE_MOVE (attack 11/13 + block 11/13) and PULSATE gained block 20/22 instead of applying Vulnerable.
+    public const string RadiateMoveIdV0111 = "RADIATE_MOVE";
+    public const int PulsateBlockBaseV0111 = 20;
+    public const int PulsateBlockToughV0111 = 22;
+    public const int RadiateDamageBaseV0111 = 11;
+    public const int RadiateDamageDeadlyV0111 = 13;
+    public const int RadiateBlockBaseV0111 = 11;
+    public const int RadiateBlockDeadlyV0111 = 13;
+
     public InfestedPrism()
         : base(MonsterIdEntry)
     {
@@ -37,6 +47,12 @@ public sealed class InfestedPrism : MonsterDef
 
     public static int WhirlwindDamage(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, WhirlwindDamageDeadly, WhirlwindDamageBase);
 
+    public static int PulsateBlockV0111(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.ToughEnemies, PulsateBlockToughV0111, PulsateBlockBaseV0111);
+
+    public static int RadiateDamageV0111(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, RadiateDamageDeadlyV0111, RadiateDamageBaseV0111);
+
+    public static int RadiateBlockV0111(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, RadiateBlockDeadlyV0111, RadiateBlockBaseV0111);
+
     public override void AfterAddedToRoom(CombatState cs, MonsterState self)
     {
         PowerCmd.Apply<VitalSparkPower>(cs, self, VitalSparkAmount(cs), self, null);
@@ -46,6 +62,10 @@ public sealed class InfestedPrism : MonsterDef
     // attacks, applies 1 Vulnerable to the targets and gains Vital Spark (no block), intents Attack+Debuff+Buff.
     public override MonsterMoveStateMachineDef GenerateMoveStateMachine(CombatState cs, MonsterState self)
     {
+        if (!cs.IsV0113)
+        {
+            return GenerateMoveStateMachineV0111(cs);
+        }
         var jab = new MoveStateDef(JabMoveId, JabMove, new SingleAttackIntent(JabDamage(cs)));
         var jab2 = new MoveStateDef(Jab2MoveId, JabMove, new SingleAttackIntent(JabDamage(cs)));
         var whirlwind = new MoveStateDef(WhirlwindMoveId, WhirlwindMove, new MultiAttackIntent(WhirlwindDamage(cs), WhirlwindRepeat));
@@ -71,6 +91,34 @@ public sealed class InfestedPrism : MonsterDef
     {
         DamageCmd.Attack(cs, PulsateDamage(cs)).FromMonster(self).Execute();
         PowerCmd.Apply<VulnerablePower>(cs, targets, 1m, self, null);
+        PowerCmd.Apply<VitalSparkPower>(cs, self, VitalSparkAmount(cs), self, null);
+    }
+
+    // ---- v0.111.0 rules (the 06a2c25 port, verbatim apart from the V0111 names) ----
+
+    private static MonsterMoveStateMachineDef GenerateMoveStateMachineV0111(CombatState cs)
+    {
+        var jab = new MoveStateDef(JabMoveId, JabMove, new SingleAttackIntent(JabDamage(cs)));
+        var radiate = new MoveStateDef(RadiateMoveIdV0111, RadiateMoveV0111, new SingleAttackIntent(RadiateDamageV0111(cs)), Intents.Defend);
+        var whirlwind = new MoveStateDef(WhirlwindMoveId, WhirlwindMove, new MultiAttackIntent(WhirlwindDamage(cs), WhirlwindRepeat));
+        var pulsate = new MoveStateDef(PulsateMoveId, PulsateMoveV0111, new SingleAttackIntent(PulsateDamage(cs)), Intents.Buff, Intents.Defend);
+        jab.FollowUpState = radiate;
+        radiate.FollowUpState = whirlwind;
+        whirlwind.FollowUpState = pulsate;
+        pulsate.FollowUpState = jab;
+        return new MonsterMoveStateMachineDef(new AiStateDef[] { jab, radiate, whirlwind, pulsate }, jab);
+    }
+
+    private static void RadiateMoveV0111(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
+    {
+        DamageCmd.Attack(cs, RadiateDamageV0111(cs)).FromMonster(self).Execute();
+        CreatureCmd.GainBlock(cs, self, RadiateBlockV0111(cs), ValueProp.Move, null);
+    }
+
+    private static void PulsateMoveV0111(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
+    {
+        DamageCmd.Attack(cs, PulsateDamage(cs)).FromMonster(self).Execute();
+        CreatureCmd.GainBlock(cs, self, PulsateBlockV0111(cs), ValueProp.Move, null);
         PowerCmd.Apply<VitalSparkPower>(cs, self, VitalSparkAmount(cs), self, null);
     }
 }
