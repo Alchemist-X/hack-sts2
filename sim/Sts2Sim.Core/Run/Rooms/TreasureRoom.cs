@@ -145,6 +145,11 @@ public sealed class TreasureRoom : AbstractRoom
             throw new InvalidOperationException("No relic to take.");
         }
         var relicId = CurrentRelicIds![0];
+        // Multiplayer.Game/TreasureRoomRelicSynchronizer.cs:317-382 AwardRelics (run when every vote is in; a single-player
+        // skip returns early at :279-283 and never gets here): the indices nobody voted for (none, single player) are
+        // StableShuffle'd on the treasure RNG (:382). On v0.113.0 that shuffle draws one NextUnsignedLong even for an empty
+        // list (Extensions/ListExtensions.cs:23); v0.111.0 drew nothing. The relic is obtained afterwards (RelicsAwarded).
+        new List<int>().StableShuffle(rs.Rng.TreasureRoomRelics);
         RelicCmd.Obtain(rs, relicId, rs.Players[0]);
         RelicClaimed = true;
         EndRelicVoting();

@@ -344,6 +344,10 @@ public static class G3Loop
         public int PickOrderFixes;
         public int DroppedDuplicateProceeds;
         public int LaggingRelicLists;
+
+        public int ClickedRewardSnapshots;
+
+        public int DroppedArchitectDialogue;
         public int LaggingEventProceeds;
         public int PostPurchaseRemovalSnapshots;
     }
@@ -488,13 +492,23 @@ public static class G3Loop
                 sim.Step(RunAction.Of(RunActionKind.ProceedRewards));
                 counters.AutoLeaves++;
             }
+            if (sim.IsTerminal && sim.Phase == RunPhase.Victory && segment.RoomModelId == "EVENT." + Sts2Sim.Core.Run.TheArchitect.EventId
+                && segment.Decisions.Skip(i).All(x => x.Action.Type is V2Action.EventOption or V2Action.EventProceed))
+            {
+                // The sim collapses THE_ARCHITECT's dialogue pages into the victory (Run/Events/Ancients/TheArchitect.cs
+                // DialogueDroppedSite); the game records them as event options (62HT28MSUWTR: THE_ARCHITECT.dialogue.0..).
+                // They change no state: the run reached its recorded end.
+                counters.DroppedArchitectDialogue += segment.Decisions.Count - i;
+                break;
+            }
             if (sim.IsTerminal)
             {
                 var diff = new FieldDiff("sim.phase", "in_progress", RunScreenProjector.ScreenOf(sim), DiffSeverity.Hard, "the oracle still has a decision here but the sim run is over");
                 Diverged(result, V2DivergenceKind.Terminal, i, new[] { diff }, d, d.PreState, Safe(sim));
                 return;
             }
-            if (d.Action.Type == V2Action.EventProceed && sim.Phase == RunPhase.Map && d.PreState?["screen"]?.GetValue<string>() == Screens.Map)
+            if (d.Action.Type == V2Action.EventProceed && sim.Phase == RunPhase.Map
+                && (d.PreState?["screen"]?.GetValue<string>() == Screens.Map || RepeatsPreviousProceed(segment, i)))
             {
                 counters.DroppedDuplicateProceeds++;
                 done[i] = true;
@@ -544,7 +558,7 @@ public static class G3Loop
                 {
                     counters.StalePreStates++;
                 }
-                var diffs = RunScreenComparer.Compare(oracle, simProjection);
+                var diffs = RunScreenComparer.Compare(oracle, simProjection).Select(SoftenLocalizedOptionKey).ToList();
                 var hard = diffs.Where(x => x.Severity == DiffSeverity.Hard).ToList();
                 if (hard.Count > 0 && hard.All(x => x.Path.StartsWith("player.relics", StringComparison.Ordinal))
                     && IsLaggingRelicList(oracle, simProjection, PickedRelics(segment.FloorSummary)))
@@ -567,6 +581,18 @@ public static class G3Loop
                     counters.LaggingEventProceeds++;
                     oracle = settled;
                     diffs = RunScreenComparer.Compare(oracle, simProjection);
+                    hard = diffs.Where(x => x.Severity == DiffSeverity.Hard).ToList();
+                }
+                if (hard.Count > 0 && d.Action.Type is V2Action.RewardTake or V2Action.RewardsSkip
+                    && hard.All(x => x.Path.StartsWith("rewards.", StringComparison.Ordinal))
+                    && WithoutClickedReward(oracle, simProjection, d.Action) is { } trimmed)
+                {
+                    // recorder_gap (recorder 0.4.x decision:before_input timing): the reward_take pre_state is captured after
+                    // the clicked reward button left the rewards list (E7CN98EFUTH6 seq 8 'action' lists REAVE and FOOTWORK sets,
+                    // seq 9 'before_input' only the unclicked one; 62HT28MSUWTR part2 seq 113 lacks the gold just clicked).
+                    // The sim list is compared without the one unclaimed item of the clicked type the oracle no longer shows.
+                    counters.ClickedRewardSnapshots++;
+                    diffs = RunScreenComparer.Compare(oracle, trimmed);
                     hard = diffs.Where(x => x.Severity == DiffSeverity.Hard).ToList();
                 }
                 if (hard.Count > 0 && d.Action.Type == V2Action.ShopRemove && IsPostPurchaseRemovalSnapshot(hard, oracle, d.Action.Int("price")))
@@ -617,7 +643,7 @@ public static class G3Loop
             FieldDiff? actionDiff;
             try
             {
-                actionDiff = TryPickedOrder(sim, d.Action, picked, ref pickPtr, counters) ? null
+                actionDiff = TryPickedOrder(sim, d.Action, picked, ref pickPtr, counters, i + 1 < segment.Decisions.Count ? segment.Decisions[i + 1].PreState : null) ? null
                     : TryEventBySuffix(sim, d.Action) ? null : ActionMapper.ApplyRun(sim, d.Action);
                 if (actionDiff == null && d.Action.Type == V2Action.CardRewardPick && pickPtr < picked.Count && sim.State.Players[0].Deck.Count > 0
                     && sim.State.Players[0].Deck[^1].Id == picked[pickPtr])
@@ -797,6 +823,72 @@ public static class G3Loop
         return missing.All(pickedThisFloor.Contains) && s.Where(id => !missing.Contains(id)).SequenceEqual(o);
     }
 
+    /// <summary>
+    /// recorder_gap (save and reload): after a finished event's proceed the game can show the same event page again on
+    /// resume and the player proceeds twice (E7CN98EFUTH6 Neow: proceed at seq 24, map at 25, DONE page again at 26, proceed
+    /// at 27). The second proceed repeats the previous decision on the same page; the sim, already on the map, drops it.
+    /// </summary>
+    /// <summary>The sim projection minus one unclaimed reward item of the clicked type such that the item lists agree, or null.</summary>
+    private static JsonObject? WithoutClickedReward(JsonObject oracle, JsonObject sim, V2Action a)
+    {
+        if (oracle["rewards"]?["items"] is not JsonArray oi || sim["rewards"]?["items"] is not JsonArray si || si.Count != oi.Count + 1)
+        {
+            return null;
+        }
+        string? type = a.Str("reward_type");
+        for (int k = 0; k < si.Count; k++)
+        {
+            var item = si[k];
+            if (item?["claimed"] is JsonValue cv && cv.TryGetValue(out bool claimed) && claimed)
+            {
+                continue;
+            }
+            if (type != null && item?["type"]?.GetValue<string>() != type)
+            {
+                continue;
+            }
+            var copy = sim.DeepClone().AsObject();
+            copy["rewards"]!["items"]!.AsArray().RemoveAt(k);
+            if (!RunScreenComparer.Compare(oracle, copy).Any(x => x.Severity == DiffSeverity.Hard))
+            {
+                return copy;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// recorder_gap: options built from a relic (DOLL_ROOM TAKE / EXAMINE pages: one option per doll relic) carry the relic's
+    /// localized title as their text_key in the recorder (62HT28MSUWTR part5 seq 274: "抱抱先生", "宾邦", "风的女儿"), not a
+    /// DOLL_ROOM.pages.* key. Such a key cannot be compared; the option count, order (the action maps by the relic suffix),
+    /// locked and proceed flags still are.
+    /// </summary>
+    public static FieldDiff SoftenLocalizedOptionKey(FieldDiff diff)
+    {
+        if (diff.Severity == DiffSeverity.Hard && diff.Path.StartsWith("event.options[", StringComparison.Ordinal) && diff.Path.EndsWith("].key", StringComparison.Ordinal)
+            && diff.Oracle is JsonValue ov && ov.TryGetValue(out string? key) && key != null && !key.Contains('.') && key != "PROCEED"
+            && key.Any(ch => ch > 0x7F))
+        {
+            return diff with { Severity = DiffSeverity.Soft, Note = "recorder_gap: localized option title recorded as text_key" };
+        }
+        return diff;
+    }
+
+    private static bool RepeatsPreviousProceed(BundleSegment segment, int i)
+    {
+        if (i == 0)
+        {
+            return false;
+        }
+        var prev = segment.Decisions[i - 1];
+        var cur = segment.Decisions[i];
+        return prev.Action.Type == V2Action.EventProceed
+            && cur.PreState?["screen"]?.GetValue<string>() == "event"
+            && prev.PreState?["event"]?["event_id"]?.GetValue<string>() is { } ev
+            && cur.PreState?["event"]?["event_id"]?.GetValue<string>() == ev
+            && prev.PreState?["event"]?["page_key"]?.GetValue<string>() == cur.PreState?["event"]?["page_key"]?.GetValue<string>();
+    }
+
     private static List<string> PickedOffers(JsonObject? summary)
     {
         var list = new List<string>();
@@ -813,8 +905,52 @@ public static class G3Loop
         return list;
     }
 
-    private static bool TryPickedOrder(RunSim sim, V2Action a, List<string> picked, ref int ptr, Counters counters)
+    /// <summary>
+    /// A card reward_take carries no item identity. The card offer the next decision shows (its pre_state card_reward screen)
+    /// names the reward the player opened; it wins over the picked-order guess, which is wrong when a reward was opened and
+    /// skipped before another was taken (E7CN98EFUTH6 Neow KALEIDOSCOPE: REAVE set opened and skipped, FOOTWORK set taken,
+    /// then REAVE taken).
+    /// </summary>
+    private static bool TryOpenedOffer(RunSim sim, V2Action a, JsonNode? nextPre, Counters counters)
     {
+        if (a.Type != V2Action.RewardTake || a.Str("reward_type") != "card" || a.Str("item_id") != null
+            || nextPre?["card_reward"]?["cards"] is not JsonArray shown || shown.Count == 0
+            || RunLegalActionGenerator.TopRewards(sim.State) is not { } set)
+        {
+            return false;
+        }
+        var want = shown.Select(c => c?["id"]?.GetValue<string>()).ToList();
+        int first = -1;
+        var matches = new List<int>();
+        for (int i = 0; i < set.Rewards.Count; i++)
+        {
+            if (set.Rewards[i] is CardReward cr && !cr.SuccessfullySelected)
+            {
+                if (first < 0) first = i;
+                if (cr.IsPopulated && cr.Cards.Select(c => (string?)c.Card.Id).SequenceEqual(want)) matches.Add(i);
+            }
+        }
+        if (matches.Count != 1 || matches[0] == first)
+        {
+            return false;
+        }
+        var claim = RunAction.Of(RunActionKind.ClaimReward, matches[0]);
+        if (!sim.IsLegal(claim))
+        {
+            return false;
+        }
+        sim.Step(claim);
+        counters.PickOrderFixes++;
+        return true;
+    }
+
+    private static bool TryPickedOrder(RunSim sim, V2Action a, List<string> picked, ref int ptr, Counters counters, JsonNode? nextPre = null)
+    {
+        if (a.Type == V2Action.RewardTake && a.Str("reward_type") == "card" && nextPre?["card_reward"]?["cards"] is JsonArray { Count: > 0 })
+        {
+            // the visible offer decides (TryOpenedOffer); never fall through to the picked-order guess
+            return TryOpenedOffer(sim, a, nextPre, counters);
+        }
         if (ptr >= picked.Count)
         {
             return false;

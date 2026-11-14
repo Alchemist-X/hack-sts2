@@ -21,6 +21,9 @@ public sealed class G3Prepared
 
     public int ReorderedHandSelects { get; set; }
 
+    /// <summary>Shop purchases recovered from the floor summary where the recorder logged no shop actions (recorder 0.4.0).</summary>
+    public int SynthesizedShopActions { get; set; }
+
     public int DroppedFinalHp { get; set; }
 
     /// <summary>E3 anchor resume: segments after which the chain breaks (truncated at an unresolved decision).</summary>
@@ -141,6 +144,13 @@ public static class G3Replay
             if (first)
             {
                 copy["start"] = new JsonObject { ["from"] = AnchorLoader.FromSeed, ["content"] = "all", ["neow"] = true };
+                if (BundleRunner.RulesVersionFor(bundle["game_version"]?.GetValue<string>() ?? "") == Sts2Sim.Core.Registry.GameVersions.V0113
+                    && FirstSaveRef(source) is { } unlockRef)
+                {
+                    // v0.113.0: the run's unlock state (epochs gate the Fool's card / relic / potion pools, FoolCardPool.cs:122-136)
+                    // is the recording's own, read from its first native save (players[0].unlock_state), not UnlockProfile.All.
+                    copy["start"]!["unlock_ref"] = unlockRef;
+                }
                 first = false;
             }
             if (copy["kind"]?.GetValue<string>() == SegmentKinds.Combat && copy["outcome"] is JsonObject outcome && outcome.Remove("final_hp"))
@@ -148,6 +158,7 @@ public static class G3Replay
                 prepared.DroppedFinalHp++;
             }
             var decisions = copy["decisions"]!.AsArray();
+            prepared.SynthesizedShopActions += SynthesizeShopPurchases(copy);
             foreach (var dn in decisions)
             {
                 if (copy["kind"]?.GetValue<string>() == SegmentKinds.Combat && dn?["pre_state"]?["select"] is JsonObject sel)
@@ -401,6 +412,96 @@ public static class G3Replay
         }
         pick["index"] = matches[0];
         return true;
+    }
+
+    /// <summary>The ref of the earliest native save anchor of the bundle (any save of a run holds the run's unlock state).</summary>
+    public static string? FirstSaveRef(JsonObject bundle)
+    {
+        if (bundle["anchors"] is not JsonArray anchors)
+        {
+            return null;
+        }
+        return anchors.OfType<JsonObject>()
+            .Where(a => a["ref"]?.GetValue<string>() is { } r && r.EndsWith(".save", StringComparison.Ordinal))
+            .OrderBy(a => a["seq"]?.GetValue<int>() ?? int.MaxValue)
+            .Select(a => a["ref"]!.GetValue<string>())
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// recorder_gap (recorder 0.4.0, merchant hooks degraded on v0.113.0: 1794627260-62HT28MSUWTR floors 14 and 36): a shop room
+    /// carries no shop_buy / shop_remove decision, only the removal's card select, while the floor summary lists what was
+    /// bought (bought_relics, bought_potions, cards_gained) and removed (cards_removed). The purchases are inserted as decisions
+    /// without a pre_state (replayed, not compared): a removal right before its card select, an item before the first
+    /// decision when that decision's pre_state already shows it (relic / potion owned, card among the select candidates),
+    /// otherwise after the room's last decision. Prices are left out (the sim prices are checked by the gold at the next
+    /// observed state). Returns the number of inserted decisions.
+    /// </summary>
+    public static int SynthesizeShopPurchases(JsonObject segment)
+    {
+        if (segment["kind"]?.GetValue<string>() != SegmentKinds.Room || segment["room_type"]?.GetValue<string>() != "Shop"
+            || segment["decisions"] is not JsonArray decisions
+            || decisions.Any(d => d?["action"]?["type"]?.GetValue<string>() is V2Action.ShopBuy or V2Action.ShopRemove or V2Action.ShopLeave)
+            || segment["floor_summary"]?["player_stats"] is not JsonObject stats)
+        {
+            return 0;
+        }
+        static string Strip(string id) => id.Contains('.') ? id[(id.IndexOf('.') + 1)..] : id;
+        static List<string> Ids(JsonNode? n, string? field) => (n as JsonArray ?? new JsonArray())
+            .Select(x => field == null ? x?.GetValue<string>() : x?[field]?.GetValue<string>()).Where(x => x != null).Select(x => Strip(x!)).ToList();
+        var items = new List<(string Category, string Id)>();
+        items.AddRange(Ids(stats["bought_relics"], null).Select(id => ("relic", id)));
+        items.AddRange(Ids(stats["bought_potions"], null).Select(id => ("potion", id)));
+        items.AddRange(Ids(stats["cards_gained"], "id").Select(id => ("card", id)));
+        int removals = Ids(stats["cards_removed"], "id").Count;
+        if (items.Count == 0 && removals == 0)
+        {
+            return 0;
+        }
+        JsonObject Synth(string type, string? category, string? item) => new()
+        {
+            ["index"] = 0,
+            ["screen"] = Screens.Shop,
+            ["pre_state"] = null,
+            ["oracle"] = new JsonObject { ["synthesized"] = "shop_summary" },
+            ["action"] = type == V2Action.ShopRemove ? new JsonObject { ["type"] = type } : new JsonObject { ["type"] = type, ["category"] = category, ["item_id"] = item }
+        };
+        var first = decisions.Count > 0 ? decisions[0]?["pre_state"] : null;
+        bool Visible((string Category, string Id) it) => it.Category switch
+        {
+            "relic" => (first?["player"]?["relics"] as JsonArray)?.Any(r => r?["id"]?.GetValue<string>() == it.Id) == true,
+            "potion" => (first?["player"]?["potions"] as JsonArray)?.Any(r => r?["id"]?.GetValue<string>() == it.Id) == true,
+            _ => (first?["select"]?["candidates"] as JsonArray)?.Any(r => r?["id"]?.GetValue<string>() == it.Id) == true
+        };
+        var before = items.Where(Visible).ToList();
+        var after = items.Where(it => !Visible(it)).ToList();
+        var list = decisions.Select(d => d!.DeepClone()).ToList();
+        int inserted = 0;
+        for (int i = 0; i < list.Count && removals > 0; i++)
+        {
+            if (list[i]?["action"] is JsonObject a && a["type"]?.GetValue<string>() == V2Action.Choose && a["context"]?.GetValue<string>() == "shop")
+            {
+                list.Insert(i, Synth(V2Action.ShopRemove, null, null));
+                i++;
+                removals--;
+                inserted++;
+            }
+        }
+        list.InsertRange(0, before.Select(it => (JsonNode)Synth(V2Action.ShopBuy, it.Category, it.Id)));
+        int tail = list.Count;
+        while (tail > 0 && list[tail - 1]?["action"]?["type"]?.GetValue<string>() is V2Action.MapMove or V2Action.NextAct)
+        {
+            tail--;
+        }
+        list.InsertRange(tail, after.Select(it => (JsonNode)Synth(V2Action.ShopBuy, it.Category, it.Id)));
+        inserted += items.Count;
+        decisions.Clear();
+        for (int i = 0; i < list.Count; i++)
+        {
+            list[i]!["index"] = i;
+            decisions.Add(list[i]);
+        }
+        return inserted;
     }
 
     private static string AttemptKey(JsonObject s)

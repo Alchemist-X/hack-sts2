@@ -495,3 +495,16 @@ def test_sim_coverage_reasons() -> None:
         "card_upgrade_not_ported:GREED",
         "card_not_ported:ZAP",
     ]
+
+
+def test_hand_index_follows_recorder_instance_ids() -> None:
+    # recorder 0.4+ (PassiveStateBuilder.CardInstanceId): identical copies carry distinct
+    # instance_ids; the one missing from the post-action hand is the played card, and the
+    # id alone never makes copies "different" (62HT28MSUWTR seq 46: three STRIKE_FOOL 3/4/5).
+    def with_id(card: dict, iid: int) -> dict:
+        return {**card, "instance_id": iid}
+
+    hand = [with_id(hand_card(STRIKE, i), 3 + i) for i in range(3)]
+    after = [with_id(hand_card(STRIKE, 0), 3), with_id(hand_card(STRIKE, 1), 5)]
+    assert resolve_hand_index(hand, STRIKE, after) == (1, None)
+    assert resolve_hand_index(hand, STRIKE, None) == (0, None)

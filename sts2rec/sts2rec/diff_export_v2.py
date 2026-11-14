@@ -173,6 +173,7 @@ class ContentRegistry:
 def scan_content_registry(core_dir: str | Path) -> ContentRegistry:
     root = Path(core_dir)
     classes: dict[str, dict[str, Any]] = {}
+    entries: list[dict[str, Any]] = []
     for path in sorted(root.rglob("*.cs")):
         if any(part in {"bin", "obj"} for part in path.parts):
             continue
@@ -186,13 +187,18 @@ def scan_content_registry(core_dir: str | Path) -> ContentRegistry:
             if found is not None:
                 arg = found.group("arg")
                 class_id = arg.strip('"') if arg.startswith('"') else consts.get(arg.split(".")[-1])
-            classes[match.group("name")] = {
+            # Class names repeat across areas (Relics/Defs/LostWisp.cs and Run/Events/Defs/LostWisp.cs): keep
+            # every class; base chains are resolved by name through the first class of that name.
+            entries.append({
+                "name": match.group("name"),
                 "base": match.group("base"),
                 "abstract": "abstract" in match.group("mods").split(),
                 "excluded": "SimExclude" in match.group("attrs"),
                 "id": class_id,
                 "stub": bool(_STUB_RE.search(body)),
-            }
+            })
+    for entry in entries:
+        classes.setdefault(entry["name"], entry)
 
     def area_of(name: str) -> str | None:
         seen: set[str] = set()
@@ -206,8 +212,8 @@ def scan_content_registry(core_dir: str | Path) -> ContentRegistry:
 
     areas: dict[str, set[str]] = {area: set() for area in set(_MODEL_BASES.values())}
     stubbed: dict[str, set[str]] = {area: set() for area in areas}
-    for name, info in classes.items():
-        area = area_of(name)
+    for info in entries:
+        area = _MODEL_BASES.get(info["base"]) or area_of(info["base"])
         if area is None or info["abstract"] or info["excluded"] or not info["id"]:
             continue
         areas[area].add(info["id"])
@@ -2213,7 +2219,8 @@ def build_lineage_bundle(
             },
         },
         "game_version": first.game.version,
-        "rules_version": RULES_VERSION,
+        # v0.113.0 runs are replayed on the simulator's v0.113.0 rules (BundleRunner.RulesVersionFor)
+        "rules_version": first.game.version if first.game.version == "v0.113.0" else RULES_VERSION,
         "seeding": seeding,
         "seed": run.seed,
         "character": run.character,

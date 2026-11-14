@@ -43,6 +43,10 @@ public static class AnchorLoader
         var unlocks = neow
             ? UnlockProfile.All
             : new UnlockProfile(UnlockProfile.AllEpochIds.Where(e => e != RunLoop.NeowEpochId), UnlockProfile.AllEncounterIds, UnlockProfile.AllNumberOfRuns);
+        if (start["unlock_ref"] is JsonValue uv && uv.TryGetValue(out string? unlockRef) && unlockRef != null)
+        {
+            unlocks = RecordedUnlocks(ResolveRef(run, unlockRef));
+        }
         var config = new RunConfig(run.Seed, run.Character, run.Ascension)
         {
             Content = portedOnly ? ContentFilter.PortedOnly : ContentFilter.All,
@@ -60,6 +64,18 @@ public static class AnchorLoader
         {
             throw new StartFailure(DivergenceClass.RunLayerNotPorted, "run_layer_not_ported:new_run: " + ex.Message);
         }
+    }
+
+    /// <summary>players[0].unlock_state of a native run save (Saves/SerializableUnlockState: unlocked_epochs, encounters_seen,
+    /// number_of_runs), the profile the recorded run was generated under.</summary>
+    public static UnlockProfile RecordedUnlocks(string savePath)
+    {
+        var root = JsonNode.Parse(File.ReadAllText(savePath))!;
+        var us = root["players"]?[0]?["unlock_state"] ?? throw new StartFailure(DivergenceClass.AnchorMissing, $"anchor_missing: {savePath} has no players[0].unlock_state");
+        var epochs = (us["unlocked_epochs"] as JsonArray ?? new JsonArray()).Select(x => x!.GetValue<string>());
+        var seen = (us["encounters_seen"] as JsonArray ?? new JsonArray()).Select(x => x!.GetValue<string>().StartsWith("ENCOUNTER.", StringComparison.Ordinal) ? x.GetValue<string>()["ENCOUNTER.".Length..] : x.GetValue<string>());
+        int runs = us["number_of_runs"]?.GetValue<int>() ?? 0;
+        return new UnlockProfile(epochs, seen, runs);
     }
 
     public static string ResolveRef(RunBundle run, string reference)

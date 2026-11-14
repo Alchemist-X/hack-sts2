@@ -506,7 +506,24 @@ def extract_decisions(
             destination = card_play.get("result_pile") if isinstance(card_play, Mapping) else None
         pending = [e.entry for e in gap]
         move_pending = bool(in_limbo) and destination not in (None, "None")
-        settled = not pending and not move_pending and not resolving_at_hook
+        # A card generated after the previous play finished (an after-play transform such as v0.113.0
+        # MourningBlow.cs TransformIntoAfterPlay -> SADNESS) is placed only when the PlayCardAction
+        # completes (the "finished action execution PlayCardAction" checksum); a snapshot taken in
+        # between shows neither the played card nor its replacement (E7CN98EFUTH6 seq 1791 card_generated,
+        # 1792 snapshot, 1793 checksum, 1797 SADNESS in hand). Nothing to roll forward from: unobserved.
+        unplaced_generated = (
+            finish is not None
+            and finish.seq < pre.seq
+            and any(e.entry == "card_generated" and finish.seq < e.seq < pre.seq for e in events)
+            and any(
+                e.entry == "checksum"
+                and isinstance(e.data, Mapping)
+                and str(e.data.get("context", "")).startswith("finished action execution PlayCardAction")
+                and pre.seq < e.seq < action.seq
+                for e in events
+            )
+        )
+        settled = not pending and not move_pending and not resolving_at_hook and not unplaced_generated
         projection: dict[str, Any] | None = snapshot_projection
         oracle: dict[str, Any] = {
             "action_seq": action.seq,
@@ -523,6 +540,8 @@ def extract_decisions(
             rolled, problem = None, "mid_resolution_snapshot"
             if resolving_at_hook:
                 problem = "previous_card_resolving_at_hook"
+            elif unplaced_generated:
+                problem = "generated_card_unplaced"
             elif pre_state_mode == PRE_STATE_SETTLED:
                 rolled, problem = roll_forward(
                     snapshot_projection,
