@@ -5,7 +5,7 @@ public sealed class PhantomBlades : CardDef
     public const string CardId = "PHANTOM_BLADES";
     public const int Cost = 1;
     public const string PhantomBladesPowerKey = "PhantomBladesPower";
-    public const decimal BasePhantomBlades = 9m;
+    public const decimal BasePhantomBlades = 8m;
     public const decimal PhantomBladesUpgrade = 3m;
     public const string PhantomBladesPowerId = "PHANTOM_BLADES_POWER";
 

@@ -6,8 +6,8 @@ public sealed class MinionDiveBomb : CardDef
 {
     public const string CardId = "MINION_DIVE_BOMB";
     public const int Cost = 0;
-    public const decimal BaseDamage = 13m;
-    public const decimal DamageUpgrade = 3m;
+    public const decimal BaseDamage = 11m;
+    public const decimal DamageUpgrade = 2m;
 
     private static readonly ReadOnlyCollection<CardKeyword> Keywords = Array.AsReadOnly(new[] { CardKeyword.Exhaust });
     private static readonly ReadOnlyCollection<CardTag> Tags = Array.AsReadOnly(new[] { CardTag.Minion });
