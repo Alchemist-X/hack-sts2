@@ -156,7 +156,7 @@ def _enum_prefix_widening(o: dict, n: dict, key: str) -> dict | None:
         if p.get("encoder_version") == o.get("encoder_version") or all(size(o, k) == v for k, v in sizes.items()):
             names = (n.get("enum_names") or {}).get(key) or []
             added = list(names[os_:]) if len(names) == ns else [f"{ns - os_} appended members"]
-            return {"from": os_, "to": ns, "added": added, "prefix_of": p.get("encoder_version")}
+            return {"from": os_, "to": ns, "added": added}   # the same record as a widening by member names
     return None
 
 
