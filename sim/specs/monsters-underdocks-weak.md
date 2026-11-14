@@ -184,7 +184,7 @@ re-roll is a no-op (`MonsterMoveStateMachine.cs:84-87`).
 | Fact | Sim | Citation |
 | --- | --- | --- |
 | `Type => Buff`, `StackType => Counter`; defaults: `InstanceType None`, `AllowNegative false`, `DisplayAmount => Amount`, visible | same | `Models.Powers/ThornsPower.cs:96,98`; `Models/PowerModel.cs:213,231` |
-| `BeforeDamageReceived`: if `target == Owner && dealer != null && (props.IsPoweredAttack() || cardSource is Omnislice)` → `Flash()`; `CreatureCmd.Damage(ctx, dealer, Amount, Unpowered \| SkipHurtAnim, Owner, null, null)` | `override BeforeDamageReceived`; `CreatureCmd.Damage(cs, dealer, Amount, RetaliationProps, Owner, null, null)`; Omnislice is matched by card id `OMNISLICE` (no sim card class) | `:61`, `:64`; overload `Commands/CreatureCmd.cs:3646` |
+| v0.113.0: `BeforeDamageReceived`: if `target == Owner && dealer != null && props.IsPoweredAttack()` (the v0.111.0 `\|\| cardSource is Omnislice` clause is gone, `Models.Powers/ThornsPower.cs:58`) → `Flash()`; `CreatureCmd.Damage(ctx, dealer, Amount, Unpowered \| SkipHurtAnim, Owner, null, null)` | `override BeforeDamageReceived`; `CreatureCmd.Damage(cs, dealer, Amount, RetaliationProps, Owner, null, null)`; Omnislice is matched by card id `OMNISLICE` (no sim card class) | `:61`, `:64`; overload `Commands/CreatureCmd.cs:3646` |
 | `IsPoweredAttack` = `Move && !Unpowered` | existing `ValuePropExtensions.IsPoweredAttack` | `ValueProps/ValuePropExtensions.cs:7-14` |
 | dispatched from `CreatureCmd.Damage` after `ModifyDamage` and before block / HP loss, once per target per hit | existing `Hook.BeforeDamageReceived` (pipeline) | `Commands/CreatureCmd.cs:3696`; `Hooks/Hook.cs:9179` |
 
@@ -254,8 +254,8 @@ P0.5 counter snapshots).
   SPIKEN Thorns 2, SPIKE_SPIT removes it then hits 3 × 3 (3 × 4 at A9), WHIRL 7/8; Thorns stacking (4, then 2),
   first application of -2.
 - Thorns: powered hit retaliates (blockable), unpowered / non-move / dealer-less / other-target damage does not,
-  3-hit attack retaliates 3 times, lethal hit still retaliates and the power leaves with its owner, Omnislice
-  card source triggers it.
+  3-hit attack retaliates 3 times, lethal hit still retaliates and the power leaves with its owner, unpowered
+  Omnislice damage does not trigger it (v0.113.0; it did in v0.111.0).
 - clone/hash: `ToadpoleExtraState`, monster clone with Thorns, `CombatSim.Clone` independence for both encounters.
 - end to end through `CombatSim`: SLUDGE at A0/A9 over 20 seeds × 6 turns (moves = replayed `MonsterAi` draws,
   exact player HP loss incl. Strength, Weak lifecycle, one `MonsterAi` draw per turn); TOADPOLES at A0/A9 over
@@ -273,6 +273,6 @@ P0.5 counter snapshots).
 
 - `ToadpoleExtraState.CanonicalTag` (0x4D31) lives in `Toadpole.cs`; the orchestrator may move it into
   `MonsterCanonicalTags` (owner: monsters agent) if a central list is preferred.
-- `ThornsPower` matches Omnislice by id because no Omnislice card is ported; when it is, the check can stay
-  (`CardInstance.Id`) or become a type test.
+- v0.113.0: the Omnislice clause is gone from the game (`Models.Powers/ThornsPower.cs:58`); `ThornsPower.OmnisliceCardId`
+  is kept only for the slug test.
 - `CONTRACTS.md` §4.5/§4.7 registered-content lists do not mention these defs (shared file, not edited).
