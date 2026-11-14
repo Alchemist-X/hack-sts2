@@ -117,8 +117,8 @@ public sealed class CeremonialBeast : MonsterDef
         DamageCmd.Attack(cs, PlowDamage(cs)).FromMonster(self).Execute();
         extra.InMidCharge = false;
         // v0.113.0 CeremonialBeast.cs:504: Strength only while the beast still has Plow (PlowStrength 3 / Ritual 2 /
-        // +30 HP are Dread only).
-        if (self.HasPower<PlowPower>())
+        // +30 HP are Dread only). v0.111.0 (CeremonialBeast.cs:504 of the v0.111.0 decompile): Strength unconditionally.
+        if (!cs.IsV0113 || self.HasPower<PlowPower>())
         {
             PowerCmd.Apply<StrengthPower>(cs, self, PlowStrength, self, null);
         }

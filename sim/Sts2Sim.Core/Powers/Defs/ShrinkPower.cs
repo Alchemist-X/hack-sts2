@@ -28,8 +28,8 @@ public sealed class ShrinkPower : PowerModel
 
     public override void AfterDeath(RunState rs, CreatureState creature, bool wasRemovalPrevented)
     {
-        // v0.113.0: Models.Powers/ShrinkPower.cs:60 adds `!creature.IsPlayer`
-        if (!wasRemovalPrevented && ApplierId != NoCreature && creature.CombatId == ApplierId && !creature.IsPlayer)
+        // v0.113.0: Models.Powers/ShrinkPower.cs:60 adds `!creature.IsPlayer`; v0.111.0 ShrinkPower.cs:59 (decompile) does not.
+        if (!wasRemovalPrevented && ApplierId != NoCreature && creature.CombatId == ApplierId && (!rs.IsV0113 || !creature.IsPlayer))
         {
             PowerCmd.Remove(rs.Combat!, this);
         }

@@ -36,7 +36,8 @@ public sealed class GasBomb : MonsterDef
     {
         DamageCmd.Attack(cs, ExplodeDamage(cs)).FromMonster(self).Execute();
         // v0.113.0 GasBomb.cs ExplodeMove: Kill only when the explosion did not already kill it.
-        if (!self.IsDead)
+        // v0.111.0 (Models.Monsters/GasBomb.cs:183 of the v0.111.0 decompile): Kill unconditionally.
+        if (!cs.IsV0113 || !self.IsDead)
         {
             CreatureCmd.Kill(cs, self);
         }

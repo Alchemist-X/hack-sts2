@@ -32,8 +32,8 @@ public sealed class LethalityPower : PowerModel
         }
         var owner = Owner;
         int num = cs.History.CountOf<CardPlayStartedEntry>(e => e.Stamp.HappenedThisTurn(cs) && e.CardPlay.CardType == CardType.Attack && owner is PlayerState p && e.CardPlay.PlayerId == p.CombatId);
-        // v0.113.0: Models.Powers/LethalityPower.cs:44 adds `cardPlay != null`
-        int num2 = pile != null && pile.Type == PileType.Play && cardPlay != null ? 1 : 0;
+        // v0.113.0: Models.Powers/LethalityPower.cs:44 adds `cardPlay != null`; v0.111.0 LethalityPower.cs:44 has no such test.
+        int num2 = pile != null && pile.Type == PileType.Play && (!rs.IsV0113 || cardPlay != null) ? 1 : 0;
         if (num > num2)
         {
             return 1m;

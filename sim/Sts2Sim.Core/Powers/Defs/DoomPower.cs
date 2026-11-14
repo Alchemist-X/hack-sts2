@@ -18,8 +18,9 @@ public sealed class DoomPower : PowerModel
         }
         for (int i = 0; i < creatures.Count; i++)
         {
-            // v0.113.0: Models.Powers/DoomPower.cs:269 skips creatures already dead or out of combat
-            if (creatures[i].IsDead || CombatStatus.CombatOf(cs, creatures[i]) == null)
+            // v0.113.0: Models.Powers/DoomPower.cs:269 skips creatures already dead or out of combat.
+            // v0.111.0 (Models.Powers/DoomPower.cs:258-275 of the v0.111.0 decompile, DoomKill): Kill every listed creature.
+            if (cs.IsV0113 && (creatures[i].IsDead || CombatStatus.CombatOf(cs, creatures[i]) == null))
             {
                 continue;
             }
