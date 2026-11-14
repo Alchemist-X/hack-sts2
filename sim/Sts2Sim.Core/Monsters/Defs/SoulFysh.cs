@@ -19,6 +19,8 @@ public sealed class SoulFysh : MonsterDef
     public const int ScreamDamageDeadly = 15;
     public const int GazeDamageBase = 7;
     public const int GazeDamageDeadly = 8;
+    // v0.113.0 SoulFysh.cs:778-788 BeckonMoveAmount = IsDread() ? 3 : 2; the extra Beckon goes to hand only under Dread
+    // (:233-245). Outside Dread BeckonMove is still one Beckon to a random draw position + one to discard (:215, :255).
     public const int BeckonMoveAmount = 2;
     public const int GazeMoveAmount = 1;
     public const int ScreamMoveAmount = 3;

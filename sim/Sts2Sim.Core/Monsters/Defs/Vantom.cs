@@ -22,6 +22,8 @@ public sealed class Vantom : MonsterDef
     public const int DismemberDamageDeadly = 30;
     public const int InkyLanceRepeat = 2;
     public const int DismemberWounds = 3;
+    // v0.113.0 Vantom.cs:763-773 PrepareStrength = IsDread() ? 3 : 2; :753 SlipperyAmt adds +2 under Dread.
+    // Dread is never in the sim, so both stay as in v0.111.0.
     public const int PrepareStrength = 2;
 
     public Vantom()

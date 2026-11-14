@@ -51,6 +51,8 @@ public sealed class WaterfallGiant : MonsterDef
     public const int BasePressureGunDamageBase = 20;
     public const int BasePressureGunDamageDeadly = 23;
     public const int PressureGunIncrease = 5;
+    // v0.113.0 WaterfallGiant.cs:1005-1015 SteamBoostAmount = IsDread() ? 4 : 3 (used at :319/:414/:601/:707/:831);
+    // Dread is never in the sim, so 3.
     public const int SteamPerMove = 3;
     public const int StompWeak = 1;
     public const decimal AboutToBlowHp = 999999999m;
