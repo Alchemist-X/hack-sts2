@@ -3,6 +3,7 @@
 // Regenerate: python3 sim/tools/vec/tools/gen_event_option_vars.py (--check in the vec tests).
 // </auto-generated>
 // source: knowledge/source/v0.111.0/events.jsonl sha256 237b117f1a2a5e8f34838d5c930dc1b0ab8bf0ed96dc2e77639362bc0199d7e6
+// source: knowledge/source/v0.113.0/events.jsonl sha256 7d8a51bad66813ed95f6c37b0904251fce5452d625211fd94cb31f273540de98
 
 namespace Sts2Sim.Vec;
 
@@ -27,6 +28,7 @@ public static partial class EventOptionVars
         ("BYRDONIS_NEST.pages.INITIAL.options.EAT", new[] { "MaxHp" }),
         ("BYRDONIS_NEST.pages.INITIAL.options.TAKE", new[] { "Card" }),
         ("COLORFUL_PHILOSOPHERS.pages.INITIAL.options.DEFECT", new[] { "Cards" }),
+        ("COLORFUL_PHILOSOPHERS.pages.INITIAL.options.FOOL", new[] { "Cards" }),
         ("COLORFUL_PHILOSOPHERS.pages.INITIAL.options.IRONCLAD", new[] { "Cards" }),
         ("COLORFUL_PHILOSOPHERS.pages.INITIAL.options.NECROBINDER", new[] { "Cards" }),
         ("COLORFUL_PHILOSOPHERS.pages.INITIAL.options.REGENT", new[] { "Cards" }),
@@ -41,7 +43,6 @@ public static partial class EventOptionVars
         ("DOLL_ROOM.pages.INITIAL.options.EXAMINE", new[] { "ExamineHpLoss" }),
         ("DOLL_ROOM.pages.INITIAL.options.TAKE_SOME_TIME", new[] { "TakeTimeHpLoss" }),
         ("DOLL_ROOM.pages.TAKE.options.TAKE", new[] { "RelicName" }),
-        ("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.LIGHT", new[] { "Cards" }),
         ("DROWNING_BEACON.pages.INITIAL.options.BOTTLE", new[] { "Potion" }),
         ("DROWNING_BEACON.pages.INITIAL.options.CLIMB", new[] { "Relic", "HpLoss" }),
         ("ENDLESS_CONVEYOR.pages.ALL.options.CAVIAR", new[] { "Gold", "CaviarMaxHp" }),
@@ -64,6 +65,8 @@ public static partial class EventOptionVars
         ("LUMINOUS_CHOIR.pages.INITIAL.options.OFFER_TRIBUTE_LOCKED", new[] { "Gold" }),
         ("MORPHIC_GROVE.pages.INITIAL.options.GROUP", new[] { "IsMultiplayer" }),
         ("MORPHIC_GROVE.pages.INITIAL.options.LONER", new[] { "MaxHp" }),
+        ("MUSEUM_OF_TORTURE.pages.DISPLAY.options.BREAK_OUT", new[] { "MaxHp" }),
+        ("MUSEUM_OF_TORTURE.pages.DISPLAY.options.TAKE", new[] { "Relic" }),
         ("POTION_COURIER.pages.INITIAL.options.GRAB_POTIONS", new[] { "FoulPotions" }),
         ("RANWID_THE_ELDER.pages.INITIAL.options.GOLD", new[] { "Gold" }),
         ("RANWID_THE_ELDER.pages.INITIAL.options.POTION", new[] { "Potion" }),
@@ -79,6 +82,9 @@ public static partial class EventOptionVars
         ("SELF_HELP_BOOK.pages.INITIAL.options.READ_ENTIRE_BOOK", new[] { "Enchantment3", "Enchantment3Amount" }),
         ("SELF_HELP_BOOK.pages.INITIAL.options.READ_PASSAGE", new[] { "Enchantment2", "Enchantment2Amount" }),
         ("SELF_HELP_BOOK.pages.INITIAL.options.READ_THE_BACK", new[] { "Enchantment1", "Enchantment1Amount" }),
+        ("SHRINE_OF_THE_WARLORD.pages.INITIAL.options.TAKE_SHIELD", new[] { "ShieldTitle" }),
+        ("SHRINE_OF_THE_WARLORD.pages.INITIAL.options.TAKE_WEAPON", new[] { "WeaponTitle" }),
+        ("SHRINE_OF_THE_WARLORD.pages.INITIAL.options.TAKE_WINGS", new[] { "WingsTitle" }),
         ("SLIPPERY_BRIDGE.pages.HOLD_ON_0.options.HOLD_ON_1", new[] { "HpLoss" }),
         ("SLIPPERY_BRIDGE.pages.HOLD_ON_1.options.HOLD_ON_2", new[] { "HpLoss" }),
         ("SLIPPERY_BRIDGE.pages.HOLD_ON_2.options.HOLD_ON_3", new[] { "HpLoss" }),
@@ -110,6 +116,9 @@ public static partial class EventOptionVars
         ("TEA_MASTER.pages.INITIAL.options.EMBER_TEA", new[] { "EmberTeaCost", "EmberTeaDescription" }),
         ("TEA_MASTER.pages.INITIAL.options.EMBER_TEA_LOCKED", new[] { "EmberTeaCost" }),
         ("TEA_MASTER.pages.INITIAL.options.TEA_OF_DISCOURTESY", new[] { "TeaOfDiscourtesyDescription" }),
+        ("THERMAE_NONUPEIPE.pages.INITIAL.options.DRINK_WATERS", new[] { "DrinkHpLoss", "DrinkGuiltyCount", "DrinkRelicName" }),
+        ("THERMAE_NONUPEIPE.pages.INITIAL.options.PRIVATE_OASIS", new[] { "BathRobesDescription" }),
+        ("THERMAE_NONUPEIPE.pages.INITIAL.options.THERMAL_BATHS", new[] { "ThermalBathsCost", "BathTowelDescription" }),
         ("THE_FUTURE_OF_POTIONS.pages.INITIAL.options.POTION", new[] { "Rarity", "Potion", "Type" }),
         ("THE_LANTERN_KEY.pages.INITIAL.options.RETURN_THE_KEY", new[] { "Gold" }),
         ("THE_LEGENDS_WERE_TRUE.pages.INITIAL.options.SLOWLY_FIND_AN_EXIT", new[] { "Damage" }),
@@ -124,6 +133,9 @@ public static partial class EventOptionVars
         ("TRASH_HEAP.pages.INITIAL.options.DIVE_IN", new[] { "HpLoss" }),
         ("TRASH_HEAP.pages.INITIAL.options.GRAB", new[] { "Gold" }),
         ("UNREST_SITE.pages.INITIAL.options.KILL", new[] { "MaxHpLoss" }),
+        ("WATERFALL_OF_OBVIOUS_SECRETS.pages.ENTER.options.BEAT_UP", new[] { "BeatUpCurseCount" }),
+        ("WATERFALL_OF_OBVIOUS_SECRETS.pages.ENTER.options.NEGOTIATE", new[] { "NegotiateCostKey" }),
+        ("WATERFALL_OF_OBVIOUS_SECRETS.pages.ENTER.options.NEGOTIATE_LOCKED", new[] { "NegotiateCostKey" }),
         ("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE", new[] { "PricklySpongeGold", "Cards" }),
         ("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.PRICKLY_SPONGE_LOCKED", new[] { "PricklySpongeGold" }),
         ("WATERLOGGED_SCRIPTORIUM.pages.INITIAL.options.TENTACLE_QUILL", new[] { "Gold" }),
@@ -140,6 +152,8 @@ public static partial class EventOptionVars
         ("WOOD_CARVINGS.pages.INITIAL.options.BIRD", new[] { "BirdCard" }),
         ("WOOD_CARVINGS.pages.INITIAL.options.SNAKE", new[] { "SnakeEnchantment" }),
         ("WOOD_CARVINGS.pages.INITIAL.options.TORUS", new[] { "ToricCard" }),
+        ("WUPPY_IN_TROUBLE.pages.INITIAL.options.BE_CAUTIOUS", new[] { "HpLoss", "CautiousWuppyHp" }),
+        ("WUPPY_IN_TROUBLE.pages.INITIAL.options.HELP_IMMEDIATELY", new[] { "ImmediateWuppyHp" }),
         ("ZEN_WEAVER.pages.INITIAL.options.ARACHNID_ACUPUNCTURE", new[] { "ArachnidAcupunctureCost" }),
         ("ZEN_WEAVER.pages.INITIAL.options.BREATHING_TECHNIQUES", new[] { "BreathingTechniquesCost" }),
         ("ZEN_WEAVER.pages.INITIAL.options.EMOTIONAL_AWARENESS", new[] { "EmotionalAwarenessCost" }),
