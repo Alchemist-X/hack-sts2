@@ -368,6 +368,13 @@ class ReviewRules(unittest.TestCase):
         c = self.one('relics', 'LIZARD_TAIL', effect='heal')
         self.assertEqual((c.trigger, c.freq, c.freq_n, c.amount_kind), ('would_die', 'limited_uses', 1, 'percent'))
 
+    def test_to_yourself_and_unruled_conditions(self):
+        self.assertEqual(self.one('powers', 'NEUROSURGE_POWER', power='DOOM_POWER').scope, 'self')
+        c = self.one('cards', 'FLATTEN', effect='cost_change')
+        self.assertEqual((c.cond, c.unknown), ('unknown', 1))      # no rule for "if Osty has attacked": a marker
+        self.assertEqual(self.one('cards', 'ASHEN_STRIKE', amount_kind='per_count').count_of, 'cards_in_exhaust_pile')
+        self.assertEqual(self.one('powers', 'BURROWED_POWER', effect='stun').cond, 'block_broken')
+
     def test_v2_columns_are_appended(self):
         fields = row_fields()
         self.assertEqual(fields[302], 'kw:eternal')                 # last v1 column keeps its position

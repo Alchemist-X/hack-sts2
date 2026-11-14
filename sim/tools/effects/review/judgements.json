@@ -2784,7 +2784,7 @@
    "BURROWED_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "re-judged (decoding changed)"
    },
    "BURST_POWER": {
     "verdict": "right",
@@ -3049,7 +3049,7 @@
    "PANACHE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "unchanged decoding, first-pass verdict"
+    "basis": "re-judged (decoding changed)"
    },
    "PAPER_CUTS_POWER": {
     "verdict": "right",
@@ -3352,5 +3352,22 @@
     "basis": "unchanged decoding, first-pass verdict"
    }
   }
+ },
+ "out_of_set_check": {
+  "sample": "30 items with text outside the review set, random.Random(20261115), judged once on the tables after the review fixes and before the follow-up rule fixes it prompted",
+  "right": 16,
+  "incomplete": 12,
+  "wrong": 2,
+  "wrong_items": {
+   "power:NEUROSURGE_POWER": "'apply Doom to yourself' scoped one_enemy (fixed: 'to yourself' -> self)",
+   "card:FLATTEN": "'if Osty has attacked this turn' read as osty_alive (fixed: unruled conditions -> unknown marker)"
+  },
+  "incomplete_patterns": [
+   "multiplayer texts (5)",
+   "what a per-count / equal-to amount counts (exhaust pile, Doom; fixed)",
+   "trigger filters on a status (Shroud: apply Doom)",
+   "Osty-specific scopes",
+   "orb counts"
+  ]
  }
 }

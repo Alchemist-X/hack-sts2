@@ -141,6 +141,7 @@ FREQ_RULES = [
     (r'once per combat', 'once_per_combat'),
     (r'once per turn', 'once_per_turn'),
     (r'upon first being hit', 'once_per_combat'),
+    (r'if you play (\{\w+\}|\d+) more cards', 'every_n'),
     (r'every other combat', 'every_other_combat'),
     (r'every other turn', 'every_n_turns'),
     (r'every (\{\w+\}|\d+)(?:th)? turns?', 'every_n_turns'),
@@ -165,6 +166,7 @@ COND_RULES = [
     (r'if used in combat', 'in_combat'),
     (r'if you took no damage|took no damage', 'no_damage_taken'),
     (r'fully blocked', 'blocked_fully'),
+    (r'if all block is removed|block is broken', 'block_broken'),
     (r'from behind', 'from_behind'),
     (r"while [\w' ]+ is alive", 'holder_ally_alive'),
     (r'hp reaches (\{\w+\}|\d+) or below|has (\{\w+\}|\d+) or less hp', 'hp_at_or_below'),
@@ -193,11 +195,12 @@ COND_RULES = [
     (r'if this (?:card )?is in your exhaust pile', 'in_exhaust_pile'),
     (r'if this is in your hand', 'in_hand'),
     (r'\b(?:frost|lightning|dark|plasma|glass) orbs?\b|if you have frost|unique orb', 'orb'),
-    (r'osty is alive|if osty', 'osty_alive'),
+    (r'osty is alive|if osty is\b', 'osty_alive'),
+    (r'if you play (?:\{\w+\}|\d+) more cards', 'none'),
     (r'during your turn|on your turn', 'during_your_turn'),
     (r'\belites?\b', 'elite_combat'),
     (r'\bboss\b', 'boss_combat'),
-    (r'^if |, if |\bwhile\b|\bonly if\b|can only be played', 'other'),
+    (r'^if |, if |\bwhile\b|\bonly if\b|can only be played|\bif\b', 'unknown'),   # a condition no rule reads
 ]
 COND_RES = [(re.compile(p), c) for p, c in COND_RULES]
 
@@ -505,7 +508,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 if eff in ('exhaust', 'discard') and re.search(r'(?:is|are|was|be) ' + eff, body[max(0, m.start() - 12):m.end()]):
                     continue
                 c = Clause(trigger=trig, trig_filter=filt, trig_n=trig_n, freq=freq, freq_n=freq_n, cond=cond,
-                           cond_n=cond_n, effect=eff, source=2, scope=x.get('scope', 'none'))
+                           cond_n=cond_n, effect=eff, source=2, scope=x.get('scope', 'none'), unknown=int(cond == 'unknown'))
                 if eff == 'max_hp' and re.search(r'lose', body[max(0, m.start() - 6):m.start() + 5]):
                     continue
                 if eff in ('restore', 'trigger_now', 'grant_kw', 'grow'):
@@ -732,6 +735,9 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 c.cond, c.cond_n = cond, cond_n
                 if cfl and not c.filters:
                     c.filters = cfl
+    for c in out:
+        if c.cond == 'unknown':
+            c.unknown = 1
     for fq, fq_n in info.get('item_freqs', []):
         for c in out:
             if c.freq == 'none' and c.effect != 'unknown' and c.trigger not in ('rest_site', 'shop', 'map', 'rewards',
@@ -754,6 +760,8 @@ COUNT_RULES = [
     (r'cards? drawn this combat', 'cards_drawn_this_combat'),
     (r'cards? in your draw pile', 'cards_in_draw_pile'),
     (r'cards? in your discard pile', 'cards_in_discard_pile'),
+    (r'cards? in your exhaust pile', 'cards_in_exhaust_pile'),
+    (r"enemy's doom|doom on the enemy", 'doom_on_enemy'),
     (r'cards? in your deck', 'cards_in_deck'),
     (r'your (?:current )?block', 'current_block'),
     (r'poison on all enemies|poison on the enemy', 'poison_on_enemies'),
@@ -922,6 +930,8 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
 def _scope(low, pos, verb, item_kind, target_type):
     after = low[pos:pos + 120]
     before = low[max(0, pos - 40):pos]
+    if re.match(r'[^.]*?\bto (?:yourself|itself|this creature)\b', after):
+        return 'self'
     if re.search(r'all enemies', after) or re.search(r'all enemies', before):
         return 'all_enemies'
     if 'random enemy' in after or 'random enemies' in after:

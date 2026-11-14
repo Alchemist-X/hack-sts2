@@ -1,6 +1,7 @@
 # Effect descriptors for cards, relics, potions and powers (2026-11-14)
 
-Branch `model/effects-v1` (base 06a2c25, game v0.111.0). Generator: `sim/tools/effects/` (README there). Tables:
+Branch `model/effects-v1` (base 06a2c25, game v0.111.0). Descriptor v2 since the 2026-11-14 review of everything a
+Silent run can meet (section "Review"; 658 items, 0 wrong, 25 incomplete). Generator: `sim/tools/effects/` (README there). Tables:
 `sim/tools/effects/out/v0.111.0/`. Not wired into the model yet (that is a later step; `model.py` untouched).
 
 ## Why
@@ -42,7 +43,7 @@ does not support is dropped (counted in the report), except when an item has no 
    Debilitate, Fan of Knives, Confused, Thievery, Escape Artist, Minion, Lord's Parasol) and the three relics that
    do nothing. Each entry carries a `why`.
 
-## Layout (one int32 row per vocab id; 303 columns; rows 0 and 1 are zero)
+## Layout (one int32 row per vocab id; 349 columns in v2 = the 303 v1 columns unchanged + 46 appended; rows 0 and 1 are zero)
 
 Item block (5): `has_def`, `has_text`, `parse_status` (0 empty, 1 unparsed, 2 partial, 3 full), `n_clauses`,
 `n_dropped` (clauses beyond 6; one card).
@@ -78,17 +79,40 @@ contributes the same vector in v0.111.0 and v0.113.0, so a trained residual does
 no downloaded model, no server time. It is a fallback signal for what the rules do not capture (e.g. "Sovereign
 Blade", "Osty"); expect it to matter less than the structured columns.
 
+Appended in v2 (after `kw:eternal`, column 302; no v1 column moved, a test pins it):
+
+| columns | meaning |
+|---|---|
+| `c{k}.count_of` (6) | what a `per_count` / `equal_to` amount counts: cards_in_hand, other_cards_in_hand, skills_in_hand, attacks_played_this_turn, cards_discarded_this_turn, cards_drawn_this_combat, cards_in_draw_pile / discard / exhaust pile, current_block, poison_on_enemies, debuffs_on_enemy, enemies_killed, turn_number, damage_dealt, orb_slots, doom_on_enemy, ... (`COUNTS`) |
+| `c{k}.filter_mask` (6) | every value of the trigger / modifier card filter as bits (bit i = `CARD_FILTERS[i]`): "an Attack, Skill, and Power" = 3 bits; `trig_filter` keeps the first value |
+| `c{k}.unknown` (6) | 1 = a part of this clause is not decoded (an `unknown` effect or condition, or an unresolved placeholder amount) |
+| `kw_upg:*` (7) | the upgraded card's keywords (Afterimage+ is Innate, Apparition+ loses Ethereal) |
+| summary v2 (21) | multi-hot of the enum members appended in v2 |
+
+Enum members appended in v2: trigger `unknown`; effect `unknown`, `hit_all`, `die`; filters `defend`, `enchanted`,
+`debuff_card`, `rare`, `common`, `colorless`, `from_hand`; freq `next_n_turns`, `after_n_turns`, `after_n_combats`,
+`every_n_combats`; conditions `unknown`, `drew_card_type`, `no_card_type_in_hand`, `all_hand_card_type`, `in_combat`,
+`no_damage_taken`, `blocked_fully`, `block_broken`, `from_behind`, `holder_ally_alive`, `hp_at_or_below`,
+`no_gold_spent_shop`, `first_hit_this_turn`; amount kinds `all`, `until_full`, `percent_stack`. Conventions: an
+upgrade-only clause has `amount = 0`, `amount_upg = N` (Knife Trap+ upgrades the Shivs); a `per_count` clause next
+to a flat one of the same effect is "base + N per counted thing" (Memento Mori 9 + 4 per discard); `next_n_turns` /
+`after_n_turns` with `freq_n = 0` on a power means "the power's stacks".
+
 ## Coverage (v0.111.0, `report.md`)
 
-| kind | ids | non-empty | full | partial | unparsed | empty | clauses |
+| kind | ids | non-empty | full | partial | unparsed | empty | clauses (v1 -> v2) |
 |---|---|---|---|---|---|---|---|
-| cards | 596 | 586 | 487 | 86 | 10 | 13 (no text: statuses / curses) | 991 |
-| relics | 297 | 294 | 281 | 16 | 0 | 0 (3 "does nothing" relics, reviewed) | 367 |
-| potions | 64 | 64 | 58 | 6 | 0 | 0 | 89 |
-| powers | 243 | 241 | 223 | 18 | 2 | 0 | 295 |
+| cards | 596 | 595 | 514 | 68 | 1 | 13 (no text: statuses / curses) | 991 -> 1003 |
+| relics | 297 | 294 | 289 | 8 | 0 | 0 (3 "does nothing" relics, reviewed) | 367 -> 355 |
+| potions | 64 | 64 | 62 | 2 | 0 | 0 | 89 -> 85 |
+| powers | 243 | 242 | 229 | 13 | 1 | 0 | 295 -> 281 |
+
+(v1 for comparison: cards full 487 / partial 86 / unparsed 10, relics 281 / 16 / 0, potions 58 / 6 / 0, powers
+223 / 18 / 2.) v2 counts a sentence decoded as an explicit `unknown` marker as unparsed for the status, so "partial"
+now includes every item that carries a marker.
 
 "full" = every sentence produced a clause and every amount resolved; it is a parse measure, not a correctness
-measure (see the hand check). Unparsed: 10 multiplayer-only cards (BEACON_OF_HOPE, BLADE_SYMPHONY, FLANKING,
+measure (see the hand check and the review). v1 unparsed: 10 multiplayer-only cards (BEACON_OF_HOPE, BLADE_SYMPHONY, FLANKING,
 GLIMPSE_BEYOND, HAMMER_TIME, IGNITION, LARGESSE, SOULBOUND, TUTOR, UNDERWORLD) and HIBERNATE_POWER,
 SEEKING_EDGE_POWER. Partial lists are in `report.md`; the common causes are computed amounts
 (`{CalculatedDamage}` on catalog-only cards), "another player" cards, and one-off mechanics (Osty, Sovereign Blade).
@@ -104,7 +128,60 @@ mismatches are mostly code hooks that only fire on turn 1 (`AfterSideTurnStart` 
 does not recognise) where the text's "start of each combat" wins. Code-only clauses dropped: 121 / 113 / 14 / 72
 (bookkeeping such as next-turn helper powers, upgraded-Shiv internals, status icons).
 
-## Hand check (two seeded samples of 40, text vs decoded descriptor, one reviewer)
+## Review of everything a Silent run can meet (2026-11-14, descriptor v2)
+
+Set (`sim/tools/effects/review_set.py` -> `review/review_set.json`, from the sim's own pool data): the Silent pool,
+colorless, event, curse and status cards minus the 17 the catalog marks MultiplayerOnly (`CardPool.GetUnlockedCards`
+drops them in a single-player run), plus the cards members create (Shiv, Soul, Luminesce, Dowsing) = 201 cards; the
+Silent, shared, event (event / Neow / Ancient) and fallback relic pools = 265 relics; all 64 potions; and 128 powers =
+the powers member cards / relics / potions name (code or text view), the powers the 71 monsters of the 80 encounters of
+Overgrowth, Underdocks, Hive and Glory apply (spawned monsters included), and the powers those powers apply. 658 items.
+
+Procedure: every item printed with `gen_effects.py --explain` (official text with values substituted, next to every
+decoded clause in words) and judged right / incomplete / wrong by the rule below; first pass on the v1 tables
+(`review/judgements_before.json`), then rule fixes, then every item whose decoding changed was re-judged
+(`review/judgements.json`; unchanged decodings keep their first-pass verdict). `review/REVIEW.md` lists the counts,
+every item still incomplete with what is missing, and every first-pass wrong item. One first-pass verdict was a
+judging error and is corrected in the file (Precarious Shears).
+
+| kind | n | before: right / incomplete / wrong | after |
+|---|---|---|---|
+| cards | 201 | 145 / 36 / 20 | 198 / 3 / 0 |
+| relics | 265 | 187 / 50 / 28 | 252 / 13 / 0 |
+| potions | 64 | 45 / 10 / 9 | 62 / 2 / 0 |
+| powers | 128 | 62 / 47 / 19 | 121 / 7 / 0 |
+| all | 658 | 439 / 143 / 76 (11.6 % wrong) | 633 / 25 / 0 (3.8 % incomplete) |
+
+Honesty: one reviewer, who also wrote the fixes, so the after-numbers are on the set the rules were tuned on. A fresh
+out-of-set check (30 random items outside the set, mostly other characters, judged once after the fixes and before
+the follow-up fixes it prompted) gave 16 right / 12 incomplete / 2 wrong (Neurosurge "apply Doom to yourself" scoped to
+the enemy; Flatten's "if Osty has attacked" read as Osty alive); both rules were then fixed (tests added). Expect the
+non-Silent content to be at roughly that level: not reviewed item by item.
+
+Rules fixed (each has a unit test in `tests/test_effects.py`, class `ReviewRules`; `overrides.json` is unchanged):
+canonical keywords only (a `HasKeyword` check made Beat Down / Catastrophe / Hidden Gem "unplayable"; upgrade-added
+keywords go to `kw_upg`); temporary-stat powers (Anticipate, Flex, Dark Shackles, ...: their own application hooks
+give the holder +/-N and the sign of `IsPositive`); code clauses inside `if (x.IsUpgraded)` blocks are dropped, the
+upgraded text's extra effects become upgrade-only clauses; a code-only clause survives a partly parsed text only when
+the text names its effect (support words); text amounts win when the text resolves one (literal "lose 10 Gold",
+"2 fewer cards", `percentMore()` / `percentLess()` formatters, def consts such as `DamageIncrease`); ALL / until-full
+/ times amounts; `CalculatedDamage` shows its base; counts of per-count / equal-to amounts; "choose 1 of N" is one
+card (and "choose from your Draw Pile" is a selection, not a creation); multi-value trigger filters; enemy / ally /
+self scopes ("Enemy loses", "Stun the enemy", "<named creature> gains", "to yourself"); status decay ("reduce Poison
+by 1") and strip ("remove all Artifact"); nth / after-N / next-N turns and every / after-N combats; conditions on card
+types, block broken, from behind, while X is alive, in combat, took no damage; unruled conditions and sentences become
+explicit `unknown` markers; variant texts (Mad Science) are one unknown clause instead of the union of all riders;
+duplicate clauses removed; Power cards' standing modifiers are passive; relic one-shot deck changes without
+"Upon pickup" stay pickup.
+
+Still incomplete (25, listed in `REVIEW.md`): unknown markers (Fur Coat, Sea Glass, Touch of Orobas, Toy Box, Mad
+Science, Toric Toughness power's card-set Block), missing limits or thresholds (Silver Crucible, The Boot, Pael's Flesh
+"every turn after", Eternal Feather "per 5 cards", Pocketwatch, Dowsing's 5 rooms, Pael's Wing sacrifices, Pael's
+Legion sleep, Flutter's hit count, Plow's Strength loss), restrictions without their object (Ectoplasm: Gold, Sozu:
+potions), one-card-for-three (Orobic Acid), Foul Potion's merchant use, Stack+'s +3, monster sleep mechanics (Asleep,
+Slumber), Swipe's returned card, Chains of Binding's first-N-cards.
+
+## Hand check of descriptor v1 (two seeded samples of 40, text vs decoded descriptor, one reviewer)
 
 | sample | right | incomplete | wrong |
 |---|---|---|---|
@@ -125,7 +202,7 @@ OUTRAGE, I_AM_INVINCIBLE, ROLLING_BOULDER_POWER, IMBALANCED, SCULPTING_STRIKE, S
 HAUNT, CLASH, HUDDLE_UP, SHRIEK, PARRY, FLANKING. Honest estimate from the fresh sample: about 55-60 % fully right,
 about 10 % containing a false element, the rest under-specified.
 
-The 33 unit tests (`sim/tools/effects/tests`, stdlib, ~3 s) pin THE SILENT's Neutralize, Survivor, Deadly Poison,
+The unit tests (`sim/tools/effects/tests`, stdlib, ~3 s; 33 in v1, 56 since the review) pin THE SILENT's Neutralize, Survivor, Deadly Poison,
 Footwork, Blade Dance, Noxious Fumes, Memento Mori (discard payoff), the Sly cards Reflex / Tactician / Untouchable /
 Flick-Flack, Dodge and Roll, Bubble Bubble, Dagger Spray, Skewer, Accuracy, Afterimage; relics Akabeko, Anchor, Kunai,
 Tingsha, Mango, Regal Pillow, Membership Card, Orichalcum, Candelabra, Centennial Puzzle, Meat on the Bone,
@@ -135,7 +212,9 @@ alignment and byte-determinism.
 ## How the network should consume it
 
 Plan (after the first input package lands): a **zero-initialised residual on the id embeddings** of cards (48-d),
-relics, potions and powers (32-d), so an existing checkpoint's outputs are unchanged at step 0.
+relics, potions and powers (32-d), so an existing checkpoint's outputs are unchanged at step 0. v2 adds per clause
+`Emb_count[8]`, the 23-bit `filter_mask` (Linear 23 -> 8) and the `unknown` bit to the clause input (86 -> ~103), the
+21 v2 summary bits and `kw_upg` to the summary input; read columns by name from `manifest.json` (`fields`).
 
 ```
 clause k:  concat(Emb_trigger[16], Emb_filter[8], Emb_freq[8], Emb_cond[8], Emb_effect[16], Emb_scope[8],
@@ -169,10 +248,10 @@ the 2.9 M teacher). Load the JSON rows (or `.bin`) by vocab name, not by positio
 
 ## Known gaps
 
-- Computed amounts (`CalculatedDamage`, "for each card in ...") keep `per_count` / `equal_to` without the base when
-  the def uses `CalculationBase` patterns the reader misses; catalog-only cards have text only.
-- Multiplayer-only texts ("another player", "ALL players") are mostly unparsed (irrelevant for single-player A10).
-- Conditions without a rule become `other`; trigger filters are single-valued ("an Attack or Skill" keeps attack).
+- Catalog-only cards (not ported) have a text view only; computed amounts there may lack values.
+- Multiplayer-only texts ("another player", "ALL players") are mostly unparsed or unknown (not in a single-player run).
+- Conditions without a rule are an explicit `unknown` marker (v1: `other`); a trigger filter on a status ("whenever
+  you apply Doom") is not encoded; "per N cards" divisors (Eternal Feather) are not encoded.
 - Osty / Sovereign Blade / orb-specific mechanics are under-specified.
 - Enemy powers are described from the holder's side ("self" = the creature holding the power).
 - Status cards with empty text (Dazed, Wound, ...) have only keyword bits; their real effect is in the keyword text.

@@ -77,7 +77,7 @@ BUFFER_POWER [full] kw=[] slots=['combat']
 BURROWED_POWER [full] kw=[] slots=['combat']
   TEXT: "Block is not removed at the start of this creature's turn. Stunned if all Block is removed."
   - WHEN passive DO retain_block TO self  (src 3)
-  - WHEN block_event DO stun TO self  (src 3)
+  - WHEN block_event IF block_broken DO stun TO self  (src 3)
 BURST_POWER [full] kw=[] slots=['combat']
   TEXT: 'Your next {Amount} Skills are played an extra time this turn.'
   - WHEN passive[skill] FREQ this_turn DO autoplay 1xStacks TO cards  (src 2)
@@ -470,7 +470,7 @@ NEMESIS_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end FREQ every_n_turns(2) DO apply_power INTANGIBLE_POWER 1 TO self  (src 3)
 NEUROSURGE_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, apply {Amount} Doom to yourself.'
-  - WHEN turn_start DO apply_power DOOM_POWER 1xStacks TO one_enemy  (src 3)
+  - WHEN turn_start DO apply_power DOOM_POWER 1xStacks TO self  (src 3)
 NIGHTMARE_POWER [full] kw=[] slots=['combat']
   TEXT: 'Add {Amount} {Card} cards into your Hand next turn.'
   - WHEN turn_start FREQ next_turn DO create_card->hand 1xStacks TO cards  (src 3)
@@ -506,11 +506,11 @@ PAINFUL_STABS_POWER [full] kw=[] slots=['combat']
   - WHEN attack_dealt IF unblocked DO create_card WOUND->discard 1xStacks TO cards  (src 3)
 PALE_BLUE_DOT_POWER [full] kw=[] slots=['combat']
   TEXT: 'If you play {CardPlay} or more cards in a turn, draw {Amount} additional cards at the start of your next turn.'
-  - WHEN turn_start FREQ next_turn IF other DO draw 1xStacks TO self  (src 2)
+  - WHEN turn_start FREQ next_turn IF unknown DO draw 1xStacks TO self [UNKNOWN PART]  (src 2)
   # code-only dropped: WHEN card_played DO apply_power DRAW_CARDS_NEXT_TURN_POWER 1xStacks TO self
 PANACHE_POWER [full] kw=[] slots=['combat']
   TEXT: 'If you play {CardsLeft} more cards this turn, deal {Amount} damage to ALL enemies.'
-  - WHEN card_played FREQ this_turn IF other DO damage 1xStacks TO all_enemies  (src 3)
+  - WHEN card_played FREQ every_n(5) DO damage 1xStacks TO all_enemies  (src 3)
 PAPER_CUTS_POWER [full] kw=[] slots=['combat']
   TEXT: 'Whenever this creature deals unblocked attack damage to you, you lose {Amount} Max HP.'
   - WHEN attack_dealt IF unblocked DO lose_max_hp 1xStacks TO one_enemy  (src 3)
@@ -579,7 +579,7 @@ REAPER_FORM_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN attack_dealt DO apply_power DOOM_POWER 1xStacks TO one_enemy
 REATTACH_POWER [full] kw=[] slots=['combat']
   TEXT: 'If other segments are still alive, revives in 2 turns with {Amount} HP.'
-  - WHEN turn_end FREQ after_n_turns(2) IF other DO prevent_death TO self  (src 2)
+  - WHEN turn_end FREQ after_n_turns(2) IF unknown DO prevent_death TO self [UNKNOWN PART]  (src 2)
   # code-only dropped: WHEN passive DO other TO self
 REBOUND_POWER [full] kw=[] slots=['combat']
   TEXT: 'The next {Amount} cards you play this turn are placed on the top of your Draw Pile.'

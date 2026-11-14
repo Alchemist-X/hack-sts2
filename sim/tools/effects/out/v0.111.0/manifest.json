@@ -671,7 +671,9 @@
    "max_hp",
    "missing_hp",
    "stacks",
-   "other"
+   "other",
+   "cards_in_exhaust_pile",
+   "doom_on_enemy"
   ],
   "parse_status": [
    "empty",

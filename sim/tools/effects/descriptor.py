@@ -126,7 +126,8 @@ COUNTS = ['none', 'cards_in_hand', 'other_cards_in_hand', 'skills_in_hand', 'att
           'skills_played_this_turn', 'cards_played_this_turn', 'cards_played_this_combat', 'cards_discarded_this_turn',
           'cards_drawn_this_combat', 'cards_in_draw_pile', 'cards_in_discard_pile', 'cards_in_deck', 'current_block',
           'poison_on_enemies', 'debuffs_on_enemy', 'enemies_killed', 'turn_number', 'damage_dealt', 'orb_slots',
-          'empty_potion_slots', 'cards_discarded', 'cards_exhausted', 'max_hp', 'missing_hp', 'stacks', 'other']
+          'empty_potion_slots', 'cards_discarded', 'cards_exhausted', 'max_hp', 'missing_hp', 'stacks', 'other',
+          'cards_in_exhaust_pile', 'doom_on_enemy']
 
 FAMILIES = ['none', 'poison', 'weak', 'vulnerable', 'frail', 'strength', 'dexterity', 'vigor', 'thorns', 'artifact',
             'intangible', 'plating', 'regen', 'focus', 'doom', 'buffer', 'ritual', 'confused', 'block_next_turn',
