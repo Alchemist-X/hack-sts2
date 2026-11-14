@@ -81,7 +81,19 @@ public static class GameVersions
     }
 
     /// <summary>True for v0.113.0 rules (seeding, map generation, relic pool, shop and rest-site changes).</summary>
-    public static bool IsV0113(string gameVersion) => IsAtLeast(gameVersion, V0113);
+    public static bool IsV0113(string gameVersion)
+    {
+        // hot path (every RNG, CombatState.IsV0113 / RunState.IsV0113 check): the known versions without parsing
+        if (string.Equals(gameVersion, V0113, StringComparison.Ordinal))
+        {
+            return true;
+        }
+        if (string.Equals(gameVersion, V0111, StringComparison.Ordinal))
+        {
+            return false;
+        }
+        return IsAtLeast(gameVersion, V0113);
+    }
 
     public static bool IsIncluded(Type type, string gameVersion)
     {

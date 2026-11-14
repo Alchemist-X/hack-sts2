@@ -360,6 +360,8 @@ public static class WurmBeetleTests
         }
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_WurmBeetle_BeetleMovesShrinkThenAttack()
     {
         foreach (int asc in new[] { 0, 9 })
@@ -486,6 +488,8 @@ public static class WurmBeetleTests
         Assert.Equal(0, player.Powers.Count);
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_WurmBeetle_ShrinkDurationFollowsTurnParticipants()
     {
         var cs = NewCombat(0, 13UL, BeetleWeak);

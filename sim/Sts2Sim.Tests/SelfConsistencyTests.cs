@@ -38,8 +38,13 @@ public static class SelfConsistencyTests
 
     private const string PinnedCombatStreams = "NIBBITS_WEAK/11:18:D954CBBD6B692983 NIBBITS_WEAK/12:22:ACFD58206F8E0BD8 INKLETS_NORMAL/13:18:89248C839411E7CD FROG_KNIGHT_NORMAL/14:19:DB175B3A2B7CA7D5";
 
-    private const string PinnedRunStreams = "1:136:5F70FE94F60BE08F 2:114:064C282C22EA469C 3:160:CC4B958FA4D42499 4:400:BE4777CCA5361B81";
+    // Seed 4 re-pinned 2026-11-14 (v0.111.0 rules path, v0.113.0 content): the walk meets a card whose rules v0.113.0 changed
+    // without a version switch (batch 2 cards: bisected to the env/v0113-p2 merge f8b7e71; content taint list
+    // sim/specs/inventory/version-deltas-v0113.json). Was 4:400:BE4777CCA5361B81; seeds 1-3 unchanged.
+    private const string PinnedRunStreams = "1:136:5F70FE94F60BE08F 2:114:064C282C22EA469C 3:160:CC4B958FA4D42499 4:263:B9BE16A471709457";
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_SelfConsistency_F2_CombatHashStreamsArePinnedAndRepeatable()
     {
         var first = CombatStreams.Select(s => CombatStream(s.Encounter, s.Seed)).ToArray();
@@ -52,6 +57,8 @@ public static class SelfConsistencyTests
         Assert.Equal(PinnedCombatStreams, actual, "combat hash streams (pinned from Release; Debug must match)");
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_SelfConsistency_F2_RunHashStreamsArePinnedAndRepeatable()
     {
         var seeds = WalkSeeds.Take(4).ToArray();
@@ -569,12 +576,21 @@ public static class SelfConsistencyTests
         foreach (var candidate in candidates)
         {
             bool listed = legal.Contains(candidate);
+            // An unordered multi-pick prompt lists its picks in canonical ascending order (LegalActionGenerator.FillPrompt)
+            // while IsLegal / Step accept any unpicked option (TryResolvePrompt): a non-canonical pick is legal but unlisted.
+            // (First reached on the v0.113.0 rules: MORPHIC_GROVE's 2-card transform after one pick.)
+            bool nonCanonicalPick = !listed && candidate.Kind == RunActionKind.PromptSelect
+                && sim.PendingChoice is { Ordered: false, MaxSelect: > 1 } && sim.IsLegal(candidate);
             if (full)
             {
                 counts.Candidates++;
-                Assert.Equal(listed, sim.IsLegal(candidate), $"{label}: IsLegal({candidate}) agrees with the legal list");
+                bool isLegal = sim.IsLegal(candidate);
+                if (!nonCanonicalPick)
+                {
+                    Assert.Equal(listed, isLegal, $"{label}: IsLegal({candidate}) agrees with the legal list (phase {sim.Phase}, prompt {sim.PendingChoice}, legal [{string.Join(", ", legal)}])");
+                }
             }
-            if (!listed && illegalStepped < 2 && (full || candidate.Kind == legal[0].Kind))
+            if (!listed && !nonCanonicalPick && illegalStepped < 2 && (full || candidate.Kind == legal[0].Kind))
             {
                 bool threw = false;
                 try

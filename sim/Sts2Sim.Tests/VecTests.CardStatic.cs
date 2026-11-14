@@ -59,7 +59,10 @@ public static unsafe partial class VecTests
         Assert.Equal(CardRegistry.AllIds.Count(id => Vocab.Card(id) > VocabList.Unknown), ported, "every registry card is ported");
         // every card id has its catalog / def type, except MAD_SCIENCE: its type is the Tinker Time choice, None on a fresh
         // card (game Models.Cards/MadScience.cs:814 Type => TinkerTimeType; sim GetCardType)
-        Assert.SequenceEqual(new[] { "MAD_SCIENCE" }, Enumerable.Range(2, rows.Count - 2).Where(i => rows[i][C("type")] == 0).Select(i => Vocab.Cards.Names[i]));
+        // (v0.113.0: plus the pinned ids of cards in no modelled pool and not ported: the Fool's cards, zero rows)
+        var noStatic = Enumerable.Range(2, rows.Count - 2).Select(i => Vocab.Cards.Names[i])
+            .Where(id => id == "MAD_SCIENCE" || (!CardCatalog.Contains(id) && !CardRegistry.TryGet(id, out _)));
+        Assert.SequenceEqual(noStatic, Enumerable.Range(2, rows.Count - 2).Where(i => rows[i][C("type")] == 0).Select(i => Vocab.Cards.Names[i]));
         Assert.Equal(ported, rows.Count(r => r[C("ported")] == 1 && r[C("upgrade_known")] == 1), "every ported card's upgrade ran on a probe");
 
         // against the game's constructors and OnUpgrade bodies (knowledge export of v0.111.0)

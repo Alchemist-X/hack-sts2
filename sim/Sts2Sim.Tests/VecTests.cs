@@ -78,8 +78,16 @@ public static unsafe partial class VecTests
             Assert.True(list.Count > 2, kind);
             Assert.Equal("", list[0], kind);
             Assert.Equal("?", list[1], kind);
-            var rest = list.Skip(2).ToList();
-            Assert.SequenceEqual(rest.OrderBy(s => s, StringComparer.Ordinal), rest, $"{kind} sorted ordinal");
+            // each pinned block (v0.111.0 list, v0.113.0 additions; VocabPins) is sorted ordinal, blocks in version order
+            int at = 2;
+            foreach (var block in VocabPins.Blocks.TryGetValue(kind, out var blocks) ? blocks : Array.Empty<string[]>())
+            {
+                var part = list.Skip(at).Take(block.Length).ToList();
+                Assert.SequenceEqual(part.OrderBy(s => s, StringComparer.Ordinal), part, $"{kind} block at {at} sorted ordinal");
+                at += block.Length;
+            }
+            var rest = list.Skip(at).ToList();
+            Assert.SequenceEqual(rest.OrderBy(s => s, StringComparer.Ordinal), rest, $"{kind} unpinned tail sorted ordinal");
         }
         Assert.True(vCards - 2 >= Sts2Sim.Core.Cards.CardCatalog.Count, "cards include the catalog ids");
         var enums = vocab.GetProperty("enums");

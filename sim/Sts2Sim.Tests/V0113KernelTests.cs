@@ -39,7 +39,12 @@ public static class V0113KernelTests
             c.WriteCanonical(w);
             return w.ToArray();
         }
-        var baseline = new RunConfig("SEED", "SILENT", 10);
+        // a config built under the v0.111.0 rules scope (old corpora) writes the v0.111.0 bytes
+        RunConfig baseline;
+        using (GameVersions.Use(GameVersions.V0111))
+        {
+            baseline = new RunConfig("SEED", "SILENT", 10);
+        }
         var old = new RunConfig("SEED", "SILENT", 10) { GameVersion = GameVersions.V0111 };
         var updated = new RunConfig("SEED", "SILENT", 10) { GameVersion = GameVersions.V0113 };
         Assert.SequenceEqual(Bytes(baseline), Bytes(old));

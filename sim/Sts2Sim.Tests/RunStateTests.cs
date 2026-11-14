@@ -262,6 +262,8 @@ public static class RunStateTests
         Assert.False(none.ExtraFields.StartedWithNeow);
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_ActInstance_GenerateRoomsCountsAndUpFrontOrder()
     {
         var rs = NewRun(10);
