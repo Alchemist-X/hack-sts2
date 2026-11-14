@@ -16,13 +16,16 @@ public sealed class StandardActMap : ActMap
 
     private MapPoint?[,] _grid;
 
-    public StandardActMap(Rng mapRng, ActModel actModel, bool isMultiplayer, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, MapPointTypeCounts? mapPointTypeCountsOverride = null, bool enablePruning = true, int ascension = 0)
-        : this(mapRng, actModel.GetNumberOfRooms(isMultiplayer), mapPointTypeCountsOverride ?? WithAscensionElites(actModel.GetMapPointTypes(mapRng), ascension), shouldReplaceTreasureWithElites, hasSecondBoss, enablePruning)
+    private readonly bool _v0113Rules;
+
+    public StandardActMap(Rng mapRng, ActModel actModel, bool isMultiplayer, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, MapPointTypeCounts? mapPointTypeCountsOverride = null, bool enablePruning = true, int ascension = 0, bool v0113Rules = GameVersions.DefaultIsV0113)
+        : this(mapRng, actModel.GetNumberOfRooms(isMultiplayer), mapPointTypeCountsOverride ?? WithAscensionElites(actModel.GetMapPointTypes(mapRng), ascension), shouldReplaceTreasureWithElites, hasSecondBoss, enablePruning, v0113Rules)
     {
     }
 
-    public StandardActMap(Rng mapRng, int numberOfRooms, MapPointTypeCounts pointTypeCounts, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, bool enablePruning = true)
+    public StandardActMap(Rng mapRng, int numberOfRooms, MapPointTypeCounts pointTypeCounts, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, bool enablePruning = true, bool v0113Rules = GameVersions.DefaultIsV0113)
     {
+        _v0113Rules = v0113Rules;
         _mapLength = numberOfRooms + 1;
         ShouldReplaceTreasureWithElites = shouldReplaceTreasureWithElites;
         _grid = new MapPoint?[_mapWidth, _mapLength];
@@ -38,7 +41,7 @@ public sealed class StandardActMap : ActMap
         AssignPointTypes();
         if (enablePruning)
         {
-            MapPathPruning.PruneAndRepair(_grid, startMapPoints, this, _pointTypeCounts, _rng, IsValidPointType);
+            MapPathPruning.PruneAndRepair(_grid, startMapPoints, this, _pointTypeCounts, _rng, IsValidPointType, _v0113Rules);
         }
         _grid = MapPostProcessing.CenterGrid(_grid);
         _grid = MapPostProcessing.SpreadAdjacentMapPoints(_grid);
@@ -63,7 +66,8 @@ public sealed class StandardActMap : ActMap
             runState.Players.Count > 1,
             replaceTreasureWithElites,
             runState.Act.HasSecondBoss,
-            ascension: runState.Ascension);
+            ascension: runState.Ascension,
+            v0113Rules: runState.IsV0113);
     }
 
     public static MapPointTypeCounts WithAscensionElites(MapPointTypeCounts counts, int ascension)
@@ -238,6 +242,10 @@ public sealed class StandardActMap : ActMap
 
     private MapPointType GetNextValidPointType(Queue<MapPointType> pointTypesQueue, MapPoint mapPoint)
     {
+        if (_v0113Rules)
+        {
+            return MapPointTypeRules.TakeFirstValidV0113(pointTypesQueue, _pointTypeCounts.ShouldIgnoreMapPointRulesForMapPointType, t => IsValidPointType(t, mapPoint));
+        }
         for (int i = 0; i < pointTypesQueue.Count; i++)
         {
             MapPointType mapPointType = pointTypesQueue.Dequeue();
@@ -255,5 +263,5 @@ public sealed class StandardActMap : ActMap
     }
 
     public bool IsValidPointType(MapPointType pointType, MapPoint mapPoint)
-        => MapPointTypeRules.IsValidPointType(_mapLength, pointType, mapPoint);
+        => MapPointTypeRules.IsValidPointType(_mapLength, pointType, mapPoint, _v0113Rules);
 }

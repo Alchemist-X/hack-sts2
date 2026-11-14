@@ -148,7 +148,8 @@ public sealed partial class RunState : ICanonical
             rs.Acts.Add(new ActInstance(acts[i]));
         }
         rs.Odds = new RunOddsSet(rng.UnknownMapPoint);
-        rs.SharedRelicGrabBag = new RelicGrabBag(refreshAllowed: true);
+        // v0.113.0 Runs/RunState.cs:578-580: refresh only in multiplayer (v0.111.0: always).
+        rs.SharedRelicGrabBag = new RelicGrabBag(refreshAllowed: !rs.IsV0113 || players.Count > 1);
         for (int i = 0; i < players.Count; i++)
         {
             rs.InitializeSeed(players[i], seed);

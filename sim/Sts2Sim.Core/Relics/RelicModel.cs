@@ -112,6 +112,10 @@ public abstract class RelicModel : AbstractModel, ICanonical
 
     public virtual bool IsAllowedAtNeow(RunState rs, PlayerState player) => IsAllowed(rs);
 
+    // v0.113.0 Models/RelicModel.cs:533-565: IsAllowed is sealed (Blitz blacklist, then Helpers/RelicLists.cs notAllowedLateInAct3,
+    // then IsAllowedInternal) and IsLateInAct3 = TotalFloor >= 41 (38 multiplayer). notAllowedLateInAct3 holds exactly the 17
+    // relics whose v0.111.0 IsAllowed returned IsBeforeAct3TreasureChest (same floors), so Standard runs are unchanged and the
+    // per-relic overrides stay. Blitz is not ported.
     protected static bool IsBeforeAct3TreasureChest(RunState rs)
         => IsBeforeAct3TreasureChest(rs.Players.Count, rs.TotalFloor);
 

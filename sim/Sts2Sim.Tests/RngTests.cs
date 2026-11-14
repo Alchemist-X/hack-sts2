@@ -838,7 +838,7 @@ public static class RngTests
         set.Shops.NextDouble();
         PlayerRngSetSnapshot snap = set.ToSnapshot();
         Assert.Equal(set.Seed, snap.Seed);
-        Assert.Equal(PlayerRngSet.StreamCount, snap.Rngs.Count);
+        Assert.Equal(set.ActiveStreamCount, snap.Rngs.Count);
 
         PlayerRngSet restored = PlayerRngSet.FromSnapshot(snap);
         var loaded = new PlayerRngSet(set.Seed);

@@ -31,8 +31,11 @@ public static class GameVersions
     /// <summary>Game versions whose rules the sim implements (rule switches are keyed on these).</summary>
     public static readonly IReadOnlyList<string> Known = new[] { V0111, V0113 };
 
-    /// <summary>True when the process default version already carries the v0.113.0 rules (ad-hoc RNGs follow it).</summary>
-    public static readonly bool DefaultIsV0113 = IsAtLeast(Default, V0113);
+    /// <summary>
+    /// True when <see cref="Default"/> carries the v0.113.0 rules (ad-hoc RNGs and default arguments follow it). A constant so
+    /// it can be a default argument; flip it together with <see cref="Default"/> (V0113KernelTests checks they agree).
+    /// </summary>
+    public const bool DefaultIsV0113 = false;
 
     public static bool IsKnown(string gameVersion) => Known.Contains(gameVersion, StringComparer.Ordinal);
 

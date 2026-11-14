@@ -16,18 +16,21 @@ public sealed class SpoilsActMap : ActMap
 
     private readonly MapPoint?[,] _grid;
 
+    private readonly bool _v0113Rules;
+
     public SpoilsActMap(RunState runState, MapPointTypeCounts? mapPointTypeCountsOverride = null)
-        : this(CreateArgs(runState, mapPointTypeCountsOverride))
+        : this(CreateArgs(runState, mapPointTypeCountsOverride), runState.IsV0113)
     {
     }
 
-    public SpoilsActMap(Rng rng, int numberOfRooms, MapPointTypeCounts pointTypeCounts)
-        : this((rng, numberOfRooms, pointTypeCounts))
+    public SpoilsActMap(Rng rng, int numberOfRooms, MapPointTypeCounts pointTypeCounts, bool v0113Rules = GameVersions.DefaultIsV0113)
+        : this((rng, numberOfRooms, pointTypeCounts), v0113Rules)
     {
     }
 
-    private SpoilsActMap((Rng Rng, int NumberOfRooms, MapPointTypeCounts Counts) args)
+    private SpoilsActMap((Rng Rng, int NumberOfRooms, MapPointTypeCounts Counts) args, bool v0113Rules)
     {
+        _v0113Rules = v0113Rules;
         _mapLength = args.NumberOfRooms + 1;
         _rng = args.Rng;
         _pointTypeCounts = args.Counts;
@@ -37,7 +40,7 @@ public sealed class SpoilsActMap : ActMap
         StartingMapPoint = new MapPoint(GetColumnCount() / 2, 0);
         GenerateHourglassMap();
         AssignPointTypes();
-        MapPathPruning.PruneAndRepair(_grid, startMapPoints, this, _pointTypeCounts, _rng, IsValidPointType);
+        MapPathPruning.PruneAndRepair(_grid, startMapPoints, this, _pointTypeCounts, _rng, IsValidPointType, _v0113Rules);
     }
 
     public override MapPoint BossMapPoint { get; }
@@ -342,6 +345,10 @@ public sealed class SpoilsActMap : ActMap
 
     private MapPointType GetNextValidPointType(Queue<MapPointType> pointTypesQueue, MapPoint mapPoint)
     {
+        if (_v0113Rules)
+        {
+            return MapPointTypeRules.TakeFirstValidV0113(pointTypesQueue, _pointTypeCounts.ShouldIgnoreMapPointRulesForMapPointType, t => IsValidPointType(t, mapPoint));
+        }
         if (pointTypesQueue.Count == 0)
         {
             return MapPointType.Unassigned;
@@ -360,5 +367,5 @@ public sealed class SpoilsActMap : ActMap
     }
 
     private bool IsValidPointType(MapPointType pointType, MapPoint mapPoint)
-        => MapPointTypeRules.IsValidPointType(_mapLength, pointType, mapPoint);
+        => MapPointTypeRules.IsValidPointType(_mapLength, pointType, mapPoint, _v0113Rules);
 }

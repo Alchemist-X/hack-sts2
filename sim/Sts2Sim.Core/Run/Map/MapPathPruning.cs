@@ -4,30 +4,33 @@ namespace Sts2Sim.Core.Run;
 
 public static class MapPathPruning
 {
-    public static void PruneAndRepair(MapPoint?[,] grid, HashSet<MapPoint> startMapPoints, ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType)
+    public static void PruneAndRepair(MapPoint?[,] grid, HashSet<MapPoint> startMapPoints, ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType, bool v0113Rules = GameVersions.DefaultIsV0113)
     {
         for (int i = 0; i < 3; i++)
         {
             PruneDuplicateSegments(grid, startMapPoints, map.StartingMapPoint, rng);
-            if (!RepairPrunedPointTypes(map, pointTypeCounts, rng, isValidPointType))
+            if (!RepairPrunedPointTypes(map, pointTypeCounts, rng, isValidPointType, v0113Rules))
             {
                 break;
             }
         }
     }
 
-    public static bool RepairPrunedPointTypes(ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType)
+    public static bool RepairPrunedPointTypes(ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType, bool v0113Rules = GameVersions.DefaultIsV0113)
     {
         bool flag = false;
-        flag |= RepairPointType(map, MapPointType.Shop, pointTypeCounts.NumOfShops, rng, isValidPointType);
-        flag |= RepairPointType(map, MapPointType.Elite, pointTypeCounts.NumOfElites, rng, isValidPointType);
-        flag |= RepairPointType(map, MapPointType.RestSite, pointTypeCounts.NumOfRests, rng, isValidPointType);
-        return flag | RepairPointType(map, MapPointType.Unknown, pointTypeCounts.NumOfUnknowns, rng, isValidPointType);
+        flag |= RepairPointType(map, MapPointType.Shop, pointTypeCounts.NumOfShops, rng, isValidPointType, v0113Rules);
+        flag |= RepairPointType(map, MapPointType.Elite, pointTypeCounts.NumOfElites, rng, isValidPointType, v0113Rules);
+        flag |= RepairPointType(map, MapPointType.RestSite, pointTypeCounts.NumOfRests, rng, isValidPointType, v0113Rules);
+        return flag | RepairPointType(map, MapPointType.Unknown, pointTypeCounts.NumOfUnknowns, rng, isValidPointType, v0113Rules);
     }
 
-    private static bool RepairPointType(ActMap map, MapPointType type, int targetCount, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType)
+    private static bool RepairPointType(ActMap map, MapPointType type, int targetCount, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType, bool v0113Rules)
     {
-        int existing = map.GetAllMapPoints().Count(p => p.PointType == type);
+        // v0.113.0 Map/MapPathPruning.cs:39 counts only points that CanBeModified; v0.111.0 counted every point of the type.
+        int existing = v0113Rules
+            ? map.GetAllMapPoints().Count(p => p.PointType == type && p.CanBeModified)
+            : map.GetAllMapPoints().Count(p => p.PointType == type);
         int deficit = targetCount - existing;
         if (deficit <= 0)
         {
@@ -36,6 +39,14 @@ public static class MapPathPruning
         bool result = false;
         List<MapPoint> candidates = map.GetAllMapPoints().Where(p => p.PointType == MapPointType.Monster && p.CanBeModified).ToList();
         candidates.StableShuffle(rng);
+        if (v0113Rules && type != MapPointType.Unknown)
+        {
+            // v0.113.0 Map/MapPathPruning.cs:48-53: modifiable Unknown points (shuffled after the Monster points) are also
+            // converted to the missing type.
+            List<MapPoint> unknowns = map.GetAllMapPoints().Where(p => p.PointType == MapPointType.Unknown && p.CanBeModified).ToList();
+            unknowns.StableShuffle(rng);
+            candidates.AddRange(unknowns);
+        }
         foreach (MapPoint point in candidates)
         {
             if (deficit == 0)
