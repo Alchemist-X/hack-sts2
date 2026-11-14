@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from descriptor import Clause
+from descriptor import ENCHANT_IDS, Clause
 
 NUM = r'(\{[\w.]+\}|\d+|an?|one|two|three|x)'
 WORDNUM = {'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'twice': 2}
@@ -51,6 +51,8 @@ def _norm(s):
 
 def sentences(plain: str) -> list[str]:
     out = []
+    plain = re.sub(r',[ \t]*\n[ \t]*', ', ', plain)     # v3: "If you lost HP this turn,\nhits 3 times." is one sentence
+    plain = re.sub(r'(?<![.!:,])[ \t]*\n[ \t]*(?=[a-z0-9])', ' ', plain)   # "you play a\n0energy Attack": one line
     for line in plain.split('\n'):
         for part in re.split(r'(?<=[.!])\s+(?=[A-Z{])', line):
             part = part.strip()
@@ -101,12 +103,12 @@ TRIGGER_RULES = [
     (r'at the start of (?:your|each|every|all other) turns?|at the start of your next turn', 'turn_start', {}),
     (r'^next turn|, next turn|next turn,', 'turn_start', {'freq': 'next_turn'}),
     (r'every (\{\w+\}|\d+) turns?', 'turn_start', {'freq': 'every_n_turns'}),
-    (r'at the end of (?:your|each|this) turn|at the end of turn|if you end (?:your|a) turn|end your turn', 'turn_end', {}),
+    (r'at the end of (?:your|each|this) turn|at the end of turn|if you end (?:your|a) turn|(?<!^)end your turn', 'turn_end', {}),
     (r'at the end of combat|after each combat|after defeating|every (?:\{\w+\} )?(?:normal )?combats?|every other combat', 'combat_end', {}),
     (r'whenever you draw this card|when(?:ever)? this card is drawn', 'on_draw_self', {}),
     (r'when(?:ever)? this (?:card )?is exhausted', 'on_exhaust_self', {}),
     (r'when(?:ever)? this (?:card )?is discarded', 'on_discard_self', {}),
-    (r'(?:whenever|every time|each time|the first time|when) you play (?:an? |a card that costs|(\{\w+\}|\d+) )?(?:or fewer )?(\w+)?', 'card_played', {}),
+    (r'(?:whenever|every time|each time|the first time|the first (?:\{\w+\}|\d+) times|when) you play (?:an? |a card that costs|(\{\w+\}|\d+) )?(?:or fewer )?(\w+)?', 'card_played', {}),
     (r'every (\{\w+\}|\d+)(?:th)? (?:cards?|attacks?|skills?|powers?) you play|the (\d+)(?:st|nd|rd|th) card you play|the first (?:card|attack|skill|power)s?(?: or (?:attack|skill|power)s?)? (?:you play|each)', 'card_played', {}),
     (r'(?:whenever|every time) you draw|every (\{\w+\}|\d+) cards you draw', 'card_drawn', {}),
     (r'(?:whenever|every time|the first time(?: each combat)?|times) you exhaust', 'card_exhausted', {}),
@@ -160,6 +162,13 @@ FREQ_RULES = [
 FREQ_RES = [(re.compile(p), f) for p, f in FREQ_RULES]
 
 COND_RULES = [
+    # v3
+    (r"\bx if it's (\{\w+\}|\d+) or more", 'x_at_least'),
+    (r'(?:if you have |if you )?exhausted a card this turn', 'exhausted_this_turn'),
+    (r'(\{\w+\}|\d+) or more cards in your exhaust pile', 'exhaust_pile_at_least'),
+    (r'if you applied \w+ this turn', 'applied_power_this_turn'),
+    (r'at least as much doom as (?:hp|their hp|its hp)', 'doom_at_least_hp'),
+    (r'(?:the enemy|the target|it) is vulnerable', 'enemy_has_vulnerable'),
     (r'if you draw an? (attack|skill|power)', 'drew_card_type'),
     (r'no (attack|skill|power)s? in your hand', 'no_card_type_in_hand'),
     (r'every card in your hand is an? (attack|skill|power)', 'all_hand_card_type'),
@@ -194,7 +203,7 @@ COND_RULES = [
     (r'unspent energy|unspent', 'energy_unspent'),
     (r'if this (?:card )?is in your exhaust pile', 'in_exhaust_pile'),
     (r'if this is in your hand', 'in_hand'),
-    (r'\b(?:frost|lightning|dark|plasma|glass) orbs?\b|if you have frost|unique orb', 'orb'),
+    (r'\b(?:frost|lightning|dark|plasma|glass) orbs?\b|if you have frost', 'orb'),   # v3: "unique orb" is a count
     (r'osty is alive|if osty is\b', 'osty_alive'),
     (r'if you play (?:\{\w+\}|\d+) more cards', 'none'),
     (r'during your turn|on your turn', 'during_your_turn'),
@@ -214,6 +223,7 @@ EFFECT_RULES = [
     (r'(?:an? |\w+ )?(?:attack|skill|power|card)s? hits? all enemies|shivs (?:now )?hit all enemies', 'hit_all', None, {'scope': 'all_enemies'}),
     (r'gain (?:an additional |additional )?' + NUM + r' block from', 'block_mod', 1, {'scope': 'self'}),
     (r'must be played before', 'play_restriction', None, {'scope': 'cards'}),
+    (r'^end your turn\b', 'end_turn', None, {'scope': 'self'}),          # v3 (Void Form: an effect, not a trigger)
     (r'reduce all damage taken and hp los[st]\w* (?:by this creature )?to (\{\w+\}|\d+)', 'hp_loss_mod', 1, {'scope': 'self'}),
     (r'return all stolen (\w+) to the player', 'restore', None, {'scope': 'one_enemy'}),
     (r'(\w+) triggers? immediately', 'trigger_now', None, {}),
@@ -241,10 +251,13 @@ EFFECT_RULES = [
     (r'deals? (?:damage equal to|additional damage equal to)', 'damage', None, {'amount_kind': 'equal_to'}),
     (r'deals? ' + NUM + r' (?:additional )?damage', 'damage', 1, {}),
     (r'deals? (?:damage|\{\w+\} damage)', 'damage', None, {}),
+    (r'takes? ' + NUM + r' damage\b', 'self_damage', 1, {'scope': 'self'}),     # v3: blockable damage to yourself
     (r'(?:takes?|loses?) ' + NUM + r' (?:damage|hp)\b', 'lose_hp', 1, {'scope': 'self'}),
     (r'gains? block equal to|block equal to', 'block', None, {'amount_kind': 'equal_to', 'scope': 'self'}),
-    (r'(?:gains?|with|grants?|and) (?:an additional |additional )?' + NUM + r' block', 'block', 1, {'scope': 'self'}),
+    (r'(?:gains?|with|grants?|and) (?:an additional |additional |another )?' + NUM + r' block', 'block', 1, {'scope': 'self'}),
     (r'double your block', 'block', None, {'amount_kind': 'times', 'scope': 'self', 'default': 2}),
+    (r'\bdouble x\b', 'x_mod', None, {'amount_kind': 'times', 'scope': 'this_card', 'default': 2}),   # v3 (Heavenly Drill)
+    (r'\bkill (?:all )?(?:enemies|the enemy|it)\b', 'kill', None, {}),                                # v3 (End of Days)
     (r'up to (\{\w+\}|\d+) block persists', 'retain_block', 1, {'scope': 'self'}),
     (r'block is not removed|block persists|no longer lose block|block .*? not removed', 'retain_block', None, {'scope': 'self'}),
     (r'draws? ' + NUM + r' (?:additional |more )?cards?', 'draw', 1, {'scope': 'self'}),
@@ -322,6 +335,7 @@ EFFECT_RULES = [
     (r'revives?', 'prevent_death', None, {'scope': 'self'}),
     (r'(?:increases?|reduces?|gain \d+% less|less|more) block|block gained', 'block_mod', None, {'scope': 'self'}),
     (r'triple damage|attack damage by|(?:receives?|takes?) .*?% (?:more|less)', 'damage_mod', None, {}),
+    (r'(\{\w+\}|\d+) less energy', 'energy_mod', 1, {'scope': 'self', 'neg': True}),     # v3: "Gain 1 less energy per turn"
     (r'energy less|less energy|more energy', 'energy_mod', None, {'scope': 'self'}),
     (r'negates? (\{\w+\}|\d+)? ?debuffs?', 'power_mod', 1, {'scope': 'self'}),
     (r'afflicted|are downgraded|are ethereal|tainted|gains sly', 'afflict', None, {'scope': 'cards'}),
@@ -385,6 +399,8 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
             m = rx.search(low)
             if m and (best is None or m.start() < best[0].start()):
                 best = (m, t, x)
+        if best and item_kind in ('card', 'potion') and best[1] == 'hp_lost' and best[0].group(0).startswith('if you lost hp'):
+            best = None                            # v3: "If you lost HP this turn, ..." is a condition of the play
         if best:
             tmatch, trig, extra = best
         if trig is None and carry_trig == 'pickup' and item_kind == 'relic':
@@ -410,6 +426,8 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
         if freq == 'none':
             for rx, f in FREQ_RES:
                 m = rx.search(low)
+                if m and f == 'this_turn' and not re.search(r'\bthis turn\b', _strip_counts(low, keep_triggers=True)):
+                    continue                       # v3: "if you have Exhausted a card this turn" is no frequency
                 if m:
                     freq = f
                     g = next((x for x in m.groups() if x), None) if m.groups() else None
@@ -430,8 +448,11 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
         cond, cond_n = extra.get('cond', 'none'), 0
         cond_filters = ()
         if cond == 'none':
+            fe = re.search(r'\bfor (?:each|every)\b', low)
             for rx, c in COND_RES:
                 m = rx.search(low)
+                if m and fe and m.start() > fe.start() and not re.search(r'[,.;]', low[fe.start():m.start()]):
+                    continue                       # v3: part of the count phrase ("for each unique Orb"), not a condition
                 if m:
                     if c in ('drew_card_type', 'no_card_type_in_hand', 'all_hand_card_type'):
                         cond_filters = _filters_in(m.group(1))
@@ -488,6 +509,16 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
             for m in re.finditer(r'start (?:each )?combat (' + lex.power_re.pattern[3:-3] + r')', low):
                 c = Clause(trigger=trig, freq=freq, cond=cond, effect='apply_power', power=lex.power_titles.get(m.group(1), ''),
                            amount=1, amount_upg=1, amount_kind='flat', scope='self', source=2)
+                made.append((m.start(), c))
+                taken.append((m.start(), m.end()))
+            # v3: "Double the enemy's Vulnerable": the status and whose it is
+            for m in re.finditer(r"double (the enemy's|the target's|its|your|their|all enemies') (" + lex.power_re.pattern[3:-3] + r")\b", body):
+                who = m.group(1)
+                c = Clause(trigger=trig, trig_filter=filt, freq=freq, freq_n=freq_n, cond=cond, cond_n=cond_n,
+                           effect='double', power=lex.power_titles.get(m.group(2), ''), amount=2, amount_upg=2,
+                           amount_kind='times', source=2,
+                           scope='self' if who == 'your' else 'all_enemies' if who.startswith('all') else
+                           ('one_enemy' if item_kind in ('card', 'potion') or who != 'its' else 'self'))
                 made.append((m.start(), c))
                 taken.append((m.start(), m.end()))
             # "apply Doom equal to ..." without a number
@@ -597,6 +628,9 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                             r2 = _resolve_amount(am.group(1), vars_get, item_kind)
                             if r2:
                                 c.amount, c.amount_upg, c.amount_kind, c.var = r2
+                if eff == 'damage_mod' and re.search(r"\bblock\b", body[m.start():m.end() + 25]) \
+                        and not re.search(r'\bdamage\b', body[m.start():m.end() + 25]):
+                    c.effect = eff = 'block_mod'      # v3: "Permanently increase this card's Block by 3"
                 if eff == 'damage' and 'additional' in body[m.start():m.end()] and not re.match(r'\s*deals?\b', low[:m.start() + 6]) \
                         and (trig != default_trig or not low.startswith('deal')):
                     c.effect = eff = 'damage_mod'
@@ -604,20 +638,24 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                     for w in re.findall(r'[a-z]+', low[:m.start()]):
                         if w in FILTER_WORDS and c.trig_filter == 'any':
                             c.trig_filter = FILTER_WORDS[w]
+                if eff == 'kill':
+                    c.scope = 'all_enemies' if 'enemies' in body[m.start():m.end()] else 'one_enemy'
+                if eff == 'self_damage' and re.search(r'enem(?:y|ies)', low[max(0, m.start() - 25):m.start()]):
+                    c.effect = eff = 'damage'          # "the enemy takes N damage": damage to it, not to yourself
                 if eff == 'lose_hp' and re.search(r'enem(?:y|ies)', low[max(0, m.start() - 25):m.start()]):
                     c.scope = 'all_enemies' if 'all enemies' in low[max(0, m.start() - 25):m.start()] else 'one_enemy'
                 if eff == 'damage' and x.get('scope') != 'all_enemies':
                     c.scope = _scope(low, m.start(), 'deal', item_kind, target_type)
                     tail = low[m.end():m.end() + 40]
                     if re.match(r'\s*twice', tail):
-                        c.repeat = 2
+                        c.repeat = c.repeat_upg = 2
                     rm = re.match(r'(?: to [\w ]+?)?\s*(\{\w+\}|\d+|x) times', tail)
                     if rm:
                         rr = _resolve_amount(rm.group(1), vars_get, item_kind)
                         if rr and rr[2] == 'flat':
-                            c.repeat = int(rr[0])
+                            c.repeat, c.repeat_upg = int(rr[0]), int(rr[1])
                         elif rr and rr[2] == 'x_cost':
-                            c.repeat = -1
+                            c.repeat = c.repeat_upg = -1
                 if eff == 'damage_mod' and not x.get('scope'):
                     c.scope = 'all_enemies' if 'enem' in low else 'self'
                 if eff == 'create_card':
@@ -697,12 +735,22 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                         c.amount, c.amount_upg, c.amount_kind = amt[0], amt[1], amt[2]
                     if fl and not c.filters:
                         c.filters = fl
+                    if fl and not c.obj:
+                        c.obj = fl
         made = _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, default_trig, vars_get, lex)
         if made:
             info['covered'] += 1
-        elif cond != 'none' and cond != 'other':
-            info['covered'] += 1
+        elif cond not in ('none', 'other') and (len(sents) == 1 or re.match(
+                r'^(?:can only be played|this card can only|only playable|no longer works|while |if this is in your hand)', low)):
+            info['covered'] += 1                          # a restriction on the whole item ("Can only be played if ...")
             info.setdefault('item_conds', []).append((cond, cond_n, cond_filters))
+        elif cond not in ('none', 'other'):
+            # v3: a rider sentence with a condition and an effect no rule decodes ("If the enemy is Vulnerable, hits
+            # twice."): its own unknown clause carrying the condition; it never makes the other clauses conditional
+            made = [(0, Clause(trigger=trig if (tmatch or item_kind in ('card', 'potion')) else 'unknown', trig_n=trig_n,
+                               freq=freq, freq_n=freq_n, cond=cond, cond_n=cond_n, effect='unknown', source=2,
+                               unknown=1, filters=cond_filters))]
+            info['unknown'].append(s)
         elif re.match(r'^repeat this effect', low) and out:
             c2 = Clause(**{f: getattr(out[-1], f) for f in out[-1].__dataclass_fields__})   # once more per counted event
             c2.amount_kind, c2.freq, c2.freq_n = 'per_count', 'none', 0
@@ -748,6 +796,10 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
 
 # what "for each X" / "equal to (the number of) X" counts: (phrase regex, COUNTS member)
 COUNT_RULES = [
+    # v3
+    (r'cards? exhausted this combat', 'cards_exhausted_this_combat'),
+    (r'ethereal cards? played this combat', 'ethereal_cards_played_this_combat'),
+    (r'unique orbs?', 'unique_orbs'),
     (r'(?:each|every) other card in your hand', 'other_cards_in_hand'),
     (r'(?:each|every) skill in your hand', 'skills_in_hand'),
     (r'(?:each|every) attack in your hand', 'attacks_in_hand'),
@@ -782,12 +834,17 @@ TYPE_WORDS = {'attack': 'attack', 'attacks': 'attack', 'skill': 'skill', 'skills
               'powers': 'power', 'shiv': 'shiv', 'shivs': 'shiv', 'defend': 'defend', 'defends': 'defend',
               'strike': 'strike', 'strikes': 'strike', 'upgraded': 'upgraded', 'enchanted': 'enchanted',
               'status': 'status', 'curse': 'curse', 'curses': 'curse', 'ethereal': 'ethereal', 'rare': 'rare',
-              'colorless': 'colorless'}
+              'colorless': 'colorless',
+              # v3
+              'nonattack': 'non_attack', 'zerocost': 'zero_cost', 'common': 'common', 'uncommon': 'uncommon'}
 
 
 def _filters_in(text):
     """Every card-type word of a filter phrase ("an Attack or Skill", "an Attack, Skill, and Power")."""
     out = []
+    text = re.sub(r'\{[^{}]*\}', ' ', text)                             # v3: a placeholder ({Power}) is no type word
+    text = re.sub(r'\bnon-(attack|skill|power)', r'non\1', text)        # v3: "non-Attack" is not "Attack"
+    text = re.sub(r'\b0 ?energy\b', ' zerocost ', text)                  # v3: "0energy cards"
     for w in re.findall(r"[a-z]+", text):
         f = TYPE_WORDS.get(w)
         if f and f not in out:
@@ -884,9 +941,11 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
         # "Enemy loses N Strength" / "Stun the enemy" / "this enemy loses N HP": the target, not the holder
         if c.scope in ('self', 'none') and e in ('apply_power', 'stun', 'lose_hp'):
             before = low[max(0, pos - 20):pos + 12]
-            if re.search(r'\b(?:the )?enemy(?:\'s)? (?:loses|lose)\b|stun the enemy', before) and 'all enemies' not in before:
-                if item_kind in ('card', 'potion'):
-                    c.scope = 'one_enemy'
+            if (re.search(r'\b(?:the )?enemy(?:\'s)? (?:loses|lose)\b|stun the enemy', before)
+                    or (re.search(r'\b(?:an|the) enemy\b', low[:pos]) and re.search(r'\b(?:it|they) loses?\b', before))) \
+                    and 'all enemies' not in before:
+                if item_kind in ('card', 'potion') or re.search(r'\byou attack (?:an|the) enemy\b', low):
+                    c.scope = 'one_enemy'           # (v3: "Whenever you attack an enemy, it loses ...": that enemy)
         if e == 'stun' and c.scope == 'none':
             c.scope = 'one_enemy' if re.search(r'stun the enemy|stun (?:an|the target)', low) else 'self'
         # Power cards: standing modifiers are passive
@@ -924,7 +983,112 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
                     c.amount, c.amount_upg, c.amount_kind, c.var = r
         out.append((pos, c))
         prev = c
+    _v3_fields(out, low, trig, item_kind, vars_get)
     return out
+
+
+# ------------------------------------------------------------------------------------------------ v3 fields
+
+# effects whose object is a card (or cards): obj_mask names its type / filter
+OBJ_EFFECTS = {'create_card', 'select_to_hand', 'upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'retain',
+               'autoplay', 'remove_card', 'afflict', 'replay', 'shuffle_into_draw', 'card_reward', 'add_curse',
+               'cost_change'}
+# effects that last (a duration phrase in their sentence applies to them); one-shot effects (damage, block, draw, ...)
+DURABLE = {'apply_power', 'cost_change', 'damage_mod', 'block_mod', 'draw_mod', 'energy_mod', 'afflict', 'retain',
+           'play_restriction', 'hit_all', 'x_mod', 'power_mod', 'upgrade', 'replay', 'hp_loss_mod', 'retain_block',
+           'double', 'unknown'}
+ORB_WORDS = {'lightning': 'LIGHTNING_ORB', 'frost': 'FROST_ORB', 'dark': 'DARK_ORB', 'plasma': 'PLASMA_ORB',
+             'glass': 'GLASS_ORB'}
+
+
+def _strip_counts(low: str, keep_triggers: bool = False) -> str:
+    """The sentence without its count phrases ("for each card played this turn"), condition phrases ("if you have
+    Exhausted a card this turn") and, unless keep_triggers, trigger phrases ("whenever you play a card this turn":
+    there "this turn" limits the trigger, a frequency, not a duration)."""
+    core = re.sub(r'\bfor (?:each|every)\b[^,.;]*', ' ', low)
+    core = re.sub(r'\b(?:if|only if)\b[^,.;]*', ' ', core)
+    if not keep_triggers:
+        core = re.sub(r'\b(?:whenever|when|the first time|every time|each time)\b[^,.;]*', ' ', core)
+    core = re.sub(r"\b(?:cards?|attacks?|skills?|powers?|orbs?|lightning|statuse?s?|a card)\s+(?:already\s+)?"
+                  r"(?:played|exhausted|drawn|created|discarded|channeled)\b[^,.;]*?\bthis (?:turn|combat)\b", ' ', core)
+    return core
+
+
+def duration_of(low: str):
+    """(DURATIONS member, N) stated by a sentence for its lasting effects; count phrases ("for each card played this
+    turn") and condition / trigger phrases ("if you have Exhausted a card this turn") are not durations."""
+    core = _strip_counts(low)
+    if re.search(r'until (?:it is |they are )?played', core):
+        return 'until_played', 0
+    if re.search(r'\bthis turn\b|until the end of (?:this|your) turn|until end of turn', core):
+        return 'this_turn', 0
+    if re.search(r'\bthis combat\b|rest of (?:the |this )?combat|until the end of combat', core):
+        return 'this_combat', 0
+    m = re.search(r'for (?:the next )?(\d+) turns', core)
+    if m:
+        return 'n_turns', int(m.group(1))
+    if re.search(r'\bpermanently\b', core):
+        return 'permanent', 0
+    if re.search(r'\buntil\b(?! your hand is full| you draw)', core):
+        return 'until_other', 0
+    return 'none', 0
+
+
+def _v3_fields(made, low, trig, item_kind, vars_get):
+    """Per-clause v3 columns read from the clause's sentence: object type, orb, enchantment, duration, self-cost."""
+    dur, dur_n = duration_of(low)
+    self_cost = item_kind == 'card' and re.match(r"^(?:this card )?costs? ", low)
+    for pos, c in made:
+        e = c.effect
+        if e in OBJ_EFFECTS and not c.obj and not c.card:
+            src = low[pos:].replace('up to ', 'upto ')
+            if re.match(r'(?:is|are) ', src) or re.match(r'.*\b(?:is|are) $', low[max(0, pos - 4):pos]):
+                src = re.split(r'[,.;]', low[:pos])[-1]      # passive voice: the object is the subject before the verb
+            seg = re.split(r' (?:into|to|in|on|from|with|then|until|for|that|which|it|they|gains?|are|is)\b|[.;]'
+                           r'| and(?! (?:[\w-]+ ){0,3}(?:attacks?|skills?|powers?|defends?|strikes?|common|uncommon|rare)\b)'
+                           r'|,(?! (?:and )?(?:\d+ )?(?:attacks?|skills?|powers?|common|uncommon|rare)\b)', src)[0]
+            if e == 'cost_change' and re.search(r'\bcosts?\b', seg):
+                seg = ''                           # "Powers cost 1 less": the modifier filter (filter_mask) names them
+            fl = tuple(f for f in _filters_in(seg) if not (e == 'upgrade' and f == 'upgraded')
+                       and not (e == 'enchant' and f == 'enchanted'))
+            if re.search(r'\brandom(?! enem)\b', seg):
+                fl = fl + ('random',)
+            c.obj = fl
+        if e in OBJ_EFFECTS and e != 'create_card' and c.pile == 'none':
+            pm = re.search(r'(?:in|from) your (hand|draw pile|discard pile|deck|exhaust pile)', low[pos:pos + 90])
+            if pm:                                 # v3: the pile the object cards come from ("in your Draw Pile")
+                c.pile = {'hand': 'hand', 'draw pile': 'draw', 'discard pile': 'discard', 'deck': 'deck',
+                          'exhaust pile': 'exhaust'}[pm.group(1)]
+        if e in ('channel_orb', 'evoke_orb') and not c.orb:
+            om = re.match(r"\s*\w+\s*(?:(?:\{\w+\}|\d+|an?|one|x\+1|x) )?(random )?(lightning|frost|dark|plasma|glass|orbs?)?", low[pos:])
+            if om and om.group(2) in ORB_WORDS:
+                c.orb = ORB_WORDS[om.group(2)]
+            elif om and om.group(1):
+                c.obj = tuple(dict.fromkeys(tuple(c.obj) + ('random',)))
+            rm = re.search(r'(\{\w+\}|\d+) times', low[pos:])
+            if rm and not c.repeat:
+                r = _resolve_amount(rm.group(1), vars_get, item_kind)
+                if r and r[2] == 'flat' and r[0]:
+                    c.repeat, c.repeat_upg = int(r[0]), int(r[1])
+        if c.cond == 'orb' and not c.orb:
+            om = re.search(r'\b(lightning|frost|dark|plasma|glass)\b', low)
+            c.orb = ORB_WORDS[om.group(1)] if om else '?'
+        if e == 'enchant' and not c.enchant:
+            em = re.search(r"\bwith ([a-z][a-z' ]*?)(?: \{\w+\}| \d+)?(?:[.,]|$| and )", low[pos:])
+            if em:
+                name = em.group(1).replace("'", '').strip().upper().replace(' ', '_')
+                c.enchant = name if name in ENCHANT_NAMES else '?'
+        if e in ('cost_change', 'damage_mod', 'block_mod') and re.search(r"this card's|\bits (?:cost|damage|block)\b|this card costs", low):
+            c.scope = 'this_card'
+        if e == 'cost_change' and self_cost:
+            c.scope, c.trigger = 'this_card', 'passive'   # "Costs 1 less energy for each ...": a property of the card in hand
+        if dur != 'none' and e in DURABLE and c.duration == 'none':
+            c.duration, c.duration_n = dur, dur_n
+            if c.freq == 'this_turn' and dur == 'this_turn':
+                pass                                  # v2 already said it as a frequency; both kept (append-only)
+
+
+ENCHANT_NAMES = set(ENCHANT_IDS[2:])
 
 
 def _scope(low, pos, verb, item_kind, target_type):
@@ -932,6 +1096,10 @@ def _scope(low, pos, verb, item_kind, target_type):
     before = low[max(0, pos - 40):pos]
     if re.match(r'[^.]*?\bto (?:yourself|itself|this creature)\b', after):
         return 'self'
+    # v3: the scope words of a later clause ("gain 2 Strength and ALL enemies gain 1 Strength") are not this one's
+    after = re.split(r'\band (?:you |all enemies |enemies |the enemy |it )?(?:gains?|loses?)\b|[.;]', after[1:])[0]
+    if verb.startswith(('gain', 'lose', 'have', 'has')):
+        before = re.split(r',|\band\b|[.;]', before)[-1]
     if re.search(r'all enemies', after) or re.search(r'all enemies', before):
         return 'all_enemies'
     if 'random enemy' in after or 'random enemies' in after:
