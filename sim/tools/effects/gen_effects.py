@@ -118,7 +118,9 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         m = Clause(**{k: getattr(c, k) for k in c.__dataclass_fields__})
         m.source = c.source | t.source
         if t.trigger != c.trigger:
-            if t.trigger not in ('on_play', 'passive'):
+            if t.trigger == 'passive' and c.trigger == 'pickup':
+                m.trigger = 'passive'
+            elif t.trigger not in ('on_play', 'passive'):
                 item.notes.append(f'trigger text={t.trigger} code={c.trigger}')
                 m.trigger = t.trigger
         for f in ('freq', 'cond', 'trig_filter'):

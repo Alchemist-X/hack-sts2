@@ -169,10 +169,13 @@ COND_RES = [(re.compile(p), c) for p, c in COND_RULES]
 
 FILTER_WORDS = {'attack': 'attack', 'attacks': 'attack', 'skill': 'skill', 'skills': 'skill', 'power': 'power',
                 'powers': 'power', 'shiv': 'shiv', 'shivs': 'shiv', 'status': 'status', 'curse': 'curse',
-                'strike': 'strike', 'strikes': 'strike'}
+                'strike': 'strike', 'strikes': 'strike', 'ethereal': 'ethereal', 'retained': 'retained'}
 
 # effect rules: (regex, effect, amount group index or None, extras)
 EFFECT_RULES = [
+    (r'shuffle all your cards into|shuffle (?:it|this|your discard pile) into', 'shuffle_into_draw', None, {'scope': 'cards'}),
+    (r'trigger the passive(?: ability)?', 'other', None, {'scope': 'self'}),
+    (r'choose (?:a|\d+|\{\w+\}) cards? in your (?:draw|discard) pile .*?(?:into|to) your hand|put (?:a|\d+|\{\w+\}) .*?cards? from your (?:draw|discard) pile into your hand', 'select_to_hand', None, {'scope': 'cards', 'default': 1}),
     (r'deals? (?:damage equal to|additional damage equal to)', 'damage', None, {'amount_kind': 'equal_to'}),
     (r'deals? ' + NUM + r' (?:additional )?damage', 'damage', 1, {}),
     (r'deals? (?:damage|\{\w+\} damage)', 'damage', None, {}),
@@ -222,7 +225,7 @@ EFFECT_RULES = [
     (r'card rewards?|card reward', 'card_reward', None, {'scope': 'self'}),
     (r'costs? (?:\d+|\{\w+\}) less|costs? 0|costs? an additional|costs? 1 more|is free to play|it\'s free|are free|\bis free\b|cost of|reduce (?:its|this card\'s) cost|increase this card\'s cost', 'cost_change', None, {'scope': 'cards'}),
     (r'\bchannel\b', 'channel_orb', None, {'scope': 'self'}),
-    (r'\bevoke\b|trigger the passive', 'evoke_orb', None, {'scope': 'self'}),
+    (r'\bevoke\b', 'evoke_orb', None, {'scope': 'self'}),
     (r'orb slots?', 'orb_slot', None, {'scope': 'self'}),
     (r'\bsummon (\{\w+\}|\d+)', 'summon', 1, {'scope': 'self'}),
     (r'\bforge (\{\w+\}|\d+)', 'forge', 1, {'scope': 'self'}),

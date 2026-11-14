@@ -401,6 +401,8 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
         if hname in PASSIVE_HOOKS and hname not in ('ModifyCardPlayCount',):
             trig = HOOK_TRIGGER.get(hname, 'passive') if HOOK_TRIGGER.get(hname) in ('shop', 'rewards', 'map', 'rest_site', 'gold_gained', 'would_die') else 'passive'
         trig, trig_n, cond = refine_trigger(hname, trig, body, item_kind)
+        if item_kind == 'power' and hname in ('AfterApplied', 'BeforeApplied'):
+            trig = 'passive'
         filt = card_filter(body) if trig in ('card_played', 'card_exhausted', 'card_discarded', 'card_drawn', 'card_gained', 'card_created') else 'any'
         if item_kind == 'card' and trig == 'card_drawn' and re.search(r'ReferenceEquals\(\s*card\s*,\s*this|card\s*==\s*this|ReferenceEquals\(\s*\w+\s*,\s*Card\b', body):
             trig = 'on_draw_self'
