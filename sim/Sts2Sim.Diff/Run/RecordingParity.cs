@@ -1,0 +1,854 @@
+using System.IO.Compression;
+using Sts2Sim.Core.Relics;
+using Sts2Sim.Core.Run;
+using Sts2Sim.Core.Unlocks;
+using Sts2Sim.Diff.V2;
+
+namespace Sts2Sim.Diff.Run;
+
+/// <summary>
+/// Seed-only parity of a recorded session (recorder folders: states.jsonl, events.jsonl, native/saves/*.save) against the
+/// simulator, for characters the sim does not port (v0.113.0 Fool, 2026-11-14). Everything the game derives from the seed,
+/// the unlock state and the rng counters in the copied run saves is regenerated and compared: act selection, room lists,
+/// relic grab bags, the up_front counter, every act map, Neow's options, and, by importing each recorded save with the
+/// player's character replaced by a ported proxy, the room the save resumes into (combat start: monsters, HP, powers,
+/// first intents; event ids; treasure relics; post-combat rewards). Character-dependent pieces are labelled
+/// NOT_COMPARABLE with the reason. Recordings are never committed: the CLI and the test take the session path.
+/// </summary>
+public static class RecordingParity
+{
+    public const string Usage = "usage: Sts2Sim.Diff parity <session-dir> [--report out.json] [--rules 0.113.0[,0.111.0]] [-v]";
+
+    public const string Identical = "IDENTICAL";
+    public const string Different = "DIFFERENT";
+    public const string NotComparable = "NOT_COMPARABLE";
+
+    /// <summary>Ported character used in place of an unported one when a save is imported or a run is generated.</summary>
+    public const string ProxyCharacter = "IRONCLAD";
+
+    /// <summary>v0.113.0 Models.RelicPools/FoolRelicPool.cs:19-31 (pool order) with :34-44 epoch gates (Fool3Epoch.cs:29-33, Fool6Epoch.cs:29-33).</summary>
+    public static readonly IReadOnlyList<string> FoolRelicPool = new[]
+    {
+        "BIZARRE_LAMP", "CONDUCTORS_BATON", "EXERCISE_MAT", "FERTILIZER", "OCARINA", "SONG_BOW", "TWINE", "WHITTLING_KNIFE"
+    };
+
+    public static readonly IReadOnlyDictionary<string, string[]> FoolRelicGates = new Dictionary<string, string[]>
+    {
+        ["FOOL3_EPOCH"] = new[] { "EXERCISE_MAT", "FERTILIZER", "OCARINA" },
+        ["FOOL6_EPOCH"] = new[] { "WHITTLING_KNIFE", "CONDUCTORS_BATON", "TWINE" }
+    };
+
+    /// <summary>Potion epoch of <see cref="ProxyCharacter"/> (Models.PotionPools/IroncladPotionPool.cs).</summary>
+    public const string ProxyPotionEpoch = "IRONCLAD4_EPOCH";
+
+    /// <summary>
+    /// Relics that act on the opening turn with the player's (here: filtered) deck, so the sim's combat-start projection would
+    /// come after effects the recorder's round-1 snapshot precedes. WHISPERING_EARRING plays the first turn automatically.
+    /// </summary>
+    public static readonly IReadOnlySet<string> DeckDrivenRelics = new HashSet<string>(StringComparer.Ordinal) { "WHISPERING_EARRING" };
+
+    private static readonly RelicRarity[] BagRarities = { RelicRarity.Common, RelicRarity.Uncommon, RelicRarity.Rare, RelicRarity.Shop };
+
+    public sealed record Item(string Section, string What, string Rules, string Verdict, string Detail);
+
+    public sealed record SaveFile(string Part, int Seq, string Path, string Text, SavedRun Save);
+
+    public sealed record Rec(string Part, int PartIndex, int Seq, JsonObject Node);
+
+    public sealed class Session
+    {
+        public string Root { get; init; } = string.Empty;
+        public List<string> Parts { get; } = new();
+        public List<SaveFile> Saves { get; } = new();
+        public List<Rec> States { get; } = new();
+        public List<Rec> Events { get; } = new();
+        public List<Rec> Actions { get; } = new();
+        public string Seed => Saves.Count > 0 ? Saves[0].Save.Rng.Seed : string.Empty;
+    }
+
+    // ------------------------------------------------------------------ loading
+
+    public static Session Load(string firstPart)
+    {
+        string full = System.IO.Path.GetFullPath(firstPart).TrimEnd(System.IO.Path.DirectorySeparatorChar);
+        string name = System.IO.Path.GetFileName(full);
+        int cut = name.IndexOf("-part", StringComparison.Ordinal);
+        string baseName = cut > 0 ? name[..cut] : name;
+        string parent = System.IO.Path.GetDirectoryName(full) ?? ".";
+        var session = new Session { Root = System.IO.Path.Combine(parent, baseName) };
+        var parts = new List<(int Index, string Dir)>();
+        foreach (var dir in Directory.EnumerateDirectories(parent))
+        {
+            string n = System.IO.Path.GetFileName(dir);
+            if (n == baseName)
+            {
+                parts.Add((1, dir));
+            }
+            else if (n.StartsWith(baseName + "-part", StringComparison.Ordinal) && int.TryParse(n[(baseName.Length + 5)..], out int k))
+            {
+                parts.Add((k, dir));
+            }
+        }
+        foreach (var (index, dir) in parts.OrderBy(p => p.Index))
+        {
+            string part = System.IO.Path.GetFileName(dir);
+            session.Parts.Add(part);
+            foreach (var node in ReadJsonl(dir, "states.jsonl"))
+            {
+                session.States.Add(new Rec(part, index, node["seq"]!.GetValue<int>(), node));
+            }
+            foreach (var node in ReadJsonl(dir, "events.jsonl"))
+            {
+                session.Events.Add(new Rec(part, index, node["seq"]!.GetValue<int>(), node));
+            }
+            foreach (var node in ReadJsonl(dir, "actions.jsonl"))
+            {
+                session.Actions.Add(new Rec(part, index, node["seq"]!.GetValue<int>(), node));
+            }
+            string saves = System.IO.Path.Combine(dir, "native", "saves");
+            if (Directory.Exists(saves))
+            {
+                foreach (var file in Directory.EnumerateFiles(saves, "*.save").OrderBy(f => f, StringComparer.Ordinal))
+                {
+                    string text = File.ReadAllText(file);
+                    int seq = int.Parse(System.IO.Path.GetFileNameWithoutExtension(file), System.Globalization.CultureInfo.InvariantCulture);
+                    session.Saves.Add(new SaveFile(part, seq, file, text, RunSaveReader.Read(text)));
+                }
+            }
+        }
+        return session;
+    }
+
+    private static IEnumerable<JsonObject> ReadJsonl(string dir, string name)
+    {
+        string path = System.IO.Path.Combine(dir, name);
+        TextReader? reader = null;
+        if (File.Exists(path))
+        {
+            reader = new StringReader(ReadShared(path));
+        }
+        else if (File.Exists(path + ".gz"))
+        {
+            using var fs = new FileStream(path + ".gz", FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var gz = new GZipStream(fs, CompressionMode.Decompress);
+            using var sr = new StreamReader(gz);
+            reader = new StringReader(sr.ReadToEnd());
+        }
+        if (reader == null)
+        {
+            yield break;
+        }
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            if (line.Length == 0)
+            {
+                continue;
+            }
+            JsonObject? obj = null;
+            try
+            {
+                obj = JsonNode.Parse(line) as JsonObject;
+            }
+            catch (JsonException)
+            {
+                // a line still being written
+            }
+            if (obj != null)
+            {
+                yield return obj;
+            }
+        }
+    }
+
+    private static string ReadShared(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var sr = new StreamReader(fs);
+        return sr.ReadToEnd();
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue(out string? s) ? s : null;
+
+    private static int? Int(JsonNode? n) => n is JsonValue v && v.TryGetValue(out int i) ? i : null;
+
+    public static string StripCat(string? id) => id == null ? string.Empty : RunScreenProjector.StripCategory(id);
+
+    private static UnlockProfile Unlocks(SavedRun save)
+    {
+        var u = save.Players[0].UnlockState;
+        return new UnlockProfile(u.UnlockedEpochs, u.EncountersSeen, u.NumberOfRuns);
+    }
+
+    private static bool CharacterPorted(string characterId) => CharacterRegistry.TryGet(characterId, out _) || characterId == StartingDecks.IroncladCharacterId;
+
+    /// <summary>First save of the run: no visited coordinate beyond the start, act 0, nothing pre-finished.</summary>
+    public static SaveFile? RunStartSave(Session s) => s.Saves.FirstOrDefault(f => f.Save.CurrentActIndex == 0 && f.Save.PreFinishedRoom == null && f.Save.VisitedMapCoords.Count <= 1);
+
+    // ------------------------------------------------------------------ run start
+
+    public static RunState GenerateRunStart(SavedRun save, string rules)
+    {
+        var player = save.Players[0];
+        string character = CharacterPorted(player.CharacterId) ? player.CharacterId : ProxyCharacter;
+        var config = new RunConfig(save.Rng.Seed, character, save.Ascension)
+        {
+            Unlocks = Unlocks(save),
+            Content = ContentFilter.All,
+            GameVersion = rules
+        };
+        using (GameVersions.Use(rules))
+        {
+            return RunLoop.CreateForNewRun(config);
+        }
+    }
+
+    /// <summary>
+    /// The player grab bag the game builds for an unported character: the sim's own up_front draws up to the player bag
+    /// (shared bag first, Runs/RunState.cs InitializeNewRun), then Runs/RelicGrabBag.cs Populate(Player, Rng) over the shared
+    /// pool plus the character pool (only the Fool pool is known here).
+    /// </summary>
+    public static RelicGrabBag? EmulatePlayerBag(SavedRun save, string rules, out string note)
+    {
+        string character = save.Players[0].CharacterId;
+        if (character != "FOOL")
+        {
+            note = $"character {character} pool is not tabled";
+            return null;
+        }
+        var unlocks = Unlocks(save);
+        using var _ = GameVersions.Use(rules);
+        var rng = new RunRngSet(save.Rng.Seed);
+        rng.ApplyGameVersion(rules);
+        var shared = new RelicGrabBag(refreshAllowed: true);
+        shared.Populate(RelicPools.Get(RelicPools.SharedRelicPool).AllRelicIds.Where(ContentFilter.All.AllowsRelic).ToList(), rng.UpFront);
+        var pool = new List<string>(RelicCatalog.GetUnlockedRelics(RelicPools.SharedRelicPool, unlocks));
+        var fool = FoolRelicPool.Where(id => !FoolRelicGates.Any(g => !unlocks.IsEpochRevealed(g.Key) && g.Value.Contains(id))).ToList();
+        pool.AddRange(fool);
+        pool.RemoveAll(r => Array.IndexOf(BagRarities, RelicCatalog.RarityOf(r)) < 0);
+        var bag = new RelicGrabBag(refreshAllowed: false);
+        bag.Populate(pool, rng.UpFront);
+        note = $"Fool pool after epoch gates: [{string.Join(",", fool)}]";
+        return bag;
+    }
+
+    public static List<Item> CheckRunStart(Session s, string rules)
+    {
+        var items = new List<Item>();
+        var start = RunStartSave(s);
+        if (start == null)
+        {
+            items.Add(new Item("run_start", "run-start save", rules, NotComparable, "no floor-0 save in the session"));
+            return items;
+        }
+        var save = start.Save;
+        RunState rs;
+        try
+        {
+            rs = GenerateRunStart(save, rules);
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException or KeyNotFoundException or InvalidOperationException)
+        {
+            items.Add(new Item("run_start", "generate", rules, NotComparable, ex.GetType().Name + ": " + ex.Message));
+            return items;
+        }
+        string acts = string.Join(",", save.Acts.Select(a => a.Id));
+        string simActs = string.Join(",", rs.Acts.Select(a => a.Def.Id));
+        items.Add(Cmp("run_start", "act selection", rules, acts, simActs));
+        for (int a = 0; a < save.Acts.Count && a < rs.Acts.Count; a++)
+        {
+            var o = save.Acts[a].Rooms;
+            var r = rs.Acts[a].Rooms;
+            items.Add(Cmp("rooms", $"act {a + 1} ancient", rules, o.AncientId ?? "", r.AncientId ?? ""));
+            items.Add(Cmp("rooms", $"act {a + 1} boss", rules, o.BossId ?? "", r.Boss?.Id ?? ""));
+            items.Add(Cmp("rooms", $"act {a + 1} second boss", rules, o.SecondBossId ?? "", r.SecondBoss?.Id ?? ""));
+            items.Add(CmpList("rooms", $"act {a + 1} normal encounters", rules, o.NormalEncounterIds, r.normalEncounters.Select(e => e.Id).ToList()));
+            items.Add(CmpList("rooms", $"act {a + 1} elite encounters", rules, o.EliteEncounterIds, r.eliteEncounters.Select(e => e.Id).ToList()));
+            items.Add(CmpList("rooms", $"act {a + 1} events", rules, o.EventIds, r.events.ToList()));
+        }
+        if (save.Rng.Rngs.TryGetValue(RunRngSet.StreamName(RunRngType.UpFront), out var up))
+        {
+            items.Add(Cmp("run_start", "up_front counter after run start", rules, up.Counter.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                rs.Rng.UpFront.Counter.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        foreach (var (rarity, ids) in save.SharedRelicGrabBag.RelicIdLists.OrderBy(p => p.Key))
+        {
+            items.Add(CmpList("relic_bags", $"shared bag {rarity}", rules, ids, rs.SharedRelicGrabBag?.GetDequeContents(rarity).ToList() ?? new List<string>()));
+        }
+        var bag = EmulatePlayerBag(save, rules, out string note);
+        foreach (var (rarity, ids) in save.Players[0].RelicGrabBag.RelicIdLists.OrderBy(p => p.Key))
+        {
+            if (bag == null)
+            {
+                items.Add(new Item("relic_bags", $"player bag {rarity}", rules, NotComparable, note));
+                continue;
+            }
+            var item = CmpList("relic_bags", $"player bag {rarity}", rules, ids, bag.GetDequeContents(rarity).ToList());
+            items.Add(item with { Detail = item.Detail + " (" + note + ")" });
+        }
+        // Maps: every act whose saved_map the session holds (the first save in that act).
+        for (int a = 0; a < rs.Acts.Count; a++)
+        {
+            var mapSave = s.Saves.FirstOrDefault(f => f.Save.CurrentActIndex == a && f.Save.Acts.Count > a && f.Save.Acts[a].SavedMap != null);
+            if (mapSave == null)
+            {
+                items.Add(new Item("map", $"act {a + 1} map", rules, NotComparable, "no save in this act (the recording did not reach it)"));
+                continue;
+            }
+            items.Add(CompareMap(rs, a, mapSave.Save.Acts[a].SavedMap!, rules, System.IO.Path.GetFileName(mapSave.Path)));
+        }
+        items.Add(CheckNeow(s, rs, rules));
+        return items;
+    }
+
+    public static Item CompareMap(RunState rs, int actIndex, SavedActMapData saved, string rules, string source)
+    {
+        ActMap map;
+        using (GameVersions.Use(rules))
+        {
+            rs.CurrentActIndex = actIndex;
+            map = rs.Act.Def.CreateMap(rs, replaceTreasureWithElites: false);
+        }
+        var oracle = RunOracleState.ToSerializable(saved);
+        var sim = SerializableActMap.FromActMap(map);
+        string what = $"act {actIndex + 1} map ({oracle.Points.Count} points, {rs.Act.Def.Id}, from {source})";
+        string? diff = MapDiff(oracle, sim);
+        return diff == null
+            ? new Item("map", what, rules, Identical, $"{oracle.Points.Count} points, {oracle.Points.Sum(p => p.ChildCoords?.Count ?? 0)} edges, boss {Fmt(oracle.BossPoint.Coord)}, start {Fmt(oracle.StartingPoint.Coord)}")
+            : new Item("map", what, rules, Different, diff);
+    }
+
+    private static string Fmt(MapCoord c) => $"({c.col},{c.row})";
+
+    private static string FmtPoint(SerializableMapPoint p) => $"({p.Coord.col},{p.Coord.row}) {p.PointType}";
+
+    public static string? MapDiff(SerializableActMap oracle, SerializableActMap sim)
+    {
+        var diffs = new List<string>();
+        if (!oracle.BossPoint.Coord.Equals(sim.BossPoint.Coord) || oracle.BossPoint.PointType != sim.BossPoint.PointType)
+        {
+            diffs.Add($"boss point oracle {FmtPoint(oracle.BossPoint)} sim {FmtPoint(sim.BossPoint)}");
+        }
+        if (!oracle.StartingPoint.Coord.Equals(sim.StartingPoint.Coord) || oracle.StartingPoint.PointType != sim.StartingPoint.PointType)
+        {
+            diffs.Add($"start point oracle {FmtPoint(oracle.StartingPoint)} sim {FmtPoint(sim.StartingPoint)}");
+        }
+        if ((oracle.SecondBossPoint == null) != (sim.SecondBossPoint == null))
+        {
+            diffs.Add($"second boss point oracle {(oracle.SecondBossPoint == null ? "none" : FmtPoint(oracle.SecondBossPoint))} sim {(sim.SecondBossPoint == null ? "none" : FmtPoint(sim.SecondBossPoint))}");
+        }
+        var o = oracle.Points.ToDictionary(p => p.Coord);
+        var m = sim.Points.ToDictionary(p => p.Coord);
+        foreach (var p in oracle.Points.OrderBy(p => p.Coord.row).ThenBy(p => p.Coord.col))
+        {
+            if (!m.TryGetValue(p.Coord, out var q))
+            {
+                diffs.Add($"node {FmtPoint(p)} missing in sim");
+                continue;
+            }
+            if (p.PointType != q.PointType)
+            {
+                diffs.Add($"node ({p.Coord.col},{p.Coord.row}) type oracle {p.PointType} sim {q.PointType}");
+            }
+            var oc = (p.ChildCoords ?? new List<MapCoord>()).OrderBy(c => c.col).ThenBy(c => c.row).Select(Fmt);
+            var sc = (q.ChildCoords ?? new List<MapCoord>()).OrderBy(c => c.col).ThenBy(c => c.row).Select(Fmt);
+            if (!oc.SequenceEqual(sc))
+            {
+                diffs.Add($"edges from ({p.Coord.col},{p.Coord.row}) oracle [{string.Join(" ", oc)}] sim [{string.Join(" ", sc)}]");
+            }
+        }
+        foreach (var q in sim.Points.OrderBy(p => p.Coord.row).ThenBy(p => p.Coord.col))
+        {
+            if (!o.ContainsKey(q.Coord))
+            {
+                diffs.Add($"node {FmtPoint(q)} only in sim");
+            }
+        }
+        if (diffs.Count == 0)
+        {
+            return null;
+        }
+        return $"{diffs.Count} differences; first: {diffs[0]}" + (diffs.Count > 1 ? "; next: " + string.Join("; ", diffs.Skip(1).Take(4)) : string.Empty);
+    }
+
+    public static Item CheckNeow(Session s, RunState rs, string rules)
+    {
+        var rec = s.States.FirstOrDefault(r => Str(r.Node["state"]?["event"]?["event_id"]) == "NEOW" && r.Node["state"]?["event"]?["options"] is JsonArray { Count: > 1 });
+        if (rec == null)
+        {
+            return new Item("neow", "Neow options", rules, NotComparable, "no recorded Neow option screen");
+        }
+        var oracle = ((JsonArray)rec.Node["state"]!["event"]!["options"]!).Select(o => Str(o?["relic_id"]) ?? Str(o?["text_key"]) ?? "?").ToList();
+        List<string> sim;
+        using (GameVersions.Use(rules))
+        {
+            var ev = EventRegistry.Create(Neow.EventId);
+            ev.BeginEvent(rs, rs.Players[0], isPreFinished: false);
+            sim = ev.CurrentOptions.Select(o => o.RelicId ?? o.TextKey).ToList();
+        }
+        var item = CmpList("neow", "Neow options (relic ids, in order)", rules, oracle, sim);
+        return item with { Detail = item.Detail + "; character-dependent inputs: IsAllowedAtNeow of each relic on a proxy " + ProxyCharacter + " player" };
+    }
+
+    // ------------------------------------------------------------------ per-save room parity (v0.113.0 import)
+
+    /// <summary>The save text with an unported character replaced by <see cref="ProxyCharacter"/> and unported cards, relics and potions dropped.</summary>
+    public static string ProxySave(string text, out List<string> dropped)
+    {
+        dropped = new List<string>();
+        var root = JsonNode.Parse(text)!.AsObject();
+        foreach (var p in root["players"]!.AsArray())
+        {
+            var player = p!.AsObject();
+            string cid = StripCat(Str(player["character_id"]));
+            if (!CharacterPorted(cid))
+            {
+                player["character_id"] = "CHARACTER." + ProxyCharacter;
+                dropped.Add("character " + cid);
+                // The character potion pool is gated by the character's 4th epoch (v0.113.0 Models.PotionPools/FoolPotionPool.cs
+                // GetUnlockedPotions, IroncladPotionPool.cs likewise; Ironclad4Epoch gates nothing else). When the real character's
+                // pool is locked, lock the proxy's too so potion rolls see the same pool (shared only).
+                if (player["unlock_state"]?["unlocked_epochs"] is JsonArray epochs
+                    && !epochs.Any(e => Str(e) == cid + "4_EPOCH"))
+                {
+                    for (int i = epochs.Count - 1; i >= 0; i--)
+                    {
+                        if (Str(epochs[i]) == ProxyPotionEpoch)
+                        {
+                            epochs.RemoveAt(i);
+                            dropped.Add("epoch " + ProxyPotionEpoch + " (" + cid + "4_EPOCH locked: empty character potion pool)");
+                        }
+                    }
+                }
+            }
+            Filter(player["deck"] as JsonArray, n =>
+            {
+                string id = StripCat(Str(n?["id"]));
+                bool ok = CardRegistry.TryGet(id, out var def) && def is not UnportedCardDef;
+                if (ok && n?["enchantment"] is JsonObject e && !EnchantmentRegistry.Models.Contains(StripCat(Str(e["id"]))))
+                {
+                    ok = false;
+                }
+                return ok;
+            }, "card", dropped);
+            Filter(player["relics"] as JsonArray, n => RelicRegistry.Models.Contains(StripCat(Str(n?["id"]))) && !DeckDrivenRelics.Contains(StripCat(Str(n?["id"]))), "relic", dropped);
+            Filter(player["potions"] as JsonArray, n => PotionRegistry.Models.Contains(StripCat(Str(n?["id"]))), "potion", dropped);
+        }
+        return root.ToJsonString();
+    }
+
+    private static void Filter(JsonArray? arr, Func<JsonNode?, bool> keep, string kind, List<string> dropped)
+    {
+        if (arr == null)
+        {
+            return;
+        }
+        for (int i = arr.Count - 1; i >= 0; i--)
+        {
+            if (!keep(arr[i]))
+            {
+                dropped.Add(kind + " " + StripCat(Str(arr[i]?["id"])));
+                arr.RemoveAt(i);
+            }
+        }
+    }
+
+    private static Rec? EventAfter(Session s, SaveFile f, string entry) =>
+        s.Events.FirstOrDefault(e => e.Part == f.Part && e.Seq > f.Seq && Str(e.Node["entry"]) == entry);
+
+    private static Rec? StateAfter(Session s, SaveFile f, Func<JsonObject, bool> pred, int? beforeSeq = null) =>
+        s.States.FirstOrDefault(r => r.Part == f.Part && r.Seq > f.Seq && (beforeSeq == null || r.Seq < beforeSeq) && r.Node["state"] is JsonObject st && pred(st));
+
+    private static Rec? NextSaveEvent(Session s, SaveFile f) => EventAfter(s, f, "run_saved");
+
+    public static List<Item> CheckSaves(Session s)
+    {
+        var items = new List<Item>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var f in s.Saves)
+        {
+            var save = f.Save;
+            string where = $"act {save.CurrentActIndex + 1} floor-save {System.IO.Path.GetFileName(f.Part)}/{System.IO.Path.GetFileName(f.Path)}";
+            string key = save.CurrentActIndex + ":" + string.Join(";", save.VisitedMapCoords.Select(Fmt)) + ":" + (save.PreFinishedRoom?.RoomType.ToString() ?? "-");
+            if (!seen.Add(key))
+            {
+                continue; // the same save point re-written by a reload (a new recorder part)
+            }
+            if (save.PreFinishedRoom == null && save.VisitedMapCoords.Count == 0)
+            {
+                continue;
+            }
+            RunSim sim;
+            List<string> dropped;
+            try
+            {
+                string text = ProxySave(f.Text, out dropped);
+                var proxied = RunSaveReader.Read(text);
+                var reasons = RunImporter.CheckSupported(proxied, ImportOptions.Default);
+                if (reasons.Count > 0)
+                {
+                    items.Add(new Item("rooms_entered", where, GameVersions.V0113, NotComparable, "import: " + string.Join("; ", reasons)));
+                    continue;
+                }
+                sim = RunSim.FromSave(proxied, ImportOptions.Default);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                items.Add(new Item("rooms_entered", where, GameVersions.V0113, NotComparable, "import/resume failed: " + ex.GetType().Name + ": " + ex.Message));
+                continue;
+            }
+            string proxyNote = dropped.Count == 0 ? string.Empty : $" [proxy: dropped {dropped.Count}: {string.Join(",", dropped.Take(6))}{(dropped.Count > 6 ? ",..." : "")}]";
+            if (save.PreFinishedRoom is { RoomType: RoomType.Monster or RoomType.Elite or RoomType.Boss })
+            {
+                try
+                {
+                    items.AddRange(CheckRewards(s, f, sim, where, proxyNote).ToList());
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    items.Add(new Item("rewards", where + " rewards", GameVersions.V0113, NotComparable, "sim rewards failed: " + ex.GetType().Name + ": " + ex.Message));
+                }
+                continue;
+            }
+            if (save.PreFinishedRoom != null)
+            {
+                continue; // ancient exit: the next save covers the map step
+            }
+            var entered = EventAfter(s, f, "room_entered");
+            var nextSave = NextSaveEvent(s, f);
+            if (entered == null || (nextSave != null && entered.Seq > nextSave.Seq))
+            {
+                items.Add(new Item("rooms_entered", where, GameVersions.V0113, NotComparable, "no room_entered event after the save in this part"));
+                continue;
+            }
+            string oracleRoom = Str(entered.Node["data"]?["room_type"]) + " " + StripCat(Str(entered.Node["data"]?["room_model_id"]));
+            var room = RoomStack.CurrentRoom(sim.State);
+            string simRoom = room == null ? "<none>" : room.RoomType + " " + (room.ModelId ?? "");
+            var point = save.Acts[save.CurrentActIndex].SavedMap?.Points.FirstOrDefault(p => p.Coord.Equals(save.VisitedMapCoords[^1]));
+            string pointType = point?.Type.ToString() ?? (save.VisitedMapCoords[^1].row == 0 ? "Ancient" : "?");
+            items.Add(Cmp("rooms_entered", $"{where} {pointType} ({save.VisitedMapCoords[^1].col},{save.VisitedMapCoords[^1].row}) room", GameVersions.V0113, oracleRoom.Trim(), simRoom.Trim(), proxyNote));
+            try
+            {
+                if (room is CombatRoom)
+                {
+                    items.Add(CheckCombatStart(s, f, sim, where, proxyNote, nextSave?.Seq));
+                }
+                else if (room is TreasureRoom)
+                {
+                    items.Add(CheckTreasure(s, f, sim, where, nextSave?.Seq));
+                }
+                else if (room is MerchantRoom)
+                {
+                    items.Add(CheckShop(s, f, sim, where, nextSave?.Seq));
+                }
+                else if (room?.RoomType == RoomType.Event)
+                {
+                    items.Add(CheckEventOptions(s, f, sim, where, proxyNote, nextSave?.Seq));
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                items.Add(new Item("rooms_entered", where + " room contents", GameVersions.V0113, NotComparable, "sim projection failed: " + ex.GetType().Name + ": " + ex.Message));
+            }
+        }
+        return items;
+    }
+
+    private static string RenderEnemy(string id, int combatId, int hp, int maxHp, int block, IEnumerable<string> powers, IEnumerable<string> intents)
+        => $"{combatId}:{id} {hp}/{maxHp} b{block} [{string.Join(",", powers)}] {string.Join(", ", intents)}";
+
+    public static string RenderRecordedIntent(JsonNode? i)
+    {
+        string type = Str(i?["type"]) ?? "?";
+        string label = Str(i?["label"]) ?? string.Empty;
+        if (type.StartsWith("Attack", StringComparison.Ordinal) && label.Length > 0)
+        {
+            var parts = label.Replace('×', 'x').Split('x');
+            return parts.Length == 2 ? $"{type} {parts[0]}x{parts[1]}" : $"{type} {parts[0]}x1";
+        }
+        return type;
+    }
+
+    public static string RenderSimIntent(IntentProjection i) => i.AttackValue is int v ? $"{i.Type} {v}x{i.AttackTimes ?? 1}" : i.Type;
+
+    /// <summary>
+    /// Enemies as the player sees them (SimProjector.Project without its strict display-amount gaps: powers use
+    /// PlayerView.DisplayAmountToPlayer, e.g. WITHERING_PRESENCE_POWER's CardsLeft).
+    /// </summary>
+    public static List<string> RenderSimEnemies(CombatState cs)
+    {
+        var targets = MonsterLifecycle.PlayerCreatures(cs);
+        var list = new List<string>();
+        foreach (var m in cs.Monsters.Where(m => m.IsEnemy && m.IsAlive).OrderBy(m => m.CombatId))
+        {
+            var intents = new List<string>();
+            if (m.HasAi && m.Ai.NextMove is { } move)
+            {
+                foreach (var intent in move.Intents)
+                {
+                    intents.Add(RenderSimIntent(SimProjector.Intent(cs, m, intent, targets)));
+                }
+            }
+            var powers = m.Powers.Where(p => PlayerView.IsVisibleToPlayer(cs, p)).Select(p => $"{p.Id}={PlayerView.DisplayAmountToPlayer(cs, p)}").OrderBy(x => x, StringComparer.Ordinal);
+            list.Add(RenderEnemy(m.MonsterId, m.CombatId, m.CurrentHp, m.MaxHp, m.Block, powers, intents));
+        }
+        return list;
+    }
+
+    private static readonly HashSet<string> PlayerInputKinds = new(StringComparer.Ordinal) { "play_card", "use_potion", "end_turn", "discard_potion" };
+
+    public static Item CheckCombatStart(Session s, SaveFile f, RunSim sim, string where, string proxyNote, int? beforeSeq)
+    {
+        var room = (CombatRoom)RoomStack.CurrentRoom(sim.State)!;
+        string what = $"{where} combat start {room.Encounter.Id}";
+        // Oracle snapshot: the last round-1 snapshot before the first card play / potion use (events stream) or player
+        // input: the sim projects after the player-side turn start (e.g. PLATING_POWER's round-1 block, RAMPART_POWER's
+        // ally block), and WHISPERING_EARRING plays turn 1 from the deck before any input. Without one, the first snapshot.
+        bool earring = f.Save.Players[0].Relics.Any(r => DeckDrivenRelics.Contains(r.Id));
+        int? limit = beforeSeq;
+        var firstInput = s.Actions.FirstOrDefault(a => a.Part == f.Part && a.Seq > f.Seq && (limit == null || a.Seq < limit)
+            && PlayerInputKinds.Contains(Str(a.Node["action"]?["kind"]) ?? string.Empty));
+        var firstPlay = s.Events.FirstOrDefault(e => e.Part == f.Part && e.Seq > f.Seq && (limit == null || e.Seq < limit)
+            && Str(e.Node["entry"]) is "card_play_started" or "potion_used");
+        int cut = new[] { firstInput?.Seq, firstPlay?.Seq, limit }.Where(x => x != null).Select(x => x!.Value).DefaultIfEmpty(int.MaxValue).Min();
+        bool Round1(JsonObject st) => st["battle"] is JsonObject b && Int(b["round"]) == 1;
+        var first = StateAfter(s, f, Round1, beforeSeq);
+        var last = s.States.LastOrDefault(r => r.Part == f.Part && r.Seq > f.Seq && r.Seq < cut && r.Node["state"] is JsonObject st && Round1(st));
+        var rec = last ?? first;
+        if (rec == null)
+        {
+            return new Item("combat_start", what, GameVersions.V0113, NotComparable, "no recorded round-1 battle snapshot");
+        }
+        if (sim.State.Combat == null)
+        {
+            return new Item("combat_start", what, GameVersions.V0113, NotComparable, "sim did not start the combat after loading the save");
+        }
+        var oracle = ((JsonArray)rec.Node["state"]!["battle"]!["enemies"]!).Select(e =>
+        {
+            string eid = Str(e!["entity_id"]) ?? "?";
+            int us = eid.LastIndexOf('_');
+            string mid = us > 0 && int.TryParse(eid[(us + 1)..], out _) ? eid[..us] : eid;
+            var powers = (e["status"] as JsonArray ?? new JsonArray()).Select(p => $"{Str(p!["id"])}={Int(p["amount"])}").OrderBy(x => x, StringComparer.Ordinal);
+            var intents = (e["intents"] as JsonArray ?? new JsonArray()).Select(RenderRecordedIntent);
+            return RenderEnemy(mid, Int(e["combat_id"]) ?? -1, Int(e["hp"]) ?? -1, Int(e["max_hp"]) ?? -1, Int(e["block"]) ?? -1, powers, intents);
+        }).ToList();
+        var simList = RenderSimEnemies(sim.State.Combat);
+        bool playPhase = rec.Node["state"]?["battle"]?["is_play_phase"]?.GetValue<bool>() == true;
+        string snap = (last != null ? "last round-1 snapshot before the first card play or input" : "first round-1 snapshot")
+            + $", trigger {Str(rec.Node["trigger"])}, is_play_phase {playPhase.ToString().ToLowerInvariant()}" + (earring ? ", WHISPERING_EARRING (turn 1 auto-played) dropped from the proxy" : "");
+        var item = CmpList("combat_start", what, GameVersions.V0113, oracle, simList, proxyNote);
+        return item with { Detail = item.Detail + $" (recorded state seq {rec.Seq}: {snap})" };
+    }
+
+    public static Item CheckTreasure(Session s, SaveFile f, RunSim sim, string where, int? beforeSeq)
+    {
+        var rec = StateAfter(s, f, st => st["treasure"] is JsonObject t && t["relics"] is JsonArray { Count: > 0 }, beforeSeq);
+        var room = (TreasureRoom)RoomStack.CurrentRoom(sim.State)!;
+        // Open the chest the way the player does (RunAction legal set) to get the sim's relic.
+        var open = sim.LegalActions().Where(a => a.Kind == RunActionKind.OpenChest).ToList();
+        if (open.Count > 0 && room.CurrentRelicIds == null)
+        {
+            sim.Step(open[0]);
+        }
+        var simIds = room.CurrentRelicIds?.ToList() ?? new List<string>();
+        if (rec == null)
+        {
+            return new Item("treasure", where + " treasure relic", GameVersions.V0113, NotComparable, $"no recorded opened chest; sim [{string.Join(",", simIds)}]");
+        }
+        var oracle = ((JsonArray)rec.Node["state"]!["treasure"]!["relics"]!).Select(r => StripCat(Str(r?["id"]) ?? Str(r?["relic_id"]) ?? Str(r))).ToList();
+        return CmpList("treasure", where + " treasure relic", GameVersions.V0113, oracle, simIds,
+            "; the relic is pulled from the player grab bag, which holds Fool relics (comparable when the pull is a shared relic and the bag order matched)");
+    }
+
+    public static Item CheckShop(Session s, SaveFile f, RunSim sim, string where, int? beforeSeq)
+    {
+        var rec = StateAfter(s, f, st => st["shop"] is JsonObject, beforeSeq);
+        var simShop = RunScreenProjector.Shop(sim.State, RoomStack.CurrentRoom(sim.State) as MerchantRoom).ToJsonString();
+        if (rec == null)
+        {
+            return new Item("shop", where + " shop", GameVersions.V0113, NotComparable, "no recorded shop state; sim " + simShop);
+        }
+        var shop = rec.Node["state"]!["shop"]!.AsObject();
+        if (shop["section_error"] != null)
+        {
+            return new Item("shop", where + " shop", GameVersions.V0113, NotComparable, "recorder shop section failed: " + Str(shop["section_error"]) + "; sim " + simShop);
+        }
+        return new Item("shop", where + " shop", GameVersions.V0113, NotComparable, "recorded " + shop.ToJsonString() + " ; sim " + simShop + " (compare by hand: cards are Fool-pool)");
+    }
+
+    public static Item CheckEventOptions(Session s, SaveFile f, RunSim sim, string where, string proxyNote, int? beforeSeq)
+    {
+        var rec = StateAfter(s, f, st => st["event"] is JsonObject e && e["options"] is JsonArray { Count: > 0 }, beforeSeq);
+        var ev = RunLegalActionGenerator.CurrentEvent(sim.State);
+        var simOpts = ev == null ? new List<string>() : ev.CurrentOptions.Select(o => o.RelicId ?? o.TextKey).ToList();
+        if (rec == null)
+        {
+            return new Item("event_options", where + " event options " + ev?.Id, GameVersions.V0113, NotComparable, "no recorded event options");
+        }
+        var oracle = ((JsonArray)rec.Node["state"]!["event"]!["options"]!).Select(o => Str(o?["relic_id"]) ?? Str(o?["text_key"]) ?? "?").ToList();
+        return CmpList("event_options", where + " event options " + ev?.Id, GameVersions.V0113, oracle, simOpts,
+            proxyNote + "; options can depend on the player's deck, relics, gold and character");
+    }
+
+    public static IEnumerable<Item> CheckRewards(Session s, SaveFile f, RunSim sim, string where, string proxyNote)
+    {
+        // Recorded: the first rewards screen after the last battle snapshot preceding this save.
+        var lastBattle = s.States.LastOrDefault(r => r.Part == f.Part && r.Seq < f.Seq && r.Node["state"]?["battle"] != null);
+        var rec = s.States.FirstOrDefault(r => r.Part == f.Part && r.Seq > (lastBattle?.Seq ?? f.Seq) && r.Node["state"]?["rewards"] is JsonObject);
+        string enc = StripCat(f.Save.PreFinishedRoom?.EncounterId);
+        string what = $"{where} rewards after {enc}";
+        if (rec == null)
+        {
+            yield return new Item("rewards", what, GameVersions.V0113, NotComparable, "no recorded rewards screen");
+            yield break;
+        }
+        var oracle = ((JsonArray)rec.Node["state"]!["rewards"]!["items"]!).Select(i => i!.AsObject()).ToList();
+        var simItems = RunScreenProjector.Rewards(RunLegalActionGenerator.TopRewards(sim.State))["items"]!.AsArray().Select(i => i!.AsObject()).ToList();
+        string Render(JsonObject o, bool recorded)
+        {
+            string t = Str(o["type"]) ?? "?";
+            return t switch
+            {
+                "gold" => "gold " + (recorded ? Int(o["gold_amount"]) : Int(o["gold"])),
+                "potion" => "potion " + StripCat(recorded ? Str(o["potion_id"]) ?? Str(o["potion"]?["id"]) : Str(o["potion_id"])),
+                "relic" => "relic " + StripCat(recorded ? Str(o["relic_id"]) ?? Str(o["relic"]?["id"]) : Str(o["relic_id"])),
+                "card" => "card",
+                _ => t
+            };
+        }
+        var o = oracle.Select(x => Render(x, true)).ToList();
+        // The recorder's rewards snapshot can omit rows (v0.113.0 boss rewards: the 100-gold row is missing while
+        // reward_taken records it); add taken offers of a type the snapshot lacks, before the next save.
+        var next = s.Events.FirstOrDefault(e => e.Part == f.Part && e.Seq > f.Seq && Str(e.Node["entry"]) == "run_saved");
+        string? added = null;
+        foreach (var a in s.Actions.Where(a => a.Part == f.Part && a.Seq > f.Seq && (next == null || a.Seq < next.Seq)))
+        {
+            if (Str(a.Node["action"]?["kind"]) != "reward_taken" || a.Node["action"]?["params"]?["offer"] is not JsonObject offer)
+            {
+                continue;
+            }
+            string row = Str(offer["reward_type"]) switch
+            {
+                "gold_reward" => "gold " + Int(offer["amount"]),
+                "potion_reward" => "potion " + StripCat(Str(offer["potion_id"])),
+                "relic_reward" => "relic " + StripCat(Str(offer["relic_id"])),
+                _ => string.Empty
+            };
+            if (row.Length > 0 && !o.Contains(row))
+            {
+                o.Insert(row.StartsWith("gold", StringComparison.Ordinal) ? 0 : Math.Max(0, o.Count - 1), row);
+                added = (added == null ? "" : added + ", ") + row;
+            }
+        }
+        if (added != null)
+        {
+            proxyNote += $"; oracle rows from reward_taken (missing in the snapshot): {added}";
+        }
+        var m = simItems.Select(x => Render(x, false)).ToList();
+        yield return CmpList("rewards", what + " (gold / potion / relic; card offers not compared: Fool card pool)", GameVersions.V0113, o, m, proxyNote
+            + $" (recorded state seq {rec.Seq}); a pre-finished combat save reloads into regenerated rewards");
+    }
+
+    // ------------------------------------------------------------------ comparison helpers
+
+    private static Item Cmp(string section, string what, string rules, string oracle, string sim, string note = "")
+        => string.Equals(oracle, sim, StringComparison.Ordinal)
+            ? new Item(section, what, rules, Identical, oracle + note)
+            : new Item(section, what, rules, Different, $"oracle '{oracle}' sim '{sim}'{note}");
+
+    private static Item CmpList(string section, string what, string rules, IReadOnlyList<string> oracle, IReadOnlyList<string> sim, string note = "")
+    {
+        var o = oracle.Select(StripCat).ToList();
+        var m = sim.Select(StripCat).ToList();
+        if (o.SequenceEqual(m, StringComparer.Ordinal))
+        {
+            return new Item(section, what, rules, Identical, $"{o.Count} items [{string.Join(", ", o.Take(12))}{(o.Count > 12 ? ", ..." : "")}]{note}");
+        }
+        int i = 0;
+        while (i < o.Count && i < m.Count && o[i] == m[i])
+        {
+            i++;
+        }
+        string a = i < o.Count ? o[i] : "<end>";
+        string b = i < m.Count ? m[i] : "<end>";
+        return new Item(section, what, rules, Different,
+            $"first difference at index {i}: oracle '{a}' sim '{b}'; oracle ({o.Count}) [{string.Join(", ", o)}] sim ({m.Count}) [{string.Join(", ", m)}]{note}");
+    }
+
+    // ------------------------------------------------------------------ entry points
+
+    public static List<Item> CheckAll(Session s, IEnumerable<string> rulesVersions)
+    {
+        var items = new List<Item>();
+        foreach (var rules in rulesVersions)
+        {
+            items.AddRange(CheckRunStart(s, rules));
+        }
+        using (GameVersions.Use(GameVersions.V0113))
+        {
+            items.AddRange(CheckSaves(s));
+        }
+        return items;
+    }
+
+    public static int RunMain(string[] args)
+    {
+        string? input = null;
+        string? report = null;
+        bool verbose = false;
+        var rules = new List<string> { GameVersions.V0113, GameVersions.V0111 };
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--report" when i + 1 < args.Length:
+                    report = args[++i];
+                    break;
+                case "--rules" when i + 1 < args.Length:
+                    rules = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+                    break;
+                case "-v":
+                case "--verbose":
+                    verbose = true;
+                    break;
+                default:
+                    if (input == null && !args[i].StartsWith('-'))
+                    {
+                        input = args[i];
+                        break;
+                    }
+                    Console.Error.WriteLine(Usage);
+                    return 2;
+            }
+        }
+        if (input == null)
+        {
+            Console.Error.WriteLine(Usage);
+            return 2;
+        }
+        var session = Load(input);
+        var items = CheckAll(session, rules);
+        Console.WriteLine($"parity {session.Root}: seed {session.Seed}, {session.Parts.Count} parts, {session.Saves.Count} saves, {session.States.Count} states");
+        foreach (var g in items.GroupBy(i => (i.Section, i.Rules)))
+        {
+            Console.WriteLine($"  {g.Key.Section} [{g.Key.Rules}]: identical {g.Count(x => x.Verdict == Identical)}, different {g.Count(x => x.Verdict == Different)}, not comparable {g.Count(x => x.Verdict == NotComparable)}");
+        }
+        foreach (var item in items.Where(i => verbose || i.Verdict != Identical))
+        {
+            Console.WriteLine($"  {item.Verdict} [{item.Rules}] {item.Section} | {item.What} | {item.Detail}");
+        }
+        if (report != null)
+        {
+            var arr = new JsonArray();
+            foreach (var item in items)
+            {
+                arr.Add(new JsonObject { ["section"] = item.Section, ["what"] = item.What, ["rules"] = item.Rules, ["verdict"] = item.Verdict, ["detail"] = item.Detail });
+            }
+            var root = new JsonObject { ["session"] = session.Root, ["seed"] = session.Seed, ["parts"] = new JsonArray(session.Parts.Select(p => (JsonNode?)p).ToArray()), ["items"] = arr };
+            File.WriteAllText(report, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        }
+        return 0;
+    }
+}
