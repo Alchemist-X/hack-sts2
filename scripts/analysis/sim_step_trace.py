@@ -138,6 +138,8 @@ def main() -> int:
     voc["card_vars"] = list(sch.card_vars)
     voc["fields"] = {b.name: list(b.fields) if b.fields else None for b in sch.buffers}
     voc["shapes"] = {b.name: list(b.shape) for b in sch.buffers}
+    voc["card_static_fields"] = list(sch.card_static_fields)
+    voc["card_static"] = sch.card_static.tolist()
     (out / "vocab.json").write_text(json.dumps(voc))
     files = []
     canon_at: dict[str, set[int]] = {}

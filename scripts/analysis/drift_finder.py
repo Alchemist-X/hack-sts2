@@ -416,6 +416,14 @@ def main() -> int:
         run_trace(Path(wt), a.run_dir, d, seeds, a.version or None, a.guard)
     da = Dec(json.loads((out / "base" / "vocab.json").read_text()))
     db = Dec(json.loads((out / "new" / "vocab.json").read_text()))
+    # schema level: the static card table is a model input at every decision
+    cs_diff = []
+    fa, fb = da.v.get("card_static_fields") or [], db.v.get("card_static_fields") or []
+    if fa and fa == fb:
+        for i, (x, y) in enumerate(zip(da.v["card_static"], db.v["card_static"])):
+            if x != y:
+                cs_diff.append({"card": da.name("cards", i),
+                                "changed": {f: [p, q] for f, p, q in zip(fa, x, y) if p != q}})
     results = []
     for s in seeds:
         ta = read_trace(out / "base" / f"{s}.trace.jsonl.gz")
@@ -440,11 +448,17 @@ def main() -> int:
                     if t not in r["canon_ids"]:
                         r["canon_ids"].append(t)
     (out / "drift.json").write_text(json.dumps(results, indent=1))
+    (out / "card_static_diff.json").write_text(json.dumps(cs_diff, indent=1))
     with open(out / "report.md", "w", encoding="utf-8") as f:
         f.write(f"# drift report\n\nbase {a.base_wt}\nnew  {a.new_wt}\nrun  {a.run_dir}\nSTS2_GAME_VERSION={a.version}\n\n")
+        f.write(f"## schema: card_static rows that differ ({len(cs_diff)})\n\n")
+        for d in cs_diff:
+            f.write(f"- {d['card']}: {json.dumps(d['changed'])}\n")
+        f.write("\n")
         for r in results:
             f.write(fmt(r) + "\n")
     same = sum(1 for r in results if not r.get("kinds"))
+    print(f"card_static rows that differ: {len(cs_diff)} " + ", ".join(d["card"] for d in cs_diff))
     print(f"{len(results)} seeds: {same} identical traces, {len(results) - same} drift -> {out}/report.md")
     for r in results:
         if r.get("kinds"):

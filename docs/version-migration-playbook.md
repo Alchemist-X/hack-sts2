@@ -164,6 +164,34 @@ recorder）；inventory 重生成；`GameVersions.Default` → 0.111.1；导出 
   步 diff 报告）。
 - **完成定义**：新版本上 stub 基线跑通 + replay 认证通过 + 差分闸全绿。
 
+## Gating old rules（旧版本规则门控，2026-11-14）
+
+新版本迁移时**不得原地改写**模型：旧版本的录像、golden 和评测（`STS2_GAME_VERSION=0.111.0`）必须逐位复现迁移前的 sim。
+v0.111.0 → v0.113.0 首波内容移植原地改了 102 个文件，旧规则 128 局评测只剩 53 局逐位一致；根因排名见
+`scripts/analysis/drift_finder.py` 的输出。规则（完整版与示例：分支 `env/v0113-gates` 上的 `V0111GatesTests.cs` 与下列文件）：
+
+1. **读哪个版本标志**：战斗代码 `cs.IsV0113`；局内代码 `rs.IsV0113` / `rs.GameVersion`；无状态处（`CanonicalVars`、静态辅助）
+   `GameVersions.CurrentIsV0113`。注册表原型（`CardDef`、`MonsterDef` 等）的构造参数只构造一次，不能在构造函数里读版本。
+2. **小差异 → 内联分支**：保留新常量，旁边加 `XxxV0111` 常量并引用旧反编译行号，按版本选择（`Speedster`、`PhantomBlades`、
+   `Tunneler`、`DoorsOfLightAndDark.Light` 旧分支在前、`SpoilsMap` 保真注记）。内联分支不得给类型新增钩子 override。
+3. **大改 / 原型数据改 / 钩子集合改 → 冻结副本**：`git show 06a2c25:<旧文件>` 放到 `Defs/V0111/<同名>.cs`，类名加 `V0111`，
+   标 `[RulesUntil(GameVersions.V0111)]`。注册表（`Registries.cs`：`RulesUntilAttribute`、`FrozenCopies`）只在
+   `GameVersions.Current` 落在区间内时让 `Get/TryGet/Create/TypeOf` 返回副本；`Current == Default` 时从不查副本，id、词表、
+   pins、`AllIds` 不变；副本 id 必须对应一个现行模型。示例：`Cards/Defs/V0111/MementoMori.cs`、
+   `Powers/Defs/V0111/PhantomBladesPower.cs`。陷阱：懒加载缓存只存现行模型、出口处 `Resolve`（卡池、卡目录、`CardInstance`
+   构造已做；遗物 `RelicCatalog.CanonicalModels`、幕的遭遇缓存在第一个遗物 / 遭遇副本前要补）；`is Foo` / `GetPower<Foo>()`
+   类型判断对副本不成立，先 grep。
+4. **规范状态（state hash）**：写进 `WriteCanonical` 的东西都算行为——保真注记文本、AI 招式 id、序列化字段布局对旧规则保持原样；
+   新内核字段只在 v0.113.0 下写。
+5. **数据表**：生成表输出最新表 + 每个旧版本的差量（`gen_event_option_vars.py` 的 `OlderVersions`，消费方按
+   `rs.GameVersion` 查）；卡池新增用 `CardPools.AddedInV0113` 过滤、删除要按原位置补回（顺序影响 RNG）；已移植模型的目录行
+   仅作信息；词表只追加，不门控。
+6. **测试**：每个门控模型配一个 `[RulesVersion("0.111.0")]` 旧期望测试，放在 v0.113.0 测试旁；被首波覆盖的旧测试从 06a2c25 恢复。
+7. **确属移植 bug 修复**（旧反编译证明 v0.111.0 也应如此）则不门控，列出证据；对应种子与基线的差异须逐个解释。
+8. **核对**：`scripts/analysis/eval_seed_diff.py`（逐种子一致 / 仅哈希 / 首个不同步）→ `scripts/analysis/drift_finder.py`
+   （两套构建逐步重放基线动作，报首个不同步、在场内容与规范字节差；基线树需拷入调试用 `sim/Sts2Sim.Vec/DebugCanonical.cs`）
+   → 两套 schema 的 `card_static` 在旧规则下逐行比对（模型每步都读）。
+
 ## 已知陷阱（历史教训）
 
 - **RNG 种子算法可整体更换**（v0.107.1 HashOld 相加 → v0.110+ XXH64）：
