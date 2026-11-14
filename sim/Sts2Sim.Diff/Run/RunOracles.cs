@@ -130,12 +130,17 @@ public static class UnknownRollOracle
 {
     public static readonly IReadOnlyList<string> RollModifyingRelics = new[] { "JUZU_BRACELET", "GOLDEN_COMPASS" };
 
-    public static readonly IReadOnlyList<string> RollModifyingCards = new[] { "LANTERN_KEY" };
+    // DOWSING (v0.113.0, Models.Cards/Dowsing.cs; DOWSING_ROD's Neow card) also hooks the unknown rolls and is usually
+    // transformed by the end of the run, so cards seen on any floor count, not only the final deck.
+    public static readonly IReadOnlyList<string> RollModifyingCards = new[] { "LANTERN_KEY", "DOWSING" };
 
     public static RunOracleCheck Check(RunRecord record, RunOracleOptions options)
         => RunOracleCheck.Guard(RunOracleNames.UnknownRolls, record.Source, () =>
         {
-            var blocker = record.FinalRelicIds.Intersect(RollModifyingRelics).Concat(record.FinalDeckIds.Intersect(RollModifyingCards)).FirstOrDefault();
+            var seenCards = record.FinalDeckIds
+                .Concat(record.Floors.SelectMany(a => a).Where(f => f.Stats != null).SelectMany(f => f.Stats!.CardsGained.Concat(f.Stats.CardsTransformed.Select(t => t.Original))))
+                .Concat(record.Save?.Players.SelectMany(p => p.Deck.Select(c => c.Id)) ?? Enumerable.Empty<string>());
+            var blocker = record.FinalRelicIds.Intersect(RollModifyingRelics).Concat(seenCards.Intersect(RollModifyingCards)).FirstOrDefault();
             if (blocker != null)
             {
                 return RunOracleCheck.Unsupported(RunOracleNames.UnknownRolls, record.Source, $"{blocker} modifies unknown rolls and its obtain floor is not replayed");

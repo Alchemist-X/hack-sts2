@@ -6,7 +6,8 @@ using Sts2Sim.Diff.Run;
 
 namespace Sts2Sim.Tests;
 
-// v0.111.0 fixture save / run histories: replayed under the v0.111.0 rules they were recorded with.
+// v0.111.0 fixtures (schema 20 save, v0.111.0 history): the oracles called directly run under the rules they were
+// recorded with; RunOracleRunner.CheckRecord scopes each record by RunRecord.RulesVersion itself.
 [RulesVersion("0.111.0")]
 public static class RunOracleTests
 {

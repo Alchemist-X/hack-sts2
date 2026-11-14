@@ -19,6 +19,8 @@ public static class RunOracleRunner
         {
             reasons.RemoveAll(r => r.StartsWith("build ", StringComparison.Ordinal));
         }
+        // Each record replays under the rules it was played with (v0.111.0 saves / histories keep the old seeding).
+        using var rules = GameVersions.Use(record.RulesVersion);
         var checks = new List<RunOracleCheck>();
         if (reasons.Count > 0)
         {
@@ -33,13 +35,19 @@ public static class RunOracleRunner
         {
             checks.Add(RunStartOracle.Check(record, options));
         }
-        checks.Add(NeowOracle.Check(record, options));
+        // Neow's IsAllowedAtNeow and event IsAllowed read the deck and the character's pools: with an unported character
+        // (v0.113.0 FOOL) the oracle state has no deck, so those two are not judged (Sts2Sim.Diff parity covers them).
+        bool ported = CharacterRegistry.TryGet(record.CharacterId, out _) || record.CharacterId == StartingDecks.IroncladCharacterId;
+        string unported = $"character {record.CharacterId} is not ported (deck-dependent rules); see `Sts2Sim.Diff parity`";
+        checks.Add(ported ? NeowOracle.Check(record, options) : RunOracleCheck.Unsupported(RunOracleNames.Neow, record.Source, unported));
         if (record.Kind == RunRecordKind.Save)
         {
             checks.AddRange(MapOracle.Check(record, options));
         }
         checks.Add(UnknownRollOracle.Check(record, options));
-        checks.AddRange(RoomPullOracle.Check(record, options));
+        var pulls = RoomPullOracle.Check(record, options);
+        checks.AddRange(ported ? pulls : pulls.Select(c => c.Oracle == RunOracleNames.EventPulls && c.Status != RunOracleStatus.Agree
+            ? RunOracleCheck.Unsupported(c.Oracle, c.Source, unported + $" (was: {c.Status} {c.Detail})") : c));
         return checks;
     }
 

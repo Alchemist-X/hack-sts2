@@ -14,6 +14,10 @@ public static class Program
         {
             return Run.RunOracleRunner.RunMain(args[1..]);
         }
+        if (args.Length > 0 && args[0] == "parity")
+        {
+            return Run.RecordingParity.RunMain(args[1..]);
+        }
         if (args.Length > 0 && args[0] == "g3")
         {
             return V2.G3Replay.RunMain(args[1..]);

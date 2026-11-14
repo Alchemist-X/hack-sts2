@@ -181,6 +181,14 @@ recorder）；inventory 重生成；`GameVersions.Default` → 0.111.1；导出 
 
 ## 状态
 
+- 2026-11-14（parity）：**首批真实 v0.113.0 录像核对**（Fool A0 通关 62HT28MSUWTR 7 段 + Fool A1 E7CN98EFUTH6 开局）。新工具
+  `Sts2Sim.Diff parity <会话目录> [--report F] [--rules 0.113.0,0.111.0] [--predict]`（`sim/Sts2Sim.Diff/Run/RecordingParity.cs`）：
+  用录像里复制的 `native/saves/*.save` 与 states/events/actions，按种子 + 存档 rng 计数核对选幕、各幕房间列表、遗物袋、up_front
+  计数、三幕地图、Neow/Darv/Vakuu 选项、每个存档恢复进入的房间（战斗开局怪物/HP/能力/首意图、事件、宝箱、商店货架与价格、战后奖励）；
+  未移植角色用 IRONCLAD 代理导入（丢弃未移植卡/遗物，角色药水纪元未解锁时同步锁住代理药水池，Fool 遗物袋按 FoolRelicPool 模拟）。
+  结果：v0.113.0 规则全部 IDENTICAL（无 DIFFERENT），v0.111.0 规则下地图/房间/遗物袋全变（闸门有牙）。测试
+  `RecordingParityTests` 读 `STS2SIM_V0113_RECORDINGS`，无录像时 SKIP。`Sts2Sim.Diff run` 现接受 schema 21 存档与 v0.113.0 `.run`，
+  按记录版本选规则。
 - 2026-11-14：**v0.111.0 → v0.113.0 迁移**（分支 `env/v0113`，记录 [version-migration-v0113-2026-11-14.md](version-migration-v0113-2026-11-14.md)）。
   新机制：`GameVersions.Current` / `GameVersions.Use(ver)`（AsyncLocal 作用域，规则默认值跟随它；注册表仍按 `Default`）；
   测试属性 `[RulesVersion("0.111.0")]` 让 v0.111.0 golden / 录像测试留在旧规则路径；Diff 工具按每个 bundle 的录制版本
