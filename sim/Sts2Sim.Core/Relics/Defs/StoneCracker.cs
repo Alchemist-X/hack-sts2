@@ -23,7 +23,7 @@ public sealed class StoneCracker : RelicModel
         var cards = Owner.DrawPile.Cards
             .Where(c => c.IsUpgradable)
             .ToList()
-            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.CompareForShuffle)
+            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.ShuffleOrder(cs))
             .Take(DynamicVars.Cards.IntValue)
             .ToList();
         CardCmd.Upgrade(cs, cards);

@@ -27,7 +27,7 @@ public sealed class Whetstone : RelicModel
                 candidates.Add(c);
             }
         }
-        var chosen = candidates.StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.CompareForShuffle).Take(DynamicVars.Cards.IntValue);
+        var chosen = candidates.StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.ShuffleOrder(rs)).Take(DynamicVars.Cards.IntValue);
         foreach (var current in chosen)
         {
             PendingKernelCalls.CardCmdUpgrade(rs.Combat, current);

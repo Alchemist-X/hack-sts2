@@ -25,9 +25,9 @@ public sealed class PowerCell : RelicModel
             .Where(c => !c.EnergyCost.CostsX && c.EnergyCost.GetWithModifiers(CostModifiers.Local) == 0)
             .ToList();
         var nonInnate = zeroCost.Where(c => !c.Keywords(cs).Contains(CardKeyword.Innate)).ToList()
-            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.CompareForShuffle);
+            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.ShuffleOrder(cs));
         var innate = zeroCost.Where(c => c.Keywords(cs).Contains(CardKeyword.Innate)).ToList()
-            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.CompareForShuffle);
+            .StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.ShuffleOrder(cs));
         var cards = nonInnate.Concat(innate)
             .Take(DynamicVars.Cards.IntValue)
             .ToList();

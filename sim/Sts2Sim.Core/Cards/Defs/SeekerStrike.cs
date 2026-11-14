@@ -34,7 +34,7 @@ public sealed class SeekerStrike : CardDef
         DamageCmd.Attack(cs, seekerStrike.Vars.Damage.BaseValue).FromCard(seekerStrike, play).Targeting(target).Execute();
         var owner = seekerStrike.Owner;
         var drawPile = owner.DrawPile;
-        var shuffled = new List<CardInstance>(drawPile.Cards).StableShuffle(cs.Rng.CombatCardSelection);
+        var shuffled = new List<CardInstance>(drawPile.Cards).StableShuffle(cs.Rng.CombatCardSelection, CardPileCmd.ShuffleOrder(cs));
         var cardOptions = shuffled.Take(seekerStrike.Vars.Cards.IntValue);
         var prefs = new CardSelectorPrefs(SelectionScreenPromptKey, SelectCount);
         var cardModel = CardSelectCmd.FromCombatPile(cs, drawPile, owner, prefs, c => cardOptions.Contains(c), ChoiceSource.For(seekerStrike, "OnPlay")).FirstOrDefault();

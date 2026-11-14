@@ -30,7 +30,7 @@ public sealed class Reflections : EventModel
         {
             var card = rng.NextItem((IEnumerable<CardInstance>)upgradedCards)!;
             upgradedCards.Remove(card);
-            CardCmd.Downgrade(rs.Combat, card);
+            CardCmd.Downgrade(rs.Combat, card, rs.IsV0113);
         }
         var upgradableCards = owner.Deck.Where(c => c.IsUpgradable).ToList();
         for (int i = 0; i < UpgradeCount && upgradableCards.Count > 0; i++)

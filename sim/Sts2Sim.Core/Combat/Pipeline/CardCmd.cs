@@ -2,7 +2,14 @@ namespace Sts2Sim.Core.Combat.Pipeline;
 
 public static partial class CardCmd
 {
-    public static void Downgrade(CombatState? cs, CardInstance card)
+    /// <summary>Downgrade under the combat's rules (outside combat: <see cref="GameVersions.Current"/>); prefer the overload with the run's version.</summary>
+    public static void Downgrade(CombatState? cs, CardInstance card) => Downgrade(cs, card, cs?.IsV0113 ?? GameVersions.CurrentIsV0113);
+
+    /// <summary>
+    /// v0.113.0 Models/CardModel.cs:3762-3790 DowngradeInternal keeps the keywords added or removed from outside (CARD-02);
+    /// v0.111.0 reset them to the canonical set.
+    /// </summary>
+    public static void Downgrade(CombatState? cs, CardInstance card, bool v0113)
     {
         ArgumentNullException.ThrowIfNull(card);
         if (cs != null && CombatStatus.IsEnding(cs))
@@ -13,7 +20,7 @@ public static partial class CardCmd
         {
             OnDeckCardDowngraded(cs, card);
         }
-        card.DowngradeInternal();
+        card.DowngradeInternal(v0113);
     }
 
     public static void Upgrade(CombatState? cs, CardInstance card)

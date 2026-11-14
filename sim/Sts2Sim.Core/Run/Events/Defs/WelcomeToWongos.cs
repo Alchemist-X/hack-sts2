@@ -138,7 +138,7 @@ public sealed class WelcomeToWongos : EventModel
         var card = Rng!.NextItem(owner.Deck.Where(c => c.IsUpgraded));
         if (card != null)
         {
-            CardCmd.Downgrade(rs.Combat, card);
+            CardCmd.Downgrade(rs.Combat, card, rs.IsV0113);
         }
         SetEventFinished("WELCOME_TO_WONGOS.pages.LEAVE.description");
     }

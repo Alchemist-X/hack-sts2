@@ -25,10 +25,10 @@ public sealed class Uproar : CardDef
         var uproar = play.Card;
         DamageCmd.Attack(cs, uproar.Vars.Damage.BaseValue).FromCard(uproar, play).WithHitCount(HitCount).Targeting(target).Execute();
         var drawPile = uproar.Owner.DrawPile;
-        var cardModel = drawPile.Cards.Where(c => c.Type == CardType.Attack && !c.HasKeyword(CardKeyword.Unplayable)).ToList().StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle).FirstOrDefault();
+        var cardModel = drawPile.Cards.Where(c => c.Type == CardType.Attack && !c.HasKeyword(CardKeyword.Unplayable)).ToList().StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle, CardPileCmd.ShuffleOrder(cs)).FirstOrDefault();
         if (cardModel == null)
         {
-            cardModel = drawPile.Cards.Where(c => c.Type == CardType.Attack).ToList().StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle).FirstOrDefault();
+            cardModel = drawPile.Cards.Where(c => c.Type == CardType.Attack).ToList().StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle, CardPileCmd.ShuffleOrder(cs)).FirstOrDefault();
         }
         if (cardModel != null)
         {

@@ -32,10 +32,10 @@ public sealed class Catastrophe : CardDef
                     playable.Add(drawCards[j]);
                 }
             }
-            var cardModel = playable.StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle).FirstOrDefault();
+            var cardModel = playable.StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle, CardPileCmd.ShuffleOrder(cs)).FirstOrDefault();
             if (cardModel == null)
             {
-                cardModel = new List<CardInstance>(owner.DrawPile.Cards).StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle).FirstOrDefault();
+                cardModel = new List<CardInstance>(owner.DrawPile.Cards).StableShuffle(cs.IsV0113 ? cs.Rng.CombatCardSelection : cs.Rng.Shuffle, CardPileCmd.ShuffleOrder(cs)).FirstOrDefault();
             }
             if (cardModel != null)
             {

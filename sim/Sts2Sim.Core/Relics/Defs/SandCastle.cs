@@ -18,7 +18,7 @@ public sealed class SandCastle : RelicModel
     public override void AfterObtained(RunState rs)
     {
         var candidates = Owner.Deck.Where(c => c?.IsUpgradable ?? false).ToList();
-        var chosen = candidates.StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.CompareForShuffle).Take(DynamicVars.Cards.IntValue);
+        var chosen = candidates.StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.ShuffleOrder(rs)).Take(DynamicVars.Cards.IntValue);
         foreach (var current in chosen)
         {
             CardCmd.Upgrade(rs.Combat, current);
