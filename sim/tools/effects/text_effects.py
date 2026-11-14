@@ -235,6 +235,8 @@ EFFECT_RULES = [
     (r'you may (?:cook|dig|choose any number of options|reroll)|can now (?:gain strength|dig)|can be kindled', 'rest_mod', None, {}),
     (r'curses?\b.*?(?:to your deck)|add .*?curse|obtain a unique curse|receive greed', 'add_curse', None, {'scope': 'cards'}),
     (r'cannot (?:play|draw) more than|may not draw|you can no longer|cannot gain block', 'play_restriction', None, {'scope': 'self'}),
+    (r'\breplay\b|played an additional time', 'replay', None, {'scope': 'cards'}),
+    (r'give another player ' + NUM + r' block', 'block', 1, {'scope': 'ally'}),
     (r'revives?|prevent the next', 'prevent_death', None, {'scope': 'self'}),
     (r'(?:increases?|reduces?|gain \d+% less|less|more) block|block gained', 'block_mod', None, {'scope': 'self'}),
     (r'triple damage|attack damage by|(?:receives?|takes?) .*?% (?:more|less)', 'damage_mod', None, {}),
@@ -247,7 +249,7 @@ EFFECT_RULES = [
     (r'\bdies\b|\bdie\b|is summoned|summons|awakens|hatches|stolen', 'other', None, {}),
 ]
 EFFECT_RES = [(re.compile(p), e, g, x) for p, e, g, x in EFFECT_RULES]
-POWER_VERB_RE_T = r'(apply|applies|gain|gains|lose|loses|with|have|has|and) (?:an additional |additional )?{num} (?:additional )?({names})'
+POWER_VERB_RE_T = r'(apply|applies|gain|gains|lose|loses|with|have|has|and|give another player|gains replay) (?:an additional |additional )?{num} (?:additional )?({names})'
 
 
 def _resolve_amount(tok, vars_get, item_kind):
@@ -488,7 +490,7 @@ def _scope(low, pos, verb, item_kind, target_type):
         return 'random_enemy'
     if 'everyone' in low or 'all players' in low or 'all creatures' in low:
         return 'everyone'
-    if 'another player' in before or 'another player' in after[:30]:
+    if 'another player' in before or 'another player' in after[:30] or verb.startswith('give'):
         return 'ally'
     if 'attacker' in after or 'back' in after[:40] and verb.startswith('deal'):
         return 'attacker'

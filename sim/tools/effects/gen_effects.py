@@ -174,6 +174,10 @@ def apply_override(item: ItemDesc, ov: dict):
             item.clauses.extend(cl)
     if 'slots' in ov:
         item.slots = set(ov['slots'])
+    if 'status' in ov:
+        item.status = ov['status']
+    elif item.clauses:
+        item.status = 'full'
     item.notes.append('override: ' + ov.get('why', ''))
 
 
