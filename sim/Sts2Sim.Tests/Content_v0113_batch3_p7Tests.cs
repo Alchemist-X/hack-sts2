@@ -247,4 +247,31 @@ public static class Content_v0113_batch3_p7Tests
         Assert.Equal(-2, cs.Player.GetPowerAmount<DexterityPower>());
         Assert.False(cs.Player.HasPower<LagavulinMatriarchDominionPower>(), "removed after draining");
     }
+
+    public static void Test_V0113B3P7_HiddenRootsGivesStretchEachOwnTurn()
+    {
+        Assert.False(GameVersions.IsIncluded(typeof(HiddenRootsPower), GameVersions.Default));
+        var cs = NewCombat();
+        var power = Assert.NotNull(PowerCmd.Apply<HiddenRootsPower>(cs, cs.Player, 2m, cs.Player, null));
+        power.AfterSideTurnStart(cs, CombatSide.Enemy, new CreatureState[] { cs.Monsters[0] });
+        Assert.False(cs.Player.HasPower<StretchPower>());
+        power.AfterSideTurnStart(cs, CombatSide.Player, new CreatureState[] { cs.Player });
+        power.AfterSideTurnStart(cs, CombatSide.Player, new CreatureState[] { cs.Player });
+        Assert.Equal(4, cs.Player.GetPowerAmount<StretchPower>());
+    }
+
+    public static void Test_V0113B3P7_GodByrdHitsAllEnemiesNextTurnThenLeaves()
+    {
+        Assert.Equal("GOD_BYRD_POWER", DeterministicHash.Slugify(nameof(GodByrdPower)));
+        Assert.False(GameVersions.IsIncluded(typeof(GodByrdPower), GameVersions.Default));
+        var cs = NewCombat();
+        var power = Assert.NotNull(PowerCmd.Apply<GodByrdPower>(cs, cs.Player, 30m, cs.Player, null));
+        power.AmountOnTurnStart = 0;
+        power.AfterPlayerTurnStart(cs, cs.Player);
+        Assert.Equal(50, cs.Monsters[0].CurrentHp, "applied this turn (AmountOnTurnStart 0): nothing");
+        power.AmountOnTurnStart = 30;
+        power.AfterPlayerTurnStart(cs, cs.Player);
+        Assert.Equal(20, cs.Monsters[0].CurrentHp, "30 unpowered");
+        Assert.False(cs.Player.HasPower<GodByrdPower>(), "removed");
+    }
 }

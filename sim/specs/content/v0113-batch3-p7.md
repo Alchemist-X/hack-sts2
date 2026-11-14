@@ -30,6 +30,11 @@ Works the batch-3 list from the bottom; the batch owner's index is `v0113-batch3
   takes the Amount back from Thorns with ModifyAmount (applier owner) if Thorns is still there. Origin CHO_BARBS (batch 2).
 - LAGAVULIN_MATRIARCH_DOMINION_POWER — Models.Powers/LagavulinMatriarchDominionPower.cs — Single debuff. End of the player
   side's turn with its owner taking part: Strength -Amount, Dexterity -Amount (applier null), then removes itself.
+- HIDDEN_ROOTS_POWER — Models.Powers/HiddenRootsPower.cs — Counter buff: each turn start of its owner's side, STRETCH_POWER
+  Amount (applier owner).
+- GOD_BYRD_POWER — Models.Powers/GodByrdPower.cs — Counter buff from the GOD_BYRD card: at the owner's next player turn start
+  (AmountOnTurnStart != 0) Amount unpowered damage to every hittable enemy (dealer owner), then removes itself; the BYRDINE pet
+  animation / waits are presentation only.
 
 ## Checked, no sim change on this branch (rename / kernel-side only)
 
@@ -55,6 +60,7 @@ Works the batch-3 list from the bottom; the batch owner's index is `v0113-batch3
   `RestoreRestSiteOption` (Entities.RestSite, batch 1).
 - STORYTELLER, SONG_BOW, WHITTLING_KNIFE, TWINE (+ AIM_POWER) — need `ValueProp.FromArrow` / arrow hooks (kernel) and HEAVY_SHOT.
 - KI_VERSE_POWER, TUNE, VIOLENT_CHORD, MOTIF, LOST_LUTE, CONDUCTORS_BATON (+ power) — need MelodyCmd / CardTag.Wah/Cho/Ki (kernel).
+- HONING_POWER — ValueProp.FromArrow (kernel).
 - MYTHIC_FORM_POWER — needs TarotCards.All + CardModel.IsAllowedInRun (kernel / batch 2).
 - SHOW_OFF_POWER — calls the SHOW_OFF card's IncreaseAim (batch 2) and is arrow/aim content.
 - OCARINA — the melody-tag card filter (`_melodyTags`, static ctor InitializeArray, "OpCode not supported") is not readable in
