@@ -34,11 +34,40 @@ public static partial class VecEncoderTests
 
     /// <summary>
     /// Digest of <see cref="PreFoolBuffers"/> (their specs, then the observation bytes of every third decision point of
-    /// 10 seeded random runs of the five non-Fool characters), measured on fool/base 674ab7b before the Fool append.
+    /// 10 seeded random runs of the five non-Fool characters) on v0.113.0 rules with the Fool locked.
+    /// History: 9b554f1ffd9002e2 was measured on fool/base 674ab7b before the Fool append and held through fool/int. The
+    /// v0.113.0 treasure-room fix (fool/replay e617f25: TreasureRoom.TakeRelic draws the AwardRelics StableShuffle on the
+    /// treasure RNG) changes these random runs, so the digest moved to 05a0d816f47c8db7. Control (integ/v0113-fool after
+    /// the fool/replay merge, 2026-11-14): with only that one treasure draw disabled the test gives exactly 9b554f1ffd9002e2
+    /// again (2306 states, 1909 in combat; fixed rules: 2303 states, 1902 in combat), so the rule fix is the only cause. Re-pinned once, for that reason only. The rule-independent proof that the
+    /// Fool observation work left the 43 buffers alone is <see cref="PreFoolDigestV0111"/>.
     /// </summary>
-    private const string PreFoolDigest = "9b554f1ffd9002e2";
+    private const string PreFoolDigest = "05a0d816f47c8db7";
+
+    /// <summary>
+    /// The same digest on v0.111.0 rules (no v0.113.0 rule fix can move it). Measured on fool/base 674ab7b (before the Fool
+    /// encoder work, with this digest code added temporarily) and on integ/v0113-fool after the fool/replay merge: both
+    /// e68a916d3f206d7a (2211 states, 1817 in combat). The same temporary code on fool/base under v0.113.0 rules gave
+    /// 9b554f1ffd9002e2 (2306 states), the original v0.113.0 pin.
+    /// </summary>
+    private const string PreFoolDigestV0111 = "e68a916d3f206d7a";
 
     public static void Test_VecFool_PreExistingBuffersUnchangedForNonFoolPlay()
+    {
+        // fool/int: the v0.113.0 default profile has the Fool unlocked; the digest is measured with the Fool locked
+        // (STS2_FOOL_LOCKED / UseFoolLocked): it proves the 43 old buffers are byte-identical for non-Fool play.
+        using var foolLocked = UnlockProfile.UseFoolLocked();
+        using var rules = GameVersions.Use(GameVersions.V0113);
+        Assert.Equal(PreFoolDigest, PreFoolBuffersDigest(), "the 43 pre-existing buffers must stay byte-identical for non-Fool play");
+    }
+
+    public static void Test_VecFool_PreExistingBuffersUnchangedForNonFoolPlay_V0111()
+    {
+        using var rules = GameVersions.Use(GameVersions.V0111);
+        Assert.Equal(PreFoolDigestV0111, PreFoolBuffersDigest(), "the 43 pre-existing buffers must stay byte-identical for non-Fool play (v0.111.0 rules)");
+    }
+
+    private static string PreFoolBuffersDigest()
     {
         var digests = new List<ulong>();
         var spec = new StringBuilder();
@@ -55,10 +84,6 @@ public static partial class VecEncoderTests
         int states = 0;
         int combat = 0;
         int nonZeroFool = 0;
-        // fool/int: the v0.113.0 default profile has the Fool unlocked; the pinned digest was measured with the Fool locked
-        // (fool/base), so the playouts run under the Fool-locked switch (STS2_FOOL_LOCKED / UseFoolLocked): it proves the 43
-        // old buffers are byte-identical for non-Fool play, which is what this test is for. Never re-pin it.
-        using var foolLocked = UnlockProfile.UseFoolLocked();
         Playouts(10, 700, 113, heal: true, sim =>
         {
             if (visits++ % 3 != 0)
@@ -93,10 +118,10 @@ public static partial class VecEncoderTests
             BitConverter.TryWriteBytes(bytes.AsSpan(i * 8), digests[i]);
         }
         string digest = DeterministicHash.XxHash64(bytes).ToString("x16");
-        Console.WriteLine($"     pre-Fool buffers: {states} states ({combat} combat), digest {digest}");
+        Console.WriteLine($"     pre-Fool buffers ({GameVersions.Current}): {states} states ({combat} combat), digest {digest}");
         Assert.True(states > 1500 && combat > 500, $"{states} states, {combat} in combat");
         Assert.Equal(0, nonZeroFool, "arrows / enemy_arrows are zero for characters without arrows or melodies");
-        Assert.Equal(PreFoolDigest, digest, "the 43 pre-existing buffers must stay byte-identical for non-Fool play");
+        return digest;
     }
 
     // ---- the Fool fields on a hand-built combat -------------------------------------------------------------------
