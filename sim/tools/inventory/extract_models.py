@@ -1358,10 +1358,15 @@ def _hp_expr(ctx, f, td, prop):
     return None, None
 
 
+# v0.113.0: Dread-mode HP bonus terms ("+ (AscensionHelper.IsDread() ? 30 : 0)") are outside standard runs: dropped, and
+# the entry records the dropped term in dread_hp_bonus.
+DREAD_TERM_RE = re.compile(r"\s*\+\s*\(\s*AscensionHelper\.IsDread\(\)\s*\?\s*(-?\d+)\s*:\s*0\s*\)\s*$")
+
+
 def _hp_parse(raw):
     if raw is None:
         return None
-    r = raw.strip()
+    r = DREAD_TERM_RE.sub("", raw.strip())
     if re.fullmatch(r"-?\d+", r):
         return {"a0": int(r), "ascended": int(r), "level": None}
     m = ASC_RE.fullmatch(r)

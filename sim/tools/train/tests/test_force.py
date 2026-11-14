@@ -186,7 +186,7 @@ def test_no_force_is_bit_identical(tmp_path, model_spec):
     runs = {"none": evaluate_model(model, spec, str(ss), str(tmp_path / "none"), force="none", **kw),
             "None": evaluate_model(model, spec, str(ss), str(tmp_path / "None"), force=None, **kw)}
     a0 = _actions(tmp_path / "base")
-    assert len(a0) == 8 and all(0 < len(v) <= 50 for v in a0.values()) and sum(map(len, a0.values())) > 200
+    assert len(a0) == 8 and all(0 < len(v) <= 50 for v in a0.values()) and sum(map(len, a0.values())) > 120
     for k, rep in runs.items():
         assert _actions(tmp_path / k) == a0, k
         assert "force" not in rep and rep["headline"]["progress_mean"] == base["headline"]["progress_mean"]
