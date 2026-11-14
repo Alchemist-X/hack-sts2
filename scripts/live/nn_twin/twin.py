@@ -120,8 +120,9 @@ class Policy:
         from sts2train.ppo import load_checkpoint
 
         library = ModelSpec.from_schema(schema)
-        compat = check_spec_compat(self.spec, library, what="live twin")
-        if compat["widened_enums"]:
+        v2 = bool(getattr(self.model, "inputs_v2", False))     # model inputs version 2 reads the library's card table
+        compat = check_spec_compat(self.spec, library, what="live twin", inputs_v2=v2)
+        if compat["widened_enums"] or v2:
             self.model, self.spec, _ = load_checkpoint(self.checkpoint, self.device, library=library)
             self.model.eval()
         bind_spec(self.spec)
@@ -159,7 +160,8 @@ class Policy:
         t0 = time.perf_counter()
         n = int(obs["cand_n"][0])
         with torch.no_grad():
-            x = obs_to_torch(obs, self.device)
+            x = obs_to_torch(obs, self.device, **({"buffers": self.model.input_buffers}
+                                                  if hasattr(self.model, "input_buffers") else {}))
             if self.aux:
                 logits, value, h = self.model(x, aux=True)
                 win = float(torch.sigmoid(h["win_logit"])[0])

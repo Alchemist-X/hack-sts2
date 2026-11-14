@@ -1241,7 +1241,7 @@ def probe(checkpoint, run_dir, *, games=None, top: int = 3, out=None, threads: i
             if not live:
                 break
             with torch.no_grad():
-                x = obs_to_torch(obs, device)
+                x = obs_to_torch(obs, device, buffers=model.input_buffers)
                 logits, value, h = model(x, aux=True) if aux else (*model(x), None)
             probs = torch.softmax(logits.double(), -1).cpu().numpy()
             value = value.float().cpu().numpy()

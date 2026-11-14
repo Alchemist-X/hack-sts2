@@ -26,6 +26,18 @@ USED_BUFFERS = (
     "relics", "potions", "powers_player", "orbs", "enemies", "enemy_intents", "enemy_powers", "allies", "map_nodes",
     "rewards", "card_reward", "card_reward_alts", "shop", "rest", "event_options", "prompt_options", "cand", "cand_n",
 )
+# Model inputs version 2 (2026-11-14, `Policy(inputs_v2=True)`, train --inputs-v2; off by default): the buffers it reads
+# in addition to USED_BUFFERS, plus the schema's static card table (`ModelSpec.card_static`) and the ItemKind members
+# (event option items). docs/model-inputs-v2-2026-11-14.md.
+V2_BUFFERS = ("reward_choices", "map_routes", "event_option_values")
+V2_ENUMS = ("ItemKind",)
+
+
+def input_buffers(inputs_v2: bool = False) -> tuple[str, ...]:
+    """The observation buffers a model reads: USED_BUFFERS, + V2_BUFFERS for model inputs version 2."""
+    return USED_BUFFERS + V2_BUFFERS if inputs_v2 else USED_BUFFERS
+
+
 # Buffers whose leading row axis is truncated (training stores at most this many rows; eval passes all of them).
 ROW_TRUNCATED = ("cand", "prompt_options")
 
@@ -50,20 +62,38 @@ class ModelSpec:
     shapes: dict[str, list[int]]              # buffer -> per-env shape
     card_vars: int
     aux_fields: list[str] = field(default_factory=list)
+    # the schema's static card table (rows = cards vocab ids, columns = cols["card_static"]); read only by model inputs
+    # version 2 (absent from specs written before 2026-11-14 and from libraries without the table)
+    card_static: list | None = None
 
     @classmethod
     def from_schema(cls, schema) -> "ModelSpec":
         vocab = {k: len(v) for k, v in schema.vocab.lists.items()}
         enums = {k: len(v) for k, v in schema.vocab.enums.items()}
         names = {k: [schema.vocab.enums[k].name(i) for i in range(len(schema.vocab.enums[k]))] for k in ENUMS}
+        for k in V2_ENUMS:              # recorded for model inputs version 2; spec_diff reads them only for v2 models
+            if k in schema.vocab.enums:
+                names[k] = [schema.vocab.enums[k].name(i) for i in range(len(schema.vocab.enums[k]))]
         cols, shapes = {}, {}
-        for name in USED_BUFFERS + ("aux", "last_episode"):
-            b = schema[name]
+        for name in USED_BUFFERS + ("aux", "last_episode") + V2_BUFFERS:
+            try:
+                b = schema[name]
+            except KeyError:
+                if name in V2_BUFFERS:  # an older library: a v2 model refuses it in spec_diff
+                    continue
+                raise
             shapes[name] = list(b.shape)
             if b.fields:
                 cols[name] = {f: i for i, f in enumerate(b.fields)}
+        card_static = None
+        cs = getattr(schema, "card_static", None)
+        if cs is not None and getattr(cs, "size", 0) and getattr(schema, "card_static_fields", ()):
+            shapes["card_static"] = list(cs.shape)
+            cols["card_static"] = {f: i for i, f in enumerate(schema.card_static_fields)}
+            card_static = cs.astype(int).tolist()
         return cls(encoder_version=schema.encoder_version, vocab=vocab, enums=enums, enum_names=names, cols=cols,
-                   shapes=shapes, card_vars=len(schema.card_vars), aux_fields=list(schema["aux"].fields))
+                   shapes=shapes, card_vars=len(schema.card_vars), aux_fields=list(schema["aux"].fields),
+                   card_static=card_static)
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -104,7 +134,8 @@ def describe_widened(widened: dict) -> str:
                      for k, w in sorted(widened.items()))
 
 
-def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[str], dict[str, dict], list[str]]:
+def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
+              inputs_v2: bool = False) -> tuple[list[str], dict[str, dict], list[str]]:
     """(model-input differences, widened enums, other differences) between a checkpoint's spec `old` and the
     library's `new`.
 
@@ -118,7 +149,13 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
     model-input differences. Anything else may differ and is only reported: `encoder_version` (it changes with every
     schema edit; appended buffers are not part of a spec at all), other enums (EndKind, ItemKind, ...) and vocabulary
     lists, and the aux / last_episode blocks (the trainer reads those by field name from the live schema, never
-    through the checkpoint)."""
+    through the checkpoint).
+
+    `inputs_v2` (a model of inputs version 2): the V2_BUFFERS, the static card table's columns and shape and the
+    V2_ENUMS member names are model inputs too (compared exactly; a checkpoint spec without them is refused: convert
+    a version-1 checkpoint with `sts2train transplant-inputs`). The table's values are not compared as an input: the
+    model reads the library's table (`Policy.set_card_static`, done by `ppo.load_checkpoint`); a change is reported
+    in the other differences."""
     o = old.to_json() if isinstance(old, ModelSpec) else dict(old)
     n = new.to_json() if isinstance(new, ModelSpec) else dict(new)
     block: list[str] = []
@@ -127,7 +164,7 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
     if o.get("encoder_version") != n.get("encoder_version"):
         other.append(f"encoder_version {o.get('encoder_version')} -> {n.get('encoder_version')}")
     oshp, nshp, ocol, ncol = o.get("shapes", {}), n.get("shapes", {}), o.get("cols", {}), n.get("cols", {})
-    for b in USED_BUFFERS:
+    for b in USED_BUFFERS + ((V2_BUFFERS + ("card_static",)) if inputs_v2 else ()):
         if oshp.get(b) != nshp.get(b):
             block.append(f"buffer {b}: shape {oshp.get(b)} -> {nshp.get(b)}")
         if ocol.get(b) != ncol.get(b):
@@ -162,6 +199,8 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
         else:
             block.append(txt)
     for k in sorted(set(on) | set(nn_)):
+        if k not in ENUMS and not (inputs_v2 and k in V2_ENUMS):
+            continue                    # recorded for model inputs version 2 only
         if k in on and k not in widened and on.get(k) != nn_.get(k):
             a, b = on.get(k) or [], nn_.get(k) or []
             moved = [x for x in a if x in b and a.index(x) != b.index(x)]
@@ -169,16 +208,31 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
                          + (f" moved {moved[:6]}" if moved else ""))
     if o.get("card_vars") != n.get("card_vars"):
         block.append(f"card_vars {o.get('card_vars')} -> {n.get('card_vars')}")
+    if inputs_v2:
+        for k in V2_ENUMS:
+            if k not in on or k not in nn_:
+                block.append(f"enum {k} members: {'absent' if k not in on else 'recorded'} -> "
+                             f"{'absent' if k not in nn_ else 'recorded'} (model inputs version 2)")
+            if oe.get(k) != ne.get(k) and k not in ENUMS:
+                block.append(f"enum {k}: {oe.get(k, 'absent')} -> {ne.get(k, 'absent')} (model inputs version 2)")
+        oc, nc = o.get("card_static"), n.get("card_static")
+        if oc is None or nc is None:
+            block.append(f"card_static table: {'absent' if oc is None else 'present'} -> "
+                         f"{'absent' if nc is None else 'present'} (model inputs version 2)")
+        elif oc != nc:
+            ndiff = sum(1 for a, b in zip(oc, nc) if a != b) + abs(len(oc) - len(nc))
+            other.append(f"card_static: {ndiff} card rows differ (the model reads the library's table)")
     return block, widened, other
 
 
-def check_spec_compat(old: "ModelSpec | dict", new: "ModelSpec | dict", *, what: str = "resume") -> dict:
+def check_spec_compat(old: "ModelSpec | dict", new: "ModelSpec | dict", *, what: str = "resume",
+                      inputs_v2: bool = False) -> dict:
     """Accept a checkpoint spec `old` for the library spec `new` when the model's inputs are identical or only widened
     (`spec_diff`), else raise `SpecMismatch` listing every difference. Returns the record kept in config.json:
     ``{"checkpoint_encoder_version", "library_encoder_version", "model_inputs": "identical" | "widened",
     "widened_enums": {enum: {"from", "to", "added"}}, "other_differences"}``; with "widened" the model is built from
     `widen_spec(old, new, ...)` (= the library's sizes) and loads the checkpoint through `model.widen_state_dict`."""
-    block, widened, other = spec_diff(old, new)
+    block, widened, other = spec_diff(old, new, inputs_v2=inputs_v2)
     o = old.to_json() if isinstance(old, ModelSpec) else old
     n = new.to_json() if isinstance(new, ModelSpec) else new
     ov, nv = o.get("encoder_version"), n.get("encoder_version")
@@ -231,19 +285,20 @@ def _static_need(obs: dict, max_rows: int | None) -> tuple[int, int]:
 
 
 def obs_to_device(obs: dict[str, np.ndarray], device: torch.device | str = "cpu", *,
-                  max_rows: int | None = None, static: bool = False) -> dict[str, torch.Tensor]:
+                  max_rows: int | None = None, static: bool = False,
+                  buffers: tuple[str, ...] = USED_BUFFERS) -> dict[str, torch.Tensor]:
     """The model's input tensors in their source dtypes (int16 pile counts stay int16), copied to ``device``.
 
     `cand` / `prompt_options` are cut to the rows the batch needs (`_row_need`), or with `static` to exactly
     `max_rows` rows (capped at the table widths) so every call has the same shapes (compiled / CUDA-graph forwards).
     The env may overwrite its buffers right after this returns: on CUDA each buffer is first copied into pinned host
     memory and then uploaded asynchronously (no stream sync per buffer); on cpu / mps the copies are synchronous (on a
-    cpu device the tensors may alias the env buffers until then)."""
+    cpu device the tensors may alias the env buffers until then). `buffers`: the buffers copied (`input_buffers`)."""
     c, p = _static_need(obs, max_rows) if static else _row_need(obs, max_rows)
     device = torch.device(device)
     pinned = device.type == "cuda"
     out = {}
-    for name in USED_BUFFERS:
+    for name in buffers:
         a = obs[name]
         if name == "cand":
             a = a[:, :c]
@@ -255,15 +310,16 @@ def obs_to_device(obs: dict[str, np.ndarray], device: torch.device | str = "cpu"
 
 
 def obs_to_torch(obs: dict[str, np.ndarray], device: torch.device | str = "cpu", *, max_rows: int | None = None,
-                 index: np.ndarray | None = None) -> dict[str, torch.Tensor]:
+                 index: np.ndarray | None = None, buffers: tuple[str, ...] = USED_BUFFERS) -> dict[str, torch.Tensor]:
     """The model's input tensors from an obs dict (env views or stored rollout arrays).
 
     `index` selects rows (minibatch). `cand` / `prompt_options` are cut to the largest row count actually needed in the
-    batch (max cand_n / prompt_option_n), capped at `max_rows` when given.
+    batch (max cand_n / prompt_option_n), capped at `max_rows` when given. `buffers`: the buffers read
+    (`input_buffers`; a model's `Policy.input_buffers`).
     """
     out = {}
     cand_n = obs["cand_n"] if index is None else obs["cand_n"][index]
-    for name in USED_BUFFERS:
+    for name in buffers:
         a = obs[name] if index is None else obs[name][index]
         out[name] = a
     c_need = int(cand_n.max()) if len(cand_n) else 1
@@ -300,12 +356,13 @@ class RolloutStore:
     computed from host copies of cand_n / prompt_option_n (`rows`), so a minibatch costs no device->host sync."""
 
     def __init__(self, spec: ModelSpec, steps: int, num_envs: int, max_rows: int, dtypes: dict[str, np.dtype],
-                 device: torch.device | str = "cpu"):
+                 device: torch.device | str = "cpu", buffers: tuple[str, ...] = USED_BUFFERS):
         self.T, self.N, self.max_rows = steps, num_envs, max_rows
         self.device = torch.device(device)
         self._prompt_col = spec.cols["global_i"]["prompt_option_n"]
+        self.buffers = tuple(buffers)       # the stored buffers (`input_buffers` of the models that read the store)
         self.obs: dict[str, torch.Tensor] = {}
-        for name in USED_BUFFERS:
+        for name in self.buffers:
             shape = list(spec.shapes[name])
             if name in ROW_TRUNCATED:
                 shape[0] = min(shape[0], max_rows)
@@ -323,7 +380,7 @@ class RolloutStore:
     def put(self, t: int, x: dict[str, torch.Tensor], obs: dict[str, np.ndarray] | None = None) -> None:
         """Store step t from `obs_to_device` tensors (row-cut buffers are zero-padded to `max_rows`). `obs` = the host
         observations `x` was made from (their cand_n / prompt_option_n feed `rows`; read back from `x` if not given)."""
-        for name in USED_BUFFERS:
+        for name in self.buffers:
             dst, src = self.obs[name][t], x[name]
             if name in ROW_TRUNCATED:
                 w = min(src.shape[1], dst.shape[1])
@@ -338,7 +395,7 @@ class RolloutStore:
 
     def put_rows(self, t: int, lo: int, hi: int, x: dict[str, torch.Tensor], obs: dict[str, np.ndarray]) -> None:
         """`put` for slots [lo, hi) of step t (``--overlap double``: one lane's rows; same padding rule)."""
-        for name in USED_BUFFERS:
+        for name in self.buffers:
             dst, src = self.obs[name][t, lo:hi], x[name]
             if name in ROW_TRUNCATED:
                 w = min(src.shape[1], dst.shape[1])
@@ -350,7 +407,7 @@ class RolloutStore:
         self.prompt_n_h[t, lo:hi] = obs["global_i"][:, self._prompt_col]
 
     def put_obs(self, t: int, obs: dict[str, np.ndarray]) -> None:
-        self.put(t, obs_to_device(obs, self.device, max_rows=self.max_rows), obs)
+        self.put(t, obs_to_device(obs, self.device, max_rows=self.max_rows, buffers=self.buffers), obs)
 
     def rows(self, index: np.ndarray) -> tuple[int, int]:
         """(candidate rows, prompt-option rows) the flat samples `index` need: their largest cand_n /
