@@ -1138,7 +1138,7 @@ BYRDINE [full] kw=[] slots=['pickup']
   # code-only dropped: WHEN combat_start DO summon TO self
 CONDUCTORS_BATON [full] kw=[] slots=['combat']
   TEXT: 'When you gain every Melody, receive 25% less attack damage until your next turn.'
-  - WHEN passive FREQ next_turn DO damage_mod -25% TO self FOR until_other  (src 2)
+  - WHEN melody_gained FREQ next_turn IF all_melodies DO damage_mod -25% TO self FOR until_other  (src 2)
   # code-only dropped: WHEN card_played DO apply_power CONDUCTORS_BATON_POWER 1 TO self
 EXERCISE_MAT [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {StretchPower} Stretch.'
@@ -1146,7 +1146,7 @@ EXERCISE_MAT [full] kw=[] slots=['combat']
   # trigger text=combat_start code=turn_start
 FERTILIZER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you create a Sadness, gain {StrengthPower} Strength.'
-  - WHEN card_created DO apply_power STRENGTH_POWER 1 TO self  (src 3)
+  - WHEN card_created<SADNESS> DO apply_power STRENGTH_POWER 1 TO self  (src 3)
 MIGHTY_WINGS [full] kw=[] slots=['combat']
   TEXT: 'Whenever you deal {DamageThreshold} or more attack damage in a single hit, gain {StrengthPower} Strength.'
   - WHEN attack_dealt DO apply_power STRENGTH_POWER 2 TO self  (src 3)
@@ -1155,7 +1155,7 @@ OBSIDIAN_VICE [full] kw=[] slots=['combat']
   - WHEN turn_end DO damage 1xCount(cards_in_hand) TO random_enemy  (src 3)
 OCARINA [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, add a random "Wah", "Cho", or "Ki" card into your Hand.'
-  - WHEN combat_start DO create_card->hand 1 TO cards OBJ random  (src 3)
+  - WHEN combat_start DO create_card->hand 1 TO cards OBJ random|wah|cho|ki  (src 3)
   # trigger text=combat_start code=turn_start
 SONG_BOW [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {AimPower} Aim.'
@@ -1174,7 +1174,7 @@ TORMENTOUS_COLLAR [full] kw=[] slots=['combat']
   # trigger text=combat_start code=turn_start
 TWINE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you Dislodge an Arrow, gain {Block} Block.'
-  - WHEN passive DO block 4 TO self  (src 2)
+  - WHEN dislodge DO block 4 TO self  (src 2)
 WHITTLING_KNIFE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you shuffle your Draw Pile, gain {AimPower} Aim.'
   - WHEN shuffle DO apply_power AIM_POWER 5 TO self  (src 3)

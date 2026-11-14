@@ -732,8 +732,7 @@ class V4Rules(unittest.TestCase):
         man = _json(os.path.join(HERE, 'fixtures', 'manifest_v3_layout.json'))
         fields = row_fields()
         self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v3 column keeps its place
-        self.assertEqual((len(man['fields']), fields[394], len(fields), fields[-1]),
-                         (394, 'c0.freq_n_kind', 460, 'c5.room'))
+        self.assertEqual((len(man['fields']), fields[394], fields[459]), (394, 'c0.freq_n_kind', 'c5.room'))
         import descriptor as d
         cur = {k: v for k, v in d.ENUM_OF_FIELD.items()}
         cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
@@ -742,7 +741,7 @@ class V4Rules(unittest.TestCase):
             self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
         results()
         out = _CACHE['out']
-        self.assertEqual(_json(os.path.join(out, 'manifest.json'))['descriptor_version'], 4)
+        self.assertGreaterEqual(_json(os.path.join(out, 'manifest.json'))['descriptor_version'], 4)
         t = _json(os.path.join(out, 'relics.json'))
         pv = _json(os.path.join(out, 'powers.json'))['vocab']
         row = t['rows'][t['vocab'].index('SNECKO_SKULL')]
@@ -760,6 +759,58 @@ class V4Rules(unittest.TestCase):
                          (d.AMOUNT_KINDS.index('flat'), d.AMOUNT_KINDS.index('all')))
         row = t['rows'][t['vocab'].index('NEUTRALIZE')]                           # unchanged values repeat the base
         self.assertEqual(row[fields.index('c0.amount_kind_upg')], row[fields.index('c0.amount_kind')])
+
+
+class V5FoolRules(unittest.TestCase):
+    """Descriptor v5 (rules_fool.py): the Fool's mechanics as rules over the text and the def's tags; layout pinned
+    against the v4 manifest (17 summary columns appended, nothing moved)."""
+
+    one = V4Rules.one
+    none_ = V4Rules.none_
+
+    def test_v5_columns_are_appended(self):
+        man = _json(os.path.join(HERE, 'fixtures', 'manifest_v4_layout.json'))
+        fields = row_fields()
+        self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v4 column keeps its place
+        self.assertEqual((len(man['fields']), len(fields), fields[460], fields[-1]),
+                         (460, 477, 'trig:arrow_shot', 'fam:aim'))
+        import descriptor as d
+        cur = dict(d.ENUM_OF_FIELD)
+        cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
+                    'enchant': d.ENCHANT_IDS})
+        for k, v in man['enums'].items():
+            self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
+        self.assertEqual(d.DESCRIPTOR_VERSION, 5)
+
+    def test_shoot_marks_the_damage_clause(self):
+        c = self.one('cards', 'FOOLISH_SHOT', effect='shoot')
+        self.assertEqual((c.trigger, c.scope, c.amount), ('on_play', 'one_enemy', 1))
+        self.assertEqual(self.one('cards', 'FOOLISH_SHOT', effect='damage').amount, 15)
+        self.assertEqual(self.one('cards', 'RAPID_SHOT', effect='shoot').repeat, 3)
+        self.none_('cards', 'BOW_SMACK', effect='shoot')                       # a plain attack is no shot
+
+    def test_conditions_and_triggers(self):
+        self.assertEqual(self.one('cards', 'BOW_SMACK', effect='energy').cond, 'enemy_impaled')
+        self.assertEqual(self.one('cards', 'ARROW_STAB', effect='select_to_hand').cond, 'has_arrow')
+        self.assertEqual(self.one('powers', 'MOTIF_POWER', effect='draw').trigger, 'melody_gained')
+        c = self.one('powers', 'LULLABY_POWER', effect='block')
+        self.assertEqual((c.trigger, c.cond), ('melody_gained', 'all_melodies'))
+        self.assertEqual(self.one('relics', 'TWINE', effect='block').trigger, 'dislodge')
+        self.assertEqual(self.one('relics', 'FERTILIZER', effect='apply_power').trig_card, 'SADNESS')
+
+    def test_arrow_effects_and_aim(self):
+        c = self.one('cards', 'QUIVER', effect='arrow_slot')
+        self.assertEqual((c.amount, c.amount_upg, c.unknown), (1, 2, 0))
+        c = self.one('powers', 'AIM_POWER', effect='damage_mod')
+        self.assertEqual((tuple(c.obj), c.freq, c.freq_n), (('shoot',), 'limited_uses', 1))
+        c = self.one('powers', 'IMPALED_POWER', effect='dislodge')
+        self.assertEqual((c.trigger, c.unknown), ('attacked', 1))              # the hit count is not encoded
+
+    def test_melody_tag_rule(self):
+        c = self.one('cards', 'WAH_CHO_KI', effect='gain_melody')
+        self.assertEqual((c.cond, set(c.obj), c.source), ('first_play_this_turn', {'wah', 'cho', 'ki'}, 1))
+        self.assertEqual(set(self.one('cards', 'KI_WHIP', effect='gain_melody').obj), {'ki'})
+        self.none_('cards', 'FOOLISH_SHOT', effect='gain_melody')              # Shoot is no melody tag
 
 
 class VersionAwareScan(unittest.TestCase):

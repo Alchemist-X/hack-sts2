@@ -187,7 +187,8 @@ def test_encoder_layout_comes_from_the_manifest(tables):
     """Every clause column of every descriptor version (v1 .. v4) is read, the way the manifest's "clause_columns" says,
     and every embedding / bit width follows the manifest's enum lists."""
     man = json.loads((Path(tables.source) / "manifest.json").read_text())
-    assert man["descriptor_version"] >= 4 and len(man["fields"]) == 460
+    # descriptor v5 (the Fool, 2026-11-14) appended 17 summary columns after the 460 of v4
+    assert man["descriptor_version"] >= 5 and len(man["fields"]) == 477
     enc = E.EffectEncoder(tables.layout, {"cards": 48, "powers": 32})
     clause = [f for k in ("clause_fields", "clause_fields_v2", "clause_fields_v3", "clause_fields_v4") for f in man[k]]
     assert {n for n, _ in enc.cat + enc.ref + enc.bit + enc.num} == set(clause)
@@ -496,7 +497,7 @@ def test_v2_table_checkpoint_is_reported_and_refreshed(lib, tables, names, tmp_p
     refresh_effects_checkpoint(tmp_path / "v2t.pt", tmp_path / "v4.pt", new_layout=True, log=lines.append)
     assert any("NON-ZERO" in s for s in lines), lines
     m4, spec4, ck4 = load_checkpoint(tmp_path / "v4.pt", library=lib)
-    assert ck4["effects_report"] == [] and m4.eff_rows_cards.shape[1] == 460
+    assert ck4["effects_report"] == [] and m4.eff_rows_cards.shape[1] == 477      # the library's layout (v5)
     assert spec4.effects["descriptor_version"] == tables.layout["descriptor_version"]
     assert ck4["effects_refresh"][-1]["layout_changed"] and not ck4["effects_refresh"][-1]["outlets_were_zero"]
     assert all(not getattr(m4, n).weight.any() for n in EFFECT_OUTLETS)

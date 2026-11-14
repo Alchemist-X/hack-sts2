@@ -877,12 +877,12 @@ AEONGLASS_DOMINION_POWER [partial] kw=[] slots=['combat']
   # text sentences parsed 0/1
 AIM_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Your next Arrow deals {Amount} more damage.'
-  - WHEN passive DO damage_mod 1xStacks  (src 1)
+  - WHEN passive FREQ limited_uses(1) DO damage_mod 1xStacks OBJ shoot  (src 1)
   # code-only dropped: WHEN attack_dealt DO power_mod TO self
   # text sentences parsed 0/1
 ALL_IS_WELL_POWER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you create a Sadness, gain {Amount} Block.'
-  - WHEN card_created DO block 1xStacks TO self  (src 3)
+  - WHEN card_created<SADNESS> DO block 1xStacks TO self  (src 3)
 AMNESIA_POWER [partial] kw=[] slots=['combat']
   TEXT: 'This turn, draw {Cards} fewer cards and lose {Energy} energy.'
   - WHEN passive FREQ this_turn DO draw_mod 0 TO self FOR this_turn [UNKNOWN PART]  (src 2)
@@ -924,7 +924,7 @@ ENSEMBLE_POWER [full] kw=[] slots=['combat']
   - WHEN passive FREQ limited_uses(1xStacks) DO cost_change =0 TO cards FOR until_played  (src 2)
 EXPLOSIVE_ARROWS_POWER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you Impale an enemy, deal {Amount} damage to ALL enemies.'
-  - WHEN passive DO damage 1xStacks TO all_enemies  (src 2)
+  - WHEN impale DO damage 1xStacks TO all_enemies  (src 2)
 EXPLOSIVE_POWER [partial] kw=[] slots=['combat']
   TEXT: 'When this creature dies, it explodes, dealing {Amount} damage.'
   - WHEN death_self DO unknown [UNKNOWN PART]  (src 2)
@@ -943,10 +943,10 @@ HIDDEN_ROOTS_POWER [full] kw=[] slots=['combat']
   - WHEN turn_start DO apply_power STRETCH_POWER 1xStacks TO self  (src 3)
 HONING_POWER [full] kw=[] slots=['combat']
   TEXT: 'Arrows deal {Amount}% additional damage.'
-  - WHEN passive DO damage_mod 1%xStacks TO self  (src 3)
+  - WHEN passive DO damage_mod 1%xStacks TO self OBJ shoot  (src 3)
 IMPALED_POWER [partial] kw=[] slots=['combat']
   TEXT: 'This Arrow is Dislodged after you hit this enemy {HitCounter} more times.'
-  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
+  - WHEN attacked FREQ every_n DO dislodge TO self [UNKNOWN PART]  (src 2)
   # text sentences parsed 0/1
 INSATIABLE_DOMINION_POWER [partial] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, take {Damage} damage and increase the damage by one.'
@@ -954,7 +954,7 @@ INSATIABLE_DOMINION_POWER [partial] kw=[] slots=['combat']
   # unresolved placeholders: damage
 KI_VERSE_POWER [full] kw=[] slots=['combat']
   TEXT: 'The next {Amount} "Wah", "Cho", or "Ki" cards you play this turn are played an additional time.'
-  - WHEN passive FREQ this_turn DO autoplay 1xStacks TO cards  (src 2)
+  - WHEN passive FREQ this_turn DO autoplay 1xStacks TO cards OBJ wah|cho|ki  (src 2)
   # code-only dropped: WHEN card_played DO replay TO cards
 LAGAVULIN_MATRIARCH_DOMINION_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the end of this turn, lose {Amount} Strength and Dexterity.'
@@ -966,10 +966,10 @@ LOST_LUTE_POWER [partial] kw=[] slots=['combat']
   # text sentences parsed 0/1
 LULLABY_POWER [full] kw=[] slots=['combat']
   TEXT: 'When you gain every Melody, gain {Amount} Block.'
-  - WHEN card_played DO block 1xStacks TO self  (src 3)
+  - WHEN melody_gained IF all_melodies DO block 1xStacks TO self  (src 3)
 MOTIF_POWER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Melody, draw {Amount} cards.'
-  - WHEN card_played DO draw 1xStacks TO self  (src 3)
+  - WHEN melody_gained DO draw 1xStacks TO self  (src 3)
 MYTHIC_FORM_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, add {Amount:choose(1):a random Tarot|{} random Tarots} into your Hand.'
   - WHEN turn_start DO create_card->hand 1 TO cards OBJ random  (src 3)
@@ -991,7 +991,7 @@ SIMPLETON_POWER [partial] kw=[] slots=['combat']
   # text sentences parsed 0/1
 SONG_PATH_POWER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Cho Melody, gain {Amount} Block.'
-  - WHEN card_played DO block 1xStacks TO self  (src 3)
+  - WHEN melody_gained[cho] DO block 1xStacks TO self  (src 3)
 STRETCH_POWER [full] kw=[] slots=['combat']
   TEXT: 'The next time you gain Block from a card, gain an additional {Amount} Block.'
   - WHEN passive DO block 1xStacks TO self  (src 2)
@@ -1002,11 +1002,11 @@ TEMPORARY_THORNS_POWER [full] kw=[] slots=['combat']
   - WHEN passive FREQ this_turn DO apply_power THORNS_POWER 1xStacks TO self FOR this_turn  (src 2)
 TUNE_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, if you have a Ki Melody, the next {Amount} cards you play cost 0 energy.'
-  - WHEN turn_end FREQ limited_uses(1xStacks) IF unknown DO cost_change =0 TO cards FOR until_played [UNKNOWN PART]  (src 2)
+  - WHEN turn_end[ki] FREQ limited_uses(1xStacks) IF has_melody DO cost_change =0 TO cards FOR until_played  (src 2)
   # code-only dropped: WHEN turn_end DO apply_power FREE_CARD_POWER 1xStacks TO self
 VIOLENT_CHORD_POWER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Wah Melody, deal {Amount} damage to ALL enemies.'
-  - WHEN card_played DO damage 1xStacks TO all_enemies  (src 3)
+  - WHEN melody_gained[wah] DO damage 1xStacks TO all_enemies  (src 3)
 WUPPYS_LOYALTY_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Wuppy absorbs ALL attack damage.'
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
@@ -1014,7 +1014,7 @@ WUPPYS_LOYALTY_POWER [partial] kw=[] slots=['combat']
   # text sentences parsed 0/1
 YAH_POWER [full] kw=[] slots=['combat']
   TEXT: 'The first time you Dislodge an Arrow each turn, gain {Amount} energy.'
-  - WHEN passive FREQ once_per_turn DO energy 1xStacks TO self  (src 2)
+  - WHEN dislodge FREQ once_per_turn DO energy 1xStacks TO self  (src 2)
 YOU_ARE_MINE_POWER [full] kw=[] slots=['combat']
   TEXT: 'Next turn, gain {Amount} Weak, Vulnerable, and Frail.'
   - WHEN turn_start FREQ next_turn DO apply_power WEAK_POWER 1xStacks TO self  (src 3)

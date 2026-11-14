@@ -1,5 +1,5 @@
 {
- "descriptor_version": 4,
+ "descriptor_version": 5,
  "game_version": "v0.113.0",
  "max_clauses": 6,
  "clause_fields": [
@@ -508,7 +508,24 @@
   "c5.pile_to",
   "c5.trig_power",
   "c5.trig_card",
-  "c5.room"
+  "c5.room",
+  "trig:arrow_shot",
+  "trig:impale",
+  "trig:dislodge",
+  "trig:melody_gained",
+  "eff:shoot",
+  "eff:dislodge",
+  "eff:arrow_slot",
+  "eff:gain_melody",
+  "eff:extra_hits",
+  "eff:aim_mod",
+  "cond:has_arrow",
+  "cond:enemy_impaled",
+  "cond:has_melody",
+  "cond:dislodges_arrow",
+  "cond:all_melodies",
+  "cond:first_play_this_turn",
+  "fam:aim"
  ],
  "text_dim": 64,
  "vocab_order": "pinned (sim/Sts2Sim.Vec/VocabPins.g.cs)",
@@ -552,7 +569,11 @@
    "room_entered",
    "death_self",
    "unknown",
-   "on_chosen_self"
+   "on_chosen_self",
+   "arrow_shot",
+   "impale",
+   "dislodge",
+   "melody_gained"
   ],
   "trig_filter": [
    "any",
@@ -580,7 +601,12 @@
    "colorless",
    "from_hand",
    "random",
-   "uncommon"
+   "uncommon",
+   "shoot",
+   "wah",
+   "cho",
+   "ki",
+   "tarot"
   ],
   "freq": [
    "none",
@@ -657,7 +683,13 @@
    "exhausted_this_turn",
    "exhaust_pile_at_least",
    "applied_power_this_turn",
-   "doom_at_least_hp"
+   "doom_at_least_hp",
+   "has_arrow",
+   "enemy_impaled",
+   "has_melody",
+   "dislodges_arrow",
+   "all_melodies",
+   "first_play_this_turn"
   ],
   "effect": [
    "none",
@@ -723,7 +755,13 @@
    "unknown",
    "hit_all",
    "die",
-   "self_damage"
+   "self_damage",
+   "shoot",
+   "dislodge",
+   "arrow_slot",
+   "gain_melody",
+   "extra_hits",
+   "aim_mod"
   ],
   "scope": [
    "none",
@@ -763,7 +801,8 @@
    "temp_dexterity",
    "shackled",
    "other_buff",
-   "other_debuff"
+   "other_debuff",
+   "aim"
   ],
   "pile": [
    "none",
@@ -821,7 +860,9 @@
    "doom_on_enemy",
    "unique_orbs",
    "cards_exhausted_this_combat",
-   "ethereal_cards_played_this_combat"
+   "ethereal_cards_played_this_combat",
+   "melodies",
+   "sadness_created_this_combat"
   ],
   "parse_status": [
    "empty",
@@ -1065,34 +1106,34 @@
  "tables": {
   "cards": {
    "rows": 719,
-   "cols": 460,
+   "cols": 477,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [719, 460], row = vocab id",
+   "bin_format": "little-endian int32 [719, 477], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
    "rows": 316,
-   "cols": 460,
+   "cols": 477,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [316, 460], row = vocab id",
+   "bin_format": "little-endian int32 [316, 477], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
    "rows": 69,
-   "cols": 460,
+   "cols": 477,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [69, 460], row = vocab id",
+   "bin_format": "little-endian int32 [69, 477], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
    "rows": 286,
-   "cols": 460,
+   "cols": 477,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [286, 460], row = vocab id",
+   "bin_format": "little-endian int32 [286, 477], row = vocab id",
    "text": "powers_text.json"
   }
  }

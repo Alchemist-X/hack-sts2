@@ -693,17 +693,16 @@ class Policy(nn.Module):
 
     def static_residual(self) -> torch.Tensor:
         """v2_static(static card features) [V_cards, 48] (model inputs version 2)."""
-        W = self.card_emb.weight
         cat = self._cs_cat
         st = torch.cat([self._cs_num, F.one_hot(cat[:, 0], self._n_ctype).float(),
                         F.one_hot(cat[:, 1], self._n_rarity).float(), F.one_hot(cat[:, 2], self._n_target).float(),
                         bits(self._cs_kw[:, 0], CS_KW_BITS), bits(self._cs_kw[:, 1], CS_KW_BITS),
                         self.var_emb(self._cs_var).flatten(-2)], -1)
-        return self.v2_static(st.to(W.dtype))
+        return self.v2_static(st.to(self.v2_static.weight.dtype))
 
     def tags_residual(self) -> torch.Tensor:
         """fool_tags(card tag bits) [V_cards, 48] (inputs for the Fool)."""
-        return self.fool_tags(bits(self._ct_mask, FOOL_TAG_BITS).to(self.card_emb.weight.dtype))
+        return self.fool_tags(bits(self._ct_mask, FOOL_TAG_BITS).to(self.fool_tags.weight.dtype))
 
     # ------------------------------------------------------------------------------------------------ inputs for the Fool
 
@@ -722,7 +721,6 @@ class Policy(nn.Module):
                 raise ValueError(f"{b} columns {list(C[b])}: expected {list(want)}")
         if spec.shapes["enemy_arrows"][0] != spec.shapes["enemies"][0] or spec.shapes["hand_calc"][0] != spec.shapes["hand"][0]:
             raise ValueError("enemy_arrows / hand_calc rows do not follow the enemies / hand rows")
-        self.set_card_tags(spec.card_tags, C["card_tags"])
         n_a = len(FOOL_ARROW_COLS) + 1                          # symlog of the 10 columns + "has arrow slots"
         self.fool_arrows = nn.Linear(n_a, self.global_mlp.l1.out_features, bias=False)   # -> global token
         self.fool_enemy = nn.Linear(3, self.enemy_mlp.l1.out_features, bias=False)      # -> each enemy token
@@ -730,6 +728,7 @@ class Policy(nn.Module):
         self.fool_tags = nn.Linear(FOOL_TAG_BITS, self.card_emb.embedding_dim, bias=False)  # -> card table residual
         for name in FOOL_OUTLETS:
             nn.init.zeros_(getattr(self, name).weight)
+        self.set_card_tags(spec.card_tags, C["card_tags"])
 
     def set_card_tags(self, rows, cols: dict[str, int] | None = None) -> None:
         """(Re)load the static card tag table (rows = cards vocab ids, `cols` = its column map; default the spec's): not
@@ -738,7 +737,7 @@ class Policy(nn.Module):
         t = torch.as_tensor(rows, dtype=torch.long)
         if t.dim() != 2 or t.shape[0] != self.card_emb.num_embeddings:
             raise ValueError(f"card_tags {tuple(t.shape)}: expected {self.card_emb.num_embeddings} rows")
-        self.register_buffer("_ct_mask", t[:, cols["tag_mask"]].to(self.card_emb.weight.device), persistent=False)
+        self.register_buffer("_ct_mask", t[:, cols["tag_mask"]].to(self.fool_tags.weight.device), persistent=False)
 
     def _fool_global(self, x) -> torch.Tensor:
         """arrows row -> the global encoder's extra pre-activation [B, d] (zero outlet fool_arrows)."""

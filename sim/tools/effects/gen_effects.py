@@ -40,6 +40,7 @@ from descriptor import CLAUSE_FIELDS_V4, ROOMS, encode_clause_v4  # noqa: E402
 import descriptor  # noqa: E402
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
 import rules_v3  # noqa: E402
+import rules_fool  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 KINDS = ['cards', 'relics', 'potions', 'powers']
@@ -376,6 +377,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
         item.notes.append('variant text (a menu of alternatives): one unknown clause instead of the union')
         item.clauses = [Clause(trigger='on_play', effect='unknown', unknown=1, source=2)]
     item.clauses = rules_v3.post_rules(item, cb, cd, meta, code, tmpl)
+    item.clauses = rules_fool.post_rules(item, get, cd.text if cd is not None else '')   # v5: the Fool's mechanics
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
         kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())

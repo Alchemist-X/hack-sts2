@@ -2,7 +2,7 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 717 | 716 | 625 | 76 | 2 | 14 | 1223 | 0 |
+| cards | 717 | 716 | 625 | 76 | 2 | 14 | 1258 | 0 |
 | relics | 314 | 311 | 304 | 10 | 0 | 0 | 378 | 0 |
 | potions | 67 | 67 | 65 | 2 | 0 | 0 | 90 | 0 |
 | powers | 284 | 283 | 260 | 23 | 1 | 0 | 329 | 0 |
@@ -216,7 +216,8 @@
 ### card CHO_FIRM [partial]
 - text: 'Gain {Block} Block.\nIf you have an Arrow, gain Block an additional time.'
 - `WHEN on_play DO block 6/8 TO self`
-- `WHEN on_play IF unknown DO unknown [UNKNOWN PART]`
+- `WHEN on_play IF has_arrow DO unknown [UNKNOWN PART]`
+- `WHEN on_play IF first_play_this_turn DO gain_melody 1 TO self OBJ cho`
 - verdict: TODO
 
 ### card HAZE [full]

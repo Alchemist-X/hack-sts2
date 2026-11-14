@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-DESCRIPTOR_VERSION = 4   # 2: appended per-clause count_of / filter_mask / unknown columns, kw_upg:* (2026-11-14 review)
+DESCRIPTOR_VERSION = 5   # 5: the Fool (v0.113.0): enum members appended (arrows, impale / dislodge, melodies, Aim, tarots);
+                         #    their summary columns appended after the v4 summary block; no per-clause column added
+                         # 2: appended per-clause count_of / filter_mask / unknown columns, kw_upg:* (2026-11-14 review)
                          # 3: appended per-clause obj_mask / repeat_upg / orb / enchant / duration / duration_n, summary v3
                          # 4: appended per-clause freq_n_kind, the upgraded freq / freq_n / amount_kind / obj_mask /
                          #    duration / duration_n, pile_to, trig_power, room; summary v4 (enum members after v3)
@@ -54,6 +56,11 @@ TRIGGERS = [
     'unknown',            # the text names a trigger the parser cannot decode (explicit marker, never a guess)
     # v3 (appended)
     'on_chosen_self',     # this card is chosen from an offered set (Knowledge Demon's Mind Rot / Sloth / Waste Away)
+    # v5 (appended; the Fool, rules_fool.py)
+    'arrow_shot',         # whenever you Shoot an Arrow
+    'impale',             # whenever you Impale an enemy (an arrow shot lodges in it)
+    'dislodge',           # whenever you Dislodge an Arrow (the first time each turn: freq once_per_turn)
+    'melody_gained',      # whenever you gain a Melody (filter_mask wah / cho / ki: that Melody only)
 ]
 
 EFFECTS = [
@@ -78,6 +85,13 @@ EFFECTS = [
     'die',                # the holder dies (The Gambit, Sandpit)
     # v3 (appended)
     'self_damage',        # "take N damage": damage to yourself that Block absorbs (Burn, Decay); lose_hp = HP loss
+    # v5 (appended; the Fool, rules_fool.py)
+    'shoot',              # the attack is an Arrow shot: it fires one of your Retrieved Arrows and Impales the target
+    'dislodge',           # Dislodge an Arrow from an Impaled enemy (the arrow comes back to you)
+    'arrow_slot',         # gain additional Arrows (arrow slots), amount = how many
+    'gain_melody',        # light a Melody this turn (obj_mask wah / cho / ki); see the melody tag rule
+    'extra_hits',         # the attack hits additional times (amount per count_of, e.g. per Melody you have)
+    'aim_mod',            # changes how Aim applies to this card (amount_kind times: "Aim affects this card 2 times")
 ]
 
 SCOPES = ['none', 'self', 'one_enemy', 'all_enemies', 'random_enemy', 'everyone', 'attacker', 'ally', 'cards',
@@ -93,7 +107,9 @@ CARD_FILTERS = ['any', 'attack', 'skill', 'power', 'status', 'curse', 'shiv', 's
                 'defend', 'enchanted', 'debuff_card', 'rare', 'common', 'colorless', 'from_hand',
                 # v3 (appended)
                 'random',     # obj_mask only: the card(s) are picked at random ("Upgrade 2 random Skills")
-                'uncommon']
+                'uncommon',
+                # v5 (appended; the Fool): cards that can Shoot (CardTag.Shoot), the melody tags, tarot tokens
+                'shoot', 'wah', 'cho', 'ki', 'tarot']
 
 FREQS = ['none', 'once_per_turn', 'once_per_combat', 'every_n', 'one_shot', 'first_n_turns', 'limited_uses',
          'next_n_combats', 'this_turn', 'next_turn', 'nth_turn', 'every_n_turns', 'every_other_combat', 'per_count',
@@ -133,6 +149,13 @@ CONDITIONS = [
     'exhaust_pile_at_least',  # at least cond_n cards in your Exhaust Pile (Pact's End)
     'applied_power_this_turn',  # you applied a named status this turn (Death's Door: Doom)
     'doom_at_least_hp',    # the enemy has at least as much Doom as HP (End of Days)
+    # v5 (appended; the Fool, rules_fool.py)
+    'has_arrow',           # you have a Retrieved Arrow ("If you have an Arrow")
+    'enemy_impaled',       # the target is Impaled ("If the enemy is Impaled")
+    'has_melody',          # you have a Melody this turn (filter_mask wah / cho / ki: one of those; none: any)
+    'dislodges_arrow',     # this attack Dislodges an Arrow ("If this Dislodges an Arrow")
+    'all_melodies',        # you have every Melody (Wah, Cho and Ki) this turn
+    'first_play_this_turn',  # the first card with this card's melody tag you play this turn (lights the Melody)
 ]
 
 AMOUNT_KINDS = ['none', 'flat', 'per_stack', 'percent', 'x_cost', 'per_count', 'equal_to', 'times',
@@ -152,12 +175,17 @@ COUNTS = ['none', 'cards_in_hand', 'other_cards_in_hand', 'skills_in_hand', 'att
           'empty_potion_slots', 'cards_discarded', 'cards_exhausted', 'max_hp', 'missing_hp', 'stacks', 'other',
           'cards_in_exhaust_pile', 'doom_on_enemy',
           # v3 (appended)
-          'unique_orbs', 'cards_exhausted_this_combat', 'ethereal_cards_played_this_combat']
+          'unique_orbs', 'cards_exhausted_this_combat', 'ethereal_cards_played_this_combat',
+          # v5 (appended; the Fool)
+          'melodies',                     # Melodies you have this turn (0..3)
+          'sadness_created_this_combat']
 
 FAMILIES = ['none', 'poison', 'weak', 'vulnerable', 'frail', 'strength', 'dexterity', 'vigor', 'thorns', 'artifact',
             'intangible', 'plating', 'regen', 'focus', 'doom', 'buffer', 'ritual', 'confused', 'block_next_turn',
             'energy_next_turn', 'draw_next_turn', 'temp_strength', 'temp_dexterity', 'shackled', 'other_buff',
-            'other_debuff']
+            'other_debuff',
+            # v5 (appended; the Fool)
+            'aim']
 
 # power id -> family (power ids of v0.111.0; a new power falls back to other_buff / other_debuff by its PowerType)
 FAMILY_OF_POWER = {
@@ -168,6 +196,7 @@ FAMILY_OF_POWER = {
     'RITUAL_POWER': 'ritual', 'CONFUSED_POWER': 'confused', 'BLOCK_NEXT_TURN_POWER': 'block_next_turn',
     'ENERGY_NEXT_TURN_POWER': 'energy_next_turn', 'DRAW_CARDS_NEXT_TURN_POWER': 'draw_next_turn',
     'SHACKLED_POWER': 'shackled',
+    'AIM_POWER': 'aim',     # v5
 }
 
 # v3: how long an effect lasts when the clause fields cannot say it (c{k}.duration, c{k}.duration_n)
@@ -313,9 +342,18 @@ def summary_fields_v3() -> list[str]:
     return _summary({k: (V2_LEN[k] - 1, V3_LEN[k] - 1) for k in V2_LEN})
 
 
+# enum lengths of descriptor v4 (no member was appended in v4: its summary block is empty)
+V4_LEN = dict(V3_LEN)
+
+
 def summary_fields_v4() -> list[str]:
-    """Summary columns of enum members appended after v3."""
-    return _summary({k: (V3_LEN[k] - 1, None) for k in V3_LEN})
+    """Summary columns of enum members appended in v4 (none)."""
+    return _summary({k: (V3_LEN[k] - 1, V4_LEN[k] - 1) for k in V3_LEN})
+
+
+def summary_fields_v5() -> list[str]:
+    """Summary columns of enum members appended after v4 (v5: the Fool)."""
+    return _summary({k: (V4_LEN[k] - 1, None) for k in V4_LEN})
 
 
 def row_fields() -> list[str]:
@@ -339,6 +377,8 @@ def row_fields() -> list[str]:
     for k in range(MAX_CLAUSES):
         cols += [f'c{k}.{f}' for f in CLAUSE_FIELDS_V4]
     cols += summary_fields_v4()
+    # v5 (appended): summary columns of the enum members appended for the Fool (no per-clause column)
+    cols += summary_fields_v5()
     return cols
 
 

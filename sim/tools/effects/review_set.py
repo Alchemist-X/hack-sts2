@@ -30,6 +30,8 @@ import gen_effects  # noqa: E402
 
 CARD_GROUPS = ['SilentIds', 'ColorlessIds', 'EventIds', 'CurseIds', 'StatusIds']
 RELIC_POOLS = ['SilentRelicPool', 'SharedRelicPool', 'EventRelicPool', 'FallbackRelicPool']
+# --character: the character's card group (CardPools.Data.cs) and relic pool (RelicPools.cs) replace the Silent's
+CHARACTER_POOLS = {'SILENT': ('SilentIds', 'SilentRelicPool'), 'FOOL': ('FoolIds', 'FoolRelicPool')}
 
 
 def _string_array(src, name):
@@ -39,7 +41,11 @@ def _string_array(src, name):
 
 def card_groups(core):
     src = open(os.path.join(core, 'Cards', 'Pools', 'CardPools.Data.cs'), encoding='utf-8').read()
-    return {g: _string_array(src, g) for g in CARD_GROUPS}
+    out = {g: _string_array(src, g) for g in CARD_GROUPS if g != 'TarotCards'}
+    if 'TarotCards' in CARD_GROUPS:     # the Fool's tarot tokens (Cards/TarotCards.cs; random tarot creation)
+        tsrc = open(os.path.join(core, 'Cards', 'TarotCards.cs'), encoding='utf-8').read()
+        out['TarotCards'] = list(dict.fromkeys(re.findall(r'"([A-Z_]+)"', tsrc)))
+    return out
 
 
 def multiplayer_only(core):
@@ -268,7 +274,16 @@ def main(argv=None):
     ap.add_argument('--out', default=os.path.join(HERE, 'review', 'review_set.json'))
     ap.add_argument('--explain', action='store_true')
     ap.add_argument('--review-md', action='store_true', help='rewrite review/REVIEW.md from the judgement files')
+    ap.add_argument('--character', default='SILENT', choices=sorted(CHARACTER_POOLS),
+                    help='whose run: the character card group and relic pool (default SILENT; FOOL needs --version '
+                         'v0.113.0)')
     args = ap.parse_args(argv)
+    global CARD_GROUPS, RELIC_POOLS
+    cg, rp = CHARACTER_POOLS[args.character]
+    CARD_GROUPS = [cg] + [g for g in CARD_GROUPS if g != 'SilentIds']
+    if args.character == 'FOOL':
+        CARD_GROUPS.append('TarotCards')
+    RELIC_POOLS = [rp] + [p for p in RELIC_POOLS if p != 'SilentRelicPool']
     if args.review_md:
         write_review_md(os.path.dirname(args.out))
         return None
