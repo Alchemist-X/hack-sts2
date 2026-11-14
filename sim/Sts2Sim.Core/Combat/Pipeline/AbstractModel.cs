@@ -602,14 +602,17 @@ public abstract class AbstractModel
 
     public virtual bool ShouldTakeExtraTurn(CombatState cs, PlayerState player) => false;
 
-    /// <summary>
-    /// v0.113.0 Models/AbstractModel.cs:1124 ShouldTakeExtraTurnEarly: a listener whose <see cref="ShouldTakeExtraTurn"/>
-    /// answers in the early pass (Hooks/Hook.cs:12102-12139 asks every listener's early answer first, then the normal
-    /// one; the first yes is the extra turn's source). Only PAELS_EYE (v0.113.0 Models.Relics/PaelsEye.cs:208).
-    /// </summary>
-    public virtual bool TakesExtraTurnEarly => false;
 
     public virtual bool ShouldForcePotionReward(RunState rs, PlayerState player, RoomType roomType) => false;
 
     public virtual bool ShouldAllowFreeTravel(RunState rs) => false;
+}
+
+/// <summary>
+/// v0.113.0 Models/AbstractModel.cs:1124 ShouldTakeExtraTurnEarly: a listener whose <see cref="AbstractModel.ShouldTakeExtraTurn"/>
+/// answers in the early pass (Hooks/Hook.cs:12102-12139 asks every listener's early answer first, then the normal one; the
+/// first yes is the extra turn's source). Only PAELS_EYE (v0.113.0 Models.Relics/PaelsEye.cs:208). A marker, not a hook.
+/// </summary>
+public interface IExtraTurnEarly
+{
 }

@@ -2146,7 +2146,7 @@ public static class Hook
     public static bool ShouldTakeExtraTurn(CombatState cs, PlayerState player) => ShouldTakeExtraTurn(cs, player, out _);
 
     /// <summary>
-    /// v0.113.0 Hooks/Hook.cs:12102-12139: first the early listeners (<see cref="AbstractModel.TakesExtraTurnEarly"/>),
+    /// v0.113.0 Hooks/Hook.cs:12102-12139: first the early listeners (<see cref="IExtraTurnEarly"/>),
     /// then the rest; <paramref name="source"/> = the first listener that says yes. v0.111.0: one pass in listener order.
     /// </summary>
     public static bool ShouldTakeExtraTurn(CombatState cs, PlayerState player, out AbstractModel? source)
@@ -2156,7 +2156,7 @@ public static class Hook
             var early = ListenerSnapshot.Guarded(cs, HookId.ShouldTakeExtraTurn);
             while (early.MoveNext())
             {
-                if (early.Current.TakesExtraTurnEarly && early.Current.ShouldTakeExtraTurn(cs, player))
+                if (early.Current is IExtraTurnEarly && early.Current.ShouldTakeExtraTurn(cs, player))
                 {
                     source = early.Current;
                     return true;
@@ -2166,7 +2166,7 @@ public static class Hook
         var listeners = ListenerSnapshot.Guarded(cs, HookId.ShouldTakeExtraTurn);
         while (listeners.MoveNext())
         {
-            if ((!cs.IsV0113 || !listeners.Current.TakesExtraTurnEarly) && listeners.Current.ShouldTakeExtraTurn(cs, player))
+            if ((!cs.IsV0113 || listeners.Current is not IExtraTurnEarly) && listeners.Current.ShouldTakeExtraTurn(cs, player))
             {
                 source = listeners.Current;
                 return true;

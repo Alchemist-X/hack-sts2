@@ -1,6 +1,6 @@
 namespace Sts2Sim.Core.Relics;
 
-public sealed class PaelsEye : RelicModel
+public sealed class PaelsEye : RelicModel, IExtraTurnEarly // v0.113.0 Models.Relics/PaelsEye.cs:208 ShouldTakeExtraTurnEarly
 {
     public const string RelicId = "PAELS_EYE";
 
@@ -72,9 +72,6 @@ public sealed class PaelsEye : RelicModel
             WasOwnerPartOfLastPlayerTurn = false;
         }
     }
-
-    // v0.113.0 Models.Relics/PaelsEye.cs:208 answers in the early pass (ShouldTakeExtraTurnEarly)
-    public override bool TakesExtraTurnEarly => true;
 
     public override bool ShouldTakeExtraTurn(CombatState cs, PlayerState player)
     {
