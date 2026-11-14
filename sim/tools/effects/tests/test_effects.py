@@ -519,5 +519,54 @@ class V3Rules(unittest.TestCase):
         self.assertEqual(v['enchantments'], d.ENCHANT_IDS)
 
 
+class StrictPassRules(unittest.TestCase):
+    """Rules the strict v3 pass over the Silent review set showed (review/judgements.json, 'strict_pass')."""
+
+    def one(self, kind, iid, **kw):
+        cl = find(item(kind, iid), **kw)
+        self.assertTrue(cl, f'{iid}: no clause with {kw}: ' + ' | '.join(c.words() for c in item(kind, iid).clauses))
+        return cl[0]
+
+    def test_wrong_items_of_the_strict_pass(self):
+        c = self.one('cards', 'SHADOWMELD', effect='block_mod')            # doubles Block gained, not current Block
+        self.assertEqual((c.amount, c.amount_kind, c.duration), (2, 'times', 'this_turn'))
+        for iid in ('BELLOWS', 'BONE_TEA'):                                   # the whole hand, not 1 card
+            c = self.one('relics', iid, effect='upgrade')
+            self.assertEqual((c.amount_kind, c.pile), ('all', 'hand'))
+        c = self.one('relics', 'THE_COURIER', effect='price_mod')
+        self.assertEqual((c.amount, c.amount_kind), (-20, 'percent'))
+        self.assertEqual(self.one('potions', 'BEETLE_JUICE', effect='damage_mod').scope, 'one_enemy')
+        self.assertEqual(self.one('potions', 'OROBIC_ACID', effect='create_card').amount, 3)
+        c = self.one('relics', 'SCROLL_BOXES', effect='create_card')            # a pack: count unknown, not 1 card
+        self.assertEqual((c.amount_kind, c.unknown), ('none', 1))
+        self.assertEqual(self.one('powers', 'STRATAGEM_POWER', effect='select_to_hand').amount_kind, 'per_stack')
+        self.assertEqual(self.one('powers', 'CONFUSED_POWER', effect='cost_change').unknown, 1)
+
+    def test_set_to_amounts(self):
+        c = self.one('relics', 'THE_BOOT', effect='damage_mod')
+        self.assertEqual((c.amount, c.amount_kind), (5, 'set_to'))
+        self.assertEqual(self.one('powers', 'INTANGIBLE_POWER', effect='hp_loss_mod').amount_kind, 'set_to')
+        self.assertEqual(self.one('cards', 'ENLIGHTENMENT', effect='cost_change').amount_kind, 'set_to')
+
+    def test_every_n_in_a_single_turn(self):
+        for iid in ('KUNAI', 'SHURIKEN', 'ORNAMENTAL_FAN', 'LETTER_OPENER', 'KUSARIGAMA'):
+            self.assertEqual(self.one('relics', iid, trigger='card_played').freq, 'every_n_in_turn', iid)
+        self.assertEqual(self.one('relics', 'IRON_CLUB', trigger='card_played').freq, 'every_n')
+
+    def test_x_plus_n_upgrade_and_named_cards(self):
+        self.one('cards', 'MALAISE', power='WEAK_POWER', amount_kind='x_cost')
+        c = self.one('cards', 'MALAISE', power='WEAK_POWER', amount_kind='flat')
+        self.assertEqual((c.amount, c.amount_upg), (0, 1))
+        self.assertEqual(self.one('cards', 'BLADE_OF_INK', effect='create_card').enchant, 'INKY')
+        self.assertEqual(self.one('potions', 'CUNNING_POTION', effect='create_card').obj, ('upgraded',))
+        self.assertEqual(self.one('relics', 'CURSED_PEARL', effect='add_curse').card, 'GREED')
+        self.assertEqual(self.one('cards', 'MAUL', effect='damage_mod').card, 'MAUL')
+        self.assertEqual(self.one('cards', 'BOLAS', effect='select_to_hand').scope, 'this_card')
+        self.assertEqual(self.one('relics', 'INFUSED_CORE', effect='damage_mod').orb, 'LIGHTNING_ORB')
+        self.assertEqual(self.one('relics', 'DINGY_RUG', effect='reward_mod').obj, ('colorless',))
+        c = self.one('cards', 'BOUNCING_FLASK', power='POISON_POWER')
+        self.assertEqual((c.repeat, c.repeat_upg), (3, 4))
+
+
 if __name__ == '__main__':
     unittest.main()

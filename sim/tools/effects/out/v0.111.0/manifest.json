@@ -428,7 +428,8 @@
   "cond:exhaust_pile_at_least",
   "cond:applied_power_this_turn",
   "cond:doom_at_least_hp",
-  "scope:this_card"
+  "scope:this_card",
+  "freq:every_n_in_turn"
  ],
  "text_dim": 64,
  "enums": {
@@ -519,7 +520,8 @@
    "next_n_turns",
    "after_n_turns",
    "after_n_combats",
-   "every_n_combats"
+   "every_n_combats",
+   "every_n_in_turn"
   ],
   "cond": [
    "none",
@@ -703,7 +705,8 @@
    "times",
    "all",
    "until_full",
-   "percent_stack"
+   "percent_stack",
+   "set_to"
   ],
   "count_of": [
    "none",
@@ -818,34 +821,34 @@
  "tables": {
   "cards": {
    "rows": 598,
-   "cols": 393,
+   "cols": 394,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [598, 393], row = vocab id",
+   "bin_format": "little-endian int32 [598, 394], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
    "rows": 299,
-   "cols": 393,
+   "cols": 394,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [299, 393], row = vocab id",
+   "bin_format": "little-endian int32 [299, 394], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
    "rows": 66,
-   "cols": 393,
+   "cols": 394,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [66, 393], row = vocab id",
+   "bin_format": "little-endian int32 [66, 394], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
    "rows": 245,
-   "cols": 393,
+   "cols": 394,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [245, 393], row = vocab id",
+   "bin_format": "little-endian int32 [245, 394], row = vocab id",
    "text": "powers_text.json"
   }
  }

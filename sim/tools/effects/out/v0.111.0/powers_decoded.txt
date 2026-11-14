@@ -1,8 +1,8 @@
 ACCELERANT_POWER [full] kw=[] slots=['combat']
   TEXT: 'Poison is triggered {Amount} additional times.'
-  - WHEN passive DO power_mod POISON_POWER 1xStacks TO all_enemies  (src 4)
+  - WHEN passive DO other POISON_POWER 1xStacks TO all_enemies  (src 4)
   # text sentences parsed 0/1
-  # override: 'Poison is triggered N additional times' (no verb the parser knows)
+  # override: 'Poison is triggered N additional times' (no verb the parser knows; no effect member for a re-trigger, so 'other' on Poison: power_mod would say the Poison applied grows)
 ACCURACY_POWER [full] kw=[] slots=['combat']
   TEXT: 'Shivs deal {Amount} additional damage.'
   - WHEN passive[shiv] DO damage_mod 1xStacks TO self  (src 3)
@@ -16,7 +16,7 @@ AFTERIMAGE_POWER [full] kw=[] slots=['combat']
 AGGRESSION_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, put {Amount} random Attacks from your Discard Pile into your Hand and Upgrade them for the rest of combat.'
   - WHEN turn_start DO select_to_hand->hand 1xStacks TO cards OBJ attack|random  (src 3)
-  - WHEN turn_start DO upgrade 1xStacks TO cards FOR this_combat  (src 3)
+  - WHEN turn_start DO upgrade->discard 1xStacks TO cards FOR this_combat  (src 3)
 AMBERGRIS_POWER [full] kw=[] slots=['combat']
   TEXT: 'Take an extra turn after this one.'
   - WHEN passive DO extra_turn 1xStacks TO self  (src 3)
@@ -105,15 +105,15 @@ CLARITY_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO draw_mod TO self
 COLOSSUS_POWER [full] kw=[] slots=['combat']
   TEXT: 'You receive {DamageDecrease__pl}% less damage from Vulnerable enemies for {Amount} turns.'
-  - WHEN passive FREQ next_n_turns IF enemy_has_vulnerable DO damage_mod -50% TO all_enemies  (src 3)
+  - WHEN passive FREQ next_n_turns IF enemy_has_vulnerable DO damage_mod -50% TO all_enemies FOR n_turns  (src 3)
 CONFUSED_POWER [full] kw=[] slots=['combat']
   TEXT: 'The costs of your cards are randomized on draw, from 0 to 3.'
-  - WHEN card_drawn DO cost_change 3 TO cards  (src 4)
+  - WHEN card_drawn DO cost_change TO cards [UNKNOWN PART]  (src 4)
   # text sentences parsed 0/1
-  # override: 'The costs of your cards are randomized on draw, from 0 to 3'
+  # override: 'The costs of your cards are randomized on draw, from 0 to 3' (v3: a random cost has no amount kind; a flat 3 would read as +3, so an explicit unknown amount)
 CONQUEROR_POWER [full] kw=[] slots=['combat']
   TEXT: 'Sovereign Blade deals double damage to this creature for the next {Amount} turns.'
-  - WHEN passive FREQ next_n_turns DO damage_mod x2 TO self  (src 3)
+  - WHEN passive FREQ next_n_turns DO damage_mod x2 TO self FOR n_turns  (src 3)
 CONSTRICT_POWER [full] kw=[] slots=['combat']
   TEXT: 'While the Slithering Strangler is alive, at the end of your turn, take {Amount} damage.'
   - WHEN turn_end IF holder_ally_alive DO self_damage 1xStacks TO self  (src 3)
@@ -179,8 +179,8 @@ DARK_SHACKLES_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end DO apply_power STRENGTH_POWER 1xStacks TO self  (src 1)
 DEBILITATE_POWER [full] kw=[] slots=['combat']
   TEXT: 'Vulnerable and Weak are twice as effective for the next {Amount} turns.'
-  - WHEN passive FREQ this_turn DO power_mod VULNERABLE_POWER 1xStacks TO one_enemy  (src 4)
-  - WHEN passive FREQ this_turn DO power_mod WEAK_POWER 1xStacks TO one_enemy  (src 4)
+  - WHEN passive FREQ next_n_turns DO power_mod VULNERABLE_POWER x2 TO one_enemy FOR n_turns  (src 4)
+  - WHEN passive FREQ next_n_turns DO power_mod WEAK_POWER x2 TO one_enemy FOR n_turns  (src 4)
   # text sentences parsed 0/1
   # override: 'Vulnerable and Weak are twice as effective for the next N turns'
 DEMESNE_POWER [full] kw=[] slots=['combat']
@@ -214,7 +214,7 @@ DOOM_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN turn_end DO kill TO self
 DOUBLE_DAMAGE_POWER [full] kw=[] slots=['combat']
   TEXT: 'For the next {Amount} turns, Attacks deal double damage.'
-  - WHEN passive FREQ next_n_turns DO damage_mod x2 TO self  (src 3)
+  - WHEN passive FREQ next_n_turns DO damage_mod x2 TO self FOR n_turns  (src 3)
 DRAW_CARDS_NEXT_TURN_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your next turn, draw {Amount} additional cards.'
   - WHEN turn_start FREQ next_turn DO draw 1xStacks TO self  (src 2)
@@ -254,7 +254,7 @@ ESCAPE_ARTIST_POWER [full] kw=[] slots=['combat']
   # override: 'Tries to escape the combat after N turns' (enemy power)
 FAN_OF_KNIVES_POWER [full] kw=[] slots=['combat']
   TEXT: 'Shivs hit ALL enemies.'
-  - WHEN passive[shiv] DO damage_mod TO all_enemies  (src 4)
+  - WHEN passive[shiv] DO hit_all TO all_enemies  (src 4)
   # override: 'Shivs hit ALL enemies' (target change, no amount)
 FASTEN_POWER [full] kw=[] slots=['combat']
   TEXT: 'Gain an additional {Amount} Block from Defend cards.'
@@ -296,7 +296,7 @@ FOREGONE_CONCLUSION_POWER [full] kw=[] slots=['combat']
   - WHEN turn_start FREQ next_turn DO select_to_hand->hand 1xStacks TO cards  (src 3)
 FRAIL_POWER [full] kw=[] slots=['combat']
   TEXT: 'Gain 25% less Block from cards for {Amount} turns.'
-  - WHEN passive FREQ next_n_turns DO block_mod -25% TO self  (src 3)
+  - WHEN passive FREQ next_n_turns DO block_mod -25% TO self FOR n_turns  (src 3)
 FREE_ATTACK_POWER [full] kw=[] slots=['combat']
   TEXT: 'Your next {Amount} Attacks cost 0 energy.'
   - WHEN passive[attack] DO cost_change 0 TO cards  (src 3)
@@ -402,7 +402,7 @@ INFINITE_BLADES_POWER [full] kw=[] slots=['combat']
   - WHEN turn_start DO create_card SHIV->hand 1xStacks TO cards  (src 3)
 INTANGIBLE_POWER [full] kw=[] slots=['combat']
   TEXT: 'Reduce all damage taken and HP loss to 1. Lasts for {Amount} turns.'
-  - WHEN passive FREQ next_n_turns DO hp_loss_mod 1 TO self  (src 3)
+  - WHEN passive FREQ next_n_turns DO hp_loss_mod =1 TO self  (src 3)
 ITERATION_POWER [full] kw=[] slots=['combat']
   TEXT: 'The first time you draw a Status each turn, draw {Amount} cards.'
   - WHEN card_drawn[status] FREQ once_per_turn DO draw 1xStacks TO self  (src 3)
@@ -476,14 +476,14 @@ NIGHTMARE_POWER [full] kw=[] slots=['combat']
   - WHEN turn_start FREQ next_turn DO create_card->hand 1xStacks TO cards  (src 3)
 NOSTALGIA_POWER [full] kw=[] slots=['combat']
   TEXT: 'The first {Amount} Attacks or Skills you play each turn are placed on top of your Draw Pile.'
-  - WHEN passive[attack|skill] FREQ once_per_turn DO select_to_hand TO cards OBJ attack|skill  (src 2)
+  - WHEN passive[attack|skill] FREQ once_per_turn DO select_to_hand->draw TO cards OBJ attack|skill  (src 2)
   # code-only dropped: WHEN passive DO other 1xStacks TO cards
 NOXIOUS_FUMES_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, apply {Amount} Poison to ALL enemies.'
   - WHEN turn_start DO apply_power POISON_POWER 1xStacks TO all_enemies  (src 3)
 NO_BLOCK_POWER [full] kw=[] slots=['combat']
   TEXT: 'You cannot gain Block from cards for {Amount} turns.'
-  - WHEN passive FREQ next_n_turns DO play_restriction TO self  (src 2)
+  - WHEN passive FREQ next_n_turns DO play_restriction TO self FOR n_turns  (src 2)
   # code-only dropped: WHEN passive DO block_mod TO self
 NO_DRAW_POWER [full] kw=[] slots=['combat']
   TEXT: 'You may not draw any more cards this turn.'
@@ -583,7 +583,7 @@ REATTACH_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO other TO self
 REBOUND_POWER [full] kw=[] slots=['combat']
   TEXT: 'The next {Amount} cards you play this turn are placed on the top of your Draw Pile.'
-  - WHEN passive FREQ this_turn DO select_to_hand TO cards  (src 2)
+  - WHEN passive FREQ this_turn DO select_to_hand->draw TO cards  (src 2)
   # code-only dropped: WHEN passive DO other TO cards
 REFLECT_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Blocked damage is reflected to your attacker for {Amount} turns.'
@@ -599,7 +599,7 @@ REPTILE_TRINKET_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end DO apply_power STRENGTH_POWER -1xStacks TO self  (src 1)
 RETAIN_HAND_POWER [full] kw=[] slots=['combat']
   TEXT: 'Retain your Hand for the next {Amount} turns.'
-  - WHEN passive FREQ next_n_turns DO retain->hand ALL TO cards  (src 2)
+  - WHEN passive FREQ next_n_turns DO retain->hand ALL TO cards FOR n_turns  (src 2)
 RINGING_POWER [full] kw=[] slots=['combat']
   TEXT: 'You can only play {Amount} cards this turn.'
   - WHEN passive FREQ this_turn DO play_restriction 1xStacks TO cards FOR this_turn  (src 3)
@@ -646,11 +646,10 @@ SHACKLING_POTION_POWER [full] kw=[] slots=['combat']
   - WHEN turn_end DO apply_power STRENGTH_POWER 1xStacks TO self  (src 1)
 SHADOWMELD_POWER [full] kw=[] slots=['combat']
   TEXT: 'Double your Block gain this turn {Amount} times.'
-  - WHEN passive FREQ this_turn DO block x2 TO self  (src 2)
-  # code-only dropped: WHEN passive DO block_mod 1xStacks TO self
+  - WHEN passive FREQ this_turn DO block_mod x2 TO self FOR this_turn  (src 3)
 SHADOW_STEP_POWER [full] kw=[] slots=['combat']
   TEXT: 'For the next {Amount} turns after this one, Attacks deal double damage.'
-  - WHEN passive FREQ next_n_turns DO damage_mod x2 TO self  (src 2)
+  - WHEN passive FREQ next_n_turns DO damage_mod x2 TO self FOR n_turns  (src 2)
   # code-only dropped: WHEN turn_start DO apply_power DOUBLE_DAMAGE_POWER 1xStacks TO self
 SHRIEK_POWER [full] kw=[] slots=['combat']
   TEXT: "The first time this creature's HP reaches {Amount} or below, it becomes Stunned."
@@ -678,7 +677,7 @@ SLEIGHT_OF_FLESH_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN power_applied DO self_damage 1xStacks TO self
 SLIPPERY_POWER [full] kw=[] slots=['combat']
   TEXT: 'The next {Amount} times this creature loses HP, it only loses 1 HP instead.'
-  - WHEN passive FREQ limited_uses DO hp_loss_mod 1 TO self  (src 3)
+  - WHEN passive FREQ limited_uses DO hp_loss_mod =1 TO self  (src 3)
 SLOTH_POWER [full] kw=[] slots=['combat']
   TEXT: 'You cannot play more than {Amount} cards each turn.'
   - WHEN passive DO play_restriction 1xStacks TO cards  (src 3)
@@ -719,7 +718,7 @@ SPIRIT_OF_ASH_POWER [full] kw=[] slots=['combat']
   - WHEN card_played[ethereal] DO block 1xStacks TO self  (src 3)
 STAMPEDE_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, {Amount} random Attacks in your Hand are played against a random enemy.'
-  - WHEN turn_end DO autoplay 0xCount TO cards OBJ attack|random  (src 3)
+  - WHEN turn_end DO autoplay->hand 0xCount TO cards OBJ attack|random  (src 3)
 STAR_NEXT_TURN_POWER [full] kw=[] slots=['combat']
   TEXT: 'Gain {Amount} star next turn.'
   - WHEN turn_start FREQ next_turn DO stars 1xStacks TO self  (src 3)
@@ -739,7 +738,7 @@ STRANGLE_POWER [full] kw=[] slots=['combat']
   - WHEN card_played FREQ this_turn DO lose_hp 1xStacks TO one_enemy  (src 3)
 STRATAGEM_POWER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you shuffle your Draw Pile, choose {Amount} cards from it to put into your Hand.'
-  - WHEN shuffle DO select_to_hand->hand 1 TO cards  (src 3)
+  - WHEN shuffle DO select_to_hand->hand 1xStacks TO cards  (src 3)
 STRENGTH_POWER [full] kw=[] slots=['combat']
   TEXT: 'Increases attack damage by {Amount}.'
   - WHEN passive[attack] DO damage_mod 1xStacks TO self  (src 3)
@@ -775,7 +774,7 @@ TAINTED_POWER [full] kw=[] slots=['combat']
   - WHEN passive FREQ this_turn DO damage_mod 1xStacks TO self FOR this_turn  (src 3)
 TANGLED_POWER [full] kw=[] slots=['combat']
   TEXT: 'Attacks cost an additional {Amount} energy for {Amount} turns.'
-  - WHEN passive[attack] FREQ next_n_turns DO cost_change 1xStacks TO cards  (src 3)
+  - WHEN passive[attack] FREQ next_n_turns DO cost_change 1xStacks TO cards FOR n_turns  (src 3)
   # code-only dropped: WHEN on_play DO afflict TO cards
   # code-only dropped: WHEN card_created[attack] DO afflict TO cards
 TENDER_POWER [full] kw=[] slots=['combat']
@@ -856,13 +855,13 @@ VOID_FORM_POWER [full] kw=[] slots=['combat']
   - WHEN passive FREQ once_per_turn DO cost_change 0 TO cards  (src 3)
 VULNERABLE_POWER [full] kw=[] slots=['combat']
   TEXT: 'Receive {DamageIncrease__pm}% more damage from Attacks for {Amount} turns.'
-  - WHEN passive FREQ next_n_turns DO damage_mod 50% TO self  (src 3)
+  - WHEN passive FREQ next_n_turns DO damage_mod 50% TO self FOR n_turns  (src 3)
 WASTE_AWAY_POWER [full] kw=[] slots=['combat']
   TEXT: 'Gain {Amount} less energy per turn.'
   - WHEN passive DO energy_mod -1xStacks TO self  (src 3)
 WEAK_POWER [full] kw=[] slots=['combat']
   TEXT: 'Attacks deal 25% less damage for {Amount} turns.'
-  - WHEN passive[attack] FREQ next_n_turns DO damage_mod -25% TO self  (src 3)
+  - WHEN passive[attack] FREQ next_n_turns DO damage_mod -25% TO self FOR n_turns  (src 3)
 WELL_LAID_PLANS_POWER [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, you no longer discard your Hand.'
   - WHEN turn_end DO retain ALL TO cards  (src 2)

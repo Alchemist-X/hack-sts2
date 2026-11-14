@@ -338,7 +338,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
     if re.search(r'\{HasRider:|\{\w+:choose\([^)]*\|[^)]*\|[^)]*\):[^{}]*(?:Deal|Gain)', tmpl or ''):
         item.notes.append('variant text (a menu of alternatives): one unknown clause instead of the union')
         item.clauses = [Clause(trigger='on_play', effect='unknown', unknown=1, source=2)]
-    item.clauses = rules_v3.post_rules(item, cb, cd, meta, code)
+    item.clauses = rules_v3.post_rules(item, cb, cd, meta, code, tmpl)
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
         kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())
@@ -347,7 +347,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
             item.clauses.append(Clause(trigger='on_discard_self', cond='during_your_turn', effect='autoplay',
                                        scope='cards', source=1))
     # parse status
-    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.var not in ('free', '')
+    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.var not in ('free', '', 'upgrade_only')
                   and c.effect not in ('upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'retain', 'other')]
     if not item.has_text and not item.clauses:
         item.status = 'empty'

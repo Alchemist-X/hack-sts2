@@ -35,13 +35,33 @@ def merge_text_v3(m: Clause, t: Clause) -> None:
         m.repeat_upg = t.repeat_upg
 
 
-def post_rules(item, cb, cd, meta: dict, code: list) -> list:
+def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
     """Rules on the merged clause list of one item."""
     cl = list(item.clauses)
+    cl = _x_plus_n_upgrade(item, cl, tmpl)
     cl = _refers_back_object(item, cl)
     if item.kind == 'card' and meta.get('type') in ('Status', 'Curse'):
         cl = _unplayable_triggers(item, cd, cl)
     return cl
+
+
+def _x_plus_n_upgrade(item, cl, tmpl):
+    """"Enemy loses X{IfUpgraded:show:+1} Strength": the upgraded card adds N to X. Written with the v2 convention for
+    an upgrade-only part (amount 0, amount_upg N) next to the X clause, so the upgraded row reads X + N."""
+    m = re.search(r'\bX\{IfUpgraded:show:\+(\d+)\}', tmpl or '')
+    if not m:
+        return cl
+    n = int(m.group(1))
+    out = list(cl)
+    for c in cl:
+        if c.amount_kind == 'x_cost' or (c.repeat == -1 and c.effect == 'damage'):
+            if c.repeat == -1:
+                continue                            # (an X-times repeat: the +N would be a hit count, not encoded)
+            q = Clause(**{f: getattr(c, f) for f in c.__dataclass_fields__})
+            q.amount, q.amount_upg, q.amount_kind, q.var = 0, (n if c.amount >= 0 else -n), 'flat', 'upgrade_only'
+            out.append(q)
+            item.notes.append('v3: X+N on upgrade -> upgrade-only flat clause')
+    return out
 
 
 def _refers_back_object(item, cl):

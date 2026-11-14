@@ -138,6 +138,8 @@ AMOUNT_KINDS = ['none', 'flat', 'per_stack', 'percent', 'x_cost', 'per_count', '
                 'all',             # every card / slot / HP the text names ("Upgrade ALL your cards", "heal all your HP")
                 'until_full',      # until a limit is reached ("draw until your Hand is full")
                 'percent_stack',   # percent x stacks (Vulnerable, Weak, Frail: fixed % for N turns -> percent here)
+                # v3 (appended)
+                'set_to',          # the value becomes amount ("increase it to 5", "reduce its cost to 0", "HP loss to 1")
                 ]
 
 # what a per_count / equal_to amount counts (v2, appended per-clause column c{k}.count_of)
@@ -331,7 +333,7 @@ class Clause:
             amt = {'flat': a, 'per_stack': f'{a}xStacks', 'percent': f'{a}%', 'x_cost': f'{a}xX',
                    'per_count': f'{a}xCount', 'equal_to': 'equal-to', 'times': f'x{a}',
                    'all': '-ALL' if self.amount < 0 else 'ALL',
-                   'until_full': 'until-full', 'percent_stack': f'{a}%xStacks'}.get(self.amount_kind, a)
+                   'until_full': 'until-full', 'percent_stack': f'{a}%xStacks', 'set_to': f'={a}'}.get(self.amount_kind, a)
             if self.count_of != 'none':
                 amt += f'({self.count_of})'
         parts.append(f'DO {eff}' + (f' {amt}' if amt else '') + (f' x{self.repeat}' if self.repeat > 1 else ' xX' if self.repeat < 0 else '')

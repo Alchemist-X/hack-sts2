@@ -724,7 +724,13 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                             r2 = _resolve_amount(am.group(1), vars_get, item_kind)
                             if r2:
                                 c.amount, c.amount_upg, c.amount_kind, c.var = r2
-                if eff in ('select_to_hand', 'card_reward', 'gain_potion', 'gain_relic', 'potion_slot', 'channel_orb', 'orb_slot'):
+                if eff == 'select_to_hand' and c.amount_kind in ('none', 'flat'):
+                    am = re.search(r'choose (\{\w+\}|\d+) cards?\b', body)      # v3: "choose {Amount} cards from it"
+                    r2 = _resolve_amount(am.group(1), vars_get, item_kind) if am else None
+                    if r2:
+                        c.amount, c.amount_upg, c.amount_kind, c.var = r2
+                if eff in ('select_to_hand', 'card_reward', 'gain_potion', 'gain_relic', 'potion_slot', 'channel_orb', 'orb_slot') \
+                        and not (eff == 'select_to_hand' and c.var == 'Amount'):
                     win = body[max(0, m.start() - 20):m.end() + 20]
                     near = re.search(r'(\{\w+\}|\d+) (?:[\w-]+ ){0,2}(?:relics?|potions?|card rewards?|orb slots?|potion slots?)\b', win)
                     nums = [near.group(1)] if near else re.findall(r'(\{\w+\}|\d+)(?!\w)', win)
@@ -1137,6 +1143,12 @@ def _v3_fields(made, low, trig, item_kind, vars_get, lex=None):
                     c.repeat, c.repeat_upg = int(r[0]), int(r[1])     # v3: "Apply 3 Poison to a random enemy 3/4 times"
         if e == 'cost_change' and self_cost:
             c.scope, c.trigger = 'this_card', 'passive'   # "Costs 1 less energy for each ...": a property of the card in hand
+        sm = re.search(r'\b(?:increase|reduce|lower|set)\b[^.;]*?\bto (\{\w+\}|\d+)(?![\d%])', low) \
+            or re.search(r'only loses? (\{\w+\}|\d+) hp instead', low)
+        if e in ('damage_mod', 'hp_loss_mod', 'cost_change') and sm:
+            r = _resolve_amount(sm.group(1), vars_get, item_kind)
+            if r and r[2] == 'flat':               # v3: the value becomes N, it does not change by N (The Boot)
+                c.amount, c.amount_upg, c.amount_kind = r[0], r[1], 'set_to'
         if dur != 'none' and e in DURABLE and c.duration == 'none':
             c.duration, c.duration_n = dur, dur_n
             if c.freq == 'this_turn' and dur == 'this_turn':
