@@ -16,6 +16,9 @@ public sealed class G3Prepared
 
     public int ResolvedHandPicks { get; set; }
 
+    /// <summary>Rest-site upgrade selects the player backed out of (cancelled SMITH), dropped as no-ops.</summary>
+    public int DroppedCancelledRestSelects { get; set; }
+
     public int ReorderedHandSelects { get; set; }
 
     public int DroppedFinalHp { get; set; }
@@ -102,14 +105,27 @@ public static class G3Replay
             }
         }
         bool first = true;
+        var resumedKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var node in segments)
         {
             var s = node!.AsObject();
             string key = AttemptKey(s);
             int attempt = s["attempt"]?.GetValue<int>() ?? 1;
             string id = s["id"]?.GetValue<string>() ?? "?";
-            if (attempt < maxAttempt[key] || SupersededByResume(segments, s))
+            bool resumedEarlier = attempt < maxAttempt[key] && ResumedAfterChoice(segments, s, maxAttempt[key]);
+            if ((attempt < maxAttempt[key] && !resumedEarlier) || SupersededByResume(segments, s))
             {
+                prepared.DroppedAttempts.Add(id);
+                continue;
+            }
+            if (resumedEarlier)
+            {
+                resumedKeys.Add(key);
+            }
+            else if (attempt == maxAttempt[key] && resumedKeys.Contains(key) && s["kind"]?.GetValue<string>() == SegmentKinds.Room
+                && s["decisions"] is JsonArray resumedDs && resumedDs.All(x => x?["action"]?["type"]?.GetValue<string>() == V2Action.EventProceed))
+            {
+                // the reloaded attempt only repeats the proceed the kept attempt already ends with
                 prepared.DroppedAttempts.Add(id);
                 continue;
             }
@@ -151,6 +167,14 @@ public static class G3Replay
                     && act["reward_type"] is JsonValue rt && rt.TryGetValue(out string? rtype) && rtype != null && rtype.EndsWith("_reward", StringComparison.Ordinal))
                 {
                     act["reward_type"] = rtype[..^"_reward".Length];
+                }
+            }
+            for (int i = decisions.Count - 1; i >= 0; i--)
+            {
+                if (IsCancelledRestSelect(decisions[i] as JsonObject))
+                {
+                    decisions.RemoveAt(i);
+                    prepared.DroppedCancelledRestSelects++;
                 }
             }
             for (int i = 0; i + 1 < decisions.Count; i++)
@@ -218,6 +242,31 @@ public static class G3Replay
         }
         bundle["anchors"] = keptAnchors;
         return prepared;
+    }
+
+    /// <summary>
+    /// An earlier attempt of an event room is not a retry when the run was saved after its choice: the game saves when an
+    /// Ancient's choice is done (the E3 recorder's ancient_exit anchor), so the reloaded attempt opens on the proceed with the
+    /// choice's rewards already in the save (PLRUV49CRFQW floor 18 OROBAS: GLASS_EYE is in the reloaded pre_state). Keep the
+    /// earlier attempt; the reloaded proceed is a duplicate (G3Loop drops duplicate proceeds).
+    /// </summary>
+    public static bool ResumedAfterChoice(JsonArray segments, JsonObject s, int maxAttempt)
+    {
+        if (s["kind"]?.GetValue<string>() != SegmentKinds.Room || s["room_type"]?.GetValue<string>() != "Event")
+        {
+            return false;
+        }
+        string key = AttemptKey(s);
+        foreach (var n in segments)
+        {
+            if (n is not JsonObject o || ReferenceEquals(o, s) || o["kind"]?.GetValue<string>() != SegmentKinds.Room || AttemptKey(o) != key
+                || (o["attempt"]?.GetValue<int>() ?? 1) != maxAttempt)
+            {
+                continue;
+            }
+            return o["decisions"] is JsonArray ds && ds.Count > 0 && ds[0]?["action"]?["type"]?.GetValue<string>() == V2Action.EventProceed;
+        }
+        return false;
     }
 
     private static bool SupersededByResume(JsonArray segments, JsonObject s)
@@ -296,6 +345,20 @@ public static class G3Replay
             }
         }
         return true;
+    }
+
+    /// <summary>
+    /// recorder_gap: a rest-site card select committed with no pick and skipped is the player backing out of SMITH, whose
+    /// prefs are Cancelable (Entities.RestSite/SmithRestSiteOption.cs:259-266: no selection -> the option returns false,
+    /// so AfterPlayerOptionChosen never fires and the rest site stays open). The recorder still logs the select
+    /// (recorded_order before_opener), which the replay would pair with the option chosen next (e.g. HEAL). No-op.
+    /// </summary>
+    public static bool IsCancelledRestSelect(JsonObject? d)
+    {
+        return d?["action"] is JsonObject a && a["type"]?.GetValue<string>() == V2Action.Choose
+            && a["context"]?.GetValue<string>() == "rest"
+            && a["skipped"] is JsonValue sk && sk.TryGetValue(out bool skipped) && skipped
+            && (a["picks"] is not JsonArray picks || picks.Count == 0);
     }
 
     public static bool ResolveHandPick(JsonObject? d, JsonObject? next)
