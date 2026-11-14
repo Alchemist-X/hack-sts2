@@ -8,6 +8,8 @@ using Sts2Sim.Diff.V2;
 
 namespace Sts2Sim.Tests;
 
+// v0.111.0 recordings / pinned goldens: replayed under the v0.111.0 rules they were recorded with.
+[RulesVersion("0.111.0")]
 public static class ReplayRunsW4Tests
 {
     private static void ChooseNeowOption(RunSim sim, string relicId)

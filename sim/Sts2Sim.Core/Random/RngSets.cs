@@ -248,7 +248,7 @@ public sealed class PlayerRngSet : ICanonical
         {
             _rngs[i] = new Rng(unchecked(seed + StreamNameHashes[i]));
         }
-        _activeStreams = GameVersions.DefaultIsV0113 ? _rngs.Length : V0111StreamCount;
+        _activeStreams = GameVersions.CurrentIsV0113 ? _rngs.Length : V0111StreamCount;
     }
 
     private PlayerRngSet(ulong seed, Rng[] rngs, int activeStreams)

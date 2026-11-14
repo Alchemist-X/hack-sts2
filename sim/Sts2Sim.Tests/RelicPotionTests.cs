@@ -359,7 +359,9 @@ public static class RelicPotionTests
                 RelicPools.DefectRelicPool, RelicPools.DeprecatedRelicPool, RelicPools.EventRelicPool, RelicPools.FallbackRelicPool, RelicPools.SharedRelicPool
             },
             RelicPools.AllRelicPools.Select(p => p.Id));
-        Assert.SequenceEqual(new[] { 8, 8, 8, 8, 8, 1, 142, 1, 118 }, RelicPools.AllRelicPools.Select(p => p.AllRelicIds.Count));
+        // v0.113.0 Models.RelicPools/EventRelicPool.cs: 151 (v0.111.0: 142; +BATH_ROBES, BATH_TOWEL, BYRDINE, MIGHTY_WINGS,
+        // OBSIDIAN_VICE, STORYTELLER, THUMBSCREW, TORMENTOUS_COLLAR, WUPPY)
+        Assert.SequenceEqual(new[] { 8, 8, 8, 8, 8, 1, 151, 1, 118 }, RelicPools.AllRelicPools.Select(p => p.AllRelicIds.Count));
         Assert.SequenceEqual(
             new[] { "BRIMSTONE", "BURNING_BLOOD", "CHARONS_ASHES", "DEMON_TONGUE", "PAPER_PHROG", "RED_SKULL", "RUINED_HELMET", "SELF_FORMING_CLAY" },
             RelicPools.Get(RelicPools.IroncladRelicPool).AllRelicIds);
@@ -1352,6 +1354,8 @@ public static class RelicPotionTests
         });
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_RelicPotion_WhetstoneUpgradesTwoNicheShuffledDeckAttacks()
     {
         W1Pending.Run(nameof(Test_RelicPotion_WhetstoneUpgradesTwoNicheShuffledDeckAttacks), CardsKernel, () =>

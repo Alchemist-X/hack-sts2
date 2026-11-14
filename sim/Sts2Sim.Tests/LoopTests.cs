@@ -337,6 +337,8 @@ public static class LoopTests
         }
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Loop_OpeningDrawOrderFollowsShuffleStream()
     {
         const ulong seed = 20261028UL;
@@ -350,6 +352,8 @@ public static class LoopTests
         Assert.Equal(9, sim.State.Rng.Shuffle.Counter, "a 10-card shuffle draws 9 numbers");
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Loop_ReshuffleSortsByCardIdThenContinuesShuffleStream()
     {
         const ulong seed = 424242UL;
@@ -423,6 +427,8 @@ public static class LoopTests
         Assert.Equal(8, p.Hand.Count);
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Loop_DrawReshufflesOnlyWhenTheDrawPileIsEmpty()
     {
         var cs = CombatLoop.CreateCombat(41UL, Repeat(Strike, 3), TestEncounterId, 0, Spawn(new LoopDummy("LOOP_DUMMY_A", 40)));

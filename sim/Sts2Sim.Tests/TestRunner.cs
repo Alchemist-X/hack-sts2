@@ -28,6 +28,8 @@ public static class TestRunner
         foreach (var (method, name) in tests)
         {
             var sw = Stopwatch.StartNew();
+            var rules = method.GetCustomAttribute<RulesVersionAttribute>() ?? method.DeclaringType!.GetCustomAttribute<RulesVersionAttribute>();
+            using var scope = rules != null ? Sts2Sim.Core.Registry.GameVersions.Use(rules.GameVersion) : null;
             try
             {
                 var result = method.Invoke(null, null);
@@ -73,4 +75,17 @@ public static class TestRunner
         }
         return failures.Count == 0 ? 0 : 1;
     }
+}
+
+/// <summary>
+/// Runs a test (method) or every test of a class under the given game version's rules
+/// (<see cref="Sts2Sim.Core.Registry.GameVersions.Use"/>): v0.111.0 goldens, pinned hashes and recordings of v0.111.0 games keep
+/// checking the v0.111.0 rule path after GameVersions.Default moved to 0.113.0 (2026-11-14).
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, Inherited = false)]
+public sealed class RulesVersionAttribute : Attribute
+{
+    public RulesVersionAttribute(string gameVersion) => GameVersion = gameVersion;
+
+    public string GameVersion { get; }
 }

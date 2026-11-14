@@ -777,6 +777,8 @@ public static class PipelineTests
         Assert.Null(m.GetPower<VulnerablePower>());
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Pipeline_PlayerDebuffSkipsFirstTick()
     {
         var cs = NewCombat();
@@ -798,6 +800,8 @@ public static class PipelineTests
         Assert.Null(cs.Player.GetPower<WeakPower>());
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Pipeline_StackingPlayerDebuffDoesNotRearmSkip()
     {
         var cs = NewCombat();
@@ -888,6 +892,8 @@ public static class PipelineTests
         Assert.Throws<InvalidOperationException>(() => p.AttachTo(cs.Monsters[0]));
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Pipeline_PowerCloneAndCanonical()
     {
         var cs = NewCombat();
@@ -1761,6 +1767,8 @@ public static class PipelineTests
         Assert.Equal(2m, Hook.ModifyDamage(cs2, cs2.Player, m2, 10m, ValueProp.Move, null, null), "0.75 - 0.15 = 0.6, then 0.6 - (1 - 0.6)");
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Pipeline_ShrinkTicksByParticipantMembership()
     {
         var cs = NewCombatWithIds(2);

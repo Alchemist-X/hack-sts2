@@ -26,7 +26,7 @@ public sealed record RunConfig(string SeedText, string CharacterId, int Ascensio
 
     public ContentFilter Content { get; init; } = ContentFilter.All;
 
-    private readonly string _gameVersion = GameVersions.Default;
+    private readonly string _gameVersion = GameVersions.Current;
 
     /// <summary>
     /// Game version whose rules this run follows (<see cref="GameVersions.Known"/>). Old corpora replay with

@@ -61,7 +61,7 @@ public sealed partial class RunState : ICanonical
     public RunConfig? Config { get; set; }
 
     /// <summary>Game version whose rules this run follows: <see cref="RunConfig.GameVersion"/>, else <see cref="GameVersions.Default"/>.</summary>
-    public string GameVersion => Config?.GameVersion ?? GameVersions.Default;
+    public string GameVersion => Config?.GameVersion ?? GameVersions.Current;
 
     /// <summary>True when this run follows the v0.113.0 rules.</summary>
     public bool IsV0113 => GameVersions.IsV0113(GameVersion);

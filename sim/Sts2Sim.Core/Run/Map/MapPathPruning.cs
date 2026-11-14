@@ -4,8 +4,9 @@ namespace Sts2Sim.Core.Run;
 
 public static class MapPathPruning
 {
-    public static void PruneAndRepair(MapPoint?[,] grid, HashSet<MapPoint> startMapPoints, ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType, bool v0113Rules = GameVersions.DefaultIsV0113)
+    public static void PruneAndRepair(MapPoint?[,] grid, HashSet<MapPoint> startMapPoints, ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType, bool? v0113 = null)
     {
+        bool v0113Rules = v0113 ?? GameVersions.CurrentIsV0113;
         for (int i = 0; i < 3; i++)
         {
             PruneDuplicateSegments(grid, startMapPoints, map.StartingMapPoint, rng);
@@ -16,8 +17,9 @@ public static class MapPathPruning
         }
     }
 
-    public static bool RepairPrunedPointTypes(ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType, bool v0113Rules = GameVersions.DefaultIsV0113)
+    public static bool RepairPrunedPointTypes(ActMap map, MapPointTypeCounts pointTypeCounts, Rng rng, Func<MapPointType, MapPoint, bool> isValidPointType, bool? v0113 = null)
     {
+        bool v0113Rules = v0113 ?? GameVersions.CurrentIsV0113;
         bool flag = false;
         flag |= RepairPointType(map, MapPointType.Shop, pointTypeCounts.NumOfShops, rng, isValidPointType, v0113Rules);
         flag |= RepairPointType(map, MapPointType.Elite, pointTypeCounts.NumOfElites, rng, isValidPointType, v0113Rules);

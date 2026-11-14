@@ -45,9 +45,9 @@ public sealed class Rng : ICanonical
     /// v0.113.0 seeding: <c>UnstableShuffle</c> draws one <c>NextUnsignedLong</c> from this RNG and shuffles with a fresh
     /// <c>new Rng(seed)</c> (v0.113.0 <c>Extensions/ListExtensions.cs:21-37</c>); v0.111.0 shuffled with this RNG directly.
     /// Not part of the canonical state: it follows the run's <see cref="RunConfig.GameVersion"/> (set by the RNG sets and
-    /// <see cref="RunState"/>), ad-hoc RNGs take <see cref="GameVersions.Default"/>. Copied by <see cref="DeepClone"/>.
+    /// <see cref="RunState"/>), ad-hoc RNGs take <see cref="GameVersions.Current"/>. Copied by <see cref="DeepClone"/>.
     /// </summary>
-    public bool ReseededShuffle { get; set; } = GameVersions.DefaultIsV0113;
+    public bool ReseededShuffle { get; set; } = GameVersions.CurrentIsV0113;
 
     /// <summary>Sets <see cref="ReseededShuffle"/> for <paramref name="gameVersion"/> and returns this RNG.</summary>
     public Rng ForGameVersion(string gameVersion)

@@ -290,6 +290,8 @@ public static class RngTests
         Assert.Equal(0, f.Counter);
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Rng_ShuffleKnownPermutation()
     {
         var list = Enumerable.Range(0, 10).ToList();
@@ -314,6 +316,8 @@ public static class RngTests
         Assert.Equal(0, tiny.Counter);
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Rng_StableShuffleSortsThenShuffles()
     {
         var list = new List<int> { 5, 3, 9, 1, 7, 3, 0, 8, 2, 6 };
@@ -341,6 +345,8 @@ public static class RngTests
         Assert.SequenceEqual(expected, tagged);
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Rng_TakeRandomShufflesWholeCollectionEagerly()
     {
         var r = new Rng(42UL);

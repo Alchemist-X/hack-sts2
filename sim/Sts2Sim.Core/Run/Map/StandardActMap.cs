@@ -18,14 +18,14 @@ public sealed class StandardActMap : ActMap
 
     private readonly bool _v0113Rules;
 
-    public StandardActMap(Rng mapRng, ActModel actModel, bool isMultiplayer, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, MapPointTypeCounts? mapPointTypeCountsOverride = null, bool enablePruning = true, int ascension = 0, bool v0113Rules = GameVersions.DefaultIsV0113)
+    public StandardActMap(Rng mapRng, ActModel actModel, bool isMultiplayer, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, MapPointTypeCounts? mapPointTypeCountsOverride = null, bool enablePruning = true, int ascension = 0, bool? v0113Rules = null)
         : this(mapRng, actModel.GetNumberOfRooms(isMultiplayer), mapPointTypeCountsOverride ?? WithAscensionElites(actModel.GetMapPointTypes(mapRng), ascension), shouldReplaceTreasureWithElites, hasSecondBoss, enablePruning, v0113Rules)
     {
     }
 
-    public StandardActMap(Rng mapRng, int numberOfRooms, MapPointTypeCounts pointTypeCounts, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, bool enablePruning = true, bool v0113Rules = GameVersions.DefaultIsV0113)
+    public StandardActMap(Rng mapRng, int numberOfRooms, MapPointTypeCounts pointTypeCounts, bool shouldReplaceTreasureWithElites, bool hasSecondBoss = false, bool enablePruning = true, bool? v0113Rules = null)
     {
-        _v0113Rules = v0113Rules;
+        _v0113Rules = v0113Rules ?? GameVersions.CurrentIsV0113;
         _mapLength = numberOfRooms + 1;
         ShouldReplaceTreasureWithElites = shouldReplaceTreasureWithElites;
         _grid = new MapPoint?[_mapWidth, _mapLength];

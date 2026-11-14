@@ -115,16 +115,24 @@ CARD_COUNT_BUFFERS = ("draw_counts", "discard_counts", "exhaust_counts")
 
 def _vocab_widening(o: dict, n: dict, key: str) -> dict | None:
     """{"from", "to", "added"} when the library's list `key` (a MODEL_VOCABS list or "card_vars") only appended ids to the
-    checkpoint's: the library pins (schema "vocab_pins") that its first `sizes[key]` ids are exactly the lists of the
-    checkpoint's encoder_version, and the checkpoint's size is that prefix. Vocabularies record sizes only, so this
-    pinned-prefix claim (C# VocabPins + VecVocabPinTests) is what tells appended ids from inserted ones."""
-    os_, ns = (o.get("card_vars"), n.get("card_vars")) if key == "card_vars" else \
-        (o.get("vocab", {}).get(key), n.get("vocab", {}).get(key))
+    checkpoint's. The library pins (schema "vocab_pins", C# VocabPins + VecVocabPinTests) that its lists start with exactly
+    the lists of encoder `encoder_version`, whose sizes are `sizes`. Vocabularies record sizes only, so a checkpoint
+    qualifies when it was trained on that encoder, or when every one of its pinned lists has exactly the pinned size
+    (the v0.111.0-content libraries before it: fc2eb34c07bc8513, 5dbfa09dd9dcb5ed, ... built the same lists from the
+    same registries); a single list of another size never qualifies."""
+    def size(spec: dict, k: str):
+        return spec.get("card_vars") if k == "card_vars" else spec.get("vocab", {}).get(k)
+
+    os_, ns = size(o, key), size(n, key)
     if not (isinstance(os_, int) and isinstance(ns, int) and 0 < os_ < ns):
         return None
     for p in n.get("vocab_prefixes") or []:
-        if p.get("encoder_version") == o.get("encoder_version") and p.get("sizes", {}).get(key) == os_:
-            return {"from": os_, "to": ns, "added": [f"{ns - os_} appended ids"], "vocab": True}
+        sizes = p.get("sizes", {})
+        if sizes.get(key) != os_:
+            continue
+        if p.get("encoder_version") == o.get("encoder_version") or all(size(o, k) == v for k, v in sizes.items()):
+            return {"from": os_, "to": ns, "added": [f"{ns - os_} appended ids"], "vocab": True,
+                    "prefix_of": p.get("encoder_version")}
     return None
 
 

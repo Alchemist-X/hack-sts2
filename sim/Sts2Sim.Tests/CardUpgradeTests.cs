@@ -229,6 +229,8 @@ public static class CardUpgradeTests
         Assert.Fail($"no seed up to {SeedSearchLimit} opens with Bash and Strike and draws Defend on turn 2");
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Cards_UpgradedDeckReplaysDeterministicallyThroughReshuffles()
     {
         var deck = TalismanDeck(A10);
@@ -317,6 +319,8 @@ public static class CardUpgradeTests
         Assert.Equal(new CardLocation(PileType.Discard, CardPilePosition.Bottom), greed.GetResultLocationForCardPlay(cs));
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Cards_GreedIsDeadWeightInCombat()
     {
         var deck = CardSpec.FromIds(StartingDecks.IroncladAtRunStart(A10)).Append(new CardSpec(Greed.CardId, false)).ToArray();

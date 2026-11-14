@@ -13,6 +13,8 @@ public static class EventsTests
     {
         var player = new PlayerState(0, StartingDecks.IroncladCharacterId, StartingDecks.IroncladStartingHp, StartingDecks.IroncladStartingHp, StartingDecks.IroncladMaxEnergy);
         var rs = RunState.CreateStandalone(player, new RunRngSet(seed), ascension);
+        // v0.113.0 ancients draw their options from three pools, which set up DUSTY_TOME on the player's Rewards stream
+        player.PlayerRng = new PlayerRngSet(RngSeeds.PlayerSet(seed, 0));
         foreach (var id in StartingDecks.Ironclad)
         {
             var card = new CardInstance(CardRegistry.Get(id), rs.AllocateCardInstanceId());

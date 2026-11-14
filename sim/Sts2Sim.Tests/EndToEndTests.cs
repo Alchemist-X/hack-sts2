@@ -9,6 +9,8 @@ using Sts2Sim.Core.State;
 
 namespace Sts2Sim.Tests;
 
+// v0.111.0 recordings / pinned goldens: replayed under the v0.111.0 rules they were recorded with.
+[RulesVersion("0.111.0")]
 public static class EndToEndTests
 {
     private const string EncounterId = "NIBBITS_WEAK";

@@ -84,6 +84,8 @@ public static class MapTests
         return w.ToArray();
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Map_StandardActMap_MatchesSavedUnderdocksA8Map()
     {
         ulong seed = new RunRngSet(SaveSeed).Seed;
@@ -101,6 +103,8 @@ public static class MapTests
 
     private const ulong RegressionDigest = 0x54C109DB29479375UL;
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Map_GenerationIsDeterministicAcrossSeeds()
     {
         var all = new CanonicalWriter();
@@ -209,6 +213,8 @@ public static class MapTests
         Assert.SequenceEqual(new[] { map.SecondBossMapPoint! }, MapTravel.GetLegalMapPoints(rs));
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_Map_CreateForUsesTheActMapStream()
     {
         var player = new PlayerState(0, StartingDecks.IroncladCharacterId, 80, 80, 3);

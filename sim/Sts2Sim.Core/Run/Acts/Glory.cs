@@ -45,7 +45,7 @@ public sealed class Glory : ActModel
 
     // v0.113.0 event lists apply when the process runs the v0.113.0 rules (GameVersions.Default, the version the registries
     // are built for: the new events are [VersionExclusive("0.113.0")]); v0.111.0 keeps its list and draw order.
-    private static readonly bool UseV0113EventIds = Version.Parse(GameVersions.Default) >= new Version(0, 113, 0);
+    private static bool UseV0113EventIds => GameVersions.CurrentIsV0113;
 
 
     private static readonly string[] EncounterIds =

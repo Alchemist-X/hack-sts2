@@ -34,8 +34,9 @@ public sealed class ActInstance : ICanonical
         SharedAncientSubset.AddRange(sharedAncientSubset);
     }
 
-    public void GenerateRooms(Rng rng, UnlockProfile unlockState, bool isMultiplayer = false, bool v0113 = GameVersions.DefaultIsV0113)
+    public void GenerateRooms(Rng rng, UnlockProfile unlockState, bool isMultiplayer = false, bool? v0113Rules = null)
     {
+        bool v0113 = v0113Rules ?? GameVersions.CurrentIsV0113;
         // v0.113.0 event lists (Glory, Underdocks, shared: MUSEUM_OF_TORTURE) follow the run's game version
         var eventIds = Def.EventIdsFor(v0113).Concat(ActModel.SharedEventIdsFor(v0113)).ToList();
         if (!unlockState.IsEpochRevealed(ActModel.Event1EpochId))

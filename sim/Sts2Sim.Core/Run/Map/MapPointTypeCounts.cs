@@ -10,8 +10,9 @@ public sealed class MapPointTypeCounts
         NumOfRests = restCount;
     }
 
-    public MapPointTypeCounts(ActMap existingMap, bool v0113Rules = GameVersions.DefaultIsV0113)
+    public MapPointTypeCounts(ActMap existingMap, bool? v0113 = null)
     {
+        bool v0113Rules = v0113 ?? GameVersions.CurrentIsV0113;
         // v0.113.0 Map/MapPointTypeCounts.cs:70 counts only points that CanBeModified.
         MapPoint[] array = v0113Rules
             ? existingMap.GetAllMapPoints().Where(p => p.CanBeModified).ToArray()

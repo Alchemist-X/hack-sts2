@@ -23,8 +23,8 @@ public sealed class SpoilsActMap : ActMap
     {
     }
 
-    public SpoilsActMap(Rng rng, int numberOfRooms, MapPointTypeCounts pointTypeCounts, bool v0113Rules = GameVersions.DefaultIsV0113)
-        : this((rng, numberOfRooms, pointTypeCounts), v0113Rules)
+    public SpoilsActMap(Rng rng, int numberOfRooms, MapPointTypeCounts pointTypeCounts, bool? v0113Rules = null)
+        : this((rng, numberOfRooms, pointTypeCounts), v0113Rules ?? GameVersions.CurrentIsV0113)
     {
     }
 

@@ -75,7 +75,7 @@ public sealed class Neow : AncientEventModel
     // "<ID>.pages.DONE.description") and Models.Events/Neow.cs:204-243 builds every relic option with RelicOption<T>(), so the
     // POSITIVE / CURSED done pages are v0.111.0 only. Gated like the act event lists: v0.113.0 rules when the process runs
     // GameVersions.Default >= 0.113.0.
-    private static readonly bool UseV0113DonePage = Version.Parse(GameVersions.Default) >= new Version(0, 113, 0);
+    private static bool UseV0113DonePage => GameVersions.CurrentIsV0113;
 
     private EventOption NeowRelicOption(string relicId, string donePage)
         => AncientRelicOption(relicId, InitialPageKey, UseV0113DonePage ? null : donePage);

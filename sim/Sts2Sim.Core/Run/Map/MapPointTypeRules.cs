@@ -19,8 +19,9 @@ internal static class MapPointTypeRules
 
     private static readonly HashSet<MapPointType> SiblingPointTypeRestrictions = new() { MapPointType.RestSite, MapPointType.Monster, MapPointType.Unknown, MapPointType.Elite, MapPointType.Shop };
 
-    public static bool IsValidPointType(int mapLength, MapPointType pointType, MapPoint mapPoint, bool v0113Rules = GameVersions.DefaultIsV0113)
+    public static bool IsValidPointType(int mapLength, MapPointType pointType, MapPoint mapPoint, bool? v0113 = null)
     {
+        bool v0113Rules = v0113 ?? GameVersions.CurrentIsV0113;
         if (!IsValidForUpper(mapLength, pointType, mapPoint))
         {
             return false;

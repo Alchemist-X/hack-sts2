@@ -34,6 +34,7 @@ from sts2train.ppo import (load_checkpoint, make_checkpoint, plan_run, resolve_c
 from sts2train.runlog import CheckpointManager, atomic_write_json, read_jsonl
 
 STAGE1 = "fc2eb34c07bc8513"
+STUDENT = "3b73317739c650bd"   # the student / teacher checkpoints' library (commit 06a2c25, game v0.111.0)
 PRE_MACROS = "5dbfa09dd9dcb5ed"
 DATA = Path(__file__).parent / "data"
 ARCH = {"d": 32, "s": 64, "depth": 1, "heads": 2, "ff_mult": 2}
@@ -51,6 +52,13 @@ def live() -> ModelSpec:
 
 def _real(ev: str) -> dict:
     return json.loads((DATA / f"spec-{ev}.json").read_text())
+
+
+def _migration_widening(live: ModelSpec) -> dict:
+    """What the v0.113.0 migration (2026-11-14) widens for any v0.111.0-content checkpoint: the pinned vocabularies
+    that gained ids and the enums that gained members (RewardType +UpgradeCard), RunActionKind excluded."""
+    _, widened, _ = spec_diff(_real(STUDENT), live)
+    return widened
 
 
 @pytest.fixture(scope="module")
@@ -152,7 +160,8 @@ def test_widening_does_not_excuse_other_input_changes(live, stage1):
     bad = copy.deepcopy(stage1)
     _swap_cols(bad, "hand")
     block, widened, _ = spec_diff(bad, live)
-    assert any(x.startswith("buffer hand: columns") for x in block) and list(widened) == ["RunActionKind"]
+    assert any(x.startswith("buffer hand: columns") for x in block)
+    assert set(widened) == {"RunActionKind"} | set(_migration_widening(live))
     assert not any("RunActionKind" in x for x in block), block
     with pytest.raises(SpecMismatch, match="buffer hand: columns"):
         check_spec_compat(bad, live)
@@ -206,7 +215,7 @@ def test_real_pre_macro_specs_widen_run_action_kind(live, ev):
     assert kinds[:21] == old["enum_names"]["RunActionKind"] and kinds[21:23] == MACROS
     block, widened, other = spec_diff(old, live)
     assert block == []
-    assert widened == {"RunActionKind": {"from": 21, "to": len(kinds), "added": kinds[21:]}}
+    assert widened == {"RunActionKind": {"from": 21, "to": len(kinds), "added": kinds[21:]}, **_migration_widening(live)}
     assert other[0] == f"encoder_version {ev} -> {live.encoder_version}"
     rec = check_spec_compat(old, live)
     assert rec["model_inputs"] == "widened" and rec["widened_enums"] == widened
@@ -265,12 +274,15 @@ def test_widened_checkpoint_keeps_old_rows_and_zero_new_rows(tmp_path, live, sta
     restore_checkpoint(torch.load(path, weights_only=False), model, opt, np.random.default_rng(0),
                        torch.device("cpu"), widened=rec["widened_enums"])
     keys = set(widened_tensors(rec["widened_enums"]))
-    assert keys == {"kind_emb.weight", "c_kind.weight"}
+    assert {"kind_emb.weight", "c_kind.weight"} <= keys
     n = len(live.enum_names["RunActionKind"])
     for k, v in model.state_dict().items():
         old = ck["model"][k]
         if k in keys:
-            assert v.shape[0] == n and torch.equal(v[:21], old) and not v[21:].any(), k
+            r = old.shape[0]
+            assert torch.equal(v[:r], old) and not v[r:].any(), k
+            if k in ("kind_emb.weight", "c_kind.weight"):
+                assert v.shape[0] == n and r == 21, k
         else:
             assert torch.equal(v, old), k
     ost = ck["optimizer"]["state"]
@@ -285,7 +297,8 @@ def test_widened_checkpoint_keeps_old_rows_and_zero_new_rows(tmp_path, live, sta
         assert int(st["step"]) == 2
         for m in ("exp_avg", "exp_avg_sq"):
             if k in keys:
-                assert torch.equal(st[m][:21], ost[i][m]) and not st[m][21:].any(), (k, m)
+                r = ost[i][m].shape[0]
+                assert torch.equal(st[m][:r], ost[i][m]) and not st[m][r:].any(), (k, m)
             else:
                 assert torch.equal(st[m], ost[i][m]), (k, m)
     assert keys <= with_state
@@ -300,9 +313,16 @@ def test_widened_model_plays_like_the_checkpoint_on_known_kinds(live, stage1):
     from sts2train.features import bind_spec, obs_to_torch
 
     torch.manual_seed(2)
-    old = Policy(ModelSpec.from_json(stage1), **ARCH).eval()
-    widened = check_spec_compat(stage1, live)["widened_enums"]
-    new = Policy(widen_spec(stage1, live, widened), **ARCH).eval()
+    # the live spec with RunActionKind cut to the Stage-1 members (the real Stage-1 spec also predates the v0.113.0
+    # vocabularies, whose new ids its model cannot index: test_student_checkpoint_plays_alike_on_old_ids covers those)
+    narrow = copy.deepcopy(live.to_json())
+    narrow["encoder_version"] = STAGE1
+    narrow["enums"]["RunActionKind"] = 21
+    narrow["enum_names"]["RunActionKind"] = list(stage1["enum_names"]["RunActionKind"])
+    old = Policy(ModelSpec.from_json(narrow), **ARCH).eval()
+    widened = check_spec_compat(narrow, live)["widened_enums"]
+    assert list(widened) == ["RunActionKind"]
+    new = Policy(widen_spec(narrow, live, widened), **ARCH).eval()
     new.load_state_dict(widen_state_dict(old.state_dict(), new, widened))
     bind_spec(live)
     kind_col = live.cols["cand"]["kind"]
@@ -365,7 +385,7 @@ def test_resume_widened_checkpoint_records_the_widening(tmp_path, live, stage1):
     s = train(cfg, log=logs.append, resume=ck2, resume_path=ck2_path)
     assert s["update_start"] == 2 and s["updates"] == 3 and s["checkpoint_encoder_version"] == STAGE1
     kinds = live.enum_names["RunActionKind"]
-    want = {"RunActionKind": {"from": 21, "to": len(kinds), "added": kinds[21:]}}
+    want = {"RunActionKind": {"from": 21, "to": len(kinds), "added": kinds[21:]}, **_migration_widening(live)}
     conf = json.loads((run / "config.json").read_text())
     rc = conf["resume_compat"]
     assert rc["model_inputs"] == "widened" and rc["widened_enums"] == want
@@ -393,7 +413,7 @@ def test_eval_widened_checkpoint(tmp_path, stage1):
     conf = json.loads((out / "config.json").read_text())
     assert conf["checkpoint_encoder_version"] == STAGE1 and conf["weights_hash"] == ck["weights_hash"]
     assert conf["spec_compat"]["model_inputs"] == "widened"
-    assert list(conf["spec_compat"]["widened_enums"]) == ["RunActionKind"]
+    assert set(conf["spec_compat"]["widened_enums"]) == {"RunActionKind"} | set(_migration_widening(live_spec()))
     rep = json.loads((out / "report.json").read_text())
     assert rep["headline"]["games"] == 2 and rep["headline"]["replayable"] == 2
 
@@ -415,3 +435,102 @@ def test_resume_refuses_incompatible_checkpoint_before_the_env(tmp_path, live, c
     assert "cannot resume: the checkpoint's model inputs differ" in capsys.readouterr().out
     after = {p.name: p.read_bytes() for p in run.iterdir() if p.is_file() and p.name != "train.log"}
     assert after == before and not (run / "status.json").exists() and not (run / "metrics.jsonl").exists()
+
+
+def live_spec() -> ModelSpec:
+    from sts2vec import load, schema_of
+
+    return ModelSpec.from_schema(schema_of(load()))
+
+
+# ------------------------------------------------------------------ v0.113.0 migration: pinned vocabularies (2026-11-14)
+
+def test_student_spec_is_accepted_widened(live):
+    """The student / teacher checkpoints' spec (encoder 3b73317739c650bd, game v0.111.0): accepted on this library;
+    every model-input difference is a widening (pinned vocabularies that gained ids, enums that gained members), and the
+    widened model has exactly the library's model inputs."""
+    old = _real(STUDENT)
+    block, widened, other = spec_diff(old, live)
+    assert block == [], block
+    assert {"cards", "relics", "powers"} <= set(widened) and "RewardType" in widened
+    assert widened["RewardType"]["added"] == ["UpgradeCard"]
+    for k, w in widened.items():
+        if w.get("vocab"):
+            assert w["prefix_of"] == STUDENT and w["from"] == (old["card_vars"] if k == "card_vars" else old["vocab"][k])
+    rec = check_spec_compat(old, live, what="evaluate")
+    assert rec["model_inputs"] == "widened"
+    w = widen_spec(old, live, widened)
+    assert spec_diff(w, live)[:2] == ([], {})
+    assert param_count(Policy(w, **ARCH)) == param_count(Policy(live, **ARCH))
+
+
+def test_vocab_widening_needs_the_pinned_prefix(live):
+    """A grown vocabulary is a widening only for a checkpoint whose pinned lists have exactly the pinned sizes."""
+    old = _real(STUDENT)
+    odd = copy.deepcopy(old)
+    odd["encoder_version"] = "0123456789abcdef"
+    odd["vocab"]["relics"] -= 1          # not the pinned prefix: the cards growth may be an insertion
+    block, widened, _ = spec_diff(odd, live)
+    assert any(x.startswith("vocab relics") for x in block) and "relics" not in widened
+    nopins = copy.deepcopy(live.to_json())
+    nopins["vocab_prefixes"] = []
+    block, widened, _ = spec_diff(old, nopins)
+    assert any(x.startswith("vocab cards") for x in block)
+
+
+def test_vocab_embeddings_are_exactly_the_tables_a_vocabulary_sizes(live):
+    """VOCAB_EMBEDDINGS lists, for every embedded vocabulary (and card_vars), the tensors whose rows follow its size."""
+    from sts2train.model import VOCAB_EMBEDDINGS
+
+    assert set(VOCAB_EMBEDDINGS) == set(MODEL_VOCABS) | {"card_vars"}
+    flags = {"aux_heads": True, "deck_counts": True}
+    base = {k: tuple(v.shape) for k, v in Policy(live, **ARCH, **flags).state_dict().items()}
+    for key in VOCAB_EMBEDDINGS:
+        d = copy.deepcopy(live.to_json())
+        if key == "card_vars":
+            d["card_vars"] += 2
+        else:
+            d["vocab"][key] += 2
+        grown = {k: tuple(v.shape) for k, v in Policy(ModelSpec.from_json(d), **ARCH, **flags).state_dict().items()}
+        changed = {k for k in base if base[k] != grown.get(k)}
+        assert set(grown) == set(base) and changed and changed <= set(widened_tensors([key])), (key, changed)
+
+
+def test_student_checkpoint_plays_alike_on_old_ids(live):
+    """A model of the student's spec, widened to this library: on real observations whose cards are all v0.111.0 ids
+    (pile counts beyond the old vocabulary zero), its value and logits equal the old model's (count buffers cut to the
+    old width) bit for bit; the new rows are zero."""
+    from sts2vec import PoolSpec, VecEnv, random_actions
+
+    from sts2train.features import CARD_COUNT_BUFFERS, bind_spec, obs_to_torch
+
+    torch.manual_seed(3)
+    spec_old = ModelSpec.from_json(_real(STUDENT))
+    old = Policy(spec_old, **ARCH).eval()
+    widened = check_spec_compat(spec_old, live)["widened_enums"]
+    new = Policy(widen_spec(spec_old, live, widened), **ARCH).eval()
+    new.load_state_dict(widen_state_dict(old.state_dict(), new, widened))
+    oc = spec_old.vocab["cards"]
+    assert not new.card_emb.weight[oc:].any()
+    bind_spec(live)
+    rng = np.random.default_rng(0)
+    compared = 0
+    with VecEnv(16, threads=2, seed_text="WIDENV", pool=PoolSpec(count=16, seed_prefix="WIDENV")) as env, \
+            torch.no_grad():
+        obs = env.reset()
+        for _ in range(60):
+            x = obs_to_torch(obs)
+            keep = torch.ones(x["cand_n"].shape[0], dtype=torch.bool)
+            for b in CARD_COUNT_BUFFERS:
+                keep &= ~x[b][:, 2 * oc:].any(1)
+            if keep.any():
+                xo = {k: v[keep] for k, v in x.items()}
+                xn = {k: v[keep] for k, v in x.items()}
+                for b in CARD_COUNT_BUFFERS:
+                    xo[b] = xo[b][:, :2 * oc]
+                lo, vo = old(xo)
+                ln, vn = new(xn)
+                assert torch.equal(vo, vn) and torch.equal(lo, ln)
+                compared += int(keep.sum())
+            obs, *_ = env.step(random_actions(rng, obs["cand_n"]))
+    assert compared > 500, compared

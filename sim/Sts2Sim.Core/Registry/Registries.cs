@@ -39,6 +39,39 @@ public static class GameVersions
 
     public static bool IsKnown(string gameVersion) => Known.Contains(gameVersion, StringComparer.Ordinal);
 
+    private static readonly AsyncLocal<string?> CurrentOverride = new();
+
+    /// <summary>
+    /// The rules version new runs, combats and ad-hoc RNGs default to (<see cref="RunConfig.GameVersion"/>,
+    /// <see cref="Random.Rng.ReseededShuffle"/>, map and event lists): <see cref="Default"/>, unless a <see cref="Use"/>
+    /// scope on this async flow says otherwise (v0.111.0 goldens and old-corpus replays). The registries stay
+    /// <see cref="Default"/>'s (process-wide): only rules keyed on the version follow the scope.
+    /// </summary>
+    public static string Current => CurrentOverride.Value ?? Default;
+
+    public static bool CurrentIsV0113 => IsV0113(Current);
+
+    /// <summary>Runs the rest of this async flow (until disposed) with <see cref="Current"/> = <paramref name="gameVersion"/>.</summary>
+    public static IDisposable Use(string gameVersion)
+    {
+        if (!IsKnown(gameVersion))
+        {
+            throw new ArgumentException($"unknown game version {gameVersion}", nameof(gameVersion));
+        }
+        var previous = CurrentOverride.Value;
+        CurrentOverride.Value = gameVersion;
+        return new Restore(previous);
+    }
+
+    private sealed class Restore : IDisposable
+    {
+        private readonly string? _previous;
+
+        public Restore(string? previous) => _previous = previous;
+
+        public void Dispose() => CurrentOverride.Value = _previous;
+    }
+
     /// <summary>Numeric dotted-version comparison ("0.113.0" &gt;= "0.111.0").</summary>
     public static bool IsAtLeast(string gameVersion, string minimum)
     {

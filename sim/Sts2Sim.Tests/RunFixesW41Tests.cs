@@ -11,6 +11,8 @@ using Sts2Sim.Diff.V2;
 namespace Sts2Sim.Tests;
 
 /// <summary>W4.1 run-fixes regressions (sim/specs/diff-report-w4-run.md, section W4.1), each from a minimal repro.</summary>
+// v0.111.0 recordings / pinned goldens: replayed under the v0.111.0 rules they were recorded with.
+[RulesVersion("0.111.0")]
 public static class RunFixesW41Tests
 {
     // ---- T1 event pulls ------------------------------------------------------------------------------------------

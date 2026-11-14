@@ -12,6 +12,8 @@ namespace Sts2Sim.Tests;
 // opening hand depends only on the deck order and the Shuffle stream, and the enemy side only on Niche (HP rolls, after
 // the contract offset), MonsterAi (first moves) and the encounter Rng, so non-Ironclad runs pin them too: the enemies
 // are checked on a sim combat with the Ironclad starter deck. Cross-check over the whole export: sim/specs/diff-harness.md §7.
+// v0.111.0 recordings / pinned goldens: replayed under the v0.111.0 rules they were recorded with.
+[RulesVersion("0.111.0")]
 public static class RecordedXxh64OpeningsTests
 {
     private sealed record Opening(

@@ -32,6 +32,12 @@ public sealed class ThermaeNonupeipe : EventModel
 
     public override string Id => EventId;
 
+    // Option-text vars (v0.113.0 Models.Events/ThermaeNonupeipe.cs:350-351, 383-384: the relics' event descriptions;
+    // the sim names the relic).
+    public static string BathTowelDescription => BathTowelId;
+
+    public static string BathRobesDescription => BathRobesId;
+
     /// <summary>The relic DRINK_WATERS gives ({DrinkRelicName} in its text).</summary>
     public string? DrinkRelicName => _drinkRelicId;
 

@@ -23,7 +23,7 @@ public sealed class PhialHolster : RelicModel
     public override void AfterObtained(RunState rs)
     {
         PlayerCmd.GainMaxPotionCount(rs, DynamicVars[PotionSlotsKey].IntValue, Owner);
-        foreach (var current in PotionFactory.CreateRandomPotionsOutOfCombat(rs, Owner, DynamicVars[PotionCountKey].IntValue, /* v0.113.0 Models.Relics/PhialHolster.cs:77 */ (rs.IsV0113 ? Owner.PlayerRng!.NonCombatGeneration : rs.Rng.CombatPotionGeneration)))
+        foreach (var current in PotionFactory.CreateRandomPotionsOutOfCombat(rs, Owner, DynamicVars[PotionCountKey].IntValue, /* v0.113.0 Models.Relics/PhialHolster.cs:77 */ (rs.IsV0113 && Owner.PlayerRng is { } prng ? prng.NonCombatGeneration : rs.Rng.CombatPotionGeneration)))
         {
             PotionCmd.TryToProcure(rs, current.ToMutable(), Owner);
         }

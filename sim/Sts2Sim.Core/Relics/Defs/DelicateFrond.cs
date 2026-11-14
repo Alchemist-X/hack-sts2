@@ -12,7 +12,7 @@ public sealed class DelicateFrond : RelicModel
     {
         while (Owner.HasOpenPotionSlot)
         {
-            var potion = PotionFactory.CreateRandomPotionOutOfCombat(rs, Owner, /* v0.113.0 Models.Relics/DelicateFrond.cs:60 */ (rs.IsV0113 ? Owner.PlayerRng!.NonCombatGeneration : rs.Rng.CombatPotionGeneration)).ToMutable();
+            var potion = PotionFactory.CreateRandomPotionOutOfCombat(rs, Owner, /* v0.113.0 Models.Relics/DelicateFrond.cs:60 */ (rs.IsV0113 && Owner.PlayerRng is { } prng ? prng.NonCombatGeneration : rs.Rng.CombatPotionGeneration)).ToMutable();
             if (!PotionCmd.TryToProcure(rs, potion, Owner).Success)
             {
                 break;

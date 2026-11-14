@@ -116,7 +116,9 @@ public static class Act2AuditBossesTests
     {
         var sim = Start(KaiserCrabBoss.EncounterIdEntry);
         int idx = sim.State.Monsters.FindIndex(m => m.MonsterId == Rocket.MonsterIdEntry);
-        Assert.SequenceEqual(new[] { "TARGETING_RETICLE_MOVE", "PRECISION_BEAM_MOVE", "CHARGE_UP_MOVE", "LASER_MOVE", "RECHARGE_MOVE", "TARGETING_RETICLE_MOVE" },
+        // v0.113.0 renamed the moves (Models.Monsters/Rocket.cs of v0.113.0: CALCULATING / PRECISE_SMASH / ROCKET_CLAW; v0.111.0
+        // TARGETING_RETICLE / PRECISION_BEAM / LASER), same numbers and cycle
+        Assert.SequenceEqual(new[] { "CALCULATING_MOVE", "PRECISE_SMASH_MOVE", "CHARGE_UP_MOVE", "ROCKET_CLAW_MOVE", "RECHARGE_MOVE", "CALCULATING_MOVE" },
             MoveSequence(sim, idx, 6));
     }
 

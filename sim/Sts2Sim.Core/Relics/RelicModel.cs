@@ -119,7 +119,19 @@ public abstract class RelicModel : AbstractModel, ICanonical
     /// DistinguishedCape, NewLeaf, NeowsBones, PhialHolster, ...). v0.111.0 runs keep <c>Niche</c>.
     /// </summary>
     protected Rng NonCombatGenerationRng(RunState rs)
-        => rs.IsV0113 ? Owner.PlayerRng!.NonCombatGeneration : rs.Rng.Niche;
+    {
+        if (!rs.IsV0113)
+        {
+            return rs.Rng.Niche;
+        }
+        if (Owner.PlayerRng is { } prng)
+        {
+            return prng.NonCombatGeneration;
+        }
+        // a standalone combat (CombatSim.Create without a run) has no player RNG set; real runs always have one
+        rs.Fidelity.Record(FidelityFlag.ApproximatedRule, $"{Id}: no PlayerRng.NonCombatGeneration (standalone combat), RunRng.Niche drawn instead");
+        return rs.Rng.Niche;
+    }
 
     // v0.113.0 Models/RelicModel.cs:533-565: IsAllowed is sealed (Blitz blacklist, then Helpers/RelicLists.cs notAllowedLateInAct3,
     // then IsAllowedInternal) and IsLateInAct3 = TotalFloor >= 41 (38 multiplayer). notAllowedLateInAct3 holds exactly the 17

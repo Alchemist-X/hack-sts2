@@ -583,6 +583,8 @@ public static class CardKernelTests
         });
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_CardKernel_PickRandomTargetsShufflesOnCombatCardGeneration()
     {
         var cs = NewCombat();
@@ -823,6 +825,8 @@ public static class CardKernelTests
         Assert.Null(copy.FindDeckVersion(), "the link resolves through the owner's deck");
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_CardKernel_GetDistinctForCombatShufflesOnceAndCreatesLazily()
     {
         var cs = NewCombat();
@@ -861,6 +865,8 @@ public static class CardKernelTests
         Assert.Equal(0, CardFactory.GetForCombat(cs, cs.Player, defs, 0, stream).Count);
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_CardKernel_FactoryDropsUnportedPoolCardsWithAFidelityFlag()
     {
         var cs = NewCombat();
@@ -924,6 +930,8 @@ public static class CardKernelTests
         });
     }
 
+    // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
+    [RulesVersion("0.111.0")]
     public static void Test_CardKernel_SeekerStrikeDrawsTheOnlyOptionIntoTheHand()
     {
         W1Pending.Run(nameof(Test_CardKernel_SeekerStrikeDrawsTheOnlyOptionIntoTheHand), ChoiceArea, () =>
@@ -977,13 +985,15 @@ public static class CardKernelTests
             (CardPools.Regent, 91, "ALIGNMENT", "WROUGHT_IN_WAR"),
             (CardPools.Necrobinder, 91, "AFTERLIFE", "WISP"),
             (CardPools.Defect, 91, "ADAPTIVE_STRIKE", "ZAP"),
-            (CardPools.Colorless, 65, "ALCHEMIZE", "VOLLEY"),
+            // v0.113.0 Models.CardPools: Colorless +MY_SHINIES, Event +DINGY_DAGGER/GOD_BYRD/MIGHTY_SHIELD/MIGHTY_WEAPON,
+            // Status +SADNESS, Token +25 tarot / Fool tokens (the Fool's own pool is not modelled)
+            (CardPools.Colorless, 66, "ALCHEMIZE", "VOLLEY"),
             (CardPools.Curse, 18, "ASCENDERS_BANE", "WRITHE"),
             (CardPools.Deprecated, 1, "DEPRECATED_CARD", "DEPRECATED_CARD"),
-            (CardPools.Event, 28, "ABUNDANCE", "WHISTLE"),
+            (CardPools.Event, 32, "ABUNDANCE", "WHISTLE"),
             (CardPools.Quest, 4, "BYRDONIS_EGG", "SPOILS_MAP"),
-            (CardPools.Status, 12, "BECKON", "WOUND"),
-            (CardPools.Token, 14, "DISINTEGRATION", "WASTE_AWAY"),
+            (CardPools.Status, 13, "BECKON", "WOUND"),
+            (CardPools.Token, 39, "AMNESIA", "WHEEL_OF_FORTUNE"),
         };
         foreach (var (pool, size, first, last) in expectedSizes)
         {
@@ -1002,7 +1012,7 @@ public static class CardKernelTests
         Assert.SequenceEqual(new[] { "IRONCLAD", "SILENT", "REGENT", "NECROBINDER", "DEFECT" }, CardPools.AllCharacterIds);
         Assert.SequenceEqual(new[] { "COLORLESS_CARD_POOL", "CURSE_CARD_POOL", "DEPRECATED_CARD_POOL", "EVENT_CARD_POOL", "QUEST_CARD_POOL", "STATUS_CARD_POOL", "TOKEN_CARD_POOL" }, CardPools.AllSharedCardPools.Select(p => p.Id));
         Assert.Equal(12, CardPools.AllCardPools.Count);
-        Assert.Equal(596, CardCatalog.Count, "every card of every v0.111.0 pool has a catalog entry");
+        Assert.Equal(596 + 32, CardCatalog.Count, "every card of every modelled v0.113.0 pool has a catalog entry");
     }
 
     public static void Test_CardKernel_UnlockedCardCountsPerProfileAndConstraint()
@@ -1021,10 +1031,11 @@ public static class CardKernelTests
             Assert.SequenceEqual(pool.AllCards.Where(c => c.MultiplayerConstraint != CardMultiplayerConstraint.MultiplayerOnly), unlocked, pool.Id + " keeps pool order");
             Assert.Equal(allCardsSizes[i] - 9 - 5, pool.GetUnlockedCards(UnlockProfile.None, CardMultiplayerConstraint.SingleplayerOnly).Count, pool.Id + " with no epoch revealed");
         }
-        Assert.Equal(53, CardPools.Colorless.GetUnlockedCards(UnlockProfile.All, CardMultiplayerConstraint.SingleplayerOnly).Count, "colorless unlocked single-player count (B12 A7)");
-        Assert.Equal(65, CardPools.Colorless.AllCards.Count);
+        // v0.113.0: Colorless gains MY_SHINIES (Models.CardPools/ColorlessCardPool.cs; no epoch gate, no multiplayer constraint)
+        Assert.Equal(54, CardPools.Colorless.GetUnlockedCards(UnlockProfile.All, CardMultiplayerConstraint.SingleplayerOnly).Count, "colorless unlocked single-player count (B12 A7)");
+        Assert.Equal(66, CardPools.Colorless.AllCards.Count);
         Assert.Equal(12, CardPools.Colorless.AllCards.Count(c => c.MultiplayerConstraint == CardMultiplayerConstraint.MultiplayerOnly));
-        Assert.Equal(65 - 15 - 12, CardPools.Colorless.GetUnlockedCards(UnlockProfile.None, CardMultiplayerConstraint.SingleplayerOnly).Count);
+        Assert.Equal(66 - 15 - 12, CardPools.Colorless.GetUnlockedCards(UnlockProfile.None, CardMultiplayerConstraint.SingleplayerOnly).Count);
         Assert.Equal(37, CardPools.AllCardPools.Sum(p => p.AllCards.Count(c => c.MultiplayerConstraint == CardMultiplayerConstraint.MultiplayerOnly)), "37 MultiplayerOnly cards");
         Assert.Equal(18, CardPools.Curse.GetUnlockedCards(UnlockProfile.None, CardMultiplayerConstraint.SingleplayerOnly).Count, "shared pools without FilterThroughEpochs are not gated");
 
@@ -1072,10 +1083,13 @@ public static class CardKernelTests
     public static void Test_CardKernel_RegisteredDefsAgreeWithTheCatalog()
     {
         int checkedDefs = 0;
+        // v0.113.0: the Fool's basic cards are ported (registered) but the Fool's card pool is not modelled (no Fool runs)
+        var foolPool = new[] { "STRIKE_FOOL", "DEFEND_FOOL" };
         foreach (var id in CardRegistry.AllIds)
         {
             if (!CardCatalog.TryGet(id, out var entry))
             {
+                Assert.True(foolPool.Contains(id), id + " is in no modelled pool");
                 continue;
             }
             var def = CardRegistry.Get(id);
@@ -1090,7 +1104,7 @@ public static class CardKernelTests
             Assert.True(ReferenceEquals(def, CardCatalog.Resolve(id)), id);
             checkedDefs++;
         }
-        Assert.Equal(CardRegistry.AllIds.Count, checkedDefs, "every registered card is in a v0.111.0 pool");
+        Assert.Equal(CardRegistry.AllIds.Count - foolPool.Length, checkedDefs, "every registered card but the Fool's is in a modelled pool");
         var placeholder = CardCatalog.Resolve("BLAZE");
         Assert.True(placeholder is UnportedCardDef);
         Assert.False(CardCatalog.IsPorted("BLAZE"));

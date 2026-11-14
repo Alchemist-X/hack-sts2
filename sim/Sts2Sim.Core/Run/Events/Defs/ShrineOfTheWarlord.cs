@@ -18,6 +18,13 @@ public sealed class ShrineOfTheWarlord : EventModel
 
     public override string Id => EventId;
 
+    // Option-text vars (v0.113.0 Models.Events/ShrineOfTheWarlord.cs:243-248 StringVars = the card / relic titles).
+    public static string WeaponTitle => MightyWeaponId;
+
+    public static string ShieldTitle => MightyShieldId;
+
+    public static string WingsTitle => MightyWingsId;
+
     public override bool IsAllowed(RunState rs) => !string.Equals(EventsV0113Support.CurrentAncientId(rs), Tanx.EventId, StringComparison.Ordinal);
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions(RunState rs) => new[]
