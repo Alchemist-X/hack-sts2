@@ -108,7 +108,23 @@ public static class G3Report
                 ["floors_agreed_before_first_divergence"] = floors,
                 ["reached_recorded_end"] = ReachedEnd(r),
                 ["certified_areas"] = new JsonArray(areas.Select(a => (JsonNode)a).ToArray()),
-                ["first_divergence"] = fd != null ? Divergence(r, fd) : null
+                ["first_divergence"] = fd != null ? Divergence(r, fd) : null,
+                // Per replayed combat: which fights the replay reached and how many decisions each compared (Act-2 audit).
+                ["combats"] = new JsonArray(r.Segments
+                    .Where(s => s.SegmentKind == SegmentKinds.Combat && s.Status != BundleStatus.Skipped)
+                    .Select(s => (JsonNode)new JsonObject
+                    {
+                        ["segment"] = s.SegmentId,
+                        ["act"] = r.SegmentById.TryGetValue(s.SegmentId, out var bs) ? bs.Act : null,
+                        ["floor"] = bs?.Floor,
+                        ["room_model_id"] = bs?.RoomModelId,
+                        ["status"] = s.Status.ToString(),
+                        ["decisions_total"] = s.DecisionsTotal,
+                        ["decisions_compared"] = s.DecisionsCompared,
+                        ["decisions_agreed"] = s.DecisionsAgreed,
+                        ["decisions_unobserved"] = s.DecisionsUnobserved,
+                        ["outcome_agreed"] = s.OutcomeAgreed
+                    }).ToArray())
             };
             if (resume)
             {
