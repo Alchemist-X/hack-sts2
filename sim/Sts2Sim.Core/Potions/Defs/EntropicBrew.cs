@@ -18,7 +18,7 @@ public sealed class EntropicBrew : PotionModel
         var targetPlayer = (PlayerState)target;
         while (targetPlayer.HasOpenPotionSlot)
         {
-            var potion = PotionFactory.CreateRandomPotionOutOfCombat(rs, targetPlayer, rs.Rng.CombatPotionGeneration).ToMutable();
+            var potion = PotionFactory.CreateRandomPotionOutOfCombat(rs, targetPlayer, /* v0.113.0 Models.Potions/EntropicBrew.cs:65 */ (rs.IsV0113 ? targetPlayer.PlayerRng!.NonCombatGeneration : rs.Rng.CombatPotionGeneration)).ToMutable();
             if (!PotionCmd.TryToProcure(rs, potion, targetPlayer).Success)
             {
                 break;

@@ -21,7 +21,9 @@ public sealed class AlchemicalCoffer : RelicModel
     {
         int originalSlotCount = Owner.MaxPotionCount;
         PlayerCmd.GainMaxPotionCount(rs, DynamicVars[PotionSlotsKey].IntValue, Owner);
-        var potions = PotionFactory.CreateRandomPotionsOutOfCombat(rs, Owner, DynamicVars[PotionSlotsKey].IntValue, rs.Rng.CombatPotionGeneration);
+        var potions = PotionFactory.CreateRandomPotionsOutOfCombat(rs, Owner, DynamicVars[PotionSlotsKey].IntValue,
+            // v0.113.0 Models.Relics/AlchemicalCoffer.cs:82: PlayerRng.NonCombatGeneration (v0.111.0: CombatPotionGeneration)
+            (rs.IsV0113 ? Owner.PlayerRng!.NonCombatGeneration : rs.Rng.CombatPotionGeneration));
         int i = 0;
         foreach (var current in potions)
         {

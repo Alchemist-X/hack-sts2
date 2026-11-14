@@ -203,7 +203,7 @@ public sealed partial class RunState : ICanonical
         for (int i = 0; i < Acts.Count; i++)
         {
             var act = Acts[i];
-            act.GenerateRooms(upFront, Unlocks, isMultiplayer);
+            act.GenerateRooms(upFront, Unlocks, isMultiplayer, IsV0113);
             act.ApplyDiscoveryOrderModifications(Unlocks);
             if (i == Acts.Count - 1 && HasAscension(AscensionLevel.DoubleBoss))
             {

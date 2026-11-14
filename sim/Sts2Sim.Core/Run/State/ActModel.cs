@@ -23,6 +23,17 @@ public abstract partial class ActModel
         "TEA_MASTER", "THE_FUTURE_OF_POTIONS", "THE_LEGENDS_WERE_TRUE", "THIS_OR_THAT", "WAR_HISTORIAN_REPY", "WELCOME_TO_WONGOS"
     };
 
+    /// <summary>v0.113.0 shared events (Models/ModelDb.cs:140-161 of v0.113.0): MUSEUM_OF_TORTURE added after FAKE_MERCHANT.</summary>
+    public static readonly IReadOnlyList<string> AllSharedEventIdsV0113 = new[]
+    {
+        "BRAIN_LEECH", "CRYSTAL_SPHERE", "DOLL_ROOM", "FAKE_MERCHANT", "MUSEUM_OF_TORTURE", "POTION_COURIER", "RANWID_THE_ELDER",
+        "RELIC_TRADER", "ROOM_FULL_OF_CHEESE", "SELF_HELP_BOOK", "SLIPPERY_BRIDGE", "STONE_OF_ALL_TIME", "SYMBIOTE",
+        "TEA_MASTER", "THE_FUTURE_OF_POTIONS", "THE_LEGENDS_WERE_TRUE", "THIS_OR_THAT", "WAR_HISTORIAN_REPY", "WELCOME_TO_WONGOS"
+    };
+
+    /// <summary>The shared events of a run following <paramref name="v0113"/> rules.</summary>
+    public static IReadOnlyList<string> SharedEventIdsFor(bool v0113) => v0113 ? AllSharedEventIdsV0113 : AllSharedEventIds;
+
     public static readonly IReadOnlyList<string> AllSharedAncientIds = new[] { DarvId };
 
     public static readonly IReadOnlyList<string> Event1EpochEventIds = new[] { "TRASH_HEAP" };
@@ -63,6 +74,9 @@ public abstract partial class ActModel
     public abstract IEnumerable<string> AllAncientIds { get; }
 
     public abstract IEnumerable<string> AllEventIds { get; }
+
+    /// <summary>The act's events for a run following <paramref name="v0113"/> rules (acts whose list changed override it).</summary>
+    public virtual IEnumerable<string> EventIdsFor(bool v0113) => AllEventIds;
 
     public abstract IEnumerable<EncounterDef> GenerateAllEncounters();
 

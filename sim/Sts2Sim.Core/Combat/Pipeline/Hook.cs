@@ -988,11 +988,19 @@ public static class Hook
         }
     }
 
-    public static void AfterTakingExtraTurn(CombatState cs, PlayerState player)
+    public static void AfterTakingExtraTurn(CombatState cs, PlayerState player) => AfterTakingExtraTurn(cs, player, null);
+
+    /// <summary>v0.113.0 Hooks/Hook.cs:7059-7066: only the extra turn's <paramref name="source"/> hears it (v0.111.0 and a null
+    /// source: every listener).</summary>
+    public static void AfterTakingExtraTurn(CombatState cs, PlayerState player, AbstractModel? source)
     {
         var listeners = ListenerSnapshot.Guarded(cs, HookId.AfterTakingExtraTurn);
         while (listeners.MoveNext())
         {
+            if (source != null && cs.IsV0113 && !ReferenceEquals(listeners.Current, source))
+            {
+                continue;
+            }
             listeners.Current.AfterTakingExtraTurn(cs, player);
         }
     }
@@ -2135,16 +2143,36 @@ public static class Hook
         return false;
     }
 
-    public static bool ShouldTakeExtraTurn(CombatState cs, PlayerState player)
+    public static bool ShouldTakeExtraTurn(CombatState cs, PlayerState player) => ShouldTakeExtraTurn(cs, player, out _);
+
+    /// <summary>
+    /// v0.113.0 Hooks/Hook.cs:12102-12139: first the early listeners (<see cref="AbstractModel.TakesExtraTurnEarly"/>),
+    /// then the rest; <paramref name="source"/> = the first listener that says yes. v0.111.0: one pass in listener order.
+    /// </summary>
+    public static bool ShouldTakeExtraTurn(CombatState cs, PlayerState player, out AbstractModel? source)
     {
+        if (cs.IsV0113)
+        {
+            var early = ListenerSnapshot.Guarded(cs, HookId.ShouldTakeExtraTurn);
+            while (early.MoveNext())
+            {
+                if (early.Current.TakesExtraTurnEarly && early.Current.ShouldTakeExtraTurn(cs, player))
+                {
+                    source = early.Current;
+                    return true;
+                }
+            }
+        }
         var listeners = ListenerSnapshot.Guarded(cs, HookId.ShouldTakeExtraTurn);
         while (listeners.MoveNext())
         {
-            if (listeners.Current.ShouldTakeExtraTurn(cs, player))
+            if ((!cs.IsV0113 || !listeners.Current.TakesExtraTurnEarly) && listeners.Current.ShouldTakeExtraTurn(cs, player))
             {
+                source = listeners.Current;
                 return true;
             }
         }
+        source = null;
         return false;
     }
 

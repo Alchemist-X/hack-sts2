@@ -300,6 +300,15 @@ public sealed class PlayerRngSet : ICanonical
                 _rngs[i].Reseed(value);
             }
         }
+        // Streams a v0.111.0 run never draws from (NonCombatGeneration) are restarted too, from the fresh set seed, without
+        // consuming `next`: the active streams get the same values as before the stream was added.
+        for (int i = _activeStreams; i < _rngs.Length; i++)
+        {
+            if (seen.Add(_rngs[i]))
+            {
+                _rngs[i].Reseed(unchecked(Seed ^ (0x9E3779B97F4A7C15UL * (ulong)(i + 1))));
+            }
+        }
     }
 
     public Rng GetRng(PlayerRngType rngType) => _rngs[(int)rngType];

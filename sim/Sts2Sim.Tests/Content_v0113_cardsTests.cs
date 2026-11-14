@@ -93,7 +93,8 @@ public static class Content_v0113_cardsTests
             new Justice(), new TheChariot(), new Temperance(), new TheEmperor(), new StrikeFool(), new DefendFool() };
         foreach (var def in newDefs)
         {
-            Assert.False(CardRegistry.TryGet(def.Id, out _), $"{def.Id} stays out of the {GameVersions.Default} registry");
+            Assert.True(CardRegistry.TryGet(def.Id, out _), $"{def.Id} is in the {GameVersions.Default} registry");
+            Assert.False(GameVersions.IsIncluded(def.GetType(), GameVersions.V0111), $"{def.Id} stays out of the 0.111.0 registry");
             Assert.True(GameVersions.IsIncluded(def.GetType(), "0.113.0"), $"{def.Id} is in the 0.113.0 registry");
             Assert.Equal(def.Id, DeterministicHash.Slugify(def.GetType().Name), $"{def.Id} slug");
             def.CreateVars();

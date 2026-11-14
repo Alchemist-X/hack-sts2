@@ -99,6 +99,8 @@ public sealed class Underdocks : ActModel
 
     public override IEnumerable<string> AllEventIds => UseV0113EventIds ? EventIdsV0113 : EventIds;
 
+    public override IEnumerable<string> EventIdsFor(bool v0113) => v0113 ? EventIdsV0113 : EventIds;
+
     public override IEnumerable<EncounterDef> GenerateAllEncounters() => EncounterIds.Where(EncounterRegistry.Defs.Contains).Select(EncounterRegistry.Get).ToArray();
 
     public override IReadOnlyList<string> DeclaredEncounterIds => EncounterIds;

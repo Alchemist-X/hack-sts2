@@ -156,7 +156,7 @@ public static class RunLoop
         for (int i = 0; i < rs.Acts.Count; i++)
         {
             var act = rs.Acts[i];
-            act.GenerateRooms(rs.Rng.UpFront, rs.Unlocks, rs.Players.Count > 1);
+            act.GenerateRooms(rs.Rng.UpFront, rs.Unlocks, rs.Players.Count > 1, rs.IsV0113);
             act.ApplyDiscoveryOrderModifications(rs.Unlocks);
             if (i == rs.Acts.Count - 1 && rs.Ascension >= (int)AscensionLevel.DoubleBoss)
             {

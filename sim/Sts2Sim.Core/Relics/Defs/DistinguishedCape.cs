@@ -28,7 +28,8 @@ public sealed class DistinguishedCape : RelicModel
             .ToList();
         for (int i = 0; i < DynamicVars[CursesKey].IntValue; i++)
         {
-            var curse = rs.Rng.Niche.NextItem((IReadOnlyList<CardDef>)availableCurses);
+            // v0.113.0 Models.Relics/DistinguishedCape.cs:138: PlayerRng.NonCombatGeneration (v0.111.0: Niche)
+            var curse = NonCombatGenerationRng(rs).NextItem((IReadOnlyList<CardDef>)availableCurses);
             availableCurses.Remove(curse!);
             CardPileCmd.Add(rs, CardFactory.CreateRunCard(rs, curse, Owner), PileType.Deck);
         }

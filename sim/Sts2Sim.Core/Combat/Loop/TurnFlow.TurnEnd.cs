@@ -159,7 +159,8 @@ public static partial class CombatLoop
         var extra = cs.PlayersTakingExtraTurn;
         extra.Clear();
         var player = cs.Player;
-        if (Hook.ShouldTakeExtraTurn(cs, player))
+        AbstractModel? source = null;
+        if (Hook.ShouldTakeExtraTurn(cs, player, out source))
         {
             extra.Add(player.CombatId);
         }
@@ -167,7 +168,7 @@ public static partial class CombatLoop
         SwitchSides(cs);
         for (int i = 0; i < takingExtraTurn.Length; i++)
         {
-            Hook.AfterTakingExtraTurn(cs, takingExtraTurn[i]);
+            Hook.AfterTakingExtraTurn(cs, takingExtraTurn[i], source);
         }
     }
 

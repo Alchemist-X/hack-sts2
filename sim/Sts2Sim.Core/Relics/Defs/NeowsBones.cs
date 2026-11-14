@@ -85,7 +85,15 @@ public sealed class NeowsBones : RelicModel, IRewardsSetContinuation
             return;
         }
         var val4 = GetValidRelicIds(rs, Owner);
-        Owner.PlayerRng!.Rewards.Shuffle(val4);
+        // v0.113.0 Models.Relics/NeowsBones.cs:81: val4.UnstableShuffle(PlayerRng.NonCombatGeneration) (v0.111.0: PlayerRng.Rewards.Shuffle)
+        if (rs.IsV0113)
+        {
+            val4.UnstableShuffle(Owner.PlayerRng!.NonCombatGeneration);
+        }
+        else
+        {
+            Owner.PlayerRng!.Rewards.Shuffle(val4);
+        }
         var rewards = new List<Reward>();
         foreach (var id in val4.Take(DynamicVars[RelicCountKey].IntValue))
         {
@@ -112,7 +120,7 @@ public sealed class NeowsBones : RelicModel, IRewardsSetContinuation
             .ToList();
         for (int i = 0; i < DynamicVars[CursesCountKey].IntValue; i++)
         {
-            var cardModel = rs.Rng.Niche.NextItem(availableCurses);
+            var cardModel = NonCombatGenerationRng(rs).NextItem(availableCurses); // v0.113.0 NeowsBones.cs:126
             if (cardModel == null)
             {
                 break;

@@ -22,7 +22,7 @@ public sealed class VersionExclusiveAttribute : Attribute
 
 public static class GameVersions
 {
-    public const string Default = "0.111.0";
+    public const string Default = "0.113.0";
 
     public const string V0111 = "0.111.0";
 
@@ -35,7 +35,7 @@ public static class GameVersions
     /// True when <see cref="Default"/> carries the v0.113.0 rules (ad-hoc RNGs and default arguments follow it). A constant so
     /// it can be a default argument; flip it together with <see cref="Default"/> (V0113KernelTests checks they agree).
     /// </summary>
-    public const bool DefaultIsV0113 = false;
+    public const bool DefaultIsV0113 = true;
 
     public static bool IsKnown(string gameVersion) => Known.Contains(gameVersion, StringComparer.Ordinal);
 

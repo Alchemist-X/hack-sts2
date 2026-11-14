@@ -62,7 +62,8 @@ public static class Content_v0113_batch3_p7Tests
         var relic = new Byrdine();
         Assert.Equal("BYRDINE", relic.Id);
         Assert.Equal("BYRDINE", DeterministicHash.Slugify(nameof(Byrdine)));
-        Assert.False(RelicRegistry.Models.Contains(Byrdine.RelicId), $"BYRDINE stays out of the {GameVersions.Default} registry");
+        Assert.True(RelicRegistry.Models.Contains(Byrdine.RelicId), $"BYRDINE is in the {GameVersions.Default} registry (Default flipped to 0.113.0)");
+        Assert.False(GameVersions.IsIncluded(typeof(Byrdine), GameVersions.V0111));
         Assert.True(GameVersions.IsIncluded(typeof(Byrdine), "0.113.0"));
         Assert.True(relic.AddsPet && relic.SpawnsPets && relic.HasUponPickupEffect, "pet relic flags (Models.Relics/Byrdine.cs:279-285)");
         Assert.Equal(RelicRarity.Event, relic.Rarity);
@@ -90,7 +91,8 @@ public static class Content_v0113_batch3_p7Tests
     {
         foreach (var relic in new RelicModel[] { new BizarreLamp(), new Fertilizer(), new ExerciseMat() })
         {
-            Assert.False(RelicRegistry.Models.Contains(relic.Id), $"{relic.Id} stays out of the {GameVersions.Default} registry");
+            Assert.True(RelicRegistry.Models.Contains(relic.Id), $"{relic.Id} is in the {GameVersions.Default} registry");
+            Assert.False(GameVersions.IsIncluded(relic.GetType(), GameVersions.V0111), $"{relic.Id} stays out of the 0.111.0 registry");
             Assert.True(GameVersions.IsIncluded(relic.GetType(), "0.113.0"), $"{relic.Id} is in the 0.113.0 registry");
             Assert.Equal(relic.Id, DeterministicHash.Slugify(relic.GetType().Name), $"{relic.Id} slug");
         }
@@ -122,7 +124,7 @@ public static class Content_v0113_batch3_p7Tests
     {
         Assert.Equal("STRETCH_POWER", DeterministicHash.Slugify(nameof(StretchPower)));
         Assert.True(GameVersions.IsIncluded(typeof(StretchPower), "0.113.0"));
-        Assert.False(GameVersions.IsIncluded(typeof(StretchPower), GameVersions.Default));
+        Assert.False(GameVersions.IsIncluded(typeof(StretchPower), GameVersions.V0111));
     }
 
     public static void Test_V0113B3P7_ExerciseMatAppliesSixStretchOnTurnOne()
@@ -180,7 +182,7 @@ public static class Content_v0113_batch3_p7Tests
     public static void Test_V0113B3P7_YouAreMineDebuffsFromTurnTwoThenLeaves()
     {
         Assert.Equal("YOU_ARE_MINE_POWER", DeterministicHash.Slugify(nameof(YouAreMinePower)));
-        Assert.False(GameVersions.IsIncluded(typeof(YouAreMinePower), GameVersions.Default));
+        Assert.False(GameVersions.IsIncluded(typeof(YouAreMinePower), GameVersions.V0111));
         var cs = NewCombat();
         var power = Assert.NotNull(PowerCmd.Apply<YouAreMinePower>(cs, cs.Player, 3m, cs.Monsters[0], null));
         cs.Player.TurnNumber = 1;
@@ -198,7 +200,7 @@ public static class Content_v0113_batch3_p7Tests
     public static void Test_V0113B3P7_SimpletonAutoPlaysTheCheapestCards()
     {
         Assert.Equal("SIMPLETON_POWER", DeterministicHash.Slugify(nameof(SimpletonPower)));
-        Assert.False(GameVersions.IsIncluded(typeof(SimpletonPower), GameVersions.Default));
+        Assert.False(GameVersions.IsIncluded(typeof(SimpletonPower), GameVersions.V0111));
         var cs = NewCombat();
         var expensive = new CardInstance(new CardDouble("V0113_B3P7_COST2", cost: 2), cs.AllocateCardInstanceId());
         var cheapA = new CardInstance(new CardDouble("V0113_B3P7_COST1A", cost: 1), cs.AllocateCardInstanceId());
@@ -220,7 +222,7 @@ public static class Content_v0113_batch3_p7Tests
     public static void Test_V0113B3P7_ChoBarbsGrantsThornsUntilTheEnemyTurnEnds()
     {
         Assert.Equal("CHO_BARBS_POWER", DeterministicHash.Slugify(nameof(ChoBarbsPower)));
-        Assert.False(GameVersions.IsIncluded(typeof(ChoBarbsPower), GameVersions.Default));
+        Assert.False(GameVersions.IsIncluded(typeof(ChoBarbsPower), GameVersions.V0111));
         var cs = NewCombat();
         PowerCmd.Apply<ThornsPower>(cs, cs.Player, 2m, cs.Player, null);
         var barbs = Assert.NotNull(PowerCmd.Apply<ChoBarbsPower>(cs, cs.Player, 3m, cs.Player, null));
@@ -237,7 +239,7 @@ public static class Content_v0113_batch3_p7Tests
     public static void Test_V0113B3P7_LagavulinMatriarchDominionDrainsOnceAtPlayerTurnEnd()
     {
         Assert.Equal("LAGAVULIN_MATRIARCH_DOMINION_POWER", DeterministicHash.Slugify(nameof(LagavulinMatriarchDominionPower)));
-        Assert.False(GameVersions.IsIncluded(typeof(LagavulinMatriarchDominionPower), GameVersions.Default));
+        Assert.False(GameVersions.IsIncluded(typeof(LagavulinMatriarchDominionPower), GameVersions.V0111));
         var cs = NewCombat();
         var power = Assert.NotNull(PowerCmd.Apply<LagavulinMatriarchDominionPower>(cs, cs.Player, 2m, cs.Monsters[0], null));
         power.AfterSideTurnEnd(cs, CombatSide.Enemy, new CreatureState[] { cs.Monsters[0] });
@@ -250,7 +252,7 @@ public static class Content_v0113_batch3_p7Tests
 
     public static void Test_V0113B3P7_HiddenRootsGivesStretchEachOwnTurn()
     {
-        Assert.False(GameVersions.IsIncluded(typeof(HiddenRootsPower), GameVersions.Default));
+        Assert.False(GameVersions.IsIncluded(typeof(HiddenRootsPower), GameVersions.V0111));
         var cs = NewCombat();
         var power = Assert.NotNull(PowerCmd.Apply<HiddenRootsPower>(cs, cs.Player, 2m, cs.Player, null));
         power.AfterSideTurnStart(cs, CombatSide.Enemy, new CreatureState[] { cs.Monsters[0] });
@@ -263,7 +265,7 @@ public static class Content_v0113_batch3_p7Tests
     public static void Test_V0113B3P7_GodByrdHitsAllEnemiesNextTurnThenLeaves()
     {
         Assert.Equal("GOD_BYRD_POWER", DeterministicHash.Slugify(nameof(GodByrdPower)));
-        Assert.False(GameVersions.IsIncluded(typeof(GodByrdPower), GameVersions.Default));
+        Assert.False(GameVersions.IsIncluded(typeof(GodByrdPower), GameVersions.V0111));
         var cs = NewCombat();
         var power = Assert.NotNull(PowerCmd.Apply<GodByrdPower>(cs, cs.Player, 30m, cs.Player, null));
         power.AmountOnTurnStart = 0;

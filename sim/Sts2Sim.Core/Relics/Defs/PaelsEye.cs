@@ -73,6 +73,9 @@ public sealed class PaelsEye : RelicModel
         }
     }
 
+    // v0.113.0 Models.Relics/PaelsEye.cs:208 answers in the early pass (ShouldTakeExtraTurnEarly)
+    public override bool TakesExtraTurnEarly => true;
+
     public override bool ShouldTakeExtraTurn(CombatState cs, PlayerState player)
     {
         if (!UsedThisCombat && !AnyCardsPlayedThisTurn(cs) && WasOwnerPartOfLastPlayerTurn)
