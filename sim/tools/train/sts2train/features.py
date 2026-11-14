@@ -136,6 +136,30 @@ def _vocab_widening(o: dict, n: dict, key: str) -> dict | None:
     return None
 
 
+def _enum_prefix_widening(o: dict, n: dict, key: str) -> dict | None:
+    """{"from", "to", "added"} for an embedded enum `key` that the checkpoint records no member names for, when the
+    library pins (schema "vocab_pins" prefix "enum_sizes", C# VocabPins) that its first `enum_sizes[key]` members are
+    exactly the enum of a qualifying encoder (the same rule as `_vocab_widening`: the checkpoint's encoder, or every
+    pinned list of exactly the pinned size) and the checkpoint's enum has that size. Added 2026-11-14 for RestOption
+    +EVOLVE, +RESTORE (v0.113.0), which checkpoints from before 2026-11-04 cannot be widened for by member names."""
+    os_, ns = o.get("enums", {}).get(key), n.get("enums", {}).get(key)
+    if not (isinstance(os_, int) and isinstance(ns, int) and 0 < os_ < ns):
+        return None
+
+    def size(spec: dict, k: str):
+        return spec.get("card_vars") if k == "card_vars" else spec.get("vocab", {}).get(k)
+
+    for p in n.get("vocab_prefixes") or []:
+        if (p.get("enum_sizes") or {}).get(key) != os_:
+            continue
+        sizes = p.get("sizes", {})
+        if p.get("encoder_version") == o.get("encoder_version") or all(size(o, k) == v for k, v in sizes.items()):
+            names = (n.get("enum_names") or {}).get(key) or []
+            added = list(names[os_:]) if len(names) == ns else [f"{ns - os_} appended members"]
+            return {"from": os_, "to": ns, "added": added, "prefix_of": p.get("encoder_version")}
+    return None
+
+
 def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[str], dict[str, dict], list[str]]:
     """(model-input differences, widened enums, other differences) between a checkpoint's spec `old` and the
     library's `new`.
@@ -192,6 +216,8 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
             other.append(txt + " (not read by the model)")
             continue
         w = _widening(oe.get(k), ne.get(k), on.get(k), nn_.get(k))
+        if w is None and k not in on:
+            w = _enum_prefix_widening(o, n, k)
         if w is not None:
             widened[k] = w
         elif isinstance(oe.get(k), int) and isinstance(ne.get(k), int) and oe[k] < ne[k] and k not in on:

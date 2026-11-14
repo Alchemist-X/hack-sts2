@@ -65,9 +65,10 @@ def test_preset_sizes(spec):
     sizes = {name: param_count(Policy(spec, **kw)) for name, kw in PRESETS.items()}
     # since e9baaefc39811631 RunActionKind has 23 members (21 before: 948,750 / 1,175,150 / 15,804,270); since the v0.113.0
     # migration (2026-11-14) the pinned vocabularies gained the v0.113.0 ids and RewardType UpgradeCard (on 3b73317739c650bd:
-    # 948,974 / 1,175,438 / 2,827,406 / 4,161,998 / 15,805,070)
-    assert sizes == {"smoke": 960_766, "small": 1_187_230, "mid": 2_839_198, "mid-deep": 4_173_790,
-                     "large": 15_816_862}, sizes
+    # 948,974 / 1,175,438 / 2,827,406 / 4,161,998 / 15,805,070), and RestOption +EVOLVE, +RESTORE (wave 2: +32 each;
+    # 960,766 / 1,187,230 / 2,839,198 / 4,173,790 / 15,816,862 before)
+    assert sizes == {"smoke": 960_798, "small": 1_187_262, "mid": 2_839_230, "mid-deep": 4_173_822,
+                     "large": 15_816_894}, sizes
 
 
 @pytest.mark.parametrize("arch", [None, TINY_TRUNK], ids=["smoke", "trunk"])
