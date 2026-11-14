@@ -290,7 +290,9 @@ public static class CardKernelTests
         Assert.Equal(0, strike.UpgradeLevel);
         Assert.Equal(StrikeIronclad.BaseDamage, strike.Vars.Damage.BaseValue);
         Assert.Equal(StrikeIronclad.Cost, strike.EnergyCost.Base);
-        Assert.False(strike.HasKeyword(CardKeyword.Exhaust), "local keywords return to the canonical set");
+        // v0.111.0: local keywords return to the canonical set; v0.113.0 (Models/CardModel.cs:3785-3786) keeps the Exhaust
+        // added from outside (V0113CardOrderTests covers both).
+        Assert.Equal(cs.IsV0113, strike.HasKeyword(CardKeyword.Exhaust), "keywords after the downgrade follow the rules version");
         Assert.SequenceEqual(new[] { "OnEnchant", "RecalculateValues", "AfterApplied" }, log, "Enchantment.ModifyCard then Affliction.AfterApplied");
 
         var blade = MakeIn(cs, PileType.Hand, SovereignBlade.CardId);

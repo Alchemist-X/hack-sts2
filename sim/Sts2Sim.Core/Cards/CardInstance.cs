@@ -861,7 +861,14 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
     /// (CardEnergyCost.GetResolved, Entities.Cards/CardEnergyCost.cs:125-132, applies them only to a card in a combat
     /// pile); null outside combat.
     /// </summary>
-    public int CompareTo(CardInstance? other, bool v0113, CombatState? cs)
+    public int CompareTo(CardInstance? other, bool v0113, CombatState? cs) => CompareTo(other, v0113, cs, costCache: null);
+
+    /// <summary>
+    /// As <see cref="CompareTo(CardInstance?, bool, CombatState?)"/>; <paramref name="costCache"/> (one sort's lifetime) keeps
+    /// each card's resolved cost so the in-combat cost hooks run once per card instead of once per comparison. Costs cannot
+    /// change during a sort, so the order is the same.
+    /// </summary>
+    public int CompareTo(CardInstance? other, bool v0113, CombatState? cs, Dictionary<CardInstance, int>? costCache)
     {
         if (ReferenceEquals(this, other))
         {
@@ -891,7 +898,7 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         {
             return byAffliction;
         }
-        int byCost = ResolvedEnergyCost(cs).CompareTo(other.ResolvedEnergyCost(cs));
+        int byCost = ResolvedEnergyCost(cs, costCache).CompareTo(other.ResolvedEnergyCost(cs, costCache));
         if (byCost != 0)
         {
             return byCost;
@@ -904,7 +911,23 @@ public sealed class CardInstance : ICanonical, IComparable<CardInstance>
         return CompareVarBaseValues(other);
     }
 
-    private int ResolvedEnergyCost(CombatState? cs) => cs is null ? EnergyCost.GetResolved() : EnergyCost.GetResolved(cs, this);
+    private int ResolvedEnergyCost(CombatState? cs, Dictionary<CardInstance, int>? costCache)
+    {
+        if (cs is null)
+        {
+            return EnergyCost.GetResolved();
+        }
+        if (costCache is null)
+        {
+            return EnergyCost.GetResolved(cs, this);
+        }
+        if (!costCache.TryGetValue(this, out int cost))
+        {
+            cost = EnergyCost.GetResolved(cs, this);
+            costCache[this] = cost;
+        }
+        return cost;
+    }
 
     /// <summary>
     /// ModelId.Compare (v0.113.0 Models/ModelId.cs:71-91) for two ids of one category: null before non-null, then the entry

@@ -362,7 +362,13 @@ public static class CardPileCmd
     public static Comparison<CardInstance> ShuffleOrder(CombatState cs)
     {
         ArgumentNullException.ThrowIfNull(cs);
-        return cs.IsV0113 ? (a, b) => a.CompareTo(b, v0113: true, cs) : ShuffleSortOrder;
+        if (!cs.IsV0113)
+        {
+            return ShuffleSortOrder;
+        }
+        // One comparer per sort: the cache holds each card's resolved cost for that sort only.
+        var costCache = new Dictionary<CardInstance, int>(ReferenceEqualityComparer.Instance);
+        return (a, b) => a.CompareTo(b, v0113: true, cs, costCache);
     }
 
     /// <summary>
