@@ -68,15 +68,47 @@ New tensors (d = 384): `v2_rc_cand` and `v2_rc_pool` 384 × 384 each, `v2_event`
    student kick runs work; refusals (v1 checkpoint resumed with --inputs-v2, a v2 spec without a v2 buffer or without
    the card table, a second transplant).
 2. **The student.** `scripts/analysis/inputs_v2_check.py equal` on 64 real decisions per type (Silent A10 random play,
-   the checkpoint's macros): EQUALITY_RESULT
+   the checkpoint's macros): logits, values and both aux heads **bit-identical**
+   (`torch.equal`, max abs difference 0.0, same argmax) at all 11 decision types random play reached: combat (587
+   candidate rows), rewards screen (230) and rewards screen with TakeRewardCard macros (334), map (202), shop (642) and
+   shop with removal macros (1,561), rest site (497) and rest site with SMITH macros (953), event (192), prompt (426),
+   treasure (97). The opened card screen was not reached by random play. Student 19,655,056 params, weights
+   `870973d17bd1f6fd`; transplant 20,114,944 params, weights `5b7ebd8d1ea352f1`.
 3. **Greedy dev-128** (`silent-a10-dev-v1`, loop breaker off, the checkpoint's macros rest,shop,prompt, cpu, same
-   commit): EVAL_RESULT
-4. **Learning.** SMOKE_RESULT
+   commit): original **0.4895**, transplant **0.4895**; all 128
+   games identical in result, act, floor and progress (`compare.json`: identical true, 0 differing games). The original's
+   run on this commit is also identical, game for game, to the earlier CPU run of the same checkpoint on the old code
+   (raven `diag-audit-s128/tmp/audit/student-dev128-plain`, 0.489506578125): version 1 is unchanged end to end. Wall
+   time 1,625 s (original) and 1,446 s (transplant) at 3 threads on a shared box.
+4. **Learning.** (`scripts/analysis/inputs_v2_smoke.sh`, cpu, 3 threads, 32 envs x 16 steps, minibatch 128, from update
+   4440 of the student). Gradients at the transplant point, policy-gradient + value loss on 32 real decisions per type:
+   every outlet gets a non-zero gradient (L2 norm: `v2_rc_cand` 8.22, `v2_static` 5.43, `v2_rc_pool` 2.41,
+   `v2_shop_card` 1.54, `v2_route` 0.370, `v2_route_cur` 0.256, `v2_event` 0.0259, `v2_deck_cand` 0.00112; old tensors
+   for scale: `c_card` 2.47, `card_emb` 1.18, `node_mlp.l1` 0.96); the inner `v2_rc_alt` has zero gradient at that
+   point, as designed. After 5 updates (3 in the first session, then a resumed session of 2) every new tensor moved
+   (max abs change: `v2_static` 1.7e-4, `v2_route_cur` 1.6e-4, `v2_route` 1.3e-4, `v2_rc_pool` 1.2e-4, `v2_rc_cand`
+   1.0e-4, `v2_event` 6.6e-5, `v2_shop_card` 4.3e-5, `v2_rc_alt` 9e-6, `v2_deck_cand` 1.1e-9, the last because few
+   shop / SMITH macro decisions occur in 512-step windows). All losses finite; the resume continued at update 4444. The
+   v2 run's first-update loss, entropy and grad norm equal the v1 run's to 3-4 digits (-0.002460 vs -0.002474, 0.47261
+   vs 0.47256, 2.830 vs 2.823): the first rollout is the same policy; the small differences come from the outlets
+   moving within the first update's minibatches.
 5. **Full train suite** (`scripts/test_remote.sh --suites train`): SUITE_RESULT
 
 ## Cost
 
-COST_RESULT
+CPU only (raven, 3 threads, shared with other jobs, so +-15 % noise between repeats); no GPU was used.
+
+| Measure (student architecture) | Version 1 | Version 2 |
+| --- | ---: | ---: |
+| `bench-update`, PPO update, ms per minibatch of 128 (two runs) | 5,265 / 6,255 | 5,350 / 6,427 (+2 to +3 %) |
+| `bench-update`, rollout forward, ms per batch of 128 (two runs) | 1,570 / 1,801 | 1,644 / 1,921 (+5 to +7 %) |
+| training smoke, `t_update_s` per update (512 samples) | 13.7-14.5 | 15.7-17.5 |
+| training smoke, `t_infer_s` per update | 5.3-7.1 | 6.7-9.2 |
+| greedy dev-128 eval wall time | 1,625 s | 1,446 s |
+| rollout store per sample | 27 version-1 buffers | + `reward_choices` 1,600 B, `map_routes` 2,520 B, `event_option_values` 288 B |
+
+Expect a few percent more GPU time per update; the A100 number is not measured (run `bench-update --device cuda
+--inputs-v2` there).
 
 ## How to use
 
