@@ -290,6 +290,21 @@ public sealed class DefTable<T> where T : class
     /// <summary>The current model of <paramref name="id"/> whatever <see cref="GameVersions.Current"/> says (tests, tools).</summary>
     public T GetCurrent(string id) => _byId[id];
 
+    /// <summary>
+    /// <see cref="TryGet"/> without frozen copies: what a process-wide cache of models must store (and pass through
+    /// <see cref="Resolve"/> on the way out), so that the cache is the same whichever rules version fills it first.
+    /// </summary>
+    public bool TryGetCurrent(string id, out T def)
+    {
+        if (_byId.TryGetValue(id, out var found))
+        {
+            def = found;
+            return true;
+        }
+        def = null!;
+        return false;
+    }
+
     /// <summary>True when some model has a frozen copy for <see cref="GameVersions.Current"/> (callers that cached
     /// current models then pass them through <see cref="Resolve"/>).</summary>
     public bool HasCopiesForCurrent => _copies != null && !GameVersions.CurrentIsDefault && _copies.ContainsKey(GameVersions.Current);

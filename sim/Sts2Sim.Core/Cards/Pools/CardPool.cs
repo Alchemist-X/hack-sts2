@@ -117,7 +117,7 @@ public sealed class CardPool
         var cards = new CardDef[ids.Count];
         for (int i = 0; i < cards.Length; i++)
         {
-            cards[i] = CardCatalog.Resolve(ids[i]);
+            cards[i] = CardCatalog.ResolveCurrent(ids[i]);
         }
         return Array.AsReadOnly(cards);
     }

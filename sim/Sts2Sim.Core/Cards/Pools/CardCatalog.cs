@@ -68,6 +68,12 @@ public static partial class CardCatalog
             ? CardRegistry.Defs.Resolve(def, static d => d.Id)
             : throw new KeyNotFoundException($"Card {cardId} is in no v0.111.0 card pool");
 
+    /// <summary><see cref="Resolve"/> without frozen copies (for caches of current models).</summary>
+    public static CardDef ResolveCurrent(string cardId)
+        => Lookup.Value.Defs.TryGetValue(cardId, out var def)
+            ? def
+            : throw new KeyNotFoundException($"Card {cardId} is in no v0.111.0 card pool");
+
     public static bool IsPorted(string cardId) => CardRegistry.Defs.Contains(cardId);
 
     private static Table BuildTable()
@@ -82,7 +88,9 @@ public static partial class CardCatalog
             {
                 throw new InvalidOperationException($"Duplicate card catalog entry {entry.Id}");
             }
-            defs.Add(entry.Id, CardRegistry.TryGet(entry.Id, out var def) ? def : new UnportedCardDef(entry));
+            // current models only (a lazily built cache must not depend on the rules version that builds it); Resolve
+            // hands out the frozen copy of the run's rules version
+            defs.Add(entry.Id, CardRegistry.Defs.TryGetCurrent(entry.Id, out var def) ? def : new UnportedCardDef(entry));
         }
         return new Table(Array.AsReadOnly(entries), byId.ToFrozenDictionary(StringComparer.Ordinal), defs.ToFrozenDictionary(StringComparer.Ordinal));
     }

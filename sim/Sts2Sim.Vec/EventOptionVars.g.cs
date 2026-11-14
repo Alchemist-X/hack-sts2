@@ -158,4 +158,28 @@ public static partial class EventOptionVars
         ("ZEN_WEAVER.pages.INITIAL.options.BREATHING_TECHNIQUES", new[] { "BreathingTechniquesCost" }),
         ("ZEN_WEAVER.pages.INITIAL.options.EMOTIONAL_AWARENESS", new[] { "EmotionalAwarenessCost" }),
     };
+
+    /// <summary>Per older rules version: the option keys whose placeholders differ from <see cref="Generated"/>
+    /// in that version (an empty array = no placeholder then).</summary>
+    private static readonly (string Version, (string Key, string[] Names)[] Delta)[] OlderVersions =
+    {
+        ("0.111.0", new (string, string[])[]
+        {
+            ("COLORFUL_PHILOSOPHERS.pages.INITIAL.options.FOOL", System.Array.Empty<string>()),
+            ("DOORS_OF_LIGHT_AND_DARK.pages.INITIAL.options.LIGHT", new[] { "Cards" }),
+            ("MUSEUM_OF_TORTURE.pages.DISPLAY.options.BREAK_OUT", System.Array.Empty<string>()),
+            ("MUSEUM_OF_TORTURE.pages.DISPLAY.options.TAKE", System.Array.Empty<string>()),
+            ("SHRINE_OF_THE_WARLORD.pages.INITIAL.options.TAKE_SHIELD", System.Array.Empty<string>()),
+            ("SHRINE_OF_THE_WARLORD.pages.INITIAL.options.TAKE_WEAPON", System.Array.Empty<string>()),
+            ("SHRINE_OF_THE_WARLORD.pages.INITIAL.options.TAKE_WINGS", System.Array.Empty<string>()),
+            ("THERMAE_NONUPEIPE.pages.INITIAL.options.DRINK_WATERS", System.Array.Empty<string>()),
+            ("THERMAE_NONUPEIPE.pages.INITIAL.options.PRIVATE_OASIS", System.Array.Empty<string>()),
+            ("THERMAE_NONUPEIPE.pages.INITIAL.options.THERMAL_BATHS", System.Array.Empty<string>()),
+            ("WATERFALL_OF_OBVIOUS_SECRETS.pages.ENTER.options.BEAT_UP", System.Array.Empty<string>()),
+            ("WATERFALL_OF_OBVIOUS_SECRETS.pages.ENTER.options.NEGOTIATE", System.Array.Empty<string>()),
+            ("WATERFALL_OF_OBVIOUS_SECRETS.pages.ENTER.options.NEGOTIATE_LOCKED", System.Array.Empty<string>()),
+            ("WUPPY_IN_TROUBLE.pages.INITIAL.options.BE_CAUTIOUS", System.Array.Empty<string>()),
+            ("WUPPY_IN_TROUBLE.pages.INITIAL.options.HELP_IMMEDIATELY", System.Array.Empty<string>()),
+        }),
+    };
 }

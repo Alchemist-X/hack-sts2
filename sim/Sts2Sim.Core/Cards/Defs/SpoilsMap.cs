@@ -6,6 +6,10 @@ public sealed class SpoilsMap : CardDef
 {
     public const string QuestOverlaySite = "SPOILS_MAP: AfterMapGenerated MapPoint.AddQuest (Models.Cards/SpoilsMap.cs:195-198) is a map-UI marker; the sim's ActMap quest overlay is copy-on-write and RunLoop.GenerateMap assigns rs.Map after the hook, so the marker is not added (nor re-added by the v0.113.0 AfterCardChangedPiles hook, Models.Cards/SpoilsMap.cs:202-232: same UI marker, no rule reads it)";
 
+    /// <summary>The v0.111.0 text of <see cref="QuestOverlaySite"/>: fidelity notes are part of the canonical state (the
+    /// state hash), so a v0.111.0 run records the note exactly as the pre-migration sim did.</summary>
+    public const string QuestOverlaySiteV0111 = "SPOILS_MAP: AfterMapGenerated MapPoint.AddQuest (Models.Cards/SpoilsMap.cs:195-198) is a map-UI marker; the sim's ActMap quest overlay is copy-on-write and RunLoop.GenerateMap assigns rs.Map after the hook, so the marker is not added";
+
     public const string CardId = "SPOILS_MAP";
     public const int Cost = -1;
     public const int BaseGold = 600;
@@ -128,7 +132,7 @@ public sealed class SpoilsMap : CardDef
             }
             if (State.SpoilsCoord.HasValue && map.HasPoint(State.SpoilsCoord.Value))
             {
-                rs.Fidelity.Record(FidelityFlag.ApproximatedRule, QuestOverlaySite);
+                rs.Fidelity.Record(FidelityFlag.ApproximatedRule, rs.IsV0113 ? QuestOverlaySite : QuestOverlaySiteV0111);
             }
         }
 

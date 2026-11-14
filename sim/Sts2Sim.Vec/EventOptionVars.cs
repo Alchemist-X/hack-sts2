@@ -38,9 +38,23 @@ public static partial class EventOptionVars
     [ThreadStatic]
     private static object?[]? _args;
 
-    /// <summary>The placeholder names of an option text key, or null when its text names none.</summary>
+    private static readonly Lazy<Dictionary<string, Dictionary<string, string[]>>> OlderByVersion = new(() =>
+        OlderVersions.ToDictionary(v => v.Version, v => v.Delta.ToDictionary(x => x.Key, x => x.Names, StringComparer.OrdinalIgnoreCase), StringComparer.Ordinal));
+
+    /// <summary>The placeholder names of an option text key (newest localisation), or null when its text names none.</summary>
     public static string[]? NamesOf(string? textKey)
         => textKey != null && ByKey.Value.TryGetValue(textKey, out var names) ? names : null;
+
+    /// <summary>The placeholder names of an option text key as the button of <paramref name="gameVersion"/> showed them
+    /// (the run's rules version; the generated per-version deltas), or null when its text names none.</summary>
+    public static string[]? NamesOf(string? textKey, string gameVersion)
+    {
+        if (textKey != null && OlderByVersion.Value.TryGetValue(gameVersion, out var delta) && delta.TryGetValue(textKey, out var old))
+        {
+            return old.Length == 0 ? null : old;
+        }
+        return NamesOf(textKey);
+    }
 
     /// <summary>Number of option keys in the generated table.</summary>
     public static int Count => ByKey.Value.Count;

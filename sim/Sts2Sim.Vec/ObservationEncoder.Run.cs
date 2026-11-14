@@ -484,7 +484,7 @@ public static partial class ObservationEncoder
         for (int i = 0; i < n; i++)
         {
             var opt = options[i];
-            var names = EventOptionVars.NamesOf(opt.TextKey);
+            var names = EventOptionVars.NamesOf(opt.TextKey, rs.GameVersion);
             if (names == null)
             {
                 continue;
