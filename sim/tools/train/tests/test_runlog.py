@@ -201,12 +201,16 @@ def test_local_size_guard():
     assert resolve_config({}, {"allow_big_local": True, "preset": "large"}).allow_big_local is False
 
 
-def test_cli_refuses_large_preset_on_cpu(tmp_path, capsys):
+def test_cli_refuses_large_preset_on_cpu(tmp_path, capsys, spec):
     from sts2train.cli import main
+    from sts2train.model import PRESETS, param_count
 
     rc = main(["train", "--preset", "large", "--device", "cpu", "--envs", "4", "--threads", "1", "--pool", "4",
                "--torch-threads", "2", "--minibatch", "512", "--out", str(tmp_path / "big")])
     assert rc == 2
     out = capsys.readouterr().out
-    assert "refusing to train a 15,816,894-parameter model (preset large) on cpu" in out and "GiB" in out
+    # the count follows the live vocabularies (it is pinned once, in test_smoke.test_preset_sizes); a second literal here
+    # went stale when the 28 Fool card_vars added 224 parameters (15,816,894 -> 15,817,118)
+    n = param_count(Policy(spec, **PRESETS["large"]))
+    assert f"refusing to train a {n:,}-parameter model (preset large) on cpu" in out and "GiB" in out
     assert not (tmp_path / "big" / "checkpoints").exists()
