@@ -303,6 +303,38 @@ public static class G3Loop
 {
     private static readonly RunActionKind[] LeaveKinds = { RunActionKind.ProceedRewards, RunActionKind.LeaveShop, RunActionKind.LeaveRestSite, RunActionKind.LeaveEvent, RunActionKind.SkipTreasureRelic };
 
+    /// <summary>
+    /// The hard diffs of a shop_remove pre_state are exactly those of a snapshot taken after the removal was paid: the
+    /// gold is lower by the recorded price, and nothing else differs but card-removal slots the oracle shows as used.
+    /// </summary>
+    public static bool IsPostPurchaseRemovalSnapshot(IReadOnlyList<FieldDiff> hard, JsonObject oracle, int? price)
+    {
+        if (price is not int p || p <= 0)
+        {
+            return false;
+        }
+        bool gold = false;
+        foreach (var h in hard)
+        {
+            if (h.Path == "player.gold" && h.Oracle is JsonValue ov && ov.TryGetValue(out int og) && h.Sim is JsonValue sv && sv.TryGetValue(out int sg) && sg - og == p)
+            {
+                gold = true;
+                continue;
+            }
+            if (h.Path.StartsWith("shop.entries[", StringComparison.Ordinal) && h.Path.EndsWith("].stocked", StringComparison.Ordinal)
+                && h.Oracle is JsonValue os && os.TryGetValue(out bool oStocked) && !oStocked
+                && h.Sim is JsonValue ss && ss.TryGetValue(out bool sStocked) && sStocked
+                && int.TryParse(h.Path["shop.entries[".Length..^"].stocked".Length], out int k)
+                && oracle["shop"]?["entries"] is JsonArray entries && k < entries.Count
+                && entries[k]?["category"]?.GetValue<string>() == "card_removal")
+            {
+                continue;
+            }
+            return false;
+        }
+        return gold;
+    }
+
     public sealed class Counters
     {
         public int StalePreStates;
@@ -313,6 +345,7 @@ public static class G3Loop
         public int DroppedDuplicateProceeds;
         public int LaggingRelicLists;
         public int LaggingEventProceeds;
+        public int PostPurchaseRemovalSnapshots;
     }
 
     /// <param name="resumeAtAnchors">E3 <c>--anchors</c>: after a divergence, resume at the next segment with a save anchor.</param>
@@ -535,6 +568,16 @@ public static class G3Loop
                     oracle = settled;
                     diffs = RunScreenComparer.Compare(oracle, simProjection);
                     hard = diffs.Where(x => x.Severity == DiffSeverity.Hard).ToList();
+                }
+                if (hard.Count > 0 && d.Action.Type == V2Action.ShopRemove && IsPostPurchaseRemovalSnapshot(hard, oracle, d.Action.Int("price")))
+                {
+                    // recorder_gap (snapshot timing): the shop_remove action is logged when
+                    // MerchantCardRemovalEntry.OnTryPurchaseWrapper completes (status committed), i.e. after the card was
+                    // removed and paid for (Models.Merchant/MerchantCardRemovalEntry.cs:335-355), so its pre_state already
+                    // has the gold spent and the removal slot used; the removal's own select decision that follows still
+                    // shows the gold before payment. The sim is checked at the select and after it instead.
+                    counters.PostPurchaseRemovalSnapshots++;
+                    hard = new List<FieldDiff>();
                 }
                 if (hard.Count > 0 && Probe(sim, d.Action) != null && TryHoist(sim, segment, i, done, counters))
                 {

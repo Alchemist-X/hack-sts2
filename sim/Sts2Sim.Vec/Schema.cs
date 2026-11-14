@@ -421,6 +421,16 @@ public static class Schema
                 }
             }
             w.WriteEndObject();
+            // appended 2026-11-14 (wave 2: RestOption +EVOLVE, +RESTORE): the pinned ENUMS' first-block sizes (id 0 = none,
+            // 1 = unknown, then the block), so a checkpoint that records no enum member names can still be widened
+            // (sts2train.features._enum_prefix_widening).
+            var listKinds = new HashSet<string>(Vocab.Lists.Append(Vocab.CardVars).Select(l => l.Kind), StringComparer.Ordinal);
+            w.WriteStartObject("enum_sizes");
+            foreach (var kind in VocabPins.Blocks.Keys.Where(k => !listKinds.Contains(k)).OrderBy(k => k, StringComparer.Ordinal))
+            {
+                w.WriteNumber(kind, VocabPins.Blocks[kind][0].Length + 2);
+            }
+            w.WriteEndObject();
             w.WriteEndObject();
             w.WriteEndArray();
             w.WriteEndObject();

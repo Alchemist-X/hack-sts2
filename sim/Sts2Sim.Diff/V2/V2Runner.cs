@@ -757,6 +757,11 @@ public static class V2Runner
             return null;
         }
         var want = nextHand.Select(c => (c?["id"]?.GetValue<string>(), c?["upgraded"] is JsonValue u && u.TryGetValue(out bool b) && b)).ToList();
+        // Copies can also differ in their this-turn cost (MUMMIFIED_HAND, Nightmare copies, ...): when the next hand records
+        // costs, an assignment that also reproduces them wins over one that only reproduces ids (GM28D28DX794 floor 28
+        // DECIMILLIPEDE_ELITE decision 10: Dagger Throw's discard took the 1-cost DEFEND_SILENT, not the free one).
+        var wantCost = nextHand.All(c => c?["cost"] != null) ? nextHand.Select(c => c!["cost"]!.ToJsonString()).ToList() : null;
+        IReadOnlyList<ChoosePick>? idOnly = null;
         int tried = 0;
         foreach (var assignment in Assignments(perPick, 0, new List<int>()))
         {
@@ -773,10 +778,14 @@ public static class V2Runner
             var hand = clone.State.Player.Hand;
             if (hand.Count == want.Count && Enumerable.Range(0, want.Count).All(k => hand[k].Id == want[k].Item1 && hand[k].IsUpgraded == want[k].Item2))
             {
-                return candidate;
+                if (wantCost == null || Enumerable.Range(0, want.Count).All(k => SimProjector.CostOf(clone.State, hand[k]).ToJson().ToJsonString() == wantCost[k]))
+                {
+                    return candidate;
+                }
+                idOnly ??= candidate;
             }
         }
-        return null;
+        return idOnly;
     }
 
     private static IEnumerable<List<int>> Assignments(List<List<int>> perPick, int k, List<int> prefix)

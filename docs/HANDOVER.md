@@ -44,7 +44,7 @@
    的 FIGHT 选项归回事件段；同名卡按存档对齐 `deck_index`；退回的 SMITH 选择不再和下一个选项配对）。导出器修复只对重导出的
    bundle 生效：农场原始录像在外接盘（当前未接），重导出的自足 bundle 在 `train-fidelity` worktree 的 `tmp/fid/`（农场
    `bundles-x56`、人类 `hbundles-x8`、战斗闸输入 `w41i-in`）。剩：人类战斗闸 5 行（4 行 v0.107.1 版本漂移的 exporter_ineligible，
-   Q3X6PF8S37GA s5 是快照时序 R8）；人类 G3（重导出）5 局的首个分歧（Q3X6PF8S37GA s5 同上、GM28D28DX794 s74 MUMMIFIED_HAND、
+   Q3X6PF8S37GA s5 是快照时序 R8）；人类 G3（重导出）5 局的首个分歧（Q3X6PF8S37GA s5 同上、GM28D28DX794 s74 MUMMIFIED_HAND（后已查清：录像选牌身份缺口，不是规则错误，见 `docs/act2-fidelity-2026-11-14.md` 第 4 节）、
    P2UZ19X1GGNQ s31 无存档的开局手牌顺序、NBNDT3S61AUM s81 商店卡包奖励、PLRUV49CRFQW f18 OROBAS 的 GLASS_EYE 反编译缺口），
    另 2 局停在 FAKE_MERCHANT 占位；4 个 `extra_rewards` combat_exit 导入（超出范围）；导出器未索引 R2 逐战斗回放
    `native/replays/*.mcr`（存档已覆盖每个战斗起点，不阻塞），ancient_exit 存档未绑定；农场第 2/3 幕覆盖薄（1 局到第 2 幕、0 局到第 3 幕、A10 最高 14 层，需要更强的驱动：sim 训练策略或
