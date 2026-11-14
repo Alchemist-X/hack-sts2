@@ -38,10 +38,9 @@ public static class SelfConsistencyTests
 
     private const string PinnedCombatStreams = "NIBBITS_WEAK/11:18:D954CBBD6B692983 NIBBITS_WEAK/12:22:ACFD58206F8E0BD8 INKLETS_NORMAL/13:18:89248C839411E7CD FROG_KNIGHT_NORMAL/14:19:DB175B3A2B7CA7D5";
 
-    // Seed 4 re-pinned 2026-11-14 (v0.111.0 rules path, v0.113.0 content): the walk meets a card whose rules v0.113.0 changed
-    // without a version switch (batch 2 cards: bisected to the env/v0113-p2 merge f8b7e71; content taint list
-    // sim/specs/inventory/version-deltas-v0113.json). Was 4:400:BE4777CCA5361B81; seeds 1-3 unchanged.
-    private const string PinnedRunStreams = "1:136:5F70FE94F60BE08F 2:114:064C282C22EA469C 3:160:CC4B958FA4D42499 4:263:B9BE16A471709457";
+    // The 06a2c25 (pre-migration) pin. Commit 877e625 re-pinned seed 4 to 4:263:B9BE16A471709457 while v0.113.0 card content
+    // ran on the v0.111.0 path; the group-A gates (env/v0113-gates-A) restore the old content and with it this pin.
+    private const string PinnedRunStreams = "1:136:5F70FE94F60BE08F 2:114:064C282C22EA469C 3:160:CC4B958FA4D42499 4:400:BE4777CCA5361B81";
 
     // v0.111.0 golden (pinned v0.111.0 RNG / rules); the v0.113.0 path is covered by V0113KernelTests and the Content_v0113 tests
     [RulesVersion("0.111.0")]
