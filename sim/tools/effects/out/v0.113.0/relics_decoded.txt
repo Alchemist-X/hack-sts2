@@ -1139,6 +1139,7 @@ BYRDINE [full] kw=[] slots=['pickup']
 CONDUCTORS_BATON [full] kw=[] slots=['combat']
   TEXT: 'When you gain every Melody, receive 25% less attack damage until your next turn.'
   - WHEN passive FREQ next_turn DO damage_mod -25% TO self FOR until_other  (src 2)
+  # code-only dropped: WHEN card_played DO apply_power CONDUCTORS_BATON_POWER 1 TO self
 EXERCISE_MAT [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {StretchPower} Stretch.'
   - WHEN combat_start DO apply_power STRETCH_POWER 6 TO self  (src 3)
@@ -1154,16 +1155,15 @@ OBSIDIAN_VICE [full] kw=[] slots=['combat']
   - WHEN turn_end DO damage 1xCount(cards_in_hand) TO random_enemy  (src 3)
 OCARINA [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, add a random "Wah", "Cho", or "Ki" card into your Hand.'
-  - WHEN combat_start DO create_card->hand 1 TO cards OBJ random  (src 2)
-SONG_BOW [partial] kw=[] slots=['combat']
+  - WHEN combat_start DO create_card->hand 1 TO cards OBJ random  (src 3)
+  # trigger text=combat_start code=turn_start
+SONG_BOW [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {AimPower} Aim.'
-  - WHEN combat_start DO apply_power AIM_POWER 0 TO self  (src 2)
-  # unresolved placeholders: aimpower
-STORYTELLER [partial] kw=[] slots=['combat']
+  - WHEN combat_start DO apply_power AIM_POWER 6 TO self  (src 3)
+STORYTELLER [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {AimPower} Aim. At the end of your turn, gain {EndOfTurnAim} Aim.'
-  - WHEN combat_start DO apply_power AIM_POWER 0 TO self  (src 2)
-  - WHEN turn_end DO apply_power AIM_POWER 0 TO self  (src 2)
-  # unresolved placeholders: aimpower,endofturnaim
+  - WHEN combat_start DO apply_power AIM_POWER 12 TO self  (src 3)
+  - WHEN turn_end DO apply_power AIM_POWER 3 TO self  (src 3)
 THUMBSCREW [partial] kw=[] slots=['combat']
   TEXT: 'Attacks that hit multiple times hit one additional time.'
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
@@ -1172,14 +1172,12 @@ TORMENTOUS_COLLAR [full] kw=[] slots=['combat']
   TEXT: 'At the start of Elite combats, apply {WeakPower} Weak to ALL enemies.'
   - WHEN combat_start IF elite_combat DO apply_power WEAK_POWER 2 TO all_enemies  (src 3)
   # trigger text=combat_start code=turn_start
-TWINE [partial] kw=[] slots=['combat']
+TWINE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you Dislodge an Arrow, gain {Block} Block.'
-  - WHEN passive DO block 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: block
-WHITTLING_KNIFE [partial] kw=[] slots=['combat']
+  - WHEN passive DO block 4 TO self  (src 2)
+WHITTLING_KNIFE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you shuffle your Draw Pile, gain {AimPower} Aim.'
-  - WHEN shuffle DO apply_power AIM_POWER 0 TO self  (src 2)
-  # unresolved placeholders: aimpower
+  - WHEN shuffle DO apply_power AIM_POWER 5 TO self  (src 3)
 WUPPY [partial] kw=[] slots=['combat']
   TEXT: 'Wuppy has {CurrentHp}/{MaxHp} HP. Wuppy absorbs ALL attack damage in combat.'
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)

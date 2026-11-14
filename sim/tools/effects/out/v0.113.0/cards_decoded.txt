@@ -2414,10 +2414,10 @@ WROUGHT_IN_WAR [full] kw=[] slots=['combat']
 ZAP [full] kw=[] slots=['combat']
   TEXT: 'Channel 1 Lightning.'
   - WHEN on_play DO channel_orb 1 TO self ORB LIGHTNING_ORB  (src 3)
-ALL_IS_WELL [partial] kw=[] slots=['combat']
+ALL_IS_WELL [full] kw=[] slots=['combat']
   TEXT: 'Whenever you create a Sadness, gain {AllIsWellPower} Block.'
-  - WHEN card_created DO block 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: alliswellpower
+  - WHEN card_created DO block 4/5 TO self  (src 10)
+  - WHEN on_play DO apply_power ALL_IS_WELL_POWER 4/5 TO self  (src 1)
 AMNESIA [partial] kw=[] slots=['combat']
   TEXT: 'This turn, draw {Cards} fewer cards and lose {Energy} energy.'
   - WHEN passive FREQ this_turn DO draw_mod 0 TO self FOR this_turn [UNKNOWN PART]  (src 2)
@@ -2425,86 +2425,74 @@ AMNESIA [partial] kw=[] slots=['combat']
   # v3: status/curse card text is not an on_play effect -> passive
   # v3: status/curse card text is not an on_play effect -> passive
   # unresolved placeholders: cards,energy
-ANGUISH [partial] kw=[] slots=['combat']
+ANGUISH [full] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage.\nDeals {ExtraDamage} additional damage for each Sadness you have created this combat.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO damage 1xCount TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: calculateddamage,extradamage
-ARCHERY [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 6/7 TO one_enemy  (src 3)
+  - WHEN on_play DO damage 6/7xCount TO one_enemy  (src 2)
+ARCHERY [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, gain {AimPower} Aim.'
-  - WHEN turn_start DO apply_power AIM_POWER 0 TO self  (src 2)
-  # unresolved placeholders: aimpower
-ARROW_STAB [partial] kw=[] slots=['combat']
+  - WHEN turn_start DO apply_power AIM_POWER 4/5 TO self  (src 10)
+  - WHEN on_play DO apply_power ARCHERY_POWER 4/5 TO self  (src 1)
+ARROW_STAB [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nIf you have an Arrow, put a card that can Shoot from your Discard Pile into your Hand.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF unknown DO select_to_hand->discard=>hand 1 TO cards [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
-BLOSSOM_SHOT [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 9/12 TO one_enemy  (src 3)
+  - WHEN on_play IF unknown DO select_to_hand->discard=>hand 1 TO cards [UNKNOWN PART]  (src 3)
+BLOSSOM_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage and gain Stretch equal to the damage dealt.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO apply_power STRETCH_POWER equal-to(damage_dealt) TO self  (src 2)
-  # unresolved placeholders: damage
-BLOT_OUT_THE_SKY [full] kw=[] slots=['combat']
+  - WHEN on_play DO damage 11/14 TO one_enemy  (src 3)
+  - WHEN on_play DO apply_power STRETCH_POWER equal-to(damage_dealt) TO self  (src 3)
+BLOT_OUT_THE_SKY [full] kw=['exhaust'] slots=['combat']
   TEXT: "Add a random card that can Shoot into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards OBJ random  (src 2)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ random  (src 3)
   - WHEN on_play FREQ this_turn DO cost_change =0 TO cards OBJ random FOR this_turn  (src 2)
   # v3: a sentence referring back takes the previous clause's object type
-BOUNCE [partial] kw=[] slots=['combat']
+BOUNCE [full] kw=[] slots=['combat']
   TEXT: 'Gain {StretchPower} Stretch.\nAt the start of your next turn, return this to your Hand.'
-  - WHEN on_play DO apply_power STRETCH_POWER 0 TO self  (src 2)
-  - WHEN turn_start FREQ next_turn DO select_to_hand=>hand TO this_card  (src 2)
-  # unresolved placeholders: stretchpower
-BOW_SMACK [partial] kw=[] slots=['combat']
+  - WHEN on_play DO apply_power STRETCH_POWER 10/13 TO self  (src 3)
+  - WHEN turn_start FREQ next_turn DO select_to_hand=>hand 1 TO this_card  (src 3)
+BOW_SMACK [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nIf the enemy is Impaled, gain {Energy} energy.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF unknown DO energy 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage,energy
-BRACE [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 8/11 TO one_enemy  (src 3)
+  - WHEN on_play IF unknown DO energy 1 TO self [UNKNOWN PART]  (src 3)
+BRACE [full] kw=[] slots=['combat']
   TEXT: 'Gain {AimPower} Aim X times.'
-  - WHEN on_play DO apply_power AIM_POWER 0 TO self  (src 2)
-  # unresolved placeholders: aimpower
-BRIGHTEN_UP [partial] kw=[] slots=['combat']
+  - WHEN on_play DO apply_power AIM_POWER 8/11 TO self  (src 3)
+BRIGHTEN_UP [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Add {Sadness} Sadness to your Hand.\nAdd {Joy} Joy to your Hand.'
-  - WHEN on_play DO create_card SADNESS->hand 0 TO cards  (src 2)
-  - WHEN on_play DO create_card JOY->hand 0 TO cards  (src 2)
-CHO_BARBS [partial] kw=[] slots=['combat']
+  - WHEN on_play DO create_card SADNESS->hand 2 TO cards  (src 3)
+  - WHEN on_play DO create_card JOY->hand 2/3 TO cards  (src 2)
+CHO_BARBS [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nGain {ChoBarbsPower} Thorns this turn.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play FREQ this_turn DO apply_power THORNS_POWER 0 TO self FOR this_turn  (src 2)
-  # unresolved placeholders: block,chobarbspower
+  - WHEN on_play DO block 7/9 TO self  (src 3)
+  - WHEN on_play FREQ this_turn DO apply_power THORNS_POWER 3/4 TO self FOR this_turn  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power CHO_BARBS_POWER 3/4 TO self
 CHO_CHORUS [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nPlay ALL "Wah" and "Ki" cards in your Hand.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO block 12/15 TO self  (src 3)
+  - WHEN on_play DO autoplay TO cards  (src 1)
   # text sentences parsed 1/2
-  # unresolved placeholders: block
 CHO_FIRM [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nIf you have an Arrow, gain Block an additional time.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO block 6/8 TO self  (src 3)
   - WHEN on_play IF unknown DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
-  # unresolved placeholders: block
 CHO_KI [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nRegain any spent Stretch.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO block 8/11 TO self  (src 3)
+  - WHEN on_play DO apply_power STRETCH_POWER 0xCount TO self  (src 1)
   # text sentences parsed 1/2
-  # unresolved placeholders: block
-CHO_LIMBS [partial] kw=[] slots=['combat']
+CHO_LIMBS [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block twice.\nCosts 2 less energy if you have a Wah Melody or Ki Melody.'
-  - WHEN on_play DO block 0 x2 TO self [UNKNOWN PART]  (src 2)
-  - WHEN passive IF unknown DO cost_change -2 TO this_card [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: block
-CHO_READY [partial] kw=[] slots=['combat']
+  - WHEN on_play DO block 5/7 x2 TO self  (src 3)
+  - WHEN passive IF unknown DO cost_change -2 TO this_card [UNKNOWN PART]  (src 3)
+CHO_READY [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\n Gain {AimPower} Aim.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO apply_power AIM_POWER 0 TO self  (src 2)
-  # unresolved placeholders: aimpower,block
-CODA [partial] kw=[] slots=['combat']
+  - WHEN on_play DO block 8/11 TO self  (src 3)
+  - WHEN on_play DO apply_power AIM_POWER 3/5 TO self  (src 3)
+CODA [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nCosts 2 less energy for each Melody you have.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN passive DO cost_change -2xCount TO this_card  (src 2)
-  # unresolved placeholders: damage
+  - WHEN on_play DO damage 40/55 TO one_enemy  (src 3)
+  - WHEN passive DO cost_change -2xCount TO this_card  (src 3)
 COMPOST [partial] kw=[] slots=['combat']
   TEXT: 'Whenever an enemy dies, ALL players gain {Energy} energy.'
   - WHEN enemy_killed DO energy 0 TO self [UNKNOWN PART]  (src 2)
@@ -2513,15 +2501,13 @@ COVERING_FIRE [partial] kw=[] slots=['combat']
   TEXT: 'Whenever you Shoot, allies gain {CoveringFirePower} Block.'
   - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: coveringfirepower
-DEATH [partial] kw=[] slots=['combat']
+DEATH [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Apply {DoomPower} Doom.'
-  - WHEN on_play DO apply_power DOOM_POWER 0 TO one_enemy  (src 2)
-  # unresolved placeholders: doompower
-DEEP_STRETCH [partial] kw=[] slots=['combat']
+  - WHEN on_play DO apply_power DOOM_POWER 75/99 TO one_enemy  (src 3)
+DEEP_STRETCH [full] kw=[] slots=['combat']
   TEXT: 'Gain {StretchPower} Stretch.\nDraw {Cards} cards.'
-  - WHEN on_play DO apply_power STRETCH_POWER 0 TO self  (src 2)
-  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: cards,stretchpower
+  - WHEN on_play DO apply_power STRETCH_POWER 7/10 TO self  (src 3)
+  - WHEN on_play DO draw 1 TO self  (src 3)
 DEFEND_FOOL [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.'
   - WHEN on_play DO block 5/8 TO self  (src 3)
@@ -2530,29 +2516,30 @@ DINGY_DAGGER [partial] kw=[] slots=['combat']
   - WHEN on_play DO damage 7 TO one_enemy  (src 3)
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
-DISLIKE_YOU [partial] kw=[] slots=['combat']
+DISLIKE_YOU [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe enemy takes {DislikeYouPower}% additional damage from Shots this turn.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play FREQ this_turn DO damage_mod 0% TO one_enemy FOR this_turn  (src 2)
-  # unresolved placeholders: damage
-DIVINE_SHOT [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 8/9 TO one_enemy  (src 3)
+  - WHEN on_play FREQ this_turn DO damage_mod 50/75% TO one_enemy FOR this_turn  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power DISLIKE_YOU_POWER 50/75 TO one_enemy
+DIVINE_SHOT [full] kw=['retain'] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
+  - WHEN on_play DO damage 40/50 TO one_enemy  (src 3)
 ECSTASY [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, Transform {Cards} random Sadness in your Hand into Joy.'
-  - WHEN turn_start DO transform JOY->hand 0 TO cards OBJ random  (src 2)
-ENCORE [partial] kw=[] slots=['combat']
+  - WHEN turn_start DO transform JOY->hand 1 TO cards OBJ random  (src 10)
+  - WHEN on_play DO apply_power ECSTASY_POWER 1 TO self  (src 1)
+ENCORE [full] kw=[] slots=['combat']
   TEXT: 'Gain {Energy} energy.\nDraw {Cards} cards.\nYou can only play {EncorePower} more cards this turn.'
-  - WHEN on_play DO energy 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play FREQ this_turn DO play_restriction 0 TO cards FOR this_turn [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: cards,encorepower,energy
-ENNUI [partial] kw=[] slots=['combat']
+  - WHEN on_play DO energy 1 TO self  (src 3)
+  - WHEN on_play DO draw 2/3 TO self  (src 3)
+  - WHEN on_play FREQ this_turn DO play_restriction 1 TO cards FOR this_turn  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power ENCORE_POWER 1 TO self
+ENNUI [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, add 1 Sadness to your Hand and draw {EnnuiPower} additional cards.'
-  - WHEN turn_start DO create_card SADNESS->hand 1 TO cards  (src 2)
-  - WHEN turn_start DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: ennuipower
+  - WHEN turn_start DO create_card SADNESS->hand 1 TO cards  (src 10)
+  - WHEN turn_start DO draw 2/3 TO self  (src 2)
+  - WHEN on_play DO apply_power ENNUI_POWER 2/3 TO self  (src 1)
+  # code-only dropped: WHEN passive DO draw_mod 2/3 TO self
 ENRAPTURE [partial] kw=[] slots=['combat']
   TEXT: 'Give another player {VigorPower} Vigor and {StretchPower} Stretch.'
   - WHEN on_play DO apply_power VIGOR_POWER 0 TO ally  (src 2)
@@ -2561,108 +2548,108 @@ ENRAPTURE [partial] kw=[] slots=['combat']
 ENSEMBLE [full] kw=[] slots=['combat']
   TEXT: 'The next {Cards} cards played by other players are free to play.'
   - WHEN on_play FREQ limited_uses DO cost_change =0 TO cards FOR until_played [UNKNOWN PART]  (src 2)
-EPIC_RETRIEVAL [partial] kw=[] slots=['combat']
+EPIC_RETRIEVAL [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nIf this Dislodges an Arrow, gain {Energy} energy.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF unknown DO energy 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage,energy
-EXPLOSIVE_ARROWS [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 15/20 TO one_enemy  (src 3)
+  - WHEN on_play IF unknown DO energy 3/4 TO self [UNKNOWN PART]  (src 2)
+EXPLOSIVE_ARROWS [full] kw=[] slots=['combat']
   TEXT: 'Whenever you Impale an enemy, deal {ExplosiveArrowsPower} damage to ALL enemies.'
-  - WHEN on_play DO damage 0 TO all_enemies [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: explosivearrowspower
-FLORESCENCE [full] kw=[] slots=['combat']
+  - WHEN on_play DO damage 6/8 TO all_enemies  (src 2)
+  - WHEN on_play DO apply_power EXPLOSIVE_ARROWS_POWER 6/8 TO self  (src 1)
+FLORESCENCE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Exhaust ALL of your cards that Shoot and create The Shot.'
-  - WHEN on_play DO exhaust ALL TO cards  (src 2)
-FOOLISH_SHOT [partial] kw=[] slots=['combat']
+  - WHEN on_play DO exhaust ALL TO cards  (src 3)
+  # code-only dropped: WHEN on_play DO upgrade 1 TO cards
+  # code-only dropped: WHEN on_play DO create_card THE_SHOT->hand 1 TO cards
+FOOLISH_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
+  - WHEN on_play DO damage 15/20 TO one_enemy  (src 3)
 GOD_BYRD [full] kw=[] slots=['combat']
   TEXT: 'At the start of your next turn, deal {Damage} damage to ALL enemies.'
   - WHEN turn_start FREQ next_turn DO damage 30/40 TO all_enemies  (src 2)
   # code-only dropped: WHEN on_play DO apply_power GOD_BYRD_POWER 30/40 TO self
-GROWTH [partial] kw=[] slots=['combat']
+GROWTH [full] kw=[] slots=['combat']
   TEXT: 'Exhaust ALL Sadness in your Hand.\nGain {CalculationExtra} Stretch for each card Exhausted.'
-  - WHEN on_play DO exhaust->hand ALL TO cards  (src 2)
-  - WHEN on_play DO apply_power STRETCH_POWER 1xCount TO self  (src 2)
-  # unresolved placeholders: calculationextra
-HARMONIC_SHIELD [partial] kw=[] slots=['combat']
+  - WHEN on_play DO exhaust->hand ALL TO cards  (src 3)
+  - WHEN on_play DO apply_power STRETCH_POWER 4/6xCount TO self  (src 3)
+HARMONIC_SHIELD [full] kw=[] slots=['combat']
   TEXT: 'Gain {CalculationExtra} Block for each Melody you have.'
-  - WHEN on_play DO block 1xCount TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: calculationextra
+  - WHEN on_play DO block 5/7xCount TO self  (src 3)
 HEAVY_SHOT [partial] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.\nAim affects this card {AimMultiplier} times.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO damage 20/25 TO one_enemy  (src 3)
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
-  # unresolved placeholders: damage
-HIDDEN_ROOTS [partial] kw=[] slots=['combat']
+HIDDEN_ROOTS [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, gain {HiddenRootsPower} Stretch.'
-  - WHEN turn_start DO apply_power STRETCH_POWER 0 TO self  (src 2)
-  # unresolved placeholders: hiddenrootspower
-HOBBLING_SHOT [partial] kw=[] slots=['combat']
+  - WHEN turn_start DO apply_power STRETCH_POWER 3/4 TO self  (src 10)
+  - WHEN on_play DO apply_power HIDDEN_ROOTS_POWER 3/4 TO self  (src 1)
+HOBBLING_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage and apply {Power} Weak and Vulnerable.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO apply_power WEAK_POWER 0 TO one_enemy  (src 2)
-  - WHEN on_play DO apply_power VULNERABLE_POWER 0 TO one_enemy  (src 2)
-  # unresolved placeholders: damage,power
+  - WHEN on_play DO damage 13/14 TO one_enemy  (src 3)
+  - WHEN on_play DO apply_power WEAK_POWER 1/2 TO one_enemy  (src 3)
+  - WHEN on_play DO apply_power VULNERABLE_POWER 1/2 TO one_enemy  (src 3)
 HONING [full] kw=[] slots=['combat']
   TEXT: 'Arrows deal {HoningPower}% additional damage.'
-  - WHEN on_play DO damage_mod 0% TO self  (src 2)
-JEST [partial] kw=[] slots=['combat']
+  - WHEN passive DO damage_mod 50% TO self  (src 10)
+  - WHEN on_play DO apply_power HONING_POWER 50 TO self  (src 1)
+JEST [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nAdd {Cards} Sadness into your Hand.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO create_card SADNESS->hand 0 TO cards  (src 2)
-  # unresolved placeholders: block
-JOY [partial] kw=[] slots=['combat']
+  - WHEN on_play DO block 14/18 TO self  (src 3)
+  - WHEN on_play DO create_card SADNESS->hand 1 TO cards  (src 3)
+JOY [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {Energy} energy.\nDraw {Cards} cards.'
-  - WHEN on_play DO energy 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: cards,energy
-JUDGEMENT [unparsed] kw=[] slots=[]
+  - WHEN on_play DO energy 1/2 TO self  (src 3)
+  - WHEN on_play DO draw 1 TO self  (src 3)
+JUDGEMENT [unparsed] kw=['exhaust'] slots=[]
   TEXT: 'If the enemy has {Threshold} or less HP, set their HP to 0.'
+  # code-only dropped: WHEN on_play DO heal TO self
 JUSTICE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Deal {Damage} damage.'
   - WHEN on_play DO damage 30/35 TO one_enemy  (src 3)
 KI_CHANT [partial] kw=[] slots=['combat']
   TEXT: 'Look at the top {Cards} cards of your Draw Pile. Choose 1 to add to your Hand and discard the rest.'
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO discard TO cards  (src 2)
+  - WHEN on_play DO discard TO cards  (src 3)
+  # code-only dropped: WHEN on_play DO shuffle_into_draw TO cards
+  # code-only dropped: WHEN on_play DO other 1 TO cards
+  # code-only dropped: WHEN on_play DO select_to_hand->hand 1 TO cards
   # text sentences parsed 1/2
-KI_HOP [partial] kw=[] slots=['combat']
+KI_HOP [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nIf the enemy is Impaled, draw {Cards} cards.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF unknown DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: cards,damage
-KI_REST [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 7/8 TO one_enemy  (src 3)
+  - WHEN on_play IF unknown DO draw 2/3 TO self [UNKNOWN PART]  (src 3)
+KI_REST [full] kw=[] slots=['combat']
   TEXT: 'Next turn, gain {Energy} energy.\nIf you have a Wah Melody or Cho Melody, Retain your Hand this turn.'
-  - WHEN turn_start FREQ next_turn DO energy 0 TO self [UNKNOWN PART]  (src 2)
+  - WHEN turn_start FREQ next_turn DO energy 5/6 TO self  (src 2)
   - WHEN on_play FREQ this_turn IF unknown DO retain->hand ALL TO cards FOR this_turn [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: energy
-KI_VERSE [partial] kw=[] slots=['combat']
+  # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 5/6 TO self
+  # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self
+KI_VERSE [full] kw=[] slots=['combat']
   TEXT: 'The next {KiVersePower} "Wah", "Cho", or "Ki" cards you play this turn are played an additional time.'
-  - WHEN on_play FREQ this_turn DO autoplay 0 TO cards  (src 2)
-KI_WHIP [partial] kw=[] slots=['combat']
+  - WHEN on_play FREQ this_turn DO autoplay 1/2 TO cards  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power KI_VERSE_POWER 1/2 TO self
+KI_WHIP [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nNext turn, gain {Energy} energy.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN turn_start FREQ next_turn DO energy 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage,energy
+  - WHEN on_play DO damage 5/6 TO one_enemy  (src 3)
+  - WHEN turn_start FREQ next_turn DO energy 2/3 TO self  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self
 LOCKED_IN [full] kw=[] slots=['combat']
   TEXT: 'Put a card that can Shoot from your Draw Pile into your Hand.'
-  - WHEN on_play DO select_to_hand->draw=>hand 1 TO cards  (src 2)
+  - WHEN on_play DO select_to_hand->draw=>hand 1 TO cards  (src 3)
 LOST_LUTE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Melody, play the top card of your Draw Pile.'
-  - WHEN on_play DO autoplay->draw TO cards  (src 2)
-LULLABY [partial] kw=[] slots=['combat']
+  - WHEN card_played DO autoplay->draw TO cards  (src 10)
+  - WHEN on_play DO apply_power LOST_LUTE_POWER 1 TO self  (src 1)
+LULLABY [full] kw=[] slots=['combat']
   TEXT: 'When you gain every Melody, gain {LullabyPower} Block.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: lullabypower
+  - WHEN card_played DO block 20 TO self  (src 10)
+  - WHEN on_play DO apply_power LULLABY_POWER 20 TO self  (src 1)
 MELODIC_SHOT [partial] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.\nHits an additional time for each Melody you have.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO damage 12/13 TO one_enemy  (src 3)
   - WHEN unknown FREQ per_count DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
-  # unresolved placeholders: damage
 MIGHTY_SHIELD [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nAdd {Cards} Dazed into your Draw Pile.'
   - WHEN on_play DO block 20/25 TO self  (src 3)
@@ -2671,75 +2658,68 @@ MIGHTY_WEAPON [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nAdd {Cards} Dazed into your Draw Pile.'
   - WHEN on_play DO damage 25/30 TO all_enemies  (src 3)
   - WHEN on_play DO create_card DAZED->draw 2 TO cards  (src 3)
-MOTIF [partial] kw=[] slots=['combat']
+MOTIF [full] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Melody, draw {MotifPower} cards.'
-  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: motifpower
-MOURNING_BLOW [partial] kw=[] slots=['combat']
+  - WHEN card_played DO draw 1 TO self  (src 10)
+  - WHEN on_play DO apply_power MOTIF_POWER 1 TO self  (src 1)
+MOURNING_BLOW [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nTransform this into Sadness and return it to your Hand.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO damage 10/15 TO one_enemy  (src 3)
   - WHEN on_play DO transform TO cards  (src 2)
   - WHEN on_play DO select_to_hand=>hand TO cards  (src 2)
-  # unresolved placeholders: damage
 MYTHIC_FORM [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, add a random Tarot card into your Hand.'
-  - WHEN turn_start DO create_card->hand 1 TO cards OBJ random UPG{obj=upgraded|random}  (src 2)
+  - WHEN turn_start DO create_card->hand 1 TO cards OBJ random UPG{obj=upgraded|random}  (src 10)
+  - WHEN on_play DO apply_power MYTHIC_FORM_POWER 1 TO self  (src 1)
+  # code-only dropped: WHEN turn_start DO upgrade 0xCount TO cards
 MY_SHINIES [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage for every {Gold} Gold you have.'
   - WHEN on_play FREQ every_n(20) DO damage 1 TO one_enemy  (src 3)
-NAIL [partial] kw=[] slots=['combat']
+NAIL [full] kw=[] slots=['combat']
   TEXT: 'If the enemy is Impaled, Deal {Damage} damage and apply {Power} Weak and Vulnerable.'
-  - WHEN on_play IF unknown DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF unknown DO apply_power WEAK_POWER 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF unknown DO apply_power VULNERABLE_POWER 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage,power
-NOCK [partial] kw=[] slots=['combat']
+  - WHEN on_play IF unknown DO damage 20/25 TO one_enemy [UNKNOWN PART]  (src 3)
+  - WHEN on_play IF unknown DO apply_power WEAK_POWER 2/3 TO one_enemy [UNKNOWN PART]  (src 3)
+  - WHEN on_play IF unknown DO apply_power VULNERABLE_POWER 2/3 TO one_enemy [UNKNOWN PART]  (src 3)
+NOCK [full] kw=[] slots=['combat']
   TEXT: 'Gain {AimPower} Aim.'
-  - WHEN on_play DO apply_power AIM_POWER 0 TO self  (src 2)
-  # unresolved placeholders: aimpower
-PUNCH_OF_JOY [partial] kw=[] slots=['combat']
+  - WHEN on_play DO apply_power AIM_POWER 5/7 TO self  (src 3)
+PUNCH_OF_JOY [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nTransform 1 random Sadness in your Hand into Joy.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO transform JOY->hand 1 TO cards OBJ random  (src 2)
-  # unresolved placeholders: damage
-QUICK_SHOT [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 13/17 TO one_enemy  (src 3)
+  - WHEN on_play DO transform JOY->hand 1 TO cards OBJ random  (src 3)
+QUICK_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
-QUIETUS [full] kw=[] slots=['combat']
+  - WHEN on_play DO damage 10/13 TO one_enemy  (src 3)
+QUIETUS [full] kw=['exhaust'] slots=['combat']
   TEXT: 'This turn, your next Shot deals double damage but the Arrow is destroyed.'
   - WHEN on_play FREQ this_turn DO damage_mod x2/3 TO self FOR this_turn  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power QUIETUS_POWER 2/3 TO self
 QUIVER [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Repeat} additional Arrows.'
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 0/1
-RAIN_SHOT [partial] kw=[] slots=['combat']
+RAIN_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.\nDamage ALL other enemies equal to the damage dealt.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO damage equal-to(damage_dealt) TO all_enemies  (src 2)
-  # unresolved placeholders: damage
-RAPID_SHOT [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 12/15 TO one_enemy  (src 3)
+  - WHEN on_play DO damage equal-to(damage_dealt) TO all_enemies  (src 3)
+RAPID_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage {HitCount} times.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
+  - WHEN on_play DO damage 3 x3/4 TO one_enemy  (src 3)
 RECALL [full] kw=[] slots=['combat']
   TEXT: 'If the enemy is Impaled, Dislodge and put a card from your Discard Pile on top of your Draw Pile.'
-  - WHEN on_play IF unknown DO select_to_hand->discard=>draw 1 TO cards [UNKNOWN PART]  (src 2)
-REPEAT_SHOT [partial] kw=[] slots=['combat']
+  - WHEN on_play IF unknown DO select_to_hand->discard=>draw 1 TO cards [UNKNOWN PART]  (src 3)
+REPEAT_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage X times.'
-  - WHEN on_play DO damage 0 xX TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
+  - WHEN on_play DO damage 15/20 xX TO one_enemy  (src 3)
 RHYTHM_STRIKE [partial] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nHits an additional time for each Melody you have.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO damage 4/5 TO one_enemy  (src 3)
   - WHEN unknown FREQ per_count DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
-  # unresolved placeholders: damage
-RUMMAGE [partial] kw=[] slots=['combat']
+RUMMAGE [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.\nAdd a Sadness into your Hand.'
-  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO create_card SADNESS->hand 1 TO cards  (src 2)
-  # unresolved placeholders: cards
+  - WHEN on_play DO draw 3/4 TO self  (src 3)
+  - WHEN on_play DO create_card SADNESS->hand 1 TO cards  (src 3)
 SADNESS [empty] kw=['retain', 'unplayable'] slots=[]
   TEXT: ''
 SELF_DEPRECATE [partial] kw=[] slots=['combat']
@@ -2749,39 +2729,37 @@ SELF_DEPRECATE [partial] kw=[] slots=['combat']
   # text sentences parsed 1/2
 SERRATED_ARROWS [full] kw=[] slots=['combat']
   TEXT: 'Impaled enemies take {SerratedArrowsPower}% more damage from your Attacks.'
-  - WHEN on_play DO damage_mod 0% TO all_enemies  (src 2)
-SHOW_OFF [partial] kw=[] slots=['combat']
+  - WHEN passive DO damage_mod 25/50% TO all_enemies  (src 10)
+  - WHEN on_play DO apply_power SERRATED_ARROWS_POWER 25/50 TO self  (src 1)
+SHOW_OFF [full] kw=['exhaust'] slots=['combat']
   TEXT: "Gain {AimPower} Aim.\nIf a non-minion enemy dies this turn, permanently increase this card's Aim by {ShowOffPower}."
-  - WHEN on_play DO apply_power AIM_POWER 0 TO self  (src 2)
+  - WHEN on_play DO apply_power AIM_POWER 5 TO self  (src 3)
   - WHEN on_play IF unknown DO other [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF unknown DO damage_mod 0 TO this_card FOR permanent [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: aimpower,showoffpower
+  - WHEN on_play IF unknown DO damage_mod 2/3 TO this_card FOR permanent [UNKNOWN PART]  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power SHOW_OFF_POWER 2/3 TO self
 SIMPLETON [partial] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, play the {SimpletonPower} least expensive cards in your Hand.'
-  - WHEN turn_end DO unknown [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO apply_power SIMPLETON_POWER 1 TO self  (src 1)
+  - WHEN turn_end DO autoplay 0xCount TO cards  (src 8)
   # text sentences parsed 0/1
-SKY_SHOT [partial] kw=[] slots=['combat']
+SKY_SHOT [full] kw=['exhaust', 'innate'] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
-SONG_PATH [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 30/40 TO one_enemy  (src 3)
+SONG_PATH [full] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Cho Melody, gain {SongPathPower} Block.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: songpathpower
-SORROWFUL_STRIKE [partial] kw=[] slots=['combat']
+  - WHEN card_played DO block 5/7 TO self  (src 10)
+  - WHEN on_play DO apply_power SONG_PATH_POWER 5/7 TO self  (src 1)
+SORROWFUL_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nAdd {Cards} Sadness into your Hand.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO create_card SADNESS->hand 0 TO cards  (src 2)
-  # unresolved placeholders: damage
-STEADY_CADENCE [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 13/17 TO one_enemy  (src 3)
+  - WHEN on_play DO create_card SADNESS->hand 2 TO cards  (src 3)
+STEADY_CADENCE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nDraw 1 card for each Melody you have.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO draw 1xCount TO self  (src 2)
-  # unresolved placeholders: damage
-STRENGTH [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 10/13 TO one_enemy  (src 3)
+  - WHEN on_play DO draw 1xCount TO self  (src 3)
+STRENGTH [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {StrengthPower} Strength.'
-  - WHEN on_play DO apply_power STRENGTH_POWER 0 TO self  (src 2)
-  # unresolved placeholders: strengthpower
+  - WHEN on_play DO apply_power STRENGTH_POWER 4/5 TO self  (src 3)
 STRIKE_FOOL [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.'
   - WHEN on_play DO damage 6/9 TO one_enemy  (src 3)
@@ -2791,37 +2769,36 @@ TEMPERANCE [full] kw=['exhaust'] slots=['combat']
 THE_CHARIOT [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.'
   - WHEN on_play DO damage 25/30 TO all_enemies  (src 3)
-THE_DEVIL [full] kw=[] slots=['combat']
+THE_DEVIL [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Exhaust your Hand.\nPlay the top card of your Draw Pile for each card Exhausted this way.'
-  - WHEN on_play DO exhaust ALL TO cards  (src 2)
-  - WHEN on_play DO autoplay->draw 1xCount TO cards  (src 2)
+  - WHEN on_play DO exhaust ALL TO cards  (src 3)
+  - WHEN on_play DO autoplay->draw 1xCount TO cards  (src 3)
   - WHEN on_play DO upgrade->draw 0/1xCount TO cards  (src 2)
+  # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 THE_EMPEROR [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {Energy} energy.'
   - WHEN on_play DO energy 7/9 TO self  (src 3)
-THE_EMPRESS [partial] kw=[] slots=['combat']
+THE_EMPRESS [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Apply {Power} Weak.\nApply {Power} Vulnerable.'
-  - WHEN on_play DO apply_power WEAK_POWER 0 TO one_enemy  (src 2)
-  - WHEN on_play DO apply_power VULNERABLE_POWER 0 TO one_enemy  (src 2)
-  # unresolved placeholders: power
-THE_FOOL [partial] kw=[] slots=['combat']
+  - WHEN on_play DO apply_power WEAK_POWER 3/4 TO one_enemy  (src 3)
+  - WHEN on_play DO apply_power VULNERABLE_POWER 3/4 TO one_enemy  (src 3)
+THE_FOOL [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Play {Cards} random cards from your Hand.'
-  - WHEN on_play DO autoplay->hand 0 TO cards OBJ random  (src 2)
-THE_HANGED_MAN [partial] kw=[] slots=['combat']
+  - WHEN on_play DO autoplay->hand 2/3 TO cards OBJ random  (src 3)
+THE_HANGED_MAN [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Lose {HpLoss} HP.\nTake an extra turn after this one.'
-  - WHEN on_play DO lose_hp 0 TO self [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO lose_hp 6/3 TO self  (src 3)
   - WHEN on_play DO extra_turn TO self  (src 2)
-  # unresolved placeholders: hploss
-THE_HERMIT [partial] kw=[] slots=['combat']
+  # code-only dropped: WHEN on_play DO apply_power EXTRA_TURN_POWER 1 TO self
+THE_HERMIT [partial] kw=['exhaust'] slots=['combat']
   TEXT: 'Discard a card.\nDraw {Cards} cards.\nDiscarded Curses are Exhausted.'
-  - WHEN on_play DO discard 1 TO cards  (src 2)
-  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO discard 1 TO cards  (src 3)
+  - WHEN on_play DO draw 2/3 TO self  (src 3)
+  - WHEN on_play DO exhaust TO cards  (src 1)
   # text sentences parsed 2/3
-  # unresolved placeholders: cards
-THE_HIEROPHANT [partial] kw=[] slots=['combat']
+THE_HIEROPHANT [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Add {Cards} random Colorless cards into your Hand.\nThey cost 1 less energy this turn.'
-  - WHEN on_play DO create_card->hand 0 TO cards OBJ colorless|random  (src 2)
+  - WHEN on_play DO create_card->hand 3/4 TO cards OBJ colorless|random  (src 3)
   - WHEN on_play FREQ this_turn DO cost_change -1 TO cards OBJ colorless|random FOR this_turn  (src 2)
   # v3: a sentence referring back takes the previous clause's object type
 THE_HIGH_PRIESTESS [full] kw=['exhaust', 'retain'] slots=['combat']
@@ -2839,10 +2816,9 @@ THE_MOON [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Fill your Hand with Shivs.'
   - WHEN on_play DO create_card 1xCount TO cards  (src 2)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
-THE_SHOT [partial] kw=[] slots=['combat']
+THE_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {ExtraDamage} damage for each card Exhausted by Florescence.'
-  - WHEN on_play DO damage 1xCount TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: extradamage
+  - WHEN on_play DO damage 10/13xCount TO one_enemy  (src 3)
 THE_STAR [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Next turn, gain {Energy} energy and draw {Cards} cards.'
   - WHEN turn_start FREQ next_turn DO energy 3/4 TO self  (src 2)
@@ -2860,91 +2836,81 @@ THE_TOWER [full] kw=['exhaust'] slots=['combat']
 THE_WORLD [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Put {Cards} random cards from your Discard Pile into your Hand.'
   - WHEN on_play DO select_to_hand->discard=>hand 5/7 TO cards OBJ random  (src 3)
-TIMBER [partial] kw=[] slots=['combat']
+TIMBER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nIf this kills an enemy, deal {OnKillDamage} damage to ALL enemies.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play IF kills DO damage 0 TO all_enemies [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage,onkilldamage
-TRICK_SHOT [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 20/25 TO one_enemy  (src 3)
+  - WHEN on_play IF kills DO damage 30/35 TO all_enemies  (src 3)
+TRICK_SHOT [full] kw=[] slots=['combat']
   TEXT: 'Shoot an Arrow to deal {Damage} damage and return this card to your Hand.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO select_to_hand=>hand 0 TO this_card  (src 2)
-  # unresolved placeholders: damage
+  - WHEN on_play DO damage 12/15 TO one_enemy  (src 3)
+  - WHEN on_play DO select_to_hand=>hand 12/15 TO this_card  (src 2)
 TUNE [full] kw=[] slots=['combat']
   TEXT: 'At the end of your turn, if you have a Ki Melody, the next card you play costs 0 energy.'
   - WHEN turn_end FREQ limited_uses(1) IF unknown DO cost_change =0 TO cards FOR until_played [UNKNOWN PART]  (src 2)
-UPROOT [partial] kw=[] slots=['combat']
+  - WHEN on_play DO apply_power TUNE_POWER 1 TO self  (src 1)
+  # code-only dropped: WHEN turn_end DO apply_power FREE_CARD_POWER 1 TO self
+UPROOT [full] kw=[] slots=['combat']
   TEXT: 'If the enemy is Impaled, Dislodge and apply {VulnerablePower} Vulnerable.'
-  - WHEN on_play IF unknown DO apply_power VULNERABLE_POWER 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: vulnerablepower
-VIOLENT_CHORD [partial] kw=[] slots=['combat']
+  - WHEN on_play IF unknown DO apply_power VULNERABLE_POWER 3/4 TO one_enemy [UNKNOWN PART]  (src 3)
+VIOLENT_CHORD [full] kw=[] slots=['combat']
   TEXT: 'Whenever you gain a Wah Melody, deal {ViolentChordPower} damage to ALL enemies.'
-  - WHEN on_play DO damage 0 TO all_enemies [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: violentchordpower
-VITRIOL [partial] kw=[] slots=['combat']
+  - WHEN card_played DO damage 9/12 TO all_enemies  (src 10)
+  - WHEN on_play DO apply_power VIOLENT_CHORD_POWER 9/12 TO self  (src 1)
+VITRIOL [full] kw=[] slots=['combat']
   TEXT: 'Apply {WeakPower} Weak.\nAdd a Sadness into your Hand.'
-  - WHEN on_play DO apply_power WEAK_POWER 0 TO one_enemy  (src 2)
-  - WHEN on_play DO create_card SADNESS->hand 1 TO cards  (src 2)
-  # unresolved placeholders: weakpower
+  - WHEN on_play DO apply_power WEAK_POWER 2/3 TO one_enemy  (src 3)
+  - WHEN on_play DO create_card SADNESS->hand 1 TO cards  (src 3)
 WAH_BLAST [partial] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nIf you have a Cho Melody or Ki Melody, hits twice.'
-  - WHEN on_play DO damage 0 TO all_enemies [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO damage 14/18 TO all_enemies  (src 3)
   - WHEN on_play IF unknown DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
-  # unresolved placeholders: damage
-WAH_CHO [partial] kw=[] slots=['combat']
+WAH_CHO [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nDeal {Damage} damage.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: block,damage
-WAH_CHO_KI [partial] kw=[] slots=['combat']
+  - WHEN on_play DO block 3/5 TO self  (src 3)
+  - WHEN on_play DO damage 3/5 TO one_enemy  (src 3)
+WAH_CHO_KI [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nDeal {Damage} damage.\nDraw {Cards} cards.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: block,cards,damage
-WAH_HAMMER [partial] kw=[] slots=['combat']
+  - WHEN on_play DO block 9/12 TO self  (src 3)
+  - WHEN on_play DO damage 9/12 TO one_enemy  (src 3)
+  - WHEN on_play DO draw 1/2 TO self  (src 3)
+WAH_HAMMER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nDeals double damage to Impaled enemies.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO damage_mod x2 TO all_enemies  (src 2)
-  # unresolved placeholders: damage
-WAH_KI [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 9/12 TO one_enemy  (src 3)
+  - WHEN passive DO damage_mod x2 TO all_enemies  (src 3)
+WAH_KI [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage {HitCount} times.\nNext turn, gain {Energy} energy and draw {Cards} cards.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN turn_start FREQ next_turn DO energy 0 TO self [UNKNOWN PART]  (src 2)
-  - WHEN turn_start FREQ next_turn DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: cards,damage,energy
-WAH_SWEEP [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 2/4 x2 TO one_enemy  (src 3)
+  - WHEN turn_start FREQ next_turn DO energy 1 TO self  (src 2)
+  - WHEN turn_start FREQ next_turn DO draw 1 TO self  (src 2)
+  # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1 TO self
+  # code-only dropped: WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 1 TO self
+WAH_SWEEP [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.'
-  - WHEN on_play DO damage 0 TO all_enemies [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: damage
-WAH_SYMPHONY [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 8/11 TO all_enemies  (src 3)
+WAH_SYMPHONY [full] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage to ALL enemies.\nDeals {ExtraDamage} additional damage for ALL your cards containing "Wah", "Cho", or "Ki".'
-  - WHEN on_play DO damage 0 TO all_enemies [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: calculateddamage,extradamage
-WAH_TOUCH [partial] kw=[] slots=['combat']
+  - WHEN on_play DO damage 6 TO all_enemies  (src 3)
+  - WHEN on_play DO damage 4/6 TO all_enemies  (src 2)
+WAH_TOUCH [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nApply {VulnerablePower} Vulnerable.'
-  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
-  - WHEN on_play DO apply_power VULNERABLE_POWER 0 TO one_enemy  (src 2)
-  # unresolved placeholders: damage,vulnerablepower
+  - WHEN on_play DO damage 6/8 TO one_enemy  (src 3)
+  - WHEN on_play DO apply_power VULNERABLE_POWER 1/2 TO one_enemy  (src 3)
 WHEEL_OF_FORTUNE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Discard your Hand.\nDraw {Cards} cards.'
   - WHEN on_play DO discard ALL TO cards  (src 3)
   - WHEN on_play DO draw 7/9 TO self  (src 3)
-WHISTLING_ARROWS [partial] kw=[] slots=['combat']
+WHISTLING_ARROWS [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nWhenever you Shoot an Arrow, return this to your Hand from the Discard Pile.'
-  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO block 3/4 TO self  (src 3)
   - WHEN on_play DO select_to_hand->discard=>hand TO this_card  (src 2)
-  # unresolved placeholders: block
-WREST [partial] kw=[] slots=['combat']
+WREST [full] kw=[] slots=['combat']
   TEXT: 'If the enemy is Impaled, Dislodge and draw {Cards} cards.'
-  - WHEN on_play IF unknown DO draw 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: cards
-YAH [partial] kw=[] slots=['combat']
+  - WHEN on_play IF unknown DO draw 2/3 TO self [UNKNOWN PART]  (src 3)
+YAH [full] kw=[] slots=['combat']
   TEXT: 'The first time you Dislodge an Arrow each turn, gain {Energy} energy.'
-  - WHEN on_play FREQ once_per_turn DO energy 0 TO self [UNKNOWN PART]  (src 2)
-  # unresolved placeholders: energy
+  - WHEN on_play FREQ once_per_turn DO energy 1/2 TO self  (src 2)
+  - WHEN on_play DO apply_power YAH_POWER 1/2 TO self  (src 1)
 YOGA [partial] kw=[] slots=['combat']
   TEXT: 'ALL players gain {StretchPower} Stretch.'
   - WHEN on_play DO apply_power STRETCH_POWER 0 TO everyone  (src 2)
