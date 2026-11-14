@@ -152,7 +152,7 @@ BEGONE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 BELIEVE_IN_YOU [partial] kw=[] slots=['combat']
   TEXT: 'Another player gains {Energy} energy.'
-  - WHEN on_play DO energy 0 TO self  (src 2)
+  - WHEN on_play DO energy 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: energy
 BIASED_COGNITION [full] kw=[] slots=['combat']
   TEXT: 'Gain {FocusPower} Focus.\nAt the start of your turn, lose {BiasedCognitionPower} Focus.'
@@ -309,7 +309,7 @@ BYRD_SWOOP [full] kw=[] slots=['combat']
   - WHEN on_play DO damage 14/18 TO one_enemy  (src 3)
 CACOPHONY [partial] kw=[] slots=['combat']
   TEXT: 'Every {Cards} cards drawn by ALL players, deal {Damage} damage to a random enemy.'
-  - WHEN on_play FREQ every_n DO damage 0 TO random_enemy  (src 2)
+  - WHEN on_play FREQ every_n DO damage 0 TO random_enemy [UNKNOWN PART]  (src 2)
   # unresolved placeholders: damage
 CALAMITY [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play an Attack, add a random Attack into your Hand.'
@@ -377,7 +377,7 @@ CINDER [full] kw=[] slots=['combat']
   - WHEN on_play DO exhaust 1 TO cards  (src 3)
 CLASH [full] kw=[] slots=['combat']
   TEXT: 'Can only be played if every card in your Hand is an Attack.\nDeal {Damage} damage.'
-  - WHEN on_play IF all_hand_card_type DO damage 14/18 TO one_enemy  (src 3)
+  - WHEN on_play[attack] IF all_hand_card_type DO damage 14/18 TO one_enemy  (src 3)
 CLAW [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nIncrease the damage of ALL Claw cards by {Increase} this combat.'
   - WHEN on_play DO damage 3/4 TO one_enemy  (src 3)
@@ -438,9 +438,9 @@ CONQUEROR [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power CONQUEROR_POWER 1 TO one_enemy
 CONSTELLATION [partial] kw=[] slots=['combat']
   TEXT: 'Another player draws {Cards} cards, gains {Energy} energy, and gains {Block} Block.'
-  - WHEN on_play DO draw 0 TO self  (src 2)
-  - WHEN on_play DO energy 0 TO self  (src 2)
-  - WHEN on_play DO block 0 TO self  (src 2)
+  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO energy 0 TO self [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: block,cards,energy
 CONSUMING_SHADOW [full] kw=[] slots=['combat']
   TEXT: 'Channel {Repeat} Dark.\nAt the end of your turn, Evoke your leftmost Orb.'
@@ -624,7 +624,7 @@ DEMESNE [full] kw=['ethereal'] slots=['combat']
   # code-only dropped: WHEN passive DO energy_mod 1 TO self
 DEMONIC_SHIELD [partial] kw=[] slots=['combat']
   TEXT: 'Lose {HpLoss} HP.\nGive another player Block equal to your Block.'
-  - WHEN on_play DO lose_hp 0 TO self  (src 2)
+  - WHEN on_play DO lose_hp 0 TO self [UNKNOWN PART]  (src 2)
   - WHEN on_play DO block equal-to(current_block) TO self  (src 2)
   # unresolved placeholders: hploss
 DEMON_FORM [full] kw=[] slots=['combat']
@@ -703,7 +703,7 @@ DUALCAST [full] kw=[] slots=['combat']
   - WHEN on_play DO evoke_orb TO self  (src 3)
 DUAL_WIELD [full] kw=[] slots=['combat']
   TEXT: 'Choose an Attack or Power card. Add {IfUpgraded:show:{Cards} copies|a copy} of that card into your Hand.'
-  - WHEN on_play DO create_card->hand 1 TO cards  (src 3)
+  - WHEN on_play DO create_card->hand 1/2 TO cards  (src 3)
 DYING_STAR [full] kw=['ethereal'] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies. ALL enemies lose {StrengthLoss} Strength this turn.'
   - WHEN on_play DO damage 9/11 TO all_enemies  (src 3)
@@ -728,7 +728,7 @@ END_OF_DAYS [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO kill TO self
 ENERGY_SURGE [partial] kw=[] slots=['combat']
   TEXT: 'ALL players gain {Energy} energy.'
-  - WHEN on_play DO energy 0 TO self  (src 2)
+  - WHEN on_play DO energy 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: energy
 ENFEEBLING_TOUCH [full] kw=['ethereal'] slots=['combat']
   TEXT: 'Enemy loses {StrengthLoss} Strength this turn.'
@@ -762,7 +762,7 @@ ERADICATE [full] kw=['retain'] slots=['combat']
 ESCAPE_PLAN [full] kw=[] slots=['combat']
   TEXT: 'Draw 1 card.\nIf you draw a Skill, gain {Block} Block.'
   - WHEN on_play DO draw 1 TO self  (src 3)
-  - WHEN on_play IF drew_card_type DO block 3/5 TO self  (src 3)
+  - WHEN on_play[skill] IF drew_card_type DO block 3/5 TO self  (src 3)
 ETERNAL_ARMOR [full] kw=[] slots=['combat']
   TEXT: 'Gain {PlatingPower} Plating.'
   - WHEN on_play DO apply_power PLATING_POWER 9/12 TO self  (src 3)
@@ -806,7 +806,7 @@ FAN_OF_KNIVES [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive[shiv] DO damage_mod TO all_enemies
 FASTEN [full] kw=[] slots=['combat']
   TEXT: 'Gain an additional {ExtraBlock} Block from Defend cards.'
-  - WHEN passive DO block_mod 4/6 TO self  (src 10)
+  - WHEN passive[defend] DO block_mod 4/6 TO self  (src 10)
   - WHEN on_play DO apply_power FASTEN_POWER 4/6 TO self  (src 1)
 FEAR [full] kw=['ethereal'] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nApply {VulnerablePower} Vulnerable.'
@@ -939,8 +939,8 @@ GAMMA_BLAST [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power VULNERABLE_POWER 2 TO one_enemy  (src 3)
 GANG_UP [partial] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage.\nDeals {ExtraDamage} additional damage for each time another player has attacked the enemy this turn.'
-  - WHEN on_play DO damage 0 TO one_enemy  (src 2)
-  - WHEN on_play DO damage 1xCount TO one_enemy  (src 2)
+  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO damage 1xCount TO one_enemy [UNKNOWN PART]  (src 2)
   # unresolved placeholders: calculateddamage,extradamage
 GATHER_LIGHT [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nGain {Stars} stars.'
@@ -1125,7 +1125,7 @@ HOWL_FROM_BEYOND [full] kw=[] slots=['combat']
   - WHEN turn_end IF in_exhaust_pile DO autoplay TO cards  (src 3)
 HUDDLE_UP [partial] kw=[] slots=['combat']
   TEXT: 'ALL players draw {Cards} cards.'
-  - WHEN on_play DO draw 0 TO self  (src 2)
+  - WHEN on_play DO draw 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: cards
 HYPERBEAM [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nLose {FocusPower} Focus this turn.'
@@ -1147,7 +1147,7 @@ IMITATION_LEARNING [partial] kw=[] slots=['combat']
   # text sentences parsed 1/2
 IMPATIENCE [full] kw=[] slots=['combat']
   TEXT: 'If you have no Attacks in your Hand, draw {Cards} cards.'
-  - WHEN on_play IF no_card_type_in_hand DO draw 2/3 TO self  (src 3)
+  - WHEN on_play[attack] IF no_card_type_in_hand DO draw 2/3 TO self  (src 3)
 IMPERVIOUS [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {Block} Block.'
   - WHEN on_play DO block 30/40 TO self  (src 3)
@@ -1175,7 +1175,7 @@ INJURY [empty] kw=['unplayable'] slots=[]
   TEXT: ''
 INTERCEPT [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nRedirect all incoming attacks that would be dealt to another player this turn to you.'
-  - WHEN on_play DO block 0 TO self  (src 2)
+  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
   - WHEN unknown FREQ this_turn DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
   # unresolved placeholders: block
@@ -1224,12 +1224,12 @@ KINGLY_PUNCH [partial] kw=[] slots=['combat']
   # text sentences parsed 1/2
 KNIFE_TRAP [full] kw=[] slots=['combat']
   TEXT: 'Play every Shiv in your Exhaust Pile on the enemy.'
-  - WHEN on_play DO autoplay TO cards  (src 3)
-  - WHEN on_play DO upgrade 0/1 TO cards  (src 2)
+  - WHEN on_play[shiv] DO autoplay ALL TO cards  (src 3)
+  - WHEN on_play[shiv] DO upgrade 0/1 TO cards  (src 2)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 KNOCKDOWN [partial] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe enemy takes double damage from other players this turn.'
-  - WHEN on_play DO damage 0 TO one_enemy  (src 2)
+  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
   - WHEN on_play FREQ this_turn DO damage_mod x2 TO all_enemies  (src 2)
   # unresolved placeholders: damage
 KNOCKOUT_BLOW [full] kw=[] slots=['combat']
@@ -1258,7 +1258,7 @@ LEAP [full] kw=[] slots=['combat']
   - WHEN on_play DO block 9/12 TO self  (src 3)
 LEGION_OF_BONE [partial] kw=[] slots=['combat']
   TEXT: 'ALL players Summon {Summon}.'
-  - WHEN on_play DO summon 0 TO self  (src 2)
+  - WHEN on_play DO summon 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: summon
 LEG_SWEEP [full] kw=[] slots=['combat']
   TEXT: 'Apply {WeakPower} Weak.\nGain {Block} Block.'
@@ -1271,7 +1271,7 @@ LETHALITY [full] kw=['ethereal'] slots=['combat']
   # trigger text=card_played code=passive
 LIFT [partial] kw=[] slots=['combat']
   TEXT: 'Give another player {Block} Block.'
-  - WHEN on_play DO block 0 TO ally  (src 2)
+  - WHEN on_play DO block 0 TO ally [UNKNOWN PART]  (src 2)
   # unresolved placeholders: block
 LIGHTNING_ROD [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nAt the start of the next {LightningRodPower} turns, Channel 1 Lightning.'
@@ -1295,22 +1295,9 @@ MACHINE_LEARNING [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO draw_mod 1 TO self
 MAD_SCIENCE [partial] kw=[] slots=['combat']
   TEXT: "{CardType:choose(Attack|Skill|Power):Deal {Damage} damage{Violence: {ViolenceHits} times|}.|Gain {Block} Block.||???}{HasRider:{Sapping:\nApply {SappingWeak} Weak.\nApply {SappingVulnerable} Vulnerable.|}{Choking:\nWhenever you play a card this turn, the enemy loses {ChokingDamage} HP.|}{Energized:\nGain {EnergizedEnergy} energy.|}{Wisdom:\nDraw {WisdomCards} cards.|}{Chaos:\nAdd a random card into your Hand. It's free to play this turn.|}{Expertise:Gain {ExpertiseStrength} Strength.\nGain {ExpertiseDexterity} Dexterity.|}{Curious:Powers cost {CuriousReduction} energy less.|}{Improvement:At the end of combat, Upgrade a random card.|}|\n???|???|???}"
-  - WHEN on_play DO damage 12 TO one_enemy  (src 3)
-  - WHEN on_play DO block 8 TO self  (src 3)
-  - WHEN on_play DO apply_power WEAK_POWER 2 TO one_enemy  (src 3)
-  - WHEN on_play DO apply_power VULNERABLE_POWER 2 TO one_enemy  (src 3)
-  - WHEN card_played FREQ this_turn DO lose_hp 6 TO one_enemy  (src 2)
-  - WHEN on_play DO energy 2 TO self  (src 3)
-  - WHEN on_play DO draw 3 TO self  (src 3)
-  - WHEN on_play DO create_card->hand 1 TO cards  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards  (src 2)
-  - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER 2 TO self  (src 3)
-  - WHEN combat_end DO apply_power DEXTERITY_POWER 2 TO self  (src 3)
-  - WHEN combat_end DO cost_change -1 TO cards  (src 2)
-  - WHEN combat_end DO upgrade 1 TO cards  (src 2)
-  - WHEN on_play DO apply_power CURIOUS_POWER 1 TO self  (src 1)
-  - WHEN on_play DO apply_power IMPROVEMENT_POWER 1 TO self  (src 1)
+  - WHEN on_play DO unknown [UNKNOWN PART]  (src 2)
   # trigger text=combat_end code=on_play
+  # variant text (a menu of alternatives): one unknown clause instead of the union
   # code-only dropped: WHEN on_play DO apply_power STRANGLE_POWER 6 TO one_enemy
   # text sentences parsed 9/10
 MAKE_IT_SO [full] kw=[] slots=['combat']
@@ -1370,7 +1357,7 @@ METEOR_STRIKE [full] kw=[] slots=['combat']
   - WHEN on_play DO channel_orb 3 TO self  (src 3)
 MIDNIGHT [partial] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nCosts 1 less energy for each card Exhausted this combat by ANYONE.'
-  - WHEN on_play DO damage 0 TO one_enemy  (src 2)
+  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
   - WHEN on_play DO cost_change -1xCount TO cards  (src 2)
   # unresolved placeholders: damage
 MIMIC [full] kw=[] slots=['combat']
@@ -1503,7 +1490,7 @@ OMNISLICE [full] kw=[] slots=['combat']
   - WHEN on_play DO damage equal-to(damage_dealt) TO all_enemies  (src 3)
 ONE_FOR_ALL [partial] kw=[] slots=['combat']
   TEXT: "EVERYONE'S 0 energy Attacks deal {OneForAllPower} additional damage."
-  - WHEN passive[attack] DO damage_mod 0 TO self  (src 2)
+  - WHEN passive[attack] DO damage_mod 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: oneforallpower
 ONE_TWO_PUNCH [full] kw=[] slots=['combat']
   TEXT: 'This turn, your next Attack is played an extra time.'
@@ -1524,7 +1511,7 @@ OUTMANEUVER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self
 OUTRAGE [partial] kw=[] slots=['combat']
   TEXT: "Deal {Damage} damage.\nAdd a copy of this card into EVERYONE'S Discard Pile."
-  - WHEN on_play DO damage 0 TO one_enemy  (src 2)
+  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
   - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   # text sentences parsed 1/2
   # unresolved placeholders: damage
@@ -1607,7 +1594,7 @@ PINPOINT [full] kw=[] slots=['combat']
   - WHEN on_play DO cost_change -1xCount(skills_played_this_turn) TO cards  (src 2)
 PLOT [partial] kw=[] slots=['combat']
   TEXT: 'Next turn, ALL players draw {Cards} cards.'
-  - WHEN turn_start FREQ next_turn DO draw 0 TO self  (src 2)
+  - WHEN turn_start FREQ next_turn DO draw 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: cards
 POISONED_STAB [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nApply {PoisonPower} Poison.'
@@ -1704,7 +1691,7 @@ RAINBOW [full] kw=['exhaust'] slots=['combat']
   - WHEN on_play DO channel_orb 1 TO self  (src 3)
 RALLY [partial] kw=[] slots=['combat']
   TEXT: 'ALL players gain {Block} Block.'
-  - WHEN on_play DO block 0 TO self  (src 2)
+  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: block
 RAMPAGE [full] kw=[] slots=['combat']
   TEXT: "Deal {Damage} damage.\nIncrease this card's damage by {Increase} this combat."
@@ -1845,7 +1832,7 @@ SCRAWL [full] kw=['exhaust'] slots=['combat']
 SCULPTING_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nAdd Ethereal to a card in your Hand.'
   - WHEN on_play DO damage 9/12 TO one_enemy  (src 3)
-  - WHEN on_play DO afflict 1 TO cards  (src 2)
+  - WHEN on_play[ethereal] DO afflict 1 TO cards  (src 2)
   # code-only dropped: WHEN on_play DO other TO self
 SEANCE [full] kw=['ethereal'] slots=['combat']
   TEXT: 'Transform a card in your Draw Pile into Soul.'
@@ -1979,7 +1966,7 @@ SNAP [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO other TO self
 SNEAKY [partial] kw=[] slots=['combat']
   TEXT: 'Whenever another player attacks an enemy, gain {SneakyPower} Block.'
-  - WHEN on_play DO block 0 TO self  (src 2)
+  - WHEN on_play DO block 0 TO self [UNKNOWN PART]  (src 2)
   # unresolved placeholders: sneakypower
 SOLAR_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nGain {Stars} stars.'
@@ -2174,7 +2161,7 @@ TACTICIAN [full] kw=['sly'] slots=['combat']
   - WHEN on_discard_self IF during_your_turn DO autoplay TO cards  (src 1)
 TAG_TEAM [partial] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe next Attack another player plays on the enemy is played an extra time.'
-  - WHEN on_play DO damage 0 TO one_enemy  (src 2)
+  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
   - WHEN on_play[attack] DO autoplay TO cards  (src 2)
   # unresolved placeholders: damage
 TANK [full] kw=[] slots=['combat']
@@ -2203,8 +2190,8 @@ TESLA_COIL [partial] kw=[] slots=['combat']
   # text sentences parsed 1/2
 THE_BALL [partial] kw=[] slots=['combat']
   TEXT: "Deal {Damage} damage.\nIncrease this card's damage by {Increase} this combat and give it to a random ally."
-  - WHEN on_play DO damage 0 TO one_enemy  (src 2)
-  - WHEN on_play DO damage_mod 0 TO cards  (src 2)
+  - WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]  (src 2)
+  - WHEN on_play DO damage_mod 0 TO cards [UNKNOWN PART]  (src 2)
   # unresolved placeholders: damage,increase
 THE_BOMB [full] kw=[] slots=['combat']
   TEXT: 'At the end of {Turns} turns, deal {BombDamage} damage to ALL enemies.'

@@ -2,8 +2,8 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 596 | 595 | 509 | 73 | 1 | 13 | 1022 | 1 |
-| relics | 297 | 294 | 287 | 10 | 0 | 0 | 355 | 0 |
+| cards | 596 | 595 | 509 | 73 | 1 | 13 | 1008 | 0 |
+| relics | 297 | 294 | 289 | 8 | 0 | 0 | 355 | 0 |
 | potions | 64 | 64 | 62 | 2 | 0 | 0 | 85 | 0 |
 | powers | 243 | 242 | 229 | 13 | 1 | 0 | 281 | 0 |
 
@@ -12,7 +12,7 @@
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
 | cards | 537 | 324 | 0.745 | 700 | 679 | 131 |
-| relics | 285 | 193 | 0.728 | 253 | 203 | 110 |
+| relics | 285 | 194 | 0.732 | 254 | 203 | 109 |
 | potions | 62 | 41 | 0.785 | 67 | 62 | 14 |
 | powers | 198 | 139 | 0.745 | 165 | 129 | 69 |
 
@@ -26,7 +26,7 @@
 ## Partial
 
 - cards (73): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BUFFER, BYRDONIS_EGG, CACOPHONY, CALL_OF_THE_VOID, CHARGE, CONCOCT, CONSTELLATION, CONVERGENCE, COORDINATE, DARK_EMBRACE, DEATHS_DOOR, DEBILITATE, DELAY, DEMONIC_SHIELD, DEPRECATED_CARD, DISMANTLE, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, EVIL_EYE, EXPECT_A_FIGHT, FADE, FERAL, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HEAVENLY_DRILL, HIBERNATE, HIGH_FIVE, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, ORBIT, OUTRAGE, PACTS_END, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPINNER, SPITE, SPOILS_MAP, SPUR, SUBROUTINE, TAG_TEAM, TEAR_ASUNDER, TESLA_COIL, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR, VOID_FORM
-- relics (10): BING_BONG, FUR_COAT, GHOST_SEED, LASTING_CANDY, PAELS_TOOTH, PAELS_WING, SEA_GLASS, SILVER_CRUCIBLE, TOUCH_OF_OROBAS, TOY_BOX
+- relics (8): BING_BONG, FUR_COAT, PAELS_TOOTH, PAELS_WING, SEA_GLASS, SILVER_CRUCIBLE, TOUCH_OF_OROBAS, TOY_BOX
 - potions (2): FOUL_POTION, RADIANT_TINCTURE
 - powers (13): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRAB_RAGE_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HIBERNATE_POWER, INFERNO_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, REFLECT_POWER, SEEKING_EDGE_POWER, SURPRISE_POWER, TORIC_TOUGHNESS_POWER
 
@@ -151,7 +151,7 @@
 
 ### card LIFT [partial]
 - text: 'Give another player {Block} Block.'
-- `WHEN on_play DO block 0 TO ally`
+- `WHEN on_play DO block 0 TO ally [UNKNOWN PART]`
 - verdict: TODO
 
 ### power PAINFUL_STABS_POWER [full]
@@ -221,7 +221,7 @@
 
 ### card OUTRAGE [partial]
 - text: "Deal {Damage} damage.\nAdd a copy of this card into EVERYONE'S Discard Pile."
-- `WHEN on_play DO damage 0 TO one_enemy`
+- `WHEN on_play DO damage 0 TO one_enemy [UNKNOWN PART]`
 - `WHEN unknown DO unknown [UNKNOWN PART]`
 - verdict: TODO
 
@@ -244,7 +244,7 @@
 
 ### card DEMONIC_SHIELD [partial]
 - text: 'Lose {HpLoss} HP.\nGive another player Block equal to your Block.'
-- `WHEN on_play DO lose_hp 0 TO self`
+- `WHEN on_play DO lose_hp 0 TO self [UNKNOWN PART]`
 - `WHEN on_play DO block equal-to(current_block) TO self`
 - verdict: TODO
 

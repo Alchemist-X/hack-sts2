@@ -1602,8 +1602,9 @@
     "note": ""
    },
    "PRECARIOUS_SHEARS": {
-    "verdict": "incomplete",
-    "note": "lose 16 HP missing"
+    "verdict": "right",
+    "note": "",
+    "correction": "first pass said 'lose 16 HP missing'; the clause is present in the 0eba2f6 table (judging error)"
    },
    "PRECISE_SCISSORS": {
     "verdict": "right",
@@ -2710,5 +2711,9 @@
     "note": ""
    }
   }
- }
+ },
+ "corrections": [
+  "relic:PRECARIOUS_SHEARS (judging error, the lose_hp 16 clause was present)"
+ ],
+ "review_set_note": "judged on the first review set (675 items); 17 multiplayer-only cards were then removed from the set (CardPool.GetUnlockedCards drops them in single-player); counts below are on the final 658-item set"
 }

@@ -200,7 +200,7 @@ SNECKO_OIL [full] kw=[] slots=['combat']
   - WHEN on_play FREQ this_turn DO cost_change TO cards  (src 2)
 SOLDIERS_STEW [full] kw=[] slots=['combat']
   TEXT: 'All cards containing Strike gain 1 Replay this combat.'
-  - WHEN on_play DO replay 1 TO cards  (src 2)
+  - WHEN on_play[strike] DO replay 1 TO cards  (src 2)
 SPEED_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {DexterityPower} Dexterity. At the end of your turn, lose {DexterityPower} Dexterity.'
   - WHEN on_play DO apply_power DEXTERITY_POWER 5 TO self  (src 2)

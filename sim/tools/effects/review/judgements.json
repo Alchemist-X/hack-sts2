@@ -1,0 +1,3356 @@
+{
+ "version": "v0.111.0",
+ "descriptor_version": 2,
+ "rule": "right = trigger, effect, amounts, target (and filters / conditions the text states) as the text says; incomplete = nothing false, a part missing or an explicit unknown marker; wrong = something false",
+ "procedure": "every review-set item printed with gen_effects.py --explain (text with values next to the decoding); first pass on the 0eba2f6 tables (judgements_before.json); after the rule fixes every item whose decoding changed was re-judged, unchanged decodings keep their first-pass verdict. One reviewer, who also wrote the rules: the after-numbers are on the set the rules were tuned on, not a fresh sample.",
+ "counts": {
+  "cards": {
+   "n": 201,
+   "before": {
+    "right": 145,
+    "wrong": 20,
+    "incomplete": 36
+   },
+   "after": {
+    "right": 198,
+    "incomplete": 3
+   }
+  },
+  "relics": {
+   "n": 265,
+   "before": {
+    "right": 187,
+    "incomplete": 50,
+    "wrong": 28
+   },
+   "after": {
+    "right": 252,
+    "incomplete": 13
+   }
+  },
+  "potions": {
+   "n": 64,
+   "before": {
+    "incomplete": 10,
+    "right": 45,
+    "wrong": 9
+   },
+   "after": {
+    "right": 62,
+    "incomplete": 2
+   }
+  },
+  "powers": {
+   "n": 128,
+   "before": {
+    "right": 62,
+    "wrong": 19,
+    "incomplete": 47
+   },
+   "after": {
+    "right": 121,
+    "incomplete": 7
+   }
+  }
+ },
+ "items": {
+  "cards": {
+   "ABRASIVE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ABUNDANCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ACCELERANT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ACCURACY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ACROBATICS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ADRENALINE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "AFTERIMAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ALCHEMIZE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ANOINTED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ANTICIPATE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "APOTHEOSIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "APPARITION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ASCENDERS_BANE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ASSASSINATE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "AUTOMATION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BACKFLIP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BACKSTAB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BAD_LUCK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BEAT_DOWN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BECKON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLADE_DANCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLADE_OF_INK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLUR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BOLAS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BOUNCING_FLASK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BRIGHTEST_FLAME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BUBBLE_BUBBLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BULLET_TIME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BURN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BURST": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BYRD_SWOOP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CALAMITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CALCULATED_GAMBLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CALTROPS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CATASTROPHE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CLASH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CLOAK_AND_DAGGER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CLUMSY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CORROSIVE_WAVE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CURSE_OF_THE_BELL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DAGGER_SPRAY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DAGGER_THROW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DARK_SHACKLES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DASH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DAZED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DEADLY_POISON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DEBRIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DEBT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DECAY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DEFEND_SILENT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DEFLECT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DISCOVERY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DISTRACTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DODGE_AND_ROLL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DOUBT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DOWSING": {
+    "verdict": "incomplete",
+    "note": "count of ? rooms (5) missing",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DRAMATIC_ENTRANCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DUAL_WIELD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ECHOING_SLASH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ENLIGHTENMENT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ENTHRALLED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ENTRENCH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ENTROPY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ENVENOM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "EQUILIBRIUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ESCAPE_PLAN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ETERNAL_ARMOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "EXPERTISE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "EXPOSE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "EXTERMINATE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAN_OF_KNIVES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FASTEN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FEEDING_FRENZY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FINESSE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FINISHER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FISTICUFFS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FLASH_OF_STEEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FLECHETTES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FLICK_FLACK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FOLLY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FOOTWORK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FRANTIC_ESCAPE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GOLD_AXE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GRAND_FINALE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GREED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GUILTY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HAND_OF_GREED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HAND_TRICK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HAZE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HELLO_WORLD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HIDDEN_DAGGERS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HIDDEN_GEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "IMPATIENCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "INFECTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "INFINITE_BLADES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "INJURY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "JACKPOT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "JACK_OF_ALL_TRADES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "KNIFE_TRAP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LEADING_STRIKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LEG_SWEEP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LUMINESCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MAD_SCIENCE": {
+    "verdict": "incomplete",
+    "note": "variant card (menu of riders): one explicit unknown clause",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MALAISE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MASTER_OF_STRATEGY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MASTER_PLANNER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MAUL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MAYHEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MEMENTO_MORI": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "METAMORPHOSIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MIND_BLAST": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MIRAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MURDER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NEOWS_FURY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NEUTRALIZE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NIGHTMARE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NORMALITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NOSTALGIA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NOXIOUS_FUMES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "OMNISLICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "OUTBREAK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "OUTMANEUVER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PANACHE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PANIC_BUTTON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PECK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PHANTOM_BLADES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PIERCING_WAIL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PINPOINT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "POISONED_STAB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POOR_SLEEP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POUNCE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PRECISE_CUT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PREDATOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PREPARED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PREP_TIME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PRODUCTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PROLONG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PROWESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PURITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REBOUND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REFLEX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REGRET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RELAX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RESTLESSNESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RICOCHET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RIP_AND_TEAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ROLLING_BOULDER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SALVO": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SCRAWL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SECRET_TECHNIQUE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SECRET_WEAPON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SEEKER_STRIKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SERPENT_FORM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHADOWMELD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHADOW_STEP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SHAME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHIV": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHOCKWAVE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SIDESTEP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SKEWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SLICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SLIMED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SNAKEBITE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SOOT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SOUL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SPEEDSTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SPLASH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SPORE_MIND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SQUASH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STACK": {
+    "verdict": "incomplete",
+    "note": "upgraded '+3' Block not encoded",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STORM_OF_STEEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STRANGLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STRATAGEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STRIKE_SILENT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SUCKER_PUNCH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SUPPRESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SURVIVOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TACTICIAN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "THE_BOMB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "THE_GAMBIT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "THE_HUNT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "THINKING_AHEAD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "THRUMMING_HATCHET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TOOLS_OF_THE_TRADE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TORIC_TOUGHNESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TOXIC": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TRACKING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ULTIMATE_DEFEND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ULTIMATE_STRIKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "UNTOUCHABLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "UP_MY_SLEEVE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "VOID": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "VOLLEY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WELL_LAID_PLANS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WHISTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WISH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WITHER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WOUND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WRAITH_FORM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WRITHE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   }
+  },
+  "relics": {
+   "AKABEKO": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ALCHEMICAL_COFFER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "AMETHYST_AUBERGINE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ANCHOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ARCANE_SCROLL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ARCHAIC_TOOTH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ART_OF_WAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ASTROLABE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BAG_OF_MARBLES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BAG_OF_PREPARATION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BEATING_REMNANT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BEAUTIFUL_BRACELET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BELLOWS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BELT_BUCKLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BIG_MUSHROOM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BIIIG_HUG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BING_BONG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLACK_BLOOD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLACK_STAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BLESSED_ANTLER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLOOD_SOAKED_ROSE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLOOD_VIAL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BONE_TEA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BOOK_OF_FIVE_RINGS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BOOMING_CONCH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BOWLER_HAT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BREAD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BRILLIANT_SCARF": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BRONZE_SCALES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BURNING_STICKS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BYRDPIP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CALLING_BELL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CANDELABRA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CAPTAINS_WHEEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CAULDRON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CENTENNIAL_PUZZLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CHANDELIER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CHEMICAL_X": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CHOICES_PARADOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CHOSEN_CHEESE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CIRCLET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CLAWS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CLOAK_CLASP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CROSSBOW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CURSED_PEARL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DARKSTONE_PERIAPT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DAUGHTER_OF_THE_WIND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DELICATE_FROND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DIAMOND_DIADEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DINGY_RUG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DISTINGUISHED_CAPE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DIVINE_DESTINY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DOLLYS_MIRROR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DOWSING_ROD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DRAGON_FRUIT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DREAM_CATCHER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DRIFTWOOD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DUSTY_TOME": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ECTOPLASM": {
+    "verdict": "incomplete",
+    "note": "restriction encoded without what it restricts (gaining Gold)",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ELECTRIC_SHRYMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "EMBER_TEA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "EMPTY_CAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ETERNAL_FEATHER": {
+    "verdict": "incomplete",
+    "note": "'for every 5 cards in your Deck' read as every_n(5) without the deck count",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FAKE_ANCHOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_BLOOD_VIAL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_HAPPY_FLOWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FAKE_LEES_WAFFLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_MANGO": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_MERCHANTS_RUG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_ORICHALCUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_SNECKO_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_STRIKE_DUMMY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAKE_VENERABLE_TEA_SET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FESTIVE_POPPER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FIDDLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FISHING_ROD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FORGOTTEN_SOUL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FRAGRANT_MUSHROOM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FRESNEL_LENS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FROZEN_EGG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FUR_COAT": {
+    "verdict": "incomplete",
+    "note": "'Enemies in those rooms have 1 HP' is an unknown clause",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GAMBLING_CHIP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GAME_PIECE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GHOST_SEED": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GIRYA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GLASS_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GLITTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GNARLED_HAMMER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GOLDEN_COMPASS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GOLDEN_PEARL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GORGET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GREMLIN_HORN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HAND_DRILL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HAPPY_FLOWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HEFTY_TABLET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HELICAL_DART": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HISTORY_COURSE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HORN_CLEAT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ICE_CREAM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "INFUSED_CORE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "INTIMIDATING_HELMET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "IRON_CLUB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "JEWELED_MASK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "JEWELRY_BOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "JOSS_PAPER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "JUZU_BRACELET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "KALEIDOSCOPE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "KIFUDA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "KUNAI": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "KUSARIGAMA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LANTERN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LARGE_CAPSULE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LASTING_CANDY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LAVA_LAMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LAVA_ROCK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LEAD_PAPERWEIGHT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LEAFY_POULTICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LEES_WAFFLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LETTER_OPENER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LIZARD_TAIL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LOOMING_FRUIT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LORDS_PARASOL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LOST_COFFER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LOST_WISP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LUCKY_FYSH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MANGO": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MAW_BANK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MEAL_TICKET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MEAT_CLEAVER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MEAT_ON_THE_BONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MEMBERSHIP_CARD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MERCURY_HOURGLASS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MINIATURE_CANNON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MINIATURE_TENT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MOLTEN_EGG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MR_STRUGGLES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MUMMIFIED_HAND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MUSIC_BOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MYSTIC_LIGHTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NEOWS_BONES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NEOWS_SACRIFICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NEOWS_TALISMAN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NEOWS_TORMENT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NEW_LEAF": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NINJA_SCROLL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NUNCHAKU": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NUTRITIOUS_OYSTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NUTRITIOUS_SOUP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ODDLY_SMOOTH_STONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "OLD_COIN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ORICHALCUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ORNAMENTAL_FAN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ORRERY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAELS_BLOOD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAELS_CLAW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PAELS_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PAELS_FLESH": {
+    "verdict": "incomplete",
+    "note": "'and every turn after that' missing",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAELS_GROWTH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PAELS_HORN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAELS_LEGION": {
+    "verdict": "incomplete",
+    "note": "Block filter and sleep 2 turns missing",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAELS_TEARS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAELS_TOOTH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PAELS_WING": {
+    "verdict": "incomplete",
+    "note": "'every 2 sacrifices' trigger is passive every_n without the sacrifice event",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PANDORAS_BOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PANTOGRAPH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAPER_KRANE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PARRYING_SHIELD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PEAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PENDULUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PEN_NIB": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PERMAFROST": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PETRIFIED_TOAD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PHIAL_HOLSTER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PHILOSOPHERS_STONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PHYLACTERY_UNBOUND": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PLANISPHERE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POCKETWATCH": {
+    "verdict": "incomplete",
+    "note": "trigger / 3-card count imprecise",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POLLINOUS_CORE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "POMANDER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POTION_BELT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PRAYER_WHEEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PRECARIOUS_SHEARS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PRECISE_SCISSORS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PRESERVED_FOG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PRISMATIC_GEM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PUMPKIN_CANDLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PUNCH_DAGGER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RADIANT_PEARL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RAINBOW_RING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RAZOR_TOOTH": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RED_MASK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REGAL_PILLOW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REPTILE_TRINKET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RINGING_TRIANGLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RING_OF_THE_DRAKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RING_OF_THE_SNAKE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RIPPLE_BASIN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ROYAL_POISON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ROYAL_STAMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RUNIC_PYRAMID": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SAI": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SAND_CASTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SCREAMING_FLAGON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SCROLL_BOXES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SEAL_OF_GOLD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SEA_GLASS": {
+    "verdict": "incomplete",
+    "note": "whole text is an unknown clause",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SERE_TALON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHOVEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHURIKEN": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SIGNET_RING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SILKEN_TRESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SILVER_CRUCIBLE": {
+    "verdict": "incomplete",
+    "note": "'first 3 card rewards' / 'first chest is empty' limits missing",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SLING_OF_COURAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SMALL_CAPSULE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SNECKO_EYE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SNECKO_SKULL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SOZU": {
+    "verdict": "incomplete",
+    "note": "restriction encoded without what it restricts (obtaining potions)",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SPARKLING_ROUGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SPIKED_GAUNTLETS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STONE_CALENDAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STONE_CRACKER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STONE_HUMIDIFIER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STORYBOOK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STRAWBERRY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STRIKE_DUMMY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STURDY_CLAMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SWORD_OF_JADE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SWORD_OF_STONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TANXS_WHISTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TEA_OF_DISCOURTESY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "THE_ABACUS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "THE_BOOT": {
+    "verdict": "incomplete",
+    "note": "'4 or less' threshold missing",
+    "basis": "re-judged (decoding changed)"
+   },
+   "THE_COURIER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "THROWING_AXE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TINGSHA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TINY_MAILBOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TOASTY_MITTENS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TOOLBOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TOUCH_OF_OROBAS": {
+    "verdict": "incomplete",
+    "note": "unknown clause (replace starter relic)",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TOUGH_BANDAGES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TOXIC_EGG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TOY_BOX": {
+    "verdict": "incomplete",
+    "note": "'left-most Wax Relic melts away' is an unknown clause",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TRI_BOOMERANG": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TUNGSTEN_ROD": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TUNING_FORK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TWISTED_FUNNEL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "UNCEASING_TOP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "UNSETTLING_LAMP": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "VAJRA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "VAMBRACE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "VELVET_CHOKER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "VENERABLE_TEA_SET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "VERY_HOT_COCOA": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "VEXING_PUZZLEBOX": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WAR_HAMMER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WAR_PAINT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WHETSTONE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WHISPERING_EARRING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WHITE_BEAST_STATUE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WHITE_STAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WINGED_BOOTS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WING_CHARM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WONGOS_MYSTERY_TICKET": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WONGO_CUSTOMER_APPRECIATION_BADGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "YUMMY_COOKIE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   }
+  },
+  "potions": {
+   "AMBERGRIS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ASHWATER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ATTACK_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BEETLE_JUICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BLESSING_OF_THE_FORGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BLOCK_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLOOD_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BONE_BREW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BOTTLED_POTENTIAL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CLARITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "COLORLESS_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "COSMIC_CONCOCTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CUNNING_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CURE_ALL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DEXTERITY_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DISTILLED_CHAOS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DROPLET_OF_PRECOGNITION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DUPLICATOR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ENERGY_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ENTROPIC_BREW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ESSENCE_OF_DARKNESS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "EXPLOSIVE_AMPOULE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAIRY_IN_A_BOTTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FIRE_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FLEX_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FOCUS_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FORTIFIER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FOUL_POTION": {
+    "verdict": "incomplete",
+    "note": "merchant alternative read as gold on use",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FRUIT_JUICE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FYSH_OIL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GAMBLERS_BREW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GHOST_IN_A_JAR": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "GIGANTIFICATION_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GLOWWATER_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HEART_OF_IRON": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "KINGS_COURAGE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LIQUID_BRONZE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "LIQUID_MEMORIES": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "LUCKY_TONIC": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MAZALETHS_GIFT": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "OROBIC_ACID": {
+    "verdict": "incomplete",
+    "note": "one card instead of an Attack, a Skill and a Power",
+    "basis": "re-judged (decoding changed)"
+   },
+   "POISON_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POTION_OF_BINDING": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POTION_OF_CAPACITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POTION_OF_DOOM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POTION_SHAPED_ROCK": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POT_OF_GHOULS": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "POWDERED_DEMISE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "POWER_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RADIANT_TINCTURE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REGEN_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHACKLING_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHIP_IN_A_BOTTLE": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SKILL_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SNECKO_OIL": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SOLDIERS_STEW": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SPEED_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STABLE_SERUM": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STAR_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STRENGTH_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SWIFT_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TOUCH_OF_INSANITY": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "VULNERABLE_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WEAK_POTION": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   }
+  },
+  "powers": {
+   "ACCELERANT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ACCURACY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ADAPTABLE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "AFTERIMAGE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "AMBERGRIS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ANTICIPATE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ARTIFACT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ASLEEP_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "AUTOMATION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BACK_ATTACK_LEFT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BACK_ATTACK_RIGHT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BLOCK_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BLUR_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BUFFER_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "BURROWED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "BURST_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CALAMITY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CHAINS_OF_BINDING_POWER": {
+    "verdict": "incomplete",
+    "note": "first N cards drawn as once_per_turn",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CLARITY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CONFUSED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CORROSIVE_WAVE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "CRAB_RAGE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CURIOUS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "CURL_UP_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DAMPEN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DARK_SHACKLES_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DEMISE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DEXTERITY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DOOM_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DOUBLE_DAMAGE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "DRAW_CARDS_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "DUPLICATION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ENERGY_NEXT_TURN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "ENRAGE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ENTROPY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ENVENOM_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ESCAPE_ARTIST_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FAN_OF_KNIVES_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FASTEN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FEEDING_FRENZY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FLEX_POTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FLUTTER_POWER": {
+    "verdict": "incomplete",
+    "note": "'deal attack damage N times to Stun it' count missing",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FOCUS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "FRAIL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "FREE_SKILL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GALVANIC_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "GIGANTIFICATION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HARDENED_SHELL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HARD_TO_KILL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HELICAL_DART_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "HELLO_WORLD_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "HEX_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "IMBALANCED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "IMPROVEMENT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "INFESTED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "INFINITE_BLADES_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "INTANGIBLE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "MASTER_PLANNER_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MAYHEM_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "MINION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NEMESIS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NIGHTMARE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NOSTALGIA_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NOXIOUS_FUMES_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "NO_BLOCK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "NO_DRAW_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAINFUL_STABS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PANACHE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PAPER_CUTS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PERSONAL_HIVE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "PHANTOM_BLADES_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PIERCING_WAIL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PLATING_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PLOW_POWER": {
+    "verdict": "incomplete",
+    "note": "'loses all its Strength' missing",
+    "basis": "re-judged (decoding changed)"
+   },
+   "POISON_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "POSSESS_SPEED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "POSSESS_STRENGTH_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "PREP_TIME_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "RADIANCE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RAMPART_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "REBOUND_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "REGEN_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "REPTILE_TRINKET_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RETAIN_HAND_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RINGING_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "RITUAL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "ROLLING_BOULDER_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SANDPIT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SERPENT_FORM_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHACKLING_POTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SHADOWMELD_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SHADOW_STEP_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SHRIEK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SHRINK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SKITTISH_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SLIPPERY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SLOW_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SLUMBER_POWER": {
+    "verdict": "incomplete",
+    "note": "effect as other",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SMOGGY_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SOAR_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SPEEDSTER_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SPEED_POTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STEAM_ERUPTION_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STOCK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STRANGLE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "STRATAGEM_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "STRENGTH_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SUCK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "SURROUNDED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "SWIPE_POWER": {
+    "verdict": "incomplete",
+    "note": "'the stolen card is returned' as other",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TAINTED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TANGLED_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TENDER_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TERRITORIAL_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "THE_BOMB_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "THE_GAMBIT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "THE_HUNT_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "THORNS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TOOLS_OF_THE_TRADE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "TORIC_TOUGHNESS_POWER": {
+    "verdict": "incomplete",
+    "note": "Block amount is set by the card (placeholder unresolved, marked unknown)",
+    "basis": "re-judged (decoding changed)"
+   },
+   "TRACKING_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "VIGOR_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "VITAL_SPARK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "VULNERABLE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WEAK_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WELL_LAID_PLANS_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "re-judged (decoding changed)"
+   },
+   "WITHERING_PRESENCE_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   },
+   "WRAITH_FORM_POWER": {
+    "verdict": "right",
+    "note": "",
+    "basis": "unchanged decoding, first-pass verdict"
+   }
+  }
+ }
+}

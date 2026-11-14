@@ -175,7 +175,9 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         t_resolved = t.amount_kind != 'none' and not (t.amount_kind == 'flat' and t.amount == 0 and t.var != 'free')
         if t_resolved or (t.amount_kind != 'none' and (m.amount_kind in ('none', 'per_count')
                                                        or (m.amount == 0 and m.amount_kind == 'flat'))):
-            if not (t.amount_kind == 'per_stack' and m.amount_kind == 'per_stack' and m.amount < 0 < t.amount):
+            keep_code = (t.amount_kind == 'per_stack' and m.amount_kind == 'per_stack' and m.amount < 0 < t.amount) or (
+                not t.var and t.amount_kind == m.amount_kind == 'flat' and t.amount == m.amount and m.amount_upg != m.amount)
+            if not keep_code:   # (a literal "a copy" does not erase the code's upgraded count)
                 m.amount, m.amount_upg, m.amount_kind, m.var = t.amount, t.amount_upg, t.amount_kind, t.var
         if t.count_of != 'none':
             m.count_of = t.count_of
@@ -329,6 +331,9 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
                 merged.append(u)
                 have.add((u.trigger, u.effect, u.power, u.card))
     item.clauses = dedupe_clauses(merged)
+    if re.search(r'\{HasRider:|\{\w+:choose\([^)]*\|[^)]*\|[^)]*\):[^{}]*(?:Deal|Gain)', tmpl or ''):
+        item.notes.append('variant text (a menu of alternatives): one unknown clause instead of the union')
+        item.clauses = [Clause(trigger='on_play', effect='unknown', unknown=1, source=2)]
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
         kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())

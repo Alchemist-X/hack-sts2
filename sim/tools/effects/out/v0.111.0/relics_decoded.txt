@@ -369,12 +369,11 @@ GAMBLING_CHIP [full] kw=[] slots=['combat']
 GAME_PIECE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a Power, draw {Cards} cards.'
   - WHEN card_played[power] DO draw 1 TO self  (src 3)
-GHOST_SEED [partial] kw=[] slots=['combat']
+GHOST_SEED [full] kw=[] slots=['combat']
   TEXT: 'Strikes and Defends gain Ethereal.'
-  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
+  - WHEN passive[strike|defend] DO afflict 1 TO cards  (src 2)
   # code-only dropped: WHEN card_created DO other TO self
   # code-only dropped: WHEN combat_start DO other TO self
-  # text sentences parsed 0/1
 GIRYA [full] kw=[] slots=['rest_site']
   TEXT: 'You can now gain Strength at Rest Sites. (3 times max)'
   - WHEN rest_site FREQ limited_uses(3) DO rest_mod  (src 3)
@@ -484,11 +483,10 @@ LARGE_CAPSULE [full] kw=[] slots=['pickup']
   - WHEN pickup FREQ one_shot DO gain_relic 2 TO self  (src 3)
   - WHEN pickup FREQ one_shot DO create_card->deck 2 TO cards  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
-LASTING_CANDY [partial] kw=[] slots=['combat']
+LASTING_CANDY [full] kw=[] slots=['combat', 'rewards']
   TEXT: 'Every other combat, your card rewards gain an additional Power.'
-  - WHEN combat_end FREQ every_other_combat DO unknown [UNKNOWN PART]  (src 2)
-  # code-only dropped: WHEN rewards DO reward_mod
-  # text sentences parsed 0/1
+  - WHEN combat_end FREQ every_other_combat DO reward_mod  (src 3)
+  # trigger text=combat_end code=rewards
 LAVA_LAMP [full] kw=[] slots=['combat']
   TEXT: 'At the end of combat, Upgrade all card rewards if you took no damage.'
   - WHEN combat_end IF no_damage_taken DO upgrade ALL TO cards  (src 3)
@@ -667,7 +665,7 @@ PAELS_HORN [full] kw=[] slots=['pickup']
   # code-only dropped: WHEN pickup DO other->deck 2 TO cards
 PAELS_LEGION [full] kw=[] slots=['combat']
   TEXT: 'Doubles Block gained from a card, then goes to sleep for {Turns} turns.'
-  - WHEN passive FREQ next_n_turns(2) DO double TO self  (src 2)
+  - WHEN passive DO double TO self  (src 2)
   # code-only dropped: WHEN pickup DO summon TO self
   # code-only dropped: WHEN combat_start DO summon TO self
   # code-only dropped: WHEN passive DO block_mod TO self

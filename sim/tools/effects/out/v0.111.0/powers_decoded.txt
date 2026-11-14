@@ -144,7 +144,7 @@ CREATIVE_AI_POWER [full] kw=[] slots=['combat']
   - WHEN turn_start DO create_card->hand 1xStacks TO cards  (src 3)
 CRIMSON_MANTLE_POWER [partial] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, lose {SelfDamage} HP and gain {Amount} Block.'
-  - WHEN turn_start DO lose_hp 0 TO self  (src 3)
+  - WHEN turn_start DO lose_hp 0 TO self [UNKNOWN PART]  (src 3)
   - WHEN turn_start DO block 1xStacks TO self  (src 3)
   # unresolved placeholders: selfdamage
 CRUELTY_POWER [full] kw=[] slots=[]
@@ -258,7 +258,7 @@ FAN_OF_KNIVES_POWER [full] kw=[] slots=['combat']
   # override: 'Shivs hit ALL enemies' (target change, no amount)
 FASTEN_POWER [full] kw=[] slots=['combat']
   TEXT: 'Gain an additional {Amount} Block from Defend cards.'
-  - WHEN passive DO block_mod 1xStacks TO self  (src 3)
+  - WHEN passive[defend] DO block_mod 1xStacks TO self  (src 3)
 FEEDING_FRENZY_POWER [full] kw=[] slots=['combat']
   TEXT: ''
   - WHEN on_play DO apply_power STRENGTH_POWER 1xStacks TO self  (src 1)
@@ -390,7 +390,7 @@ IMPROVEMENT_POWER [full] kw=[] slots=['combat']
   - WHEN combat_end DO upgrade 1xStacks TO cards  (src 3)
 INFERNO_POWER [partial] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, lose {SelfDamage} HP. Whenever you lose HP on your turn, deal {Amount} damage to ALL enemies.'
-  - WHEN turn_start DO lose_hp 0 TO self  (src 3)
+  - WHEN turn_start DO lose_hp 0 TO self [UNKNOWN PART]  (src 3)
   - WHEN hp_lost IF during_your_turn DO damage 1xStacks TO all_enemies  (src 3)
   # unresolved placeholders: selfdamage
 INFESTED_POWER [full] kw=[] slots=['combat']
@@ -817,7 +817,7 @@ TOOLS_OF_THE_TRADE_POWER [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO draw_mod 1xStacks TO self
 TORIC_TOUGHNESS_POWER [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block at the start of the next {Amount} turns.'
-  - WHEN turn_start FREQ next_n_turns DO block 0 TO self  (src 3)
+  - WHEN turn_start FREQ next_n_turns DO block 0 TO self [UNKNOWN PART]  (src 3)
   # trigger text=turn_start code=block_event
   # unresolved placeholders: block
 TRACKING_POWER [full] kw=[] slots=['combat']

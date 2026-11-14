@@ -147,7 +147,7 @@ FREQ_RULES = [
     (r'every (\{\w+\}|\d+) (?:normal )?combats', 'every_n_combats'),
     (r'after (\{\w+\}|\d+) combats|after defeating (\{\w+\}|\d+)', 'after_n_combats'),
     (r'every (\{\w+\}|\d+)(?:th)?(?!\w)|every time you play (\{\w+\}|\d+)|every (\{\w+\}|\d+) times', 'every_n'),
-    (r'for (?:the next )?(\{\w+\}|\d+) turns|lasts for (\{\w+\}|\d+) turns|for the next (\{\w+\}|\d+) turns|goes to sleep for (\{\w+\}|\d+) turns', 'next_n_turns'),
+    (r'(?<!sleep )for (?:the next )?(\{\w+\}|\d+) turns|lasts for (\{\w+\}|\d+) turns|for the next (\{\w+\}|\d+) turns', 'next_n_turns'),
     (r'ignore paths .*?(\{\w+\}|\d+) times', 'limited_uses'),
     (r'the next (\{\w+\} )?combats?', 'next_n_combats'),
     (r'\((\d+) times max\)', 'limited_uses'),
@@ -215,6 +215,7 @@ EFFECT_RULES = [
     (r'return all stolen (\w+) to the player', 'restore', None, {'scope': 'one_enemy'}),
     (r'(\w+) triggers? immediately', 'trigger_now', None, {}),
     (r'add (sly|retain|replay|innate|ethereal) to', 'grant_kw', None, {'scope': 'cards'}),
+    (r'^(?:\w+s)(?: and \w+s)? gain (ethereal|innate)\b', 'grant_kw', None, {'scope': 'cards'}),
     (r'increase (\w+) by ' + NUM, 'grow', None, {'scope': 'self'}),
     (r'is summoned|summons\b', 'summon', None, {'scope': 'self'}),
     (r'transforms? into (?:a |an )?[\w ]*relic', 'gain_relic', None, {'scope': 'self', 'default': 1}),
@@ -312,7 +313,7 @@ EFFECT_RULES = [
     (r'cannot (?:play|draw) more than (\{\w+\}|\d+)|can only play (\{\w+\}|\d+)', 'play_restriction', 1, {'scope': 'cards'}),
     (r'may not draw|you can no longer|cannot gain block', 'play_restriction', None, {'scope': 'self'}),
     (r'(?:gains? )?(\{\w+\}|\d+) replay|replay (\{\w+\}|\d+)', 'replay', 1, {'scope': 'cards'}),
-    (r'card rewards? (?:can now |now )?contain|card rewards? (?:are|is) ', 'reward_mod', None, {'scope': 'none'}),
+    (r'card rewards? (?:can now |now )?contain|card rewards? (?:are|is) |card rewards? gain', 'reward_mod', None, {'scope': 'none'}),
     (r'(?<!without )\breplay\b|played an additional time', 'replay', None, {'scope': 'cards'}),
     (r'give another player ' + NUM + r' block', 'block', 1, {'scope': 'ally'}),
     (r'revives?', 'prevent_death', None, {'scope': 'self'}),
@@ -424,10 +425,15 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
             r = _resolve_amount(g.strip() if g else None, vars_get, item_kind)
             freq_n = int(r[0]) if r and r[2] == 'flat' else 0
         cond, cond_n = extra.get('cond', 'none'), 0
+        cond_filters = ()
         if cond == 'none':
             for rx, c in COND_RES:
                 m = rx.search(low)
                 if m:
+                    if c in ('drew_card_type', 'no_card_type_in_hand', 'all_hand_card_type'):
+                        cond_filters = _filters_in(m.group(1))
+                        cond = c
+                        break
                     if c in ('elite_combat', 'boss_combat') and trig in ('rewards', 'enemy_killed', 'card_played'):
                         cond = c
                     cond = c
@@ -508,7 +514,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                     if eff == 'grant_kw':
                         c.effect = {'retain': 'retain', 'replay': 'replay'}.get(word, 'afflict')
                         c.amount, c.amount_upg, c.amount_kind = 1, 1, 'flat'
-                        c.filters = _filters_in(low[m.end():])
+                        c.filters = _filters_in(low[m.end():]) or _filters_in(low[:m.start() + 30])
                     elif not pid:
                         continue
                     elif eff == 'restore':     # "return all stolen Dexterity to the player"
@@ -551,6 +557,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                     c.amount, c.amount_upg, c.amount_kind, c.var = r
                     if r[2] == 'flat' and r[0] == 0 and r[3]:
                         info['unresolved'].append(r[3])
+                        c.unknown = 1               # the amount is a placeholder the defs do not resolve
                     if r[2] in ('flat', 'percent', 'per_stack'):
                         end = body.find(tok.lower() if tok.startswith('{') else tok, m.start()) + len(tok)
                         if body[end:end + 1] == '%':
@@ -675,6 +682,9 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 made.append((m.start(), c))
                 taken.append((m.start(), m.end()))
         made.sort(key=lambda p: p[0])
+        for _p, c in made:
+            if cond_filters and not c.filters:
+                c.filters = cond_filters
         if info.get('choice') and made:            # "Choose 3 Attacks in your Deck. Enchant them ...": the chosen count
             amt, fl = info.pop('choice')
             for _p, c in made:
@@ -689,7 +699,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
             info['covered'] += 1
         elif cond != 'none' and cond != 'other':
             info['covered'] += 1
-            info.setdefault('item_conds', []).append((cond, cond_n))
+            info.setdefault('item_conds', []).append((cond, cond_n, cond_filters))
         elif re.match(r'^repeat this effect', low) and out:
             c2 = Clause(**{f: getattr(out[-1], f) for f in out[-1].__dataclass_fields__})   # once more per counted event
             c2.amount_kind, c2.freq, c2.freq_n = 'per_count', 'none', 0
@@ -716,10 +726,12 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                                cond=cond, cond_n=cond_n, effect='unknown', source=2, unknown=1))]
             info['unknown'].append(s)
         out.extend(c for _p, c in made)
-    for cond, cond_n in info.get('item_conds', []):
+    for cond, cond_n, cfl in info.get('item_conds', []):
         for c in out:
             if c.cond == 'none':
                 c.cond, c.cond_n = cond, cond_n
+                if cfl and not c.filters:
+                    c.filters = cfl
     for fq, fq_n in info.get('item_freqs', []):
         for c in out:
             if c.freq == 'none' and c.effect != 'unknown' and c.trigger not in ('rest_site', 'shop', 'map', 'rewards',
@@ -881,6 +893,9 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
             if not seg:
                 lm = re.search(r'(?:your next|the next|add \w+ to an?|choose an?|a random|all|only play) (?:\{\w+\} |\d+ )?((?:\w+ )?(?:attacks?|skills?|powers?|shivs?)(?: or (?:attacks?|skills?|powers?))?)\b', low)
                 seg = lm.group(1) if lm else ''
+            if not seg:
+                lm2 = re.search(r'from (\w+) cards|cards containing "?(strike)|play every (\w+)', low)
+                seg = next((g for g in lm2.groups() if g), '') if lm2 else ''
             fl = _filters_in(seg.replace('cards containing "strike"', 'strike'))
             if fl:
                 c.filters = fl
@@ -891,6 +906,8 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
                 r = _resolve_amount(nm.group(1), vars_get, item_kind)
                 if r:
                     c.amount, c.amount_upg, c.amount_kind, c.var = r
+        if e == 'autoplay' and c.amount_kind == 'none' and re.search(r'\bplay every\b', low):
+            c.amount, c.amount_upg, c.amount_kind = 1, 1, 'all'
         if e == 'autoplay' and c.amount_kind == 'none':
             am = re.search(r'play (?:the top )?(\{\w+\}|\d+) ', low)
             if am:
