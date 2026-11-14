@@ -5,7 +5,7 @@ AMBERGRIS [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power AMBERGRIS_POWER 1 TO self
 ASHWATER [full] kw=[] slots=['combat']
   TEXT: 'Exhaust any number of cards in your Hand.'
-  - WHEN on_play DO exhaust->hand TO cards  (src 3)
+  - WHEN on_play DO exhaust->hand TO cards [UNKNOWN PART]  (src 3)
 ATTACK_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Attack cards to add into your Hand. It's free to play this turn."
   - WHEN on_play DO create_card->hand 1 TO cards OBJ attack|random  (src 3)
@@ -112,7 +112,7 @@ FYSH_OIL [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power DEXTERITY_POWER 1 TO self  (src 3)
 GAMBLERS_BREW [full] kw=[] slots=['combat']
   TEXT: 'Discard any number of cards, then draw that many.'
-  - WHEN on_play DO discard TO cards  (src 3)
+  - WHEN on_play DO discard TO cards [UNKNOWN PART]  (src 3)
   - WHEN on_play DO draw 1xCount(cards_discarded) TO self  (src 2)
 GHOST_IN_A_JAR [full] kw=[] slots=['combat']
   TEXT: 'Gain 1 Intangible.'

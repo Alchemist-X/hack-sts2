@@ -147,6 +147,10 @@ def _rule_named_cards(made, low, lex, vars_get, item_kind, resolve):
                                                                             r'x(?:\+\d+)?\b', seg):
             c.amount, c.amount_upg, c.amount_kind = 1, 1, 'x_cost'   # "Add X Souls", "Channel X Lightning"
             c.var, c.count_of = '', 'none'
+        if c.effect in ('transform', 'upgrade', 'exhaust', 'discard', 'enchant', 'remove_card') \
+                and re.search(r'\bany number of\b', seg):
+            c.amount, c.amount_upg, c.amount_kind, c.var, c.unknown = 0, 0, 'none', '', 1   # a count the player picks
+            c.any_number = True
         if c.effect == 'evoke_orb' and c.amount_kind in ('none', 'flat') and re.search(r'\bevoke all (?:of )?your orbs\b', seg):
             c.amount, c.amount_upg, c.amount_kind = 1, 1, 'all'   # "Evoke all of your Orbs"
         if c.effect in ('evoke_orb', 'channel_orb', 'other', 'autoplay', 'summon') and c.repeat in (0, 1) \
@@ -487,6 +491,8 @@ def merge_text_v4(m: Clause, t: Clause) -> None:
         m.pile_to = t.pile_to
     if getattr(t, 'pile_text', False):
         m.pile = t.pile                            # the text names the source pile (or none): the code's is a destination
+    if getattr(t, 'any_number', False):
+        m.amount, m.amount_upg, m.amount_kind, m.unknown = 0, 0, 'none', 1   # "any number of": not the code's count
     if getattr(t, 'refers_back', False):
         m.refers_back = True
     if getattr(t, 'copy_self', False):

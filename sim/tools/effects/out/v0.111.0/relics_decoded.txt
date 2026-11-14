@@ -365,7 +365,7 @@ GALACTIC_DUST [full] kw=[] slots=['combat']
   - WHEN resource_spent FREQ every_n(10) DO block 10 TO self  (src 3)
 GAMBLING_CHIP [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, discard any number of cards then draw that many.'
-  - WHEN combat_start DO discard TO cards  (src 2)
+  - WHEN combat_start DO discard TO cards [UNKNOWN PART]  (src 2)
   - WHEN combat_start DO draw 1xCount(cards_discarded) TO self  (src 2)
 GAME_PIECE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a Power, draw {Cards} cards.'

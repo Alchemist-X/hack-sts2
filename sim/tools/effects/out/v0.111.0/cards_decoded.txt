@@ -1001,7 +1001,7 @@ GREED [empty] kw=['eternal', 'unplayable'] slots=[]
   TEXT: ''
 GUARDS [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Transform any number of cards in your Hand into Minion Sacrifice.'
-  - WHEN on_play DO transform MINION_SACRIFICE->hand 1 TO cards [UNKNOWN PART]  (src 3)
+  - WHEN on_play DO transform MINION_SACRIFICE->hand TO cards [UNKNOWN PART]  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 GUIDING_STAR [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nNext turn, draw {Cards} cards.'
