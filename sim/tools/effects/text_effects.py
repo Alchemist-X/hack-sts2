@@ -195,7 +195,7 @@ COND_RULES = [
     (r'at least (\{\w+\}|\d+) block', 'block_at_least'),
     (r'discarded (?:a card|cards?) this turn', 'discarded_this_turn'),
     (r'(?:do|did) not play any attacks', 'no_attacks_played'),
-    (r'(?:fewer than|or fewer) .*?cards?', 'few_cards_played'),
+    (r'(\{\w+\}|\d+) or fewer .*?cards?|(?:fewer than|or fewer) .*?cards?', 'few_cards_played'),   # v6: cond_n = the most
     (r'without playing (?:any )?cards|play no cards', 'no_cards_played'),
     (r'\bunblocked\b', 'unblocked'),
     (r'if this kills|if (?:this|it) is fatal|fatal', 'kills'),
@@ -269,6 +269,7 @@ EFFECT_RULES = [
     (r'double your block', 'block', None, {'amount_kind': 'times', 'scope': 'self', 'default': 2}),
     (r'\bdouble x\b', 'x_mod', None, {'amount_kind': 'times', 'scope': 'this_card', 'default': 2}),   # v3 (Heavenly Drill)
     (r'\bkill (?:all )?(?:enemies|the enemy|it)\b', 'kill', None, {}),                                # v3 (End of Days)
+    (r"\bset (?:their|its|the enemy's) hp to 0\b", 'kill', None, {}),                             # v6 (Judgement)
     (r'up to (\{\w+\}|\d+) block persists', 'retain_block', 1, {'scope': 'self'}),
     (r'block is not removed|block persists|no longer lose block|block .*? not removed', 'retain_block', None, {'scope': 'self'}),
     (r'draws? ' + NUM + r' (?:additional |more )?cards?', 'draw', 1, {'scope': 'self'}),
@@ -650,6 +651,27 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 if eff == 'damage_mod' and re.search(r"\bblock\b", body[m.start():m.end() + 25]) \
                         and not re.search(r'\bdamage\b', body[m.start():m.end() + 25]):
                     c.effect = eff = 'block_mod'      # v3: "Permanently increase this card's Block by 3"
+                if eff == 'damage_mod':               # v6: what is increased must be damage (or Block, above)
+                    nm = re.match(r"(?:permanently )?increase (this card's|the) ([a-z][a-z ]*?) (?:of|by)\b",
+                                  body[m.start():])
+                    if nm and nm.group(2) not in ('damage', 'block'):
+                        c.amount = c.amount_upg = 0
+                        pid = lex.power_titles.get(nm.group(2), '')
+                        if pid:                       # "increase this card's Aim by 2": the status this card gives
+                            c.effect = eff = 'power_mod'
+                            c.power = pid
+                            r2 = _resolve_amount(tok, vars_get, item_kind) if tok else None
+                            if r2:
+                                c.amount, c.amount_upg, c.amount_kind, c.var = r2
+                            if nm.group(1) == "this card's":
+                                c.scope = 'this_card'
+                            elif lex.card_re is not None:   # "the Aim of this Show Off": that card
+                                cm = lex.card_re.search(body[m.start() + nm.end():m.end() + 10])
+                                if cm:
+                                    c.card = lex.card_titles.get(cm.group(1), '')
+                        else:                         # an increased quantity the rules do not know: unknown, no guess
+                            c.effect = eff = 'unknown'
+                            c.amount_kind, c.var, c.unknown = 'none', '', 1
                 if eff == 'damage' and 'additional' in body[m.start():m.end()] and not re.match(r'\s*deals?\b', low[:m.start() + 6]) \
                         and (trig != default_trig or not low.startswith('deal')):
                     c.effect = eff = 'damage_mod'

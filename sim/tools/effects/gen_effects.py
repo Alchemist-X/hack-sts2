@@ -37,10 +37,12 @@ from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CLAUSE_FIELDS
                         TRIGGERS, Clause, ItemDesc, row_fields)
 from descriptor import CLAUSE_FIELDS_V3, DURATIONS, ENCHANT_IDS, ORB_IDS, encode_clause_v3  # noqa: E402
 from descriptor import CLAUSE_FIELDS_V4, ROOMS, encode_clause_v4  # noqa: E402
+from descriptor import CLAUSE_FIELDS_V6, encode_clause_v6  # noqa: E402
 import descriptor  # noqa: E402
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
 import rules_v3  # noqa: E402
 import rules_fool  # noqa: E402
+import rules_v6  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 KINDS = ['cards', 'relics', 'potions', 'powers']
@@ -216,6 +218,7 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         if t_resolved or (t.amount_kind != 'none' and (m.amount_kind in ('none', 'per_count')
                                                        or (m.amount == 0 and m.amount_kind == 'flat'))):
             keep_code = (t.amount_kind == 'per_stack' and m.amount_kind == 'per_stack' and m.amount < 0 < t.amount) or (
+                t.amount_kind == 'per_stack' and m.amount_kind == 'times_per_stack') or (   # v6: x stacks, not + stacks
                 not t.var and t.amount_kind == m.amount_kind == 'flat' and t.amount == m.amount and m.amount_upg != m.amount)
             if not keep_code:   # (a literal "a copy" does not erase the code's upgraded count)
                 m.amount, m.amount_upg, m.amount_kind, m.var = t.amount, t.amount_upg, t.amount_kind, t.var
@@ -242,6 +245,7 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
             m.repeat, m.repeat_upg = t.repeat, t.repeat_upg
         rules_v3.merge_text_v3(m, t)        # v3 columns (object type, orb, enchantment, duration, this-card scope)
         merged.append(m)
+    merged = rules_v6.modifier_conflicts(merged, code, used, item)   # v6: a text gain never replaces a code modifier
     text_trigs = {t.trigger for t in text}
     dropped_code = []
     for i, c in enumerate(code):
@@ -378,6 +382,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
         item.clauses = [Clause(trigger='on_play', effect='unknown', unknown=1, source=2)]
     item.clauses = rules_v3.post_rules(item, cb, cd, meta, code, tmpl)
     item.clauses = rules_fool.post_rules(item, get, cd.text if cd is not None else '')   # v5: the Fool's mechanics
+    item.clauses = rules_v6.post_rules(item, get, lex, tmpl)                             # v6: the Fool audit's rules
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
         kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())
@@ -417,6 +422,11 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
             item.slots.add('map')
     if re.search(r'\bevents?\b|\? rooms?', item.text.lower()):
         item.slots.add('events' if 'event' in item.text.lower() else 'map')
+    if item.status == 'unparsed':
+        # v6: a text the rules decode nothing of is an explicit unknown, never an empty row (README contract); added
+        # after the slots, which an unknown clause must not decide
+        item.clauses = [rules_v6.unknown_clause()]
+        item.notes.append('v6: no clause decoded: one explicit unknown clause')
     for c in item.clauses:
         c.family = family_of(c.power, power_desc_cache.get('__types__', {}))
     return item, info, vt
@@ -470,6 +480,7 @@ def encode_item(item: ItemDesc, vocabs) -> list[int]:
         row[p + 'unknown'] = int(bool(c.unknown))
         encode_clause_v3(row, p, c)
         encode_clause_v4(row, p, c, pidx, cidx)
+        encode_clause_v6(row, p, c, cidx)
     for c in item.clauses:
         row['trig:' + c.trigger] = 1 if c.trigger != 'none' else 0
         if c.effect != 'none':
@@ -684,7 +695,7 @@ def write_tables(results, vocabs, args, out_dir):
     fields = row_fields()
     manifest = {'descriptor_version': DESCRIPTOR_VERSION, 'game_version': args.version, 'max_clauses': MAX_CLAUSES,
                 'clause_fields': CLAUSE_FIELDS, 'clause_fields_v2': CLAUSE_FIELDS_V2, 'clause_fields_v3': CLAUSE_FIELDS_V3,
-                'clause_fields_v4': CLAUSE_FIELDS_V4,
+                'clause_fields_v4': CLAUSE_FIELDS_V4, 'clause_fields_v6': CLAUSE_FIELDS_V6,
                 'fields': fields,
                 'text_dim': args.text_dim, 'vocab_order': getattr(args, 'vocab_order', 'sorted'),
                 'enums': {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,

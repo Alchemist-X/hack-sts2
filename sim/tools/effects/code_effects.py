@@ -535,6 +535,8 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
                 c.amount, c.amount_upg, c.amount_kind, c.var = amount_of(cb, cd, m.group(0), vt, item_kind)
             elif item_kind == 'power' and re.search(r'\bAmount\b', body):
                 c.amount, c.amount_upg, c.amount_kind = 1, 1, 'per_stack'
+                if hname.endswith('Multiplicative') and re.search(r'\breturn\s+(?:\(decimal\)\s*)?Amount\s*;', body):
+                    c.amount_kind = 'times_per_stack'   # v6: the hook's factor IS the stacks (x Amount, not + Amount)
             if eff == 'heal' and hname == 'ModifyRestSiteHealAmount':
                 c.trigger = 'rest_site'
             made.append(c)

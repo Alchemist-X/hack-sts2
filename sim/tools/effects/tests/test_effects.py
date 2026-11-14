@@ -772,15 +772,15 @@ class V5FoolRules(unittest.TestCase):
         man = _json(os.path.join(HERE, 'fixtures', 'manifest_v4_layout.json'))
         fields = row_fields()
         self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v4 column keeps its place
-        self.assertEqual((len(man['fields']), len(fields), fields[460], fields[-1]),
-                         (460, 477, 'trig:arrow_shot', 'fam:aim'))
+        self.assertEqual((len(man['fields']), fields[460], fields[476]),
+                         (460, 'trig:arrow_shot', 'fam:aim'))                      # v5's block: 460..476 (v6 after)
         import descriptor as d
         cur = dict(d.ENUM_OF_FIELD)
         cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
                     'enchant': d.ENCHANT_IDS})
         for k, v in man['enums'].items():
             self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
-        self.assertEqual(d.DESCRIPTOR_VERSION, 5)
+        self.assertEqual(d.DESCRIPTOR_VERSION, 6)                                  # v6 appends after these
 
     def test_shoot_marks_the_damage_clause(self):
         c = self.one('cards', 'FOOLISH_SHOT', effect='shoot')
@@ -835,6 +835,107 @@ class VersionAwareScan(unittest.TestCase):
         c = find(item('cards', 'DEFEND_FOOL'), effect='block')[0]
         self.assertEqual((c.amount, c.amount_upg), (5, 8))             # DefendFool.cs BaseBlock 5, +3
         self.assertNotEqual(item('cards', 'DEFEND_FOOL', results_v0111()).status, 'full')
+
+
+
+class V6AuditRules(unittest.TestCase):
+    """Descriptor v6 (rules_v6.py): the rules written after the independent Fool descriptor audit
+    (review/audit_fool_2026-11-14.json); layout pinned against the v5 manifest (nothing moved)."""
+
+    one = V4Rules.one
+    none_ = V4Rules.none_
+
+    def test_v6_columns_are_appended(self):
+        man = _json(os.path.join(HERE, 'fixtures', 'manifest_v5_layout.json'))
+        fields = row_fields()
+        self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v5 column keeps its place
+        self.assertEqual((len(man['fields']), len(fields), fields[477], fields[-1]),
+                         (477, 496, 'c0.obj_card', 'eff:destroy_arrow'))
+        import descriptor as d
+        cur = dict(d.ENUM_OF_FIELD)
+        cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
+                    'enchant': d.ENCHANT_IDS})
+        for k, v in man['enums'].items():
+            self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
+        self.assertEqual(d.summary_fields_v5(), [f for f in man['fields'] if f in d.summary_fields_v5()])
+        self.assertEqual(d.DESCRIPTOR_VERSION, 6)
+
+    def test_text_gain_never_replaces_a_code_modifier(self):
+        c = self.one('powers', 'STRETCH_POWER', effect='block_mod')                 # not "gain Block"
+        self.assertEqual((c.trigger, c.freq, c.freq_n, c.amount_kind), ('passive', 'limited_uses', 1, 'per_stack'))
+        self.none_('powers', 'STRETCH_POWER', effect='block')
+        c = self.one('relics', 'POCKETWATCH', effect='draw_mod')                    # not a card-play trigger
+        self.assertEqual((c.trigger, c.freq, c.cond, c.cond_n, c.amount), ('passive', 'next_turn', 'few_cards_played', 3, 3))
+        self.none_('relics', 'POCKETWATCH', trigger='card_played')
+        c = self.one('relics', 'BAG_OF_PREPARATION', effect='draw')                 # the same moment: the text's gain stays
+        self.assertEqual(c.trigger, 'combat_start')
+        self.assertEqual(self.one('cards', 'TOOLS_OF_THE_TRADE', effect='draw').trigger, 'turn_start')
+
+    def test_multiplier_per_stack(self):
+        for pid in ('QUIETUS_POWER', 'HANG_POWER'):
+            self.assertEqual(self.one('powers', pid, effect='damage_mod').amount_kind, 'times_per_stack', pid)
+        self.assertEqual(self.one('powers', 'AIM_POWER', effect='damage_mod').amount_kind, 'per_stack')   # additive
+
+    def test_increased_quantity_is_named(self):
+        c = self.one('cards', 'SHOW_OFF', effect='power_mod')
+        self.assertEqual((c.power, c.scope, c.amount, c.amount_upg, c.duration), ('AIM_POWER', 'this_card', 2, 3, 'permanent'))
+        self.none_('cards', 'SHOW_OFF', effect='damage_mod')
+        self.none_('powers', 'SHOW_OFF_POWER', effect='damage_mod')
+        self.assertEqual(self.one('powers', 'SHOW_OFF_POWER', effect='power_mod').card, 'SHOW_OFF')
+        self.assertEqual(self.one('cards', 'GENETIC_ALGORITHM', effect='block_mod').scope, 'this_card')
+        self.assertEqual(self.one('cards', 'RAMPAGE', effect='damage_mod').scope, 'this_card')
+
+    def test_no_zero_clause_row(self):
+        import gen_effects
+        results, _ = gen_effects.build(gen_effects.parse_args([]))
+        for kind, items in results.items():
+            for it in items:
+                if it.has_text and it.status != 'empty':
+                    self.assertTrue(it.clauses or any(n.startswith('override') for n in it.notes), it.id)
+        c = self.one('powers', 'DIE_FOR_YOU_POWER', effect='unknown')
+        self.assertEqual((c.trigger, c.unknown), ('unknown', 1))
+        c = self.one('cards', 'JUDGEMENT', effect='kill')
+        self.assertEqual((c.scope, c.cond, c.cond_n), ('one_enemy', 'hp_at_or_below', 30))
+
+    def test_destroyed_arrow(self):
+        for kind, iid in (('cards', 'QUIETUS'), ('powers', 'QUIETUS_POWER')):
+            c = self.one(kind, iid, effect='destroy_arrow')
+            self.assertEqual((c.freq, c.freq_n, tuple(c.obj)), ('limited_uses', 1, ('shoot',)), iid)
+
+    def test_counts(self):
+        c = self.one('cards', 'LOST_LUTE', effect='autoplay')
+        self.assertEqual((c.trigger, c.amount, c.amount_kind, c.pile), ('melody_gained', 1, 'flat', 'draw'))
+        c = self.one('powers', 'LOST_LUTE_POWER', effect='autoplay')
+        self.assertEqual((c.amount, c.amount_kind, c.pile), (1, 'per_stack', 'draw'))
+        self.assertEqual(self.one('cards', 'THE_DEVIL', effect='autoplay').count_of, 'cards_exhausted')   # untouched
+        c = self.one('cards', 'CHO_CHORUS', effect='autoplay')
+        self.assertEqual((c.amount_kind, c.pile, set(c.obj)), ('all', 'hand', {'wah', 'ki'}))
+        self.assertEqual(self.one('cards', 'EIDOLON', effect='autoplay').pile, 'exhaust')
+        c = self.one('cards', 'THE_LOVERS', effect='create_card')
+        self.assertEqual((c.amount_kind, c.pile, set(c.obj), set(c.obj_upg)),
+                         ('until_full', 'hand', {'random'}, {'random', 'upgraded'}))
+        self.assertEqual(self.one('cards', 'THE_MOON', effect='create_card').card, 'SHIV')
+        c = self.one('cards', 'CHO_KI', effect='apply_power')
+        self.assertEqual((c.power, c.amount_kind, c.count_of), ('STRETCH_POWER', 'equal_to', 'stacks'))
+        c = self.one('cards', 'WAH_SYMPHONY', count_of='melody_cards_in_piles')
+        self.assertEqual((c.amount, c.amount_upg, c.amount_kind, c.unknown), (4, 6, 'per_count', 0))
+        c = self.one('cards', 'KI_CHANT', effect='select_to_hand')
+        self.assertEqual((c.amount, c.pile, c.pile_to, c.choose_from, c.choose_from_upg, c.unknown),
+                         (1, 'draw', 'hand', 3, 4, 0))
+        self.none_('cards', 'KI_CHANT', effect='unknown')
+        self.assertEqual(self.one('relics', 'TOOLBOX', effect='create_card').choose_from, 3)
+
+    def test_which_card(self):
+        c = self.one('cards', 'CHO_FIRM', cond='has_arrow')
+        self.assertEqual((c.effect, c.amount, c.amount_upg, c.unknown), ('block', 6, 8, 0))
+        c = self.one('cards', 'MOURNING_BLOW', effect='transform')
+        self.assertEqual((c.scope, c.card, c.amount), ('this_card', 'SADNESS', 1))
+        self.assertEqual(self.one('cards', 'MOURNING_BLOW', effect='select_to_hand').scope, 'this_card')
+        for kind, iid in (('cards', 'ECSTASY'), ('powers', 'ECSTASY_POWER'), ('cards', 'PUNCH_OF_JOY')):
+            c = self.one(kind, iid, effect='transform')
+            self.assertEqual((c.card, c.obj_card), ('JOY', 'SADNESS'), iid)
+        c = self.one('potions', 'BOTTLED_SONG', effect='cost_change')
+        self.assertEqual((set(c.obj) - {'random'}, c.pile), ({'wah', 'cho', 'ki'}, 'hand'))
 
 
 if __name__ == '__main__':

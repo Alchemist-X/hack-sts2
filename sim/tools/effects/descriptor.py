@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-DESCRIPTOR_VERSION = 5   # 5: the Fool (v0.113.0): enum members appended (arrows, impale / dislodge, melodies, Aim, tarots);
+DESCRIPTOR_VERSION = 6   # 6: the Fool audit fixes (rules_v6.py): enum members destroy_arrow / times_per_stack /
+                         #    melody_cards_in_piles appended, per-clause obj_card appended, summary v6 block
+                         # 5: the Fool (v0.113.0): enum members appended (arrows, impale / dislodge, melodies, Aim, tarots);
                          #    their summary columns appended after the v4 summary block; no per-clause column added
                          # 2: appended per-clause count_of / filter_mask / unknown columns, kw_upg:* (2026-11-14 review)
                          # 3: appended per-clause obj_mask / repeat_upg / orb / enchant / duration / duration_n, summary v3
@@ -92,6 +94,8 @@ EFFECTS = [
     'gain_melody',        # light a Melody this turn (obj_mask wah / cho / ki); see the melody tag rule
     'extra_hits',         # the attack hits additional times (amount per count_of, e.g. per Melody you have)
     'aim_mod',            # changes how Aim applies to this card (amount_kind times: "Aim affects this card 2 times")
+    # v6 (appended; rules_v6.py)
+    'destroy_arrow',      # the Arrow of the shot is destroyed (it never comes back: Quietus)
 ]
 
 SCOPES = ['none', 'self', 'one_enemy', 'all_enemies', 'random_enemy', 'everyone', 'attacker', 'ally', 'cards',
@@ -165,6 +169,8 @@ AMOUNT_KINDS = ['none', 'flat', 'per_stack', 'percent', 'x_cost', 'per_count', '
                 'percent_stack',   # percent x stacks (Vulnerable, Weak, Frail: fixed % for N turns -> percent here)
                 # v3 (appended)
                 'set_to',          # the value becomes amount ("increase it to 5", "reduce its cost to 0", "HP loss to 1")
+                # v6 (appended)
+                'times_per_stack',  # a multiplier equal to amount x the power's stacks ("deals {Amount} times more damage")
                 ]
 
 # what a per_count / equal_to amount counts (v2, appended per-clause column c{k}.count_of)
@@ -178,7 +184,9 @@ COUNTS = ['none', 'cards_in_hand', 'other_cards_in_hand', 'skills_in_hand', 'att
           'unique_orbs', 'cards_exhausted_this_combat', 'ethereal_cards_played_this_combat',
           # v5 (appended; the Fool)
           'melodies',                     # Melodies you have this turn (0..3)
-          'sadness_created_this_combat']
+          'sadness_created_this_combat',
+          # v6 (appended)
+          'melody_cards_in_piles']        # your cards with a Wah / Cho / Ki tag in all your combat piles (Wah Symphony)
 
 FAMILIES = ['none', 'poison', 'weak', 'vulnerable', 'frail', 'strength', 'dexterity', 'vigor', 'thorns', 'artifact',
             'intangible', 'plating', 'regen', 'focus', 'doom', 'buffer', 'ritual', 'confused', 'block_next_turn',
@@ -267,6 +275,12 @@ CLAUSE_FIELDS_V3 = ['obj_mask', 'repeat_upg', 'orb', 'enchant', 'duration', 'dur
 #   room           ROOMS member a trigger / effect is limited to ("Whenever you enter a ? room")
 CLAUSE_FIELDS_V4 = ['freq_n_kind', 'freq_upg', 'freq_n_upg', 'amount_kind_upg', 'obj_mask_upg', 'duration_upg',
                     'duration_n_upg', 'pile_to', 'trig_power', 'trig_card', 'room']
+# v6: appended after the v5 summary block
+#   obj_card   cards-vocab id of the specific card the clause acts ON ("Transform 1 random Sadness in your Hand into
+#              Joy": obj_card SADNESS, card_id JOY = the result); 0 = none named (the type filters stay in obj_mask)
+#   choose_from, choose_from_upg   how many offered cards the clause's amount is chosen from ("Choose 1 of 3 random
+#              cards", "Look at the top 3 cards ... Choose 1": 3; the upgraded card's number); 0 = no choice from a set
+CLAUSE_FIELDS_V6 = ['obj_card', 'choose_from', 'choose_from_upg']
 
 ENUM_OF_FIELD = {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                  'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES, 'amount_kind': AMOUNT_KINDS,
@@ -286,10 +300,10 @@ _MANIFEST_ENUM = {id(v): k for k, v in (('trigger', TRIGGERS), ('trig_filter', C
 
 def clause_columns() -> dict:
     out = {}
-    for f in CLAUSE_FIELDS + CLAUSE_FIELDS_V2 + CLAUSE_FIELDS_V3 + CLAUSE_FIELDS_V4:
+    for f in CLAUSE_FIELDS + CLAUSE_FIELDS_V2 + CLAUSE_FIELDS_V3 + CLAUSE_FIELDS_V4 + CLAUSE_FIELDS_V6:
         if f in ('power_id', 'trig_power'):
             out[f] = ['ref', 'powers']
-        elif f in ('card_id', 'trig_card'):
+        elif f in ('card_id', 'trig_card', 'obj_card'):
             out[f] = ['ref', 'cards']
         elif f in ('filter_mask', 'obj_mask', 'obj_mask_upg'):
             out[f] = ['bits', 'trig_filter']
@@ -351,9 +365,20 @@ def summary_fields_v4() -> list[str]:
     return _summary({k: (V3_LEN[k] - 1, V4_LEN[k] - 1) for k in V3_LEN})
 
 
+# enum lengths of descriptor v5: the v5 summary block keeps exactly these columns (frozen in v6)
+V5_LEN = {'trigger': 43, 'effect': 70, 'cond': 60, 'family': 27, 'scope': 10, 'freq': 19, 'trig_filter': 31,
+          'amount_kind': 12}
+
+
 def summary_fields_v5() -> list[str]:
-    """Summary columns of enum members appended after v4 (v5: the Fool)."""
-    return _summary({k: (V4_LEN[k] - 1, None) for k in V4_LEN})
+    """Summary columns of enum members appended in v5 (the Fool)."""
+    return _summary({k: (V4_LEN[k] - 1, V5_LEN[k] - 1) for k in V4_LEN})
+
+
+def summary_fields_v6() -> list[str]:
+    """Summary columns of enum members appended after v5 (v6: destroy_arrow). The open end: a later version freezes
+    V6_LEN and appends its own block."""
+    return _summary({k: (V5_LEN[k] - 1, None) for k in V5_LEN})
 
 
 def row_fields() -> list[str]:
@@ -379,6 +404,10 @@ def row_fields() -> list[str]:
     cols += summary_fields_v4()
     # v5 (appended): summary columns of the enum members appended for the Fool (no per-clause column)
     cols += summary_fields_v5()
+    # v6 (appended): per-clause obj_card, then the summary columns of the enum members appended in v6
+    for k in range(MAX_CLAUSES):
+        cols += [f'c{k}.{f}' for f in CLAUSE_FIELDS_V6]
+    cols += summary_fields_v6()
     return cols
 
 
@@ -425,6 +454,10 @@ class Clause:
     trig_power: str = ''        # power id the trigger is limited to
     trig_card: str = ''         # card id the trigger is limited to
     room: str = 'none'          # ROOMS member
+    # v6
+    obj_card: str = ''          # card id the clause acts on (cards vocab)
+    choose_from: int = 0        # the K of the clause are chosen from this many offered cards
+    choose_from_upg: int = None
     sent: int = -1              # index of the text sentence the clause came from (not encoded; IfUpgraded pairing)
 
     def key(self):
@@ -458,6 +491,11 @@ class Clause:
             eff += f' {self.power}'
         if self.card:
             eff += f' {self.card}'
+        if self.obj_card:
+            eff += f' ON {self.obj_card}'
+        if self.choose_from:
+            cu = self.choose_from if self.choose_from_upg is None else self.choose_from_upg
+            eff += f' CHOOSE-OF {self.choose_from}' + (f'/{cu}' if cu != self.choose_from else '')
         if self.pile != 'none':
             eff += f'->{self.pile}'
         if self.pile_to != 'none' and (self.pile_to != self.pile or self.effect not in ('create_card', 'add_curse')):
@@ -470,7 +508,8 @@ class Clause:
             amt = {'flat': a, 'per_stack': f'{a}xStacks', 'percent': f'{a}%', 'x_cost': f'{a}xX',
                    'per_count': f'{a}xCount', 'equal_to': 'equal-to', 'times': f'x{a}',
                    'all': '-ALL' if self.amount < 0 else 'ALL',
-                   'until_full': 'until-full', 'percent_stack': f'{a}%xStacks', 'set_to': f'={a}'}.get(self.amount_kind, a)
+                   'until_full': 'until-full', 'percent_stack': f'{a}%xStacks', 'set_to': f'={a}',
+                   'times_per_stack': f'x{a}xStacks'}.get(self.amount_kind, a)
             if self.count_of != 'none':
                 amt += f'({self.count_of})'
         parts.append(f'DO {eff}' + (f' {amt}' if amt else '') + (f' x{self.repeat}' if self.repeat > 1 else ' xX' if self.repeat < 0 else '')
@@ -549,3 +588,10 @@ def encode_clause_v4(row: dict, p: str, c: Clause, pidx: dict, cidx: dict) -> No
     row[p + 'trig_power'] = pidx.get(c.trig_power, 1) if c.trig_power else 0
     row[p + 'trig_card'] = cidx.get(c.trig_card, 1) if c.trig_card else 0
     row[p + 'room'] = ROOMS.index(c.room)
+
+
+def encode_clause_v6(row: dict, p: str, c: Clause, cidx: dict) -> None:
+    """The v6 per-clause columns of clause c into row (prefix p = 'c{k}.')."""
+    row[p + 'obj_card'] = cidx.get(c.obj_card, 1) if c.obj_card else 0
+    row[p + 'choose_from'] = int(c.choose_from)
+    row[p + 'choose_from_upg'] = int(c.choose_from if c.choose_from_upg is None else c.choose_from_upg)
