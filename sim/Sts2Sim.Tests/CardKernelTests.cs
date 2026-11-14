@@ -987,8 +987,10 @@ public static class CardKernelTests
             (CardPools.Regent, 91, "ALIGNMENT", "WROUGHT_IN_WAR"),
             (CardPools.Necrobinder, 91, "AFTERLIFE", "WISP"),
             (CardPools.Defect, 91, "ADAPTIVE_STRIKE", "ZAP"),
+            // v0.113.0 Models.CardPools/FoolCardPool.cs:25-120 (90 cards, ALL_IS_WELL .. YOGA)
+            (CardPools.Fool, 90, "ALL_IS_WELL", "YOGA"),
             // v0.113.0 Models.CardPools: Colorless +MY_SHINIES, Event +DINGY_DAGGER/GOD_BYRD/MIGHTY_SHIELD/MIGHTY_WEAPON,
-            // Status +SADNESS, Token +25 tarot / Fool tokens (the Fool's own pool is not modelled)
+            // Status +SADNESS, Token +25 tarot / Fool tokens
             (CardPools.Colorless, 66, "ALCHEMIZE", "VOLLEY"),
             (CardPools.Curse, 18, "ASCENDERS_BANE", "WRITHE"),
             (CardPools.Deprecated, 1, "DEPRECATED_CARD", "DEPRECATED_CARD"),
@@ -1012,9 +1014,12 @@ public static class CardKernelTests
         Assert.True(ReferenceEquals(CardRegistry.Get(Armaments.CardId), CardPools.Ironclad.AllCards[2]), "registered cards resolve to their registered def");
         Assert.True(CardPools.Ironclad.AllCards.First(c => c.Id == "BLAZE") is UnportedCardDef, "unported cards resolve to catalog placeholders");
         Assert.SequenceEqual(new[] { "IRONCLAD", "SILENT", "REGENT", "NECROBINDER", "DEFECT" }, CardPools.AllCharacterIds);
+        Assert.SequenceEqual(new[] { "IRONCLAD", "SILENT", "REGENT", "NECROBINDER", "DEFECT", "FOOL" }, CardPools.AllCharacterIdsFor(true));
+        Assert.SequenceEqual(CardPools.AllCharacterCardPools.Append(CardPools.Fool), CardPools.AllCharacterCardPoolsFor(true));
         Assert.SequenceEqual(new[] { "COLORLESS_CARD_POOL", "CURSE_CARD_POOL", "DEPRECATED_CARD_POOL", "EVENT_CARD_POOL", "QUEST_CARD_POOL", "STATUS_CARD_POOL", "TOKEN_CARD_POOL" }, CardPools.AllSharedCardPools.Select(p => p.Id));
-        Assert.Equal(12, CardPools.AllCardPools.Count);
-        Assert.Equal(596 + 31, CardCatalog.Count, "every card of every modelled v0.113.0 pool has a catalog entry");
+        // v0.113.0 Models/ModelDb.cs:115: the six character pools (Fool last), then the shared pools
+        Assert.SequenceEqual(CardPools.AllCharacterCardPoolsFor(true).Concat(CardPools.AllSharedCardPools), CardPools.AllCardPools);
+        Assert.Equal(596 + 31 + 90, CardCatalog.Count, "every card of every modelled v0.113.0 pool has a catalog entry");
     }
 
     public static void Test_CardKernel_UnlockedCardCountsPerProfileAndConstraint()
@@ -1038,7 +1043,8 @@ public static class CardKernelTests
         Assert.Equal(66, CardPools.Colorless.AllCards.Count);
         Assert.Equal(12, CardPools.Colorless.AllCards.Count(c => c.MultiplayerConstraint == CardMultiplayerConstraint.MultiplayerOnly));
         Assert.Equal(66 - 15 - 12, CardPools.Colorless.GetUnlockedCards(UnlockProfile.None, CardMultiplayerConstraint.SingleplayerOnly).Count);
-        Assert.Equal(37, CardPools.AllCardPools.Sum(p => p.AllCards.Count(c => c.MultiplayerConstraint == CardMultiplayerConstraint.MultiplayerOnly)), "37 MultiplayerOnly cards");
+        // 37 before v0.113.0's Fool pool, which adds COMPOST, COVERING_FIRE, ENRAPTURE, ENSEMBLE, SELF_DEPRECATE, YOGA
+        Assert.Equal(43, CardPools.AllCardPools.Sum(p => p.AllCards.Count(c => c.MultiplayerConstraint == CardMultiplayerConstraint.MultiplayerOnly)), "43 MultiplayerOnly cards");
         Assert.Equal(18, CardPools.Curse.GetUnlockedCards(UnlockProfile.None, CardMultiplayerConstraint.SingleplayerOnly).Count, "shared pools without FilterThroughEpochs are not gated");
 
         var allButIronclad2 = new UnlockProfile(UnlockProfile.AllEpochIds.Where(e => e != "IRONCLAD2_EPOCH"), UnlockProfile.AllEncounterIds, 5);
@@ -1085,16 +1091,12 @@ public static class CardKernelTests
     public static void Test_CardKernel_RegisteredDefsAgreeWithTheCatalog()
     {
         int checkedDefs = 0;
-        // v0.113.0: the Fool's basic cards are ported (registered) but the Fool's card pool is not modelled (no Fool runs)
-        // (the kernel examples FOOLISH_SHOT, MELODIC_SHOT, WAH_BLAST, CHO_LIMBS and KI_REST too, until the integrator models the Fool pool)
-        var foolPool = new[] { "STRIKE_FOOL", "DEFEND_FOOL", "FOOLISH_SHOT", "MELODIC_SHOT", "WAH_BLAST", "CHO_LIMBS", "KI_REST" };
+        // Every registered card has a catalog row (the six v0.113.0 character pools, the Fool's included, and the shared
+        // pools are all modelled), and the row agrees with the def. A Fool content batch whose def disagrees with the game's
+        // catalog fields fails here.
         foreach (var id in CardRegistry.AllIds)
         {
-            if (!CardCatalog.TryGet(id, out var entry))
-            {
-                Assert.True(foolPool.Contains(id), id + " is in no modelled pool");
-                continue;
-            }
+            Assert.True(CardCatalog.TryGet(id, out var entry), id + " is in no modelled pool (no catalog row)");
             var def = CardRegistry.Get(id);
             Assert.Equal(entry.Type, def.Type, id);
             Assert.Equal(entry.Rarity, def.Rarity, id);
@@ -1107,7 +1109,7 @@ public static class CardKernelTests
             Assert.True(ReferenceEquals(def, CardCatalog.Resolve(id)), id);
             checkedDefs++;
         }
-        Assert.Equal(CardRegistry.AllIds.Count - foolPool.Length, checkedDefs, "every registered card but the Fool's is in a modelled pool");
+        Assert.Equal(CardRegistry.AllIds.Count, checkedDefs, "every registered card is in a modelled pool");
         var placeholder = CardCatalog.Resolve("BLAZE");
         Assert.True(placeholder is UnportedCardDef);
         Assert.False(CardCatalog.IsPorted("BLAZE"));

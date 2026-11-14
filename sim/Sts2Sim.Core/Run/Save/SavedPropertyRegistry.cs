@@ -94,6 +94,9 @@ public static class SavedPropertyRegistry
             new SavedPropertySpec("TinkerTimeType", SavedPropertyCondition.AlwaysSave, -1),
             new SavedPropertySpec("TinkerTimeRider", SavedPropertyCondition.SaveIfNotTypeDefault)
         },
+        // v0.113.0 Models.Cards/ShowOff.cs:128-157 ([SavedProperty] CurrentAim, IncreasedAim); held by the card's extra state
+        // once batch C3 ports SHOW_OFF (until then BuildByType skips the unported card).
+        ["SHOW_OFF"] = Specs("CurrentAim", "IncreasedAim"),
         ["SPOILS_MAP"] = Specs("SpoilsActIndex"),
         ["THE_SCYTHE"] = Specs("CurrentDamage", "IncreasedDamage")
     };

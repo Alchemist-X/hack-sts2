@@ -20,7 +20,9 @@ public sealed record RunConfig(string SeedText, string CharacterId, int Ascensio
 
     public string Act1 { get; init; } = RandomAct1;
 
-    public UnlockProfile Unlocks { get; init; } = UnlockProfile.All;
+    /// <summary>The run's unlock profile (default <see cref="UnlockProfile.Default"/>). A run as the Fool plays with
+    /// FOOL1_EPOCH revealed whatever this says (<see cref="UnlockProfile.ForRunAs"/>, applied by RunLoop.CreateForNewRun).</summary>
+    public UnlockProfile Unlocks { get; init; } = UnlockProfile.Default;
 
     public RunProfileProgress Progress { get; init; } = RunProfileProgress.Veteran;
 

@@ -190,7 +190,12 @@ public static class RecordingParity
         field.SetValue(rs, unlocks);
     }
 
-    private static bool CharacterPorted(string characterId) => CharacterRegistry.TryGet(characterId, out _) || characterId == StartingDecks.IroncladCharacterId;
+    // The Fool is registered since the Fool skeleton (fool/skeleton), but its content arrives in parallel batches: keep the
+    // Ironclad proxy for Fool recordings until UnlockProfile.FoolContentComplete (the one switch the final integrator flips),
+    // then the Fool is simulated as itself (GenerateRunStart, ProxySave) and EmulatePlayerBag is no longer needed.
+    private static bool CharacterPorted(string characterId) =>
+        (CharacterRegistry.TryGet(characterId, out _) && (UnlockProfile.FoolContentComplete || characterId != CardPools.FoolCharacterId))
+        || characterId == StartingDecks.IroncladCharacterId;
 
     /// <summary>First save of the run: no visited coordinate beyond the start, act 0, nothing pre-finished.</summary>
     public static SaveFile? RunStartSave(Session s) => s.Saves.FirstOrDefault(f => f.Save.CurrentActIndex == 0 && f.Save.PreFinishedRoom == null && f.Save.VisitedMapCoords.Count <= 1);

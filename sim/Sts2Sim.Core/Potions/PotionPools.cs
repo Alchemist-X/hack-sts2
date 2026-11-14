@@ -92,6 +92,7 @@ public static class PotionPools
     public const string RegentPotionPool = "REGENT_POTION_POOL";
     public const string NecrobinderPotionPool = "NECROBINDER_POTION_POOL";
     public const string DefectPotionPool = "DEFECT_POTION_POOL";
+    public const string FoolPotionPool = "FOOL_POTION_POOL";
     public const string DeprecatedPotionPool = "DEPRECATED_POTION_POOL";
     public const string EventPotionPool = "EVENT_POTION_POOL";
     public const string MockPotionPool = "MOCK_POTION_POOL";
@@ -103,6 +104,7 @@ public static class PotionPools
     public const string Regent4Epoch = "REGENT4_EPOCH";
     public const string Necrobinder4Epoch = "NECROBINDER4_EPOCH";
     public const string Defect4Epoch = "DEFECT4_EPOCH";
+    public const string Fool4Epoch = "FOOL4_EPOCH";
     public const string Potion1Epoch = "POTION1_EPOCH";
     public const string Potion2Epoch = "POTION2_EPOCH";
 
@@ -123,6 +125,11 @@ public static class PotionPools
         new("FOCUS_POTION", PotionRarity.Common, true),
         new("ESSENCE_OF_DARKNESS", PotionRarity.Rare, true),
         new("POTION_OF_CAPACITY", PotionRarity.Uncommon, true),
+        // v0.113.0 Models.Potions/PrecisionPotion.cs:91, BottledSong.cs:136, CrystallineEuphoria.cs:129 (CanBeGeneratedInCombat
+        // not overridden: true)
+        new("PRECISION_POTION", PotionRarity.Common, true),
+        new("BOTTLED_SONG", PotionRarity.Uncommon, true),
+        new("CRYSTALLINE_EUPHORIA", PotionRarity.Rare, true),
         new("DEPRECATED_POTION", PotionRarity.None, true),
         new("AMBERGRIS", PotionRarity.Event, true),
         new("FOUL_POTION", PotionRarity.Event, true),
@@ -183,6 +190,9 @@ public static class PotionPools
         Pool(RegentPotionPool, Regent4Epoch, "STAR_POTION", "COSMIC_CONCOCTION", "KINGS_COURAGE"),
         Pool(NecrobinderPotionPool, Necrobinder4Epoch, "POTION_OF_DOOM", "POT_OF_GHOULS", "BONE_BREW"),
         Pool(DefectPotionPool, Defect4Epoch, "FOCUS_POTION", "ESSENCE_OF_DARKNESS", "POTION_OF_CAPACITY"),
+        // v0.113.0 Models.PotionPools/FoolPotionPool.cs: GenerateAllPotions => Fool4Epoch.Potions (Timeline.Epochs/Fool4Epoch.cs:
+        // PRECISION_POTION, BOTTLED_SONG, CRYSTALLINE_EUPHORIA, in this order; GAPS.md section 9), empty until FOOL4_EPOCH
+        Pool(FoolPotionPool, Fool4Epoch, "PRECISION_POTION", "BOTTLED_SONG", "CRYSTALLINE_EUPHORIA"),
         Pool(DeprecatedPotionPool, null, "DEPRECATED_POTION"),
         Pool(EventPotionPool, null, "AMBERGRIS", "FOUL_POTION", "GLOWWATER_POTION"),
         Pool(MockPotionPool, null, "MOCK_DISCARD_AND_ADD_SHIVS_POTION"),
@@ -211,6 +221,7 @@ public static class PotionPools
         ("REGENT", RegentPotionPool),
         ("NECROBINDER", NecrobinderPotionPool),
         ("DEFECT", DefectPotionPool),
+        ("FOOL", FoolPotionPool),
         ("DEPRECATED_CHARACTER", IroncladPotionPool),
         ("DEPRIVED", IroncladPotionPool),
         ("RANDOM_CHARACTER", IroncladPotionPool)
