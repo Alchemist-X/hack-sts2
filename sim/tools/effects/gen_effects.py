@@ -380,7 +380,7 @@ def text_vectors(plains: list[str], dim: int) -> list[list[float]]:
 
 # ------------------------------------------------------------------------------------------------ main
 
-def main(argv=None):
+def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--version', default='v0.111.0', help='knowledge/source/<version>')
     ap.add_argument('--core', default=os.path.join(REPO, 'sim', 'Sts2Sim.Core'))
@@ -391,10 +391,65 @@ def main(argv=None):
     ap.add_argument('--text-dim', type=int, default=64)
     ap.add_argument('--report-sample', type=int, default=40)
     ap.add_argument('--seed', type=int, default=20261114)
-    args = ap.parse_args(argv)
+    ap.add_argument('--explain', nargs='*', default=None, metavar='KIND:ID',
+                    help='print the descriptors of these items in words (e.g. card:NEUTRALIZE relic:ANCHOR; '
+                         'kind:* for all of a kind) and exit without writing tables')
+    return ap.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    results, vocabs = build(args)
+    if args.explain is not None:
+        for spec in args.explain:
+            k, _, iid = spec.partition(':')
+            kind = k if k in KINDS else k + 's'
+            for it in results[kind]:
+                if iid in ('*', it.id):
+                    print(explain_item(it))
+        return results
     out_dir = args.out or os.path.join(HERE, 'out', args.version)
     os.makedirs(out_dir, exist_ok=True)
+    write_tables(results, vocabs, args, out_dir)
+    return results
 
+
+def explain_item(it) -> str:
+    """An item's descriptor in words (review aid): text, then one line per clause, then keywords / notes."""
+    L = [f'{it.kind}:{it.id} [{it.status}]', f'  text: {_with_values(it)!r}']
+    for c in it.clauses[:MAX_CLAUSES]:
+        L.append('  - ' + c.words())
+    for c in it.clauses[MAX_CLAUSES:]:
+        L.append('  - (beyond 6, not encoded) ' + c.words())
+    if not it.clauses:
+        L.append('  - (no clause)')
+    if it.keywords:
+        L.append('  kw: ' + ','.join(sorted(it.keywords)))
+    return '\n'.join(L)
+
+
+def _with_values(it) -> str:
+    """The rendered text with {Var} placeholders replaced by base/upgraded values where the def has them."""
+    vt = getattr(it, 'vars', None)
+    if vt is None:
+        return it.text
+    low = {k.lower(): k for k in vt.base}
+
+    def sub(m):
+        name = m.group(1).split('.')[0]
+        got = vt.get(low.get(name.lower(), name))
+        if got is None:
+            return m.group(0)
+        a, b = (int(x) if float(x) == int(x) else x for x in got)
+        return f'{a}' if a == b else f'{a}/{b}'
+    return re.sub(r'\{([\w.]+)\}', sub, it.text)
+
+
+_BUILD_CACHE = {}
+
+
+def build(args):
+    """Run the generator in memory: (results per kind, vocabularies)."""
     cb = CodeBase(args.core)
     defs, catalog, vocabs = build_vocabs(cb, args.core)
     if args.schema:
@@ -434,6 +489,7 @@ def main(argv=None):
             cd = defs[kind].get(iid)
             rec = know[kind].get(iid)
             item, info, vt = describe(kind, iid, cb, cd, rec, lex, catalog.get(iid) if kind == 'cards' else None, power_cache)
+            item.vars = vt
             ov = overrides.get(f'{SINGULAR[kind]}:{iid}')
             if ov:
                 apply_override(item, ov)
@@ -441,7 +497,12 @@ def main(argv=None):
                     c.family = family_of(c.power, power_cache['__types__'])
             items.append(item)
         results[kind] = items
+    _BUILD_CACHE.update(cb=cb, defs=defs, vocabs=vocabs, know=know, lex=lex)
+    return results, vocabs
 
+
+def write_tables(results, vocabs, args, out_dir):
+    power_cache = None
     fields = row_fields()
     manifest = {'descriptor_version': DESCRIPTOR_VERSION, 'game_version': args.version, 'max_clauses': MAX_CLAUSES,
                 'clause_fields': CLAUSE_FIELDS, 'fields': fields, 'text_dim': args.text_dim,
@@ -480,7 +541,6 @@ def main(argv=None):
     with open(os.path.join(out_dir, 'report.md'), 'w', encoding='utf-8') as f:
         f.write(report)
     print(report.split('## Hand check')[0])
-    return results
 
 
 def check_schema(path, vocabs):

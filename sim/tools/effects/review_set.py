@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""The review set: every card, relic, potion and power a Silent run can meet, from the sim's own pool data.
+
+    python3 sim/tools/effects/review_set.py                 # writes sim/tools/effects/review/review_set.json
+    python3 sim/tools/effects/review_set.py --explain       # also prints every member's descriptor in words
+
+Membership (read-only from sim/Sts2Sim.Core):
+- cards: CardPools.Data.cs SilentIds, ColorlessIds, EventIds (colorless event cards), CurseIds, StatusIds, plus the
+  cards that members create (Shiv, ...), closed transitively;
+- relics: RelicPools.cs SILENT, SHARED, EVENT (event, Neow and Ancient relics) and FALLBACK pools;
+- potions: every potion def;
+- powers: the powers that member cards / relics / potions apply (code or text view), the powers the monsters of the
+  encounters listed in Run/Acts/*.cs apply (monsters they spawn included), and the powers those powers apply, closed
+  transitively.
+Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import gen_effects  # noqa: E402
+
+CARD_GROUPS = ['SilentIds', 'ColorlessIds', 'EventIds', 'CurseIds', 'StatusIds']
+RELIC_POOLS = ['SilentRelicPool', 'SharedRelicPool', 'EventRelicPool', 'FallbackRelicPool']
+
+
+def _string_array(src, name):
+    m = re.search(name + r'\s*=\s*\{(.*?)\};', src, re.S)
+    return re.findall(r'"(\w+)"', m.group(1)) if m else []
+
+
+def card_groups(core):
+    src = open(os.path.join(core, 'Cards', 'Pools', 'CardPools.Data.cs'), encoding='utf-8').read()
+    return {g: _string_array(src, g) for g in CARD_GROUPS}
+
+
+def relic_pools(core):
+    src = open(os.path.join(core, 'Relics', 'RelicPools.cs'), encoding='utf-8').read()
+    out = {}
+    for p in RELIC_POOLS:
+        m = re.search(r'new\(' + p + r',\s*new\[\]\s*\{(.*?)\}\)', src, re.S)
+        out[p] = re.findall(r'"(\w+)"', m.group(1)) if m else []
+    return out
+
+
+def act_monsters(core, cb):
+    """Encounter ids of every act -> monster ids they spawn (transitively through MonsterRegistry.Get)."""
+    enc_ids = {}
+    for fn in sorted(os.listdir(os.path.join(core, 'Run', 'Acts'))):
+        src = open(os.path.join(core, 'Run', 'Acts', fn), encoding='utf-8').read()
+        enc_ids[fn[:-3]] = _string_array(src, 'EncounterIds')
+    enc_files = {}
+    edir = os.path.join(core, 'Monsters', 'Encounters')
+    for fn in os.listdir(edir):
+        src = open(os.path.join(edir, fn), encoding='utf-8').read()
+        m = re.search(r'EncounterIdEntry\s*=\s*"(\w+)"', src)
+        if m:
+            enc_files[m.group(1)] = src
+    mon_src = {}
+    mdir = os.path.join(core, 'Monsters', 'Defs')
+    for fn in os.listdir(mdir):
+        src = open(os.path.join(mdir, fn), encoding='utf-8').read()
+        for m in re.finditer(r'MonsterIdEntry\s*=\s*"(\w+)"', src):
+            mon_src[m.group(1)] = src
+    monsters = set()
+    todo = []
+    for act, ids in enc_ids.items():
+        for e in ids:
+            todo += re.findall(r'MonsterRegistry\.Get\("(\w+)"\)', enc_files.get(e, ''))
+    while todo:
+        m = todo.pop()
+        if m in monsters:
+            continue
+        monsters.add(m)
+        todo += re.findall(r'MonsterRegistry\.Get\("(\w+)"\)', mon_src.get(m, ''))
+    return enc_ids, monsters, mon_src
+
+
+def powers_in_source(src, cb, power_ids):
+    out = set()
+    for cls in set(re.findall(r'\b(\w+Power)\b', src)):
+        pid = cb.global_consts.get(f'{cls}.PowerId')
+        if not isinstance(pid, str):
+            pid = gen_effects_guess(cls)
+        if pid in power_ids:
+            out.add(pid)
+    for s in re.findall(r'"(\w+_POWER)"', src):
+        if s in power_ids:
+            out.add(s)
+    return out
+
+
+def gen_effects_guess(cls):
+    return re.sub(r'(?<!^)(?=[A-Z])', '_', cls).upper()
+
+
+def item_refs(it):
+    pw, cards = set(), set()
+    for c in list(it.clauses) + list(it.code_view) + list(it.text_view):
+        if c.power:
+            pw.add(c.power)
+        if c.card:
+            cards.add(c.card)
+    return pw, cards
+
+
+def build_set(results, cb, defs, core):
+    by = {k: {it.id: it for it in results[k]} for k in gen_effects.KINDS}
+    groups = card_groups(core)
+    cards = {}
+    for g, ids in groups.items():
+        for i in ids:
+            if i in by['cards']:
+                cards.setdefault(i, g)
+    pools = relic_pools(core)
+    relics = {}
+    for p, ids in pools.items():
+        for i in ids:
+            if i in by['relics']:
+                relics.setdefault(i, p)
+    potions = {i: 'all' for i in by['potions']}
+    power_ids = set(by['powers'])
+    powers = {}
+    # created cards (closure) and applied powers
+    todo = list(cards)
+    while todo:
+        cid = todo.pop()
+        pw, cr = item_refs(by['cards'][cid])
+        cd = defs['cards'].get(cid)
+        if cd is not None:
+            pw |= powers_in_source(cd.text, cb, power_ids)
+        for p in pw:
+            powers.setdefault(p, 'card:' + cid)
+        for c in cr:
+            if c in by['cards'] and c not in cards:
+                cards[c] = 'created_by:' + cid
+                todo.append(c)
+    for kind, members in (('relics', relics), ('potions', potions)):
+        for iid in members:
+            pw, cr = item_refs(by[kind][iid])
+            cd = defs[kind].get(iid)
+            if cd is not None:
+                pw |= powers_in_source(cd.text, cb, power_ids)
+            for p in pw:
+                powers.setdefault(p, kind[:-1] + ':' + iid)
+            for c in cr:
+                if c in by['cards'] and c not in cards:
+                    cards[c] = f'created_by:{iid}'
+    enc_ids, monsters, mon_src = act_monsters(core, cb)
+    for m in sorted(monsters):
+        for p in powers_in_source(mon_src.get(m, ''), cb, power_ids):
+            powers.setdefault(p, 'monster:' + m)
+    # powers that powers apply
+    todo = list(powers)
+    while todo:
+        p = todo.pop()
+        pw, _ = item_refs(by['powers'][p])      # descriptor references only: a power's source also names the
+                                                 # powers it merely reads or modifies
+        for q in pw:
+            if q in power_ids and q not in powers:
+                powers[q] = 'power:' + p
+                todo.append(q)
+    return {'cards': dict(sorted(cards.items())), 'relics': dict(sorted(relics.items())),
+            'potions': dict(sorted(potions.items())), 'powers': dict(sorted(powers.items())),
+            'acts': {a: len(e) for a, e in enc_ids.items()}, 'monsters': sorted(monsters)}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--version', default='v0.111.0')
+    ap.add_argument('--out', default=os.path.join(HERE, 'review', 'review_set.json'))
+    ap.add_argument('--explain', action='store_true')
+    args = ap.parse_args(argv)
+    gargs = gen_effects.parse_args(['--version', args.version])
+    results, vocabs = gen_effects.build(gargs)
+    bc = gen_effects._BUILD_CACHE
+    rs = build_set(results, bc['cb'], bc['defs'], gargs.core)
+    counts = {k: len(rs[k]) for k in gen_effects.KINDS}
+    by_source = {}
+    for k in gen_effects.KINDS:
+        agg = {}
+        for v in rs[k].values():
+            key = v.split(':')[0] if ':' in v else v
+            agg[key] = agg.get(key, 0) + 1
+        by_source[k] = dict(sorted(agg.items()))
+    rs = {'version': args.version, 'counts': counts, 'by_source': by_source, **rs}
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, 'w', encoding='utf-8') as f:
+        json.dump(rs, f, indent=1)
+        f.write('\n')
+    print(json.dumps({'counts': counts, 'by_source': by_source, 'monsters': len(rs['monsters'])}, indent=1))
+    if args.explain:
+        for k in gen_effects.KINDS:
+            for it in results[k]:
+                if it.id in rs[k]:
+                    print(gen_effects.explain_item(it))
+    return rs
+
+
+if __name__ == '__main__':
+    main()
