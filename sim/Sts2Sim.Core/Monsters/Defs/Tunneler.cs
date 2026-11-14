@@ -5,7 +5,7 @@ public sealed class Tunneler : MonsterDef
     public const string MonsterIdEntry = "TUNNELER";
     public const string BiteMoveId = "BITE_MOVE";
     public const string BurrowMoveId = "BURROW_MOVE";
-    public const string BelowMoveId = "BELOW_MOVE";
+    public const string FromBelowMoveId = "FROM_BELOW_MOVE";
     public const string DizzyMoveId = "DIZZY_MOVE";
 
     public const int InitialHpBase = 87;
@@ -14,8 +14,8 @@ public sealed class Tunneler : MonsterDef
     public const int BiteDamageDeadly = 15;
     public const int BlockGainBase = 32;
     public const int BlockGainTough = 37;
-    public const int BelowDamageBase = 23;
-    public const int BelowDamageDeadly = 26;
+    public const int FromBelowDamageBase = 24;
+    public const int FromBelowDamageDeadly = 28;
 
     public Tunneler()
         : base(MonsterIdEntry)
@@ -30,13 +30,14 @@ public sealed class Tunneler : MonsterDef
 
     public static int BlockGain(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.ToughEnemies, BlockGainTough, BlockGainBase);
 
-    public static int BelowDamage(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, BelowDamageDeadly, BelowDamageBase);
+    // v0.113.0: BELOW_MOVE renamed FROM_BELOW_MOVE, damage 23/26 -> 24/28 (Tunneler.cs:523, 543).
+    public static int FromBelowDamage(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.DeadlyEnemies, FromBelowDamageDeadly, FromBelowDamageBase);
 
     public override MonsterMoveStateMachineDef GenerateMoveStateMachine(CombatState cs, MonsterState self)
     {
         var bite = new MoveStateDef(BiteMoveId, BiteMove, new SingleAttackIntent(BiteDamage(cs)));
         var burrow = new MoveStateDef(BurrowMoveId, BurrowMove, Intents.Buff, Intents.Defend);
-        var below = new MoveStateDef(BelowMoveId, BelowMove, new SingleAttackIntent(BelowDamage(cs)));
+        var below = new MoveStateDef(FromBelowMoveId, FromBelowMove, new SingleAttackIntent(FromBelowDamage(cs)));
         var dizzy = new MoveStateDef(DizzyMoveId, StillDizzyMove, Intents.Stun);
         bite.FollowUpState = burrow;
         burrow.FollowUpState = below;
@@ -45,9 +46,9 @@ public sealed class Tunneler : MonsterDef
         return new MonsterMoveStateMachineDef(new AiStateDef[] { bite, burrow, below, dizzy }, bite);
     }
 
-    private static void BelowMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
+    private static void FromBelowMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)
     {
-        DamageCmd.Attack(cs, BelowDamage(cs)).FromMonster(self).Execute();
+        DamageCmd.Attack(cs, FromBelowDamage(cs)).FromMonster(self).Execute();
     }
 
     private static void BiteMove(CombatState cs, MonsterState self, IReadOnlyList<CreatureState> targets)

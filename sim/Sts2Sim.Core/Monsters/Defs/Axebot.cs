@@ -28,9 +28,7 @@ public sealed class Axebot : MonsterDef
     public const int InitialStockAmount = 2;
     public const int RespawnMaxHpBonusPerRespawn = 10;
     public const int MinInitialHpBase = 70;
-    public const int MinInitialHpTough = 76;
-    public const int MaxInitialHpBase = 78;
-    public const int MaxInitialHpTough = 86;
+    public const int MinInitialHpTough = 80;
     public const int BootUpBlockBase = 10;
     public const int BootUpBlockDeadly = 15;
     public const int OneTwoDamageBase = 10;
@@ -59,7 +57,8 @@ public sealed class Axebot : MonsterDef
 
     public override int MinInitialHp(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.ToughEnemies, MinInitialHpTough, MinInitialHpBase);
 
-    public override int MaxInitialHp(CombatState cs) => cs.GetValueIfAscension(AscensionLevel.ToughEnemies, MaxInitialHpTough, MaxInitialHpBase);
+    // v0.113.0: MaxInitialHp => MinInitialHp (fixed HP; was 78 / 86). Axebot.cs:453-455.
+    public override int MaxInitialHp(CombatState cs) => MinInitialHp(cs);
 
     public override int MinInitialHp(CombatState cs, MonsterState self) => MinInitialHp(cs) + RespawnMaxHpBonus(self);
 
