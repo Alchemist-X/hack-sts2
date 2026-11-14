@@ -710,7 +710,8 @@ public static class UnderdocksWeakTests
         Assert.False(toad.HasPower<ThornsPower>(), "Thorns is removed with its dead owner");
     }
 
-    public static void Test_UnderdocksWeak_ThornsTriggersForOmnisliceSecondaryDamage()
+    // v0.113.0: Models.Powers/ThornsPower.cs:58 dropped the Omnislice clause; unpowered Omnislice damage no longer triggers Thorns.
+    public static void Test_UnderdocksWeak_ThornsIgnoresOmnisliceSecondaryDamage()
     {
         var cs = NewCombat(0, 79UL);
         var toad = SpawnEncounter(cs, ToadpolesWeak.EncounterIdEntry)[0];
@@ -718,10 +719,10 @@ public static class UnderdocksWeakTests
         PowerCmd.Apply<ThornsPower>(cs, toad, 2m, toad, null);
         var omnislice = new CardInstance(new FakeOmnislice(), cs.AllocateCardInstanceId());
         CreatureCmd.Damage(cs, toad, 3m, ValueProp.Unpowered, player, omnislice, null);
-        Assert.Equal(PlayerHp - 2, player.CurrentHp, "cardSource is Omnislice also triggers Thorns");
+        Assert.Equal(PlayerHp, player.CurrentHp, "unpowered Omnislice damage does not trigger Thorns (v0.113.0)");
         var strike = new CardInstance(CardRegistry.Get(StrikeIronclad.CardId), cs.AllocateCardInstanceId());
         CreatureCmd.Damage(cs, toad, 3m, ValueProp.Unpowered, player, strike, null);
-        Assert.Equal(PlayerHp - 2, player.CurrentHp, "other unpowered card damage does not");
+        Assert.Equal(PlayerHp, player.CurrentHp, "other unpowered card damage does not");
     }
 
     public static void Test_UnderdocksWeak_CloneAndCanonical()

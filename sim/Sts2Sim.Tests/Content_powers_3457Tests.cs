@@ -84,7 +84,11 @@ public static class Content_powers_3457Tests
         {
             var card = OwnedAttack(cs, 900 + i);
             cs.Player.PlayPile.AddInternal(card);
-            juggling.BeforeCardPlayed(cs, new CardPlay(cs, card, cs.Monsters[0]));
+            var play = new CardPlay(cs, card, cs.Monsters[0]);
+            juggling.BeforeCardPlayed(cs, play);
+            // v0.113.0: the clone is made after the play (Models.Powers/JugglingPower.cs:145), not before it
+            Assert.Equal(0, cs.Player.Hand.Count, "nothing is cloned before the play resolves");
+            juggling.AfterCardPlayed(cs, play);
             Assert.Equal(i == 2 ? 1 : 0, cs.Player.Hand.Count, "only the third Attack is cloned");
         }
         Assert.Equal("P3457_TEST_ATTACK", cs.Player.Hand[0].Id);
