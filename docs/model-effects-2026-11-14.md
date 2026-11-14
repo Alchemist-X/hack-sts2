@@ -97,6 +97,57 @@ e.g. 172 cards with a partial parse, many of them the new character's, were not 
 
 ## Evidence
 
+### End-to-end on the real student (raven, CPU, 3 threads)
+
+Scripts: `scripts/analysis/effects_e2e.sh` (`STAGE=equal` / `STAGE=eval`), `effects_check.py` (`equal`, `cost`,
+`compare`), `obs_trace.py`. Checkpoints: base = `student-k20-u4440.pt` (weights 870973d17bd1f6fd, loaded on the
+v0.113.0 library, i.e. widened); v2 = `transplant-inputs` of it (638d5c81c1eeafe9); e = `transplant-effects` of it
+(4e406f09f284b2e6); v2e = `transplant-effects` of v2 (82eaf85e422fe104, 20,246,744 parameters).
+
+**Equality on real decisions of every type** (job `model-e2e-equal`, commit 486365f): 64 real observations of each of
+11 decision types (combat, event, map, prompt, rest, rest_smith, rewards, rewards_macro, shop, shop_remove,
+treasure; 704 decisions, 5,630 candidate rows) from a random-play Silent A10 env with the student's macros
+(rest, shop, prompt). Logits, value and both aux heads are `torch.equal` for every pair base:v2, base:e, base:v2e and
+v2:v2e on every type: max abs difference 0.0 everywhere. (The collector, shared with inputs v2, reaches no bare
+card-reward screen with these macros; card picks are covered by rewards_macro.)
+
+**Greedy dev-128 with the rules forced to v0.111.0** (job `model-eval-v111`, commit 017913e; `sts2train eval
+--seedset silent-a10-dev-v1 --loop-breaker off --device cpu --threads 3`, `STS2SIM_GAME_VERSION=0.111.0`):
+
+| run | mean progress | per seed vs the pre-migration baseline |
+| --- | ---: | --- |
+| baseline: original student, pre-migration simulator (`night-inputs-e2e` eval-orig) | 0.489506578125 | - |
+| v2e (inputs v2 + descriptors) on this branch, v0.111.0 rules | 0.4932692109375 | 72 identical, 56 differ (16 in result / act / floor / progress) |
+| original student (no transplant) on this branch, v0.111.0 rules | 0.4932692109375 | the same 72 identical, the same 56 differ |
+
+v2e against the untransplanted student on this branch: **128 of 128 games identical**: same actions at every
+decision, the same win-probability head value at every decision (bit for bit), the same final state hash. So the
+transplant (inputs v2 + effect path) changes nothing; the 56 differences from the baseline come from the
+environment. 0 wins in all three; paired progress difference of this branch vs the baseline +0.0038 (sd 0.061 over
+games).
+
+What differs in the environment (`obs_trace.py`: 9 of the differing seeds replayed with the baseline's own actions
+on the pre-migration library, `model/inputs-v2` 4d7c176, and on this branch under `STS2SIM_GAME_VERSION=0.111.0`,
+every named observation field compared decision by decision): the first differing seed is D1A10SI005 (actions part
+at decision 445, the value head at 439; same result, act and floor). Ignoring the inputs-v2 buffers, which the
+original student does not read, the first difference in 8 of the 9 seeds (SI014, SI023, SI036, SI049, SI072, SI088,
+SI090, SI099; floors 3 to 14) is the event DOORS_OF_LIGHT_AND_DARK: on the old simulator its option upgrades two
+random cards and the event ends; on this branch's v0.111.0 path it plays the v0.113.0 version (a prompt to choose one
+card to upgrade). In SI005 the first difference is at decision 439, in the floor-24 elite fight: INFESTED_PRISM's
+intents are "attack 9 + a second intent" in the old simulator and "attack 12" here (its moves changed in v0.113.0).
+The inputs-v2 buffers show a third one earlier in SI005 (decision 25): PHANTOM_BLADES' value is 9 in the old
+simulator and 8 here (the v0.113.0 number). All three are v0.113.0 content that is not keyed on the rules version: `STS2SIM_GAME_VERSION` (like `GameVersions.Use`) switches only the rules keyed on the version
+(shuffles, RNG streams, map, shops, event lists, ...); the registries (card, relic, event definitions) stay
+v0.113.0's (`GameVersions.Default`). The env branch notes the same thing for its own goldens (env/v0113 877e625,
+"v0.113.0 card content on the v0.111.0 path"). So the v0.111.0 path of the migrated simulator reproduces the old game
+for 72 of the 128 dev seeds, and the dev-128 comparison cannot be bit-equal to the pre-migration baseline; the
+effect path is proven neutral by the same-environment comparison above.
+
+New switch for this: `STS2SIM_GAME_VERSION` (env var, read once per process; `GameVersions.ProcessRules`, the fallback
+of `GameVersions.Current`; unknown values fail; the library prints `sts2sim: rules version 0.111.0 ...` on stderr
+when it is not the default; test `V0113KernelTests.Test_V0113_ProcessRulesEnvVarParse`). No branch had a switch for
+this yet (there is no `env/v0113-next`).
+
 ### Unit tests (raven, CPU, 2 threads; job `model-wire-t3`, commit 98e8e6d)
 
 `sim/tools/train/tests/test_effects_model.py`: 39 passed. Together with `test_inputs_v2.py`, `test_resume_compat.py`
