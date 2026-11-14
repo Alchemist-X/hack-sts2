@@ -245,6 +245,8 @@ DESCR: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
     "arrows": ("combat only: the Fool's arrow bar and melody symbols (all 0 for a player without arrows or melodies)", [
         ("slots, retrieved, away, destroyed, melody_wah, melody_cho, melody_ki, melody_n", ">= 0; 0/1, 0..3",
          "arrow slots (Destroyed included), ready (white icon), impaled in an enemy (faded), destroyed (hidden); Wah / Cho / Ki symbol lit (a card with that tag finished playing this turn), lit count"),
+        ("encore_plays_left, mythic_form_upgraded", ">= 0",
+         "the number on the player's ENCORE_POWER icon (plays left); MYTHIC_FORM_POWER's upgraded tarots per turn (0 without the power)"),
     ]),
     "enemy_arrows": ("row j = `enemies` row j: the player's IMPALED_POWER on that enemy (0 = not impaled)", [
         ("impaled_arrows, hit_counter", ">= 0", "arrows stuck in it; the icon's number = powered hits by the player left before one is dislodged"),

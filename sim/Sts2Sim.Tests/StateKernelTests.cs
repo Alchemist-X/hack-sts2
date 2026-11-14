@@ -53,7 +53,7 @@ public static class StateKernelTests
         }
         var plain = NewPlayer();
         var standalone = RunState.CreateStandalone(plain, new RunRngSet(1UL), 0);
-        Assert.True(ReferenceEquals(UnlockProfile.All, standalone.Unlocks), "unlocks default to UnlockProfile.All");
+        Assert.True(ReferenceEquals(UnlockProfile.Default, standalone.Unlocks), "unlocks default to UnlockProfile.Default (DefaultFor the current rules)");
         Assert.Equal(0, standalone.Modifiers.Count);
         Assert.Equal(0, standalone.Fidelity.Count);
         Assert.Equal(0, standalone.Choice.Selectors.Count);

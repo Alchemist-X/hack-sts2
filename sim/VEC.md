@@ -509,7 +509,7 @@ int32_t sts2vec_pool_release(int64_t h, const int32_t* entries, int32_t n); // n
 | 40 | `event_option_values` | int32 | [8, 9] | value_n, value_0..2, item_n, item_kind_0, item_id_0, item_kind_1, item_id_1 (appended; row i = `event_options` row i) |
 | 41 | `reward_choices` | int32 | [16, 25] | reward_index, option, alt_id, then the 22 `hand` columns (appended 2026-11-04; row k = the k-th rewards-screen macro's target, "Rewards-screen macros") |
 | 42 | `map_routes` | int32 | [18, 7, 5] | elites_min, elites_max, rests, shops, boss_dist (appended 2026-11-04; cell [row][col] = `map_nodes` cell, "map_routes" below) |
-| 43 | `arrows` | int32 | [8] | slots, retrieved, away, destroyed, melody_wah, melody_cho, melody_ki, melody_n (appended 2026-11-14, "Fool fields" below) |
+| 43 | `arrows` | int32 | [10] | slots, retrieved, away, destroyed, melody_wah, melody_cho, melody_ki, melody_n, encore_plays_left, mythic_form_upgraded (appended 2026-11-14, "Fool fields" below) |
 | 44 | `enemy_arrows` | int32 | [6, 2] | impaled_arrows, hit_counter (appended 2026-11-14; row j = `enemies` row j) |
 | 45 | `hand_calc` | int32 | [10, 3] | hits_preview, calc_var_id, calc_value (appended 2026-11-14; row i = `hand` row i) |
 
@@ -901,6 +901,7 @@ while `MelodyCmd.PlayedThisTurn`), `NFoolArrowUi.cs` (an icon per slot: white Re
 | --- | --- | --- |
 | `arrows` | `slots`, `retrieved`, `away`, `destroyed` | the player's arrow slots (`PlayerState.Arrows`; Destroyed included, as the recorder) and how many are Retrieved (ready to shoot), Away (in an enemy), Destroyed (gone for the combat). A non-Fool player has none until a Shoot card enters a combat pile (rule K7) or QUIVER adds one. |
 | | `melody_wah`, `melody_cho`, `melody_ki`, `melody_n` | 1 while that symbol is lit (a finished play of a card with the tag this turn, by the player); `melody_n` = lit symbols (`MelodyCmd.MelodiesThisTurn`). |
+| | `encore_plays_left`, `mythic_form_upgraded` | (fool/int) the number on the player's ENCORE_POWER icon (`EncorePower.PlaysRemaining`, EncorePower.cs:104; `powers_player` shows the same number since PlayerView maps it) and MYTHIC_FORM_POWER's `Upgraded` (tarots per turn that come upgraded, shown in its tooltip, MythicFormPower.cs:144). 0 without the power. |
 | `enemy_arrows` | `impaled_arrows`, `hit_counter` | row j = `enemies` row j (live enemies only): the player's IMPALED_POWER on it (`ArrowCmd.GetImpaledPowerOf`): arrows it holds and its HitCounter (powered hits by the player left before one arrow is dislodged; the same number as that power's `enemy_powers` amount, which moves rows as powers come and go). 0 when not impaled. |
 | `hand_calc` | `hits_preview` | hits per play as the card text shows them in the hand, **with** the global hooks (THUMBSCREW +1 on a multi-hit attack): `CardPreview.Hits` for a HitCountVar / CalculatedHitCountVar card (RAPID_SHOT, MELODIC_SHOT's "(Hits N times)", RHYTHM_STRIKE); under v0.113.0 rules also the older ports that keep the game's hit count in a plain CalculatedVar `CalculatedHits` (RADIATE, MY_SHINIES, ...) or in `Repeat` (`CardInstance.RepeatVarIsGameHitCount`: SWORD_BOOMERANG, ...), since v0.113.0 declares both as hit-count vars; else the `hand.hits` value. `hand.hits` keeps its unhooked meaning. |
 | | `calc_var_id`, `calc_value` | the card's first plain `CalculatedVar` other than `CalculatedHits` (STEADY_CADENCE `CalculatedCards`, CalculatedStretch, CalculatedShivs, ...) as a `card_vars` id and its untargeted value (`CalculatedVar.UpdateCardPreview` = `Calculate(target)`, no hooks). Calculated damage / block are in `hand_f` / `hand_dmg`. |
@@ -911,10 +912,12 @@ to FOOLISH_SHOT's shown damage and nothing to a non-arrow attack). **No per-slot
 which arrow is in which enemy; `enemy_arrows` gives the per-enemy counts. **No "bar shown" flag**: zeros mean hidden, and
 the character id is in `global_i` (the game keeps the bar visible once shown in a combat; not modelled). **Hidden**:
 `ArrowSlot.DestroyAfterImpaled` (QUIETUS marks the next arrow; the UI does not draw it). MYTHIC_FORM_POWER's upgraded
-count and ENNUI_POWER's Sadness count appear only in their power texts and are not encoded (plan §3.2, optional).
+count is encoded since fool/int (`arrows.mythic_form_upgraded`); ENNUI_POWER's Sadness count appears only in its power
+text and is not encoded (plan §3.2, optional).
 Joy, Sadness and the tarots are ordinary cards and powers, covered by the existing tables.
 
-`encoder_version` 91ed4d28f733d02f (fool/base 674ab7b, per its ENV_SPEC.md) → 01830fe6da2b0a66. `sts2train`'s
+`encoder_version` 91ed4d28f733d02f (fool/base 674ab7b, per its ENV_SPEC.md) → 01830fe6da2b0a66 (fool/encoder) →
+c6ae2061665e13f7 (fool/int: two arrows columns, 28 Fool `card_vars` pinned). `sts2train`'s
 `check_spec_compat` accepts every existing checkpoint unchanged: the appended buffers are not model inputs and
 `CardTag` is an enum the model does not embed (`sim/tools/train/tests/test_fool_encoder_compat.py`).
 

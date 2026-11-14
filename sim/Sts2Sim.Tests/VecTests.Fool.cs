@@ -9,6 +9,7 @@ using Sts2Sim.Core.Registry;
 using Sts2Sim.Core.Relics;
 using Sts2Sim.Core.Run;
 using Sts2Sim.Core.State;
+using Sts2Sim.Core.Unlocks;
 using Sts2Sim.Vec;
 
 namespace Sts2Sim.Tests;
@@ -54,6 +55,10 @@ public static partial class VecEncoderTests
         int states = 0;
         int combat = 0;
         int nonZeroFool = 0;
+        // fool/int: the v0.113.0 default profile has the Fool unlocked; the pinned digest was measured with the Fool locked
+        // (fool/base), so the playouts run under the Fool-locked switch (STS2_FOOL_LOCKED / UseFoolLocked): it proves the 43
+        // old buffers are byte-identical for non-Fool play, which is what this test is for. Never re-pin it.
+        using var foolLocked = UnlockProfile.UseFoolLocked();
         Playouts(10, 700, 113, heal: true, sim =>
         {
             if (visits++ % 3 != 0)
@@ -157,7 +162,7 @@ public static partial class VecEncoderTests
             ArrowCmd.GainArrowSlot(cp);
         }
         EncodeInto(sim, nb, out _);
-        Assert.SequenceEqual(new[] { 3, 3, 0, 0, 0, 0, 0, 0 }, s.Arrows.ToArray(), "three ready slots");
+        Assert.SequenceEqual(new[] { 3, 3, 0, 0, 0, 0, 0, 0, 0, 0 }, s.Arrows.ToArray(), "three ready slots");
 
         int j = cs.Monsters.Count - 1;
         var target = cs.Monsters[j];
@@ -167,7 +172,7 @@ public static partial class VecEncoderTests
         Assert.NotNull(impaled);
         Assert.Equal(ArrowStatus.Away, cp.Arrows[2].Status, "the last ready slot was shot (ArrowCmd A2)");
         EncodeInto(sim, nb, out _);
-        Assert.SequenceEqual(new[] { 3, 2, 1, 0, 0, 0, 0, 0 }, s.Arrows.ToArray(), "one arrow away; FOOLISH_SHOT has no melody tag");
+        Assert.SequenceEqual(new[] { 3, 2, 1, 0, 0, 0, 0, 0, 0, 0 }, s.Arrows.ToArray(), "one arrow away; FOOLISH_SHOT has no melody tag");
         for (int r = 0; r < Caps.Enemies; r++)
         {
             Assert.SequenceEqual(r == j ? new[] { 1, ImpaledPower.HitCounterStart } : new int[ew], Row(s.EnemyArrows, ew, r),
@@ -177,14 +182,14 @@ public static partial class VecEncoderTests
         CardCmd.AutoPlay(cs, ToHand(cs, WahBlast.CardId), null);
         Assert.Equal(ImpaledPower.HitCounterStart - 1, impaled!.HitCounter, "WAH_BLAST is a powered hit by the applier");
         EncodeInto(sim, nb, out _);
-        Assert.SequenceEqual(new[] { 3, 2, 1, 0, 1, 0, 0, 1 }, s.Arrows.ToArray(), "Wah lit");
+        Assert.SequenceEqual(new[] { 3, 2, 1, 0, 1, 0, 0, 1, 0, 0 }, s.Arrows.ToArray(), "Wah lit");
         Assert.SequenceEqual(new[] { 1, ImpaledPower.HitCounterStart - 1 }, Row(s.EnemyArrows, ew, j), "the icon's number = HitCounter");
         Assert.Equal(impaled.HitCounter, PlayerView.DisplayAmountToPlayer(cs, impaled), "same number as enemy_powers");
 
         CardCmd.AutoPlay(cs, ToHand(cs, KiRest.CardId), null);
         cp.Arrows[0].Status = ArrowStatus.Destroyed;
         EncodeInto(sim, nb, out var st);
-        Assert.SequenceEqual(new[] { 3, 1, 1, 1, 1, 0, 1, 2 }, s.Arrows.ToArray(), "Wah and Ki lit; one ready, one away, one destroyed");
+        Assert.SequenceEqual(new[] { 3, 1, 1, 1, 1, 0, 1, 2, 0, 0 }, s.Arrows.ToArray(), "Wah and Ki lit; one ready, one away, one destroyed");
         Assert.Equal(MelodyCmd.MelodiesThisTurn(cs, cp), s.Arrows[ArrowCol.MelodyN]);
 
         // purity and H1 with arrows on an enemy: encoding keeps the hash; a reshuffled draw pile gives the same bytes

@@ -494,7 +494,7 @@ public static class V0113FoolC6Tests
 
     public static void Test_V0113FoolC6_OcarinaMelodyCardsComeFromThePoolsInOrder()
     {
-        var cs = NewCombat();
+        var cs = NewCombat(UnlockProfile.All);
         var list = Ocarina.MelodyCards(Defs(StrikeIronclad.CardId, KiRest.CardId, DefendIronclad.CardId, WahBlast.CardId, ChoLimbs.CardId));
         Assert.SequenceEqual(new[] { KiRest.CardId, WahBlast.CardId, ChoLimbs.CardId }, list.Select(d => d.Id), "the pool cards' order is kept; untagged cards dropped");
         // UnlockedCharacterCards: the unlocked character pools in order, each pool's unlocked cards in order
@@ -502,9 +502,14 @@ public static class V0113FoolC6Tests
         var expected = rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113)
             .SelectMany(p => p.GetUnlockedCards(rs.Unlocks, CardPools.MultiplayerConstraintFor(rs))).Select(d => d.Id).ToList();
         Assert.SequenceEqual(expected, Ocarina.UnlockedCharacterCards(rs).Select(d => d.Id));
-        Assert.Equal(5, rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Count, "five ported pools until batch I adds the FOOL pool");
-        // the five ported character pools hold no melody card until the FOOL pool joins (batch I)
+        Assert.Equal(5, rs.Unlocks.CharacterCardPoolsFor(rs.IsV0113).Count, "Fool locked: five character pools");
         Assert.Equal(0, Ocarina.MelodyCards(Ocarina.UnlockedCharacterCards(rs)).Count, "no melody card outside the Fool pool");
+        // The Fool unlocked (the v0.113.0 default since fool/int): six pools, the melody cards are the Fool pool's, in its order.
+        var fool = NewCombat(UnlockProfile.AllIncludingFool).Run;
+        Assert.Equal(6, fool.Unlocks.CharacterCardPoolsFor(fool.IsV0113).Count);
+        var melody = Ocarina.MelodyCards(Ocarina.UnlockedCharacterCards(fool)).Select(d => d.Id).ToList();
+        Assert.True(melody.Count > 0 && melody.All(id => ReferenceEquals(CardPools.PoolOf(id), CardPools.Fool)), string.Join(",", melody));
+        Assert.SequenceEqual(CardPools.Fool.GetUnlockedCards(fool.Unlocks, CardPools.MultiplayerConstraintFor(fool)).Select(d => d.Id).Where(melody.Contains), melody);
     }
 
     public static void Test_V0113FoolC6_OcarinaGeneratesOneMelodyCardIntoTheHand()
@@ -556,8 +561,8 @@ public static class V0113FoolC6Tests
         }
         Assert.True(queried, "turn 1, own draw: the unlocked character pools are queried");
 
-        // with the default profile (five pools) turn 1 adds nothing and draws no RNG
-        cs = NewCombat();
+        // with the Fool locked (five pools) turn 1 adds nothing and draws no RNG
+        cs = NewCombat(UnlockProfile.All);
         AddMonster(cs);
         ocarina = (Ocarina)RelicCmd.Obtain(cs.Run, new Ocarina(), cs.Player);
         cs.Player.TurnNumber = 1;
@@ -611,14 +616,20 @@ public static class V0113FoolC6Tests
 
     public static void Test_V0113FoolC6_BottledSongUseWithTheFivePortedPoolsAddsNothing()
     {
-        var cs = NewCombat();
+        var cs = NewCombat(UnlockProfile.All);
         AddMonster(cs);
         var potion = Slot(cs, new BottledSong());
         Assert.Throws<ArgumentNullException>(() => Slot(cs, new BottledSong()).OnUseWrapper(cs.Run, null), "AssertValidForTargetedPotion");
         potion = Slot(cs, new BottledSong());
         potion.OnUseWrapper(cs.Run, cs.Player);
-        Assert.Equal(0, cs.Player.Hand.Count, "no FOOL pool yet (batch I): no melody card to generate");
+        Assert.Equal(0, cs.Player.Hand.Count, "Fool locked: the five other pools hold no melody card");
         Assert.True(cs.History.PotionUsedEntries.Any(e => e.PotionId == BottledSong.PotionId), "the use is recorded");
+        // The Fool unlocked: one free card per melody tag, Wah, Cho, Ki (BottledSong.cs:91-100), from the Fool pool.
+        cs = NewCombat(UnlockProfile.AllIncludingFool);
+        AddMonster(cs);
+        Slot(cs, new BottledSong()).OnUseWrapper(cs.Run, cs.Player);
+        Assert.Equal(3, cs.Player.Hand.Count, "one card per tag");
+        Assert.True(cs.Player.Hand.Cards.All(c => ReferenceEquals(CardPools.PoolOf(c.Id), CardPools.Fool)));
     }
 
     // ---------------------------------------------------------------------------------------------- helpers

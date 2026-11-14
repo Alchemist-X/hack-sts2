@@ -19,7 +19,9 @@ public static class V0113UnlockTests
     private static RunState NewRun(string seed, string character = StartingDecks.IroncladCharacterId, UnlockProfile? unlocks = null)
     {
         var player = new PlayerState(0, character, 80, 80, 3);
-        var rs = RunState.CreateStandalone(player, new RunRngSet(seed), 0, unlocks);
+        // No profile named = the Fool-LOCKED All, explicitly (these tests pin the Fool-locked behaviour; the default became
+        // the Fool-unlocked profile in fool/int).
+        var rs = RunState.CreateStandalone(player, new RunRngSet(seed), 0, unlocks ?? UnlockProfile.All);
         player.PlayerRng = new PlayerRngSet(RngSeeds.PlayerSet(seed, 0));
         foreach (var id in StartingDecks.Ironclad)
         {

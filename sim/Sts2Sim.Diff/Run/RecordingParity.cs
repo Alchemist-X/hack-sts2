@@ -26,18 +26,6 @@ public static class RecordingParity
     /// <summary>Ported character used in place of an unported one when a save is imported or a run is generated.</summary>
     public const string ProxyCharacter = "IRONCLAD";
 
-    /// <summary>v0.113.0 Models.RelicPools/FoolRelicPool.cs:19-31 (pool order) with :34-44 epoch gates (Fool3Epoch.cs:29-33, Fool6Epoch.cs:29-33).</summary>
-    public static readonly IReadOnlyList<string> FoolRelicPool = new[]
-    {
-        "BIZARRE_LAMP", "CONDUCTORS_BATON", "EXERCISE_MAT", "FERTILIZER", "OCARINA", "SONG_BOW", "TWINE", "WHITTLING_KNIFE"
-    };
-
-    public static readonly IReadOnlyDictionary<string, string[]> FoolRelicGates = new Dictionary<string, string[]>
-    {
-        ["FOOL3_EPOCH"] = new[] { "EXERCISE_MAT", "FERTILIZER", "OCARINA" },
-        ["FOOL6_EPOCH"] = new[] { "WHITTLING_KNIFE", "CONDUCTORS_BATON", "TWINE" }
-    };
-
     /// <summary>Potion epoch of <see cref="ProxyCharacter"/> (Models.PotionPools/IroncladPotionPool.cs).</summary>
     public const string ProxyPotionEpoch = "IRONCLAD4_EPOCH";
 
@@ -182,20 +170,15 @@ public static class RecordingParity
         return new UnlockProfile(u.UnlockedEpochs, u.EncountersSeen, u.NumberOfRuns);
     }
 
-    /// <summary>Diagnostic only: replaces <see cref="RunState.Unlocks"/> (get-only) on a parity run state.</summary>
-    private static void SetUnlocks(RunState rs, UnlockProfile unlocks)
-    {
-        var field = typeof(RunState).GetField("<Unlocks>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("RunState.Unlocks backing field not found");
-        field.SetValue(rs, unlocks);
-    }
-
-    // The Fool is registered since the Fool skeleton (fool/skeleton), but its content arrives in parallel batches: keep the
-    // Ironclad proxy for Fool recordings until UnlockProfile.FoolContentComplete (the one switch the final integrator flips),
-    // then the Fool is simulated as itself (GenerateRunStart, ProxySave) and EmulatePlayerBag is no longer needed.
+    // Since fool/int (UnlockProfile.FoolContentComplete) every registered character, the Fool included, is simulated as
+    // itself (GenerateRunStart, ProxySave); the Ironclad proxy remains only for a Fool run generated on v0.111.0 rules (the
+    // negative control: the Fool does not exist there).
     private static bool CharacterPorted(string characterId) =>
         (CharacterRegistry.TryGet(characterId, out _) && (UnlockProfile.FoolContentComplete || characterId != CardPools.FoolCharacterId))
         || characterId == StartingDecks.IroncladCharacterId;
+
+    private static bool CharacterPorted(string characterId, string rules) =>
+        CharacterPorted(characterId) && (GameVersions.IsV0113(rules) || characterId != CardPools.FoolCharacterId);
 
     /// <summary>First save of the run: no visited coordinate beyond the start, act 0, nothing pre-finished.</summary>
     public static SaveFile? RunStartSave(Session s) => s.Saves.FirstOrDefault(f => f.Save.CurrentActIndex == 0 && f.Save.PreFinishedRoom == null && f.Save.VisitedMapCoords.Count <= 1);
@@ -205,14 +188,13 @@ public static class RecordingParity
     public static RunState GenerateRunStart(SavedRun save, string rules)
     {
         var player = save.Players[0];
-        string character = CharacterPorted(player.CharacterId) ? player.CharacterId : ProxyCharacter;
-        // The recordings are Fool runs, so their profile has FOOL1_EPOCH revealed, which UnlockProfile.EnsureSupported
-        // refuses on v0.113.0 rules (the Fool's content is not ported). The run start is generated for the proxy character
-        // with the Fool locked; the run-start pieces compared here (act selection, room lists, grab bags, maps) do not read
-        // UnlockState.Characters. The Fool's own relic pool is emulated in EmulatePlayerBag from the raw epoch list.
+        bool ported = CharacterPorted(player.CharacterId, rules);
+        string character = ported ? player.CharacterId : ProxyCharacter;
+        // The recorded profile as it is (a Fool run has FOOL1_EPOCH revealed); a proxied run (the Fool on v0.111.0 rules)
+        // gets it with the Fool locked, since v0.111.0 has no Fool.
         var config = new RunConfig(save.Rng.Seed, character, save.Ascension)
         {
-            Unlocks = Unlocks(save).WithFoolUnlocked(false),
+            Unlocks = ported ? Unlocks(save) : Unlocks(save).WithFoolUnlocked(false),
             Content = ContentFilter.All,
             GameVersion = rules
         };
@@ -220,37 +202,6 @@ public static class RecordingParity
         {
             return RunLoop.CreateForNewRun(config);
         }
-    }
-
-    /// <summary>
-    /// The player grab bag the game builds for an unported character: the sim's own up_front draws up to the player bag
-    /// (shared bag first, Runs/RunState.cs InitializeNewRun), then Runs/RelicGrabBag.cs Populate(Player, Rng) over the shared
-    /// pool plus the character pool (only the Fool pool is known here).
-    /// </summary>
-    public static RelicGrabBag? EmulatePlayerBag(SavedRun save, string rules, out string note)
-    {
-        string character = save.Players[0].CharacterId;
-        if (character != "FOOL")
-        {
-            note = $"character {character} pool is not tabled";
-            return null;
-        }
-        var unlocks = Unlocks(save);
-        using var _ = GameVersions.Use(rules);
-        var rng = new RunRngSet(save.Rng.Seed);
-        rng.ApplyGameVersion(rules);
-        var shared = new RelicGrabBag(refreshAllowed: true);
-        shared.Populate(RelicPools.Get(RelicPools.SharedRelicPool).AllRelicIds.Where(ContentFilter.All.AllowsRelic).ToList(), rng.UpFront);
-        var pool = new List<string>(RelicCatalog.GetUnlockedRelics(RelicPools.SharedRelicPool, unlocks));
-        // The raw save list: UnlockProfile drops epoch ids the sim's epoch table does not know (FOOL*_EPOCH).
-        var revealed = new HashSet<string>(save.Players[0].UnlockState.UnlockedEpochs, StringComparer.Ordinal);
-        var fool = FoolRelicPool.Where(id => !FoolRelicGates.Any(g => !revealed.Contains(g.Key) && g.Value.Contains(id))).ToList();
-        pool.AddRange(fool);
-        pool.RemoveAll(r => Array.IndexOf(BagRarities, RelicCatalog.RarityOf(r)) < 0);
-        var bag = new RelicGrabBag(refreshAllowed: false);
-        bag.Populate(pool, rng.UpFront);
-        note = $"Fool pool after epoch gates: [{string.Join(",", fool)}]";
-        return bag;
     }
 
     public static List<Item> CheckRunStart(Session s, string rules)
@@ -296,17 +247,18 @@ public static class RecordingParity
         {
             items.Add(CmpList("relic_bags", $"shared bag {rarity}", rules, ids, rs.SharedRelicGrabBag?.GetDequeContents(rarity).ToList() ?? new List<string>()));
         }
-        var bag = EmulatePlayerBag(save, rules, out string note);
+        bool ported = CharacterPorted(save.Players[0].CharacterId, rules);
+        var simPlayer = rs.Players[0];
         foreach (var (rarity, ids) in save.Players[0].RelicGrabBag.RelicIdLists.OrderBy(p => p.Key))
         {
-            if (bag == null)
+            if (!ported)
             {
-                items.Add(new Item("relic_bags", $"player bag {rarity}", rules, NotComparable, note));
+                items.Add(new Item("relic_bags", $"player bag {rarity}", rules, NotComparable, $"{save.Players[0].CharacterId} does not exist on {rules} rules (run generated as {ProxyCharacter})"));
                 continue;
             }
-            var item = CmpList("relic_bags", $"player bag {rarity}", rules, ids, bag.GetDequeContents(rarity).ToList());
-            items.Add(item with { Detail = item.Detail + " (" + note + ")" });
+            items.Add(CmpList("relic_bags", $"player bag {rarity}", rules, ids, simPlayer.RelicGrabBag?.GetDequeContents(rarity).ToList() ?? new List<string>()));
         }
+        items.AddRange(CheckStartingPlayer(save, simPlayer, rules, ported));
         // Maps: every act whose saved_map the session holds (the first save in that act).
         for (int a = 0; a < rs.Acts.Count; a++)
         {
@@ -318,16 +270,36 @@ public static class RecordingParity
             }
             items.Add(CompareMap(rs, a, mapSave.Save.Acts[a].SavedMap!, rules, System.IO.Path.GetFileName(mapSave.Path)));
         }
-        // Neow reads the profile (Kaleidoscope's IsAllowedAtNeow counts the unlocked characters, the Fool included once
-        // FOOL1_EPOCH is revealed). The run was generated with the Fool locked (see GenerateRunStart), so the recorded
-        // profile is put back for this check only.
-        var recorded = Unlocks(save);
-        if (recorded.FoolUnlocked && !rs.Unlocks.FoolUnlocked)
+        // Neow reads the profile (Kaleidoscope's IsAllowedAtNeow counts the unlocked characters, the Fool included) and the
+        // player (character-dependent IsAllowedAtNeow): the run carries the recorded profile and the real character.
+        if (!ported)
         {
-            SetUnlocks(rs, recorded);
+            items.Add(new Item("neow", "Neow options (relic ids, in order)", rules, NotComparable, $"run generated as {ProxyCharacter}: {save.Players[0].CharacterId} does not exist on {rules} rules"));
+            return items;
         }
         items.Add(CheckNeow(s, rs, rules));
         return items;
+    }
+
+    /// <summary>The player the run starts with (the floor-0 save, before Neow): deck, relics, HP, gold, potion slots and
+    /// potions, against the sim's freshly generated run (CharacterDef + ascension effects).</summary>
+    public static IEnumerable<Item> CheckStartingPlayer(SavedRun save, PlayerState sim, string rules, bool ported)
+    {
+        var o = save.Players[0];
+        string who = $"starting {o.CharacterId}";
+        if (!ported)
+        {
+            yield return new Item("run_start", who + " player", rules, NotComparable, $"run generated as {ProxyCharacter}");
+            yield break;
+        }
+        static string Card(string id, bool upgraded) => upgraded ? id + "+" : id;
+        yield return CmpList("run_start", who + " deck", rules, o.Deck.Select(c => Card(c.Id, c.CurrentUpgradeLevel > 0)).ToList(),
+            sim.Deck.Select(c => Card(c.Id, c.IsUpgraded)).ToList());
+        yield return CmpList("run_start", who + " relics", rules, o.Relics.Select(r => r.Id).ToList(), sim.Relics.Select(r => r.Id).ToList());
+        yield return Cmp("run_start", who + " hp / max hp", rules, $"{o.CurrentHp}/{o.MaxHp}", $"{sim.CurrentHp}/{sim.MaxHp}");
+        yield return Cmp("run_start", who + " gold", rules, o.Gold.ToString(System.Globalization.CultureInfo.InvariantCulture), sim.Gold.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        yield return Cmp("run_start", who + " potion slots", rules, o.MaxPotionSlotCount.ToString(System.Globalization.CultureInfo.InvariantCulture), sim.MaxPotionCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        yield return CmpList("run_start", who + " potions", rules, o.Potions.Select(p => p.Id).ToList(), sim.PotionSlots.Where(p => p != null).Select(p => p!.Id).ToList());
     }
 
     public static Item CompareMap(RunState rs, int actIndex, SavedActMapData saved, string rules, string source)
@@ -416,7 +388,7 @@ public static class RecordingParity
             sim = ev.CurrentOptions.Select(o => o.RelicId ?? o.TextKey).ToList();
         }
         var item = CmpList("neow", "Neow options (relic ids, in order)", rules, oracle, sim);
-        return item with { Detail = item.Detail + "; character-dependent inputs: IsAllowedAtNeow of each relic on a proxy " + ProxyCharacter + " player" };
+        return item with { Detail = item.Detail + $"; IsAllowedAtNeow evaluated on the real {rs.Players[0].CharacterId} player with the recorded profile" };
     }
 
     // ------------------------------------------------------------------ per-save room parity (v0.113.0 import)
@@ -561,6 +533,7 @@ public static class RecordingParity
                 if (room is CombatRoom)
                 {
                     items.Add(CheckCombatStart(s, f, sim, where, proxyNote, nextSave?.Seq));
+                    items.AddRange(CheckFirstTurn(s, f, sim, where, nextSave?.Seq).ToList());
                 }
                 else if (room is TreasureRoom)
                 {
@@ -669,6 +642,55 @@ public static class RecordingParity
         return item with { Detail = item.Detail + $" (recorded state seq {rec.Seq}: {snap})" };
     }
 
+    /// <summary>
+    /// The player's first turn of a recorded fight, at the same snapshot as <see cref="CheckCombatStart"/>: hand (ids in hand
+    /// order, "+" = upgraded), energy / max energy, HP, block, draw / discard / exhaust counts and the player's visible
+    /// powers (PlayerView display amounts). Arrow slots are not in the 0.4.x recordings (NOT_COMPARABLE); IMPALED_POWER's
+    /// recorded amount on an enemy is its hit counter and is compared in the enemy rows.
+    /// </summary>
+    public static IEnumerable<Item> CheckFirstTurn(Session s, SaveFile f, RunSim sim, string where, int? beforeSeq)
+    {
+        var room = (CombatRoom)RoomStack.CurrentRoom(sim.State)!;
+        string what = $"{where} first turn {room.Encounter.Id}";
+        int? limit = beforeSeq;
+        var firstInput = s.Actions.FirstOrDefault(a => a.Part == f.Part && a.Seq > f.Seq && (limit == null || a.Seq < limit)
+            && PlayerInputKinds.Contains(Str(a.Node["action"]?["kind"]) ?? string.Empty));
+        var firstPlay = s.Events.FirstOrDefault(e => e.Part == f.Part && e.Seq > f.Seq && (limit == null || e.Seq < limit)
+            && Str(e.Node["entry"]) is "card_play_started" or "potion_used");
+        int cut = new[] { firstInput?.Seq, firstPlay?.Seq, limit }.Where(x => x != null).Select(x => x!.Value).DefaultIfEmpty(int.MaxValue).Min();
+        var rec = s.States.LastOrDefault(r => r.Part == f.Part && r.Seq > f.Seq && r.Seq < cut && r.Node["state"] is JsonObject st
+            && st["battle"] is JsonObject b && Int(b["round"]) == 1 && st["player"]?["hand"] is JsonArray { Count: > 0 });
+        if (rec == null || sim.State.Combat == null)
+        {
+            yield return new Item("first_turn", what, GameVersions.V0113, NotComparable, rec == null ? "no recorded round-1 snapshot with a drawn hand before the first input" : "sim did not start the combat");
+            yield break;
+        }
+        if (f.Save.Players[0].Relics.Any(r => DeckDrivenRelics.Contains(r.Id)))
+        {
+            // WHISPERING_EARRING (+1 energy; turn 1 is played automatically) is dropped from the imported save, so the sim's
+            // turn 1 is not the recorded one (the recorded hand is taken after the auto-play started).
+            yield return new Item("first_turn", what, GameVersions.V0113, NotComparable,
+                "WHISPERING_EARRING owned: turn 1 is auto-played in the game and the relic is dropped from the import (DeckDrivenRelics)");
+            yield break;
+        }
+        var op = rec.Node["state"]!["player"]!;
+        var p = sim.State.Players[0];
+        string Card(string id, bool up) => up ? id + "+" : id;
+        var oHand = ((JsonArray)op["hand"]!).Select(c => Card(StripCat(Str(c?["id"])), c?["is_upgraded"]?.GetValue<bool>() == true)).ToList();
+        var mHand = p.Hand.Cards.Select(c => Card(c.Id, c.IsUpgraded)).ToList();
+        string note = $" (recorded state seq {rec.Seq}, trigger {Str(rec.Node["trigger"])})";
+        yield return CmpList("first_turn", what + " hand", GameVersions.V0113, oHand, mHand, note);
+        yield return Cmp("first_turn", what + " energy/max", GameVersions.V0113, $"{Int(op["energy"])}/{Int(op["max_energy"])}", $"{p.Energy}/{(int)Hook.ModifyMaxEnergy(sim.State.Combat, p, p.BaseMaxEnergy)}", note);
+        yield return Cmp("first_turn", what + " hp/max block", GameVersions.V0113, $"{Int(op["hp"])}/{Int(op["max_hp"])} b{Int(op["block"])}", $"{p.CurrentHp}/{p.MaxHp} b{p.Block}", note);
+        yield return Cmp("first_turn", what + " pile counts draw/discard/exhaust", GameVersions.V0113,
+            $"{Int(op["draw_pile_count"])}/{Int(op["discard_pile_count"])}/{Int(op["exhaust_pile_count"])}", $"{p.DrawPile.Count}/{p.DiscardPile.Count}/{p.ExhaustPile.Count}", note);
+        var oPow = (op["status"] as JsonArray ?? new JsonArray()).Select(x => $"{Str(x?["id"])}={Int(x?["amount"])}").OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var mPow = p.Powers.Where(x => PlayerView.IsVisibleToPlayer(sim.State.Combat, x)).Select(x => $"{x.Id}={PlayerView.DisplayAmountToPlayer(sim.State.Combat, x)}").OrderBy(x => x, StringComparer.Ordinal).ToList();
+        yield return CmpList("first_turn", what + " player powers", GameVersions.V0113, oPow, mPow, note);
+        yield return new Item("first_turn", what + " arrow slots", GameVersions.V0113, NotComparable,
+            $"not recorded by recorder 0.4.x; sim {p.Arrows.Count} slot(s): {string.Join(",", p.Arrows.Select(a => a.Status))}");
+    }
+
     public static Item CheckTreasure(Session s, SaveFile f, RunSim sim, string where, int? beforeSeq)
     {
         var rec = StateAfter(s, f, st => st["treasure"] is JsonObject t && t["relics"] is JsonArray { Count: > 0 }, beforeSeq);
@@ -724,8 +746,12 @@ public static class RecordingParity
         yield return CmpList("shop", where + " shop relics", GameVersions.V0113, oRelics.OrderBy(x => x, StringComparer.Ordinal).ToList(), simRelics.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             order + $"; oracle order [{string.Join(",", oRelics)}] sim order [{string.Join(",", simRelics)}]; relics pull from the player grab bag (Fool-emulated order matched at run start)");
         yield return CmpList("shop", where + " shop potions", GameVersions.V0113, oPotions, simPotions);
-        yield return CmpList("shop", where + " shop colorless cards", GameVersions.V0113, oColorless, simColorless,
-            $"; character cards not compared (Fool pool): oracle offered [{string.Join(",", oCards.Except(oColorless))}]");
+        yield return CmpList("shop", where + " shop colorless cards", GameVersions.V0113, oColorless, simColorless);
+        var simCharacter = entries.OfType<MerchantCardEntry>().Where(e => e.CreationResult != null && !MerchantCardEntry.IsColorless(e.CreationResult.Card)).Select(e => e.CreationResult!.Card.Id).ToList();
+        // The floor history lists the cards NOT bought in card_choices and the bought ones in cards_gained.
+        var oCharacter = oCards.Concat(Ids("cards_gained", "id").Where(id => !oCards.Contains(id))).Where(id => CardPools.PoolOf(id)?.IsColorless != true).ToList();
+        yield return CmpList("shop", where + " shop character cards", GameVersions.V0113, oCharacter.OrderBy(x => x, StringComparer.Ordinal).ToList(), simCharacter.OrderBy(x => x, StringComparer.Ordinal).ToList(),
+            $" (floor history order is not the shelf order: compared as sorted sets); oracle order [{string.Join(",", oCharacter)}] sim shelf [{string.Join(",", simCharacter)}]");
         // Prices: gold_spent against the sim prices of what was bought.
         var bought = new List<string>();
         int known = 0;
@@ -772,7 +798,7 @@ public static class RecordingParity
         {
             var onSale = entries.OfType<MerchantCardEntry>().Where(e => e.IsOnSale && e.CreationResult != null).Select(e => e.GetCost(sim.State)).ToList();
             yield return new Item("shop", what, GameVersions.V0113, NotComparable,
-                $"gold_spent {spent}; sim-priced purchases {known} [{string.Join(", ", bought)}]; residual {spent - known} for unported character cards [{string.Join(",", unpriced)}] (sim on-sale character slot price(s): {string.Join(",", onSale)})");
+                $"gold_spent {spent}; sim-priced purchases {known} [{string.Join(", ", bought)}]; residual {spent - known} for purchases the sim shop does not offer [{string.Join(",", unpriced)}] (sim on-sale card price(s): {string.Join(",", onSale)})");
         }
         if (!((stats["cards_removed"] as JsonArray)?.Count > 0))
         {
@@ -817,7 +843,7 @@ public static class RecordingParity
                 "gold" => "gold " + (recorded ? Int(o["gold_amount"]) : Int(o["gold"])),
                 "potion" => "potion " + StripCat(recorded ? Str(o["potion_id"]) ?? Str(o["potion"]?["id"]) : Str(o["potion_id"])),
                 "relic" => "relic " + StripCat(recorded ? Str(o["relic_id"]) ?? Str(o["relic"]?["id"]) : Str(o["relic_id"])),
-                "card" => "card",
+                "card" => "card [" + string.Join(",", (o["cards"] as JsonArray ?? new JsonArray()).Select(c => StripCat(Str(c?["id"])) + ((recorded ? c?["is_upgraded"] : c?["upgraded"])?.GetValue<bool>() == true ? "+" : ""))) + "]",
                 _ => t
             };
         }
@@ -858,7 +884,7 @@ public static class RecordingParity
             o = o.Select(x => x.StartsWith("potion ", StringComparison.Ordinal) ? "potion <" + cid + " pool unlocked: not compared>" : x).ToList();
             m = m.Select(x => x.StartsWith("potion ", StringComparison.Ordinal) ? "potion <" + cid + " pool unlocked: not compared>" : x).ToList();
         }
-        yield return CmpList("rewards", what + " (gold / potion / relic; card offers not compared: Fool card pool)", GameVersions.V0113, o, m, proxyNote
+        yield return CmpList("rewards", what + " (gold / potion / relic / card offers in order)", GameVersions.V0113, o, m, proxyNote
             + $" (recorded state seq {rec.Seq}); a pre-finished combat save reloads into regenerated rewards");
     }
 

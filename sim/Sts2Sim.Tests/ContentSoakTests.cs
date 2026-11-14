@@ -354,10 +354,25 @@ public static class ContentSoakTests
             Console.WriteLine($"     ContentSoak as the Fool, {name}: {report.Summary}");
             report.AssertClean();
         }
+        // Every Fool pool card is ported except the six multiplayer-only ones, which the game never offers in single player
+        // (Factories/CardFactory.cs FilterForRun drops CardMultiplayerConstraint.MultiplayerOnly when Players.Count == 1;
+        // the sim's CardFactory.FilterForRun does the same, so they never reach a single-player run; a save holding one is
+        // refused by RunImporter like any unported card).
+        var multiplayerOnly = new[] { "COMPOST", "COVERING_FIRE", "ENRAPTURE", "ENSEMBLE", "SELF_DEPRECATE", "YOGA" };
         foreach (var id in CardPools.Fool.AllCardIds)
         {
-            Assert.True(CardRegistry.TryGet(id, out var def) && def is not UnportedCardDef, id + " (Fool pool) is ported, so the card soak plays it");
+            bool ported = CardRegistry.TryGet(id, out var def) && def is not UnportedCardDef;
+            Assert.Equal(!multiplayerOnly.Contains(id), ported, id + " (Fool pool): ported unless multiplayer-only");
+            if (!ported)
+            {
+                Assert.Equal(CardMultiplayerConstraint.MultiplayerOnly, CardCatalog.Get(id).MultiplayerConstraint, id);
+            }
         }
+        Assert.Equal(90, CardPools.Fool.AllCardIds.Count, "FoolCardPool.cs: 90 cards");
+        var single = RunState.CreateStandalone(new PlayerState(0, "FOOL", 70, 70, 3), new RunRngSet("FOOLMP"), 0, UnlockProfile.AllIncludingFool);
+        var offered = CardPools.Fool.GetUnlockedCards(single.Unlocks, CardPools.MultiplayerConstraintFor(single)).Select(c => c.Id).ToList();
+        Assert.Equal(0, offered.Count(multiplayerOnly.Contains), "no multiplayer-only card is offered in single player");
+        Assert.Equal(84, offered.Count, "84 single-player Fool pool cards with every Fool epoch revealed");
         foreach (var id in RelicPools.Get(RelicPools.FoolRelicPool).AllRelicIds)
         {
             Assert.True(RelicRegistry.AllIds.Contains(id), id + " (Fool relic pool) is registered");

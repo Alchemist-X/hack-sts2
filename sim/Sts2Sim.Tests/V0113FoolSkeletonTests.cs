@@ -140,14 +140,27 @@ public static class V0113FoolSkeletonTests
     {
         // The game offers only the characters of UnlockState.Characters (Unlocks/UnlockState.cs:31-58): a Fool run has
         // FOOL1_EPOCH revealed. FOOL2..FOOL7 stay as given, so the default profile gives the "just unlocked" Fool pools.
-        var config = new RunConfig("FOOLSKEL2", Fool.CharacterId, 0) { GameVersion = GameVersions.V0113 };
-        Assert.True(ReferenceEquals(UnlockProfile.Default, config.Unlocks));
+        // Under the Fool-locked default (STS2_FOOL_LOCKED; the default before fool/int) only FOOL1 is added.
+        RunConfig config;
+        using (UnlockProfile.UseFoolLocked())
+        {
+            config = new RunConfig("FOOLSKEL2", Fool.CharacterId, 0) { GameVersion = GameVersions.V0113 };
+        }
+        Assert.True(ReferenceEquals(UnlockProfile.All, config.Unlocks));
         var rs = RunLoop.CreateForNewRun(config);
         Assert.True(rs.Unlocks.FoolUnlocked);
-        Assert.Equal(UnlockProfile.Default.WithFoolUnlocked(true).Digest, rs.Unlocks.Digest);
+        Assert.Equal(UnlockProfile.All.WithFoolUnlocked(true).Digest, rs.Unlocks.Digest);
         Assert.True(ReferenceEquals(rs.Unlocks, Assert.NotNull(rs.Config).Unlocks), "the run's config carries the profile it plays with");
         Assert.False(rs.Unlocks.IsEpochRevealed(UnlockProfile.Fool2EpochId));
         Assert.SequenceEqual(Expected(Fool2Cards, Fool5Cards, Fool7Cards), UnlockedFoolCards(rs.Unlocks));
+        // The fool/int default (Fool unlocked: every Fool epoch revealed, as the user's profile) keeps its profile as it is.
+        using (UnlockProfile.UseFoolLocked(false))
+        {
+            var full = RunLoop.CreateForNewRun(new RunConfig("FOOLSKEL2", Fool.CharacterId, 0) { GameVersion = GameVersions.V0113 });
+            Assert.True(ReferenceEquals(UnlockProfile.AllIncludingFool, full.Unlocks));
+            Assert.True(UnlockProfile.FoolEpochIds.All(full.Unlocks.IsEpochRevealed));
+            Assert.Equal(84, UnlockedFoolCards(full.Unlocks).Count(), "every single-player Fool pool card");
+        }
         var player = new PlayerState(0, Fool.CharacterId, 77, 77, 3);
         using (GameVersions.Use(GameVersions.V0113))
         {

@@ -194,6 +194,38 @@ public static class RunLoopTests
         }
     }
 
+    /// <summary>Fool soak (fool/int): full runs as the Fool by the uniform random policy at Ascension 0 and 10, every
+    /// content of the game allowed (ContentFilter.All, so an unported model would surface as a content gap instead of
+    /// being filtered away). Runs per ascension: STS2SIM_FOOL_SOAK_RUNS (default 1,000). Every run must end in a victory or
+    /// a defeat: no exception, no step cap (stuck), no listed action that is not legal, no content gap; the hash and
+    /// action-closure checks of RunSoak run along.</summary>
+    public static void Test_RunSoak_FoolFullRunsA0AndA10()
+    {
+        int runs = int.TryParse(Environment.GetEnvironmentVariable("STS2SIM_FOOL_SOAK_RUNS"), out int n) && n > 0 ? n : 1_000;
+        foreach (int ascension in new[] { 0, 10 })
+        {
+            var result = RunSoak.Run(new RunSoakOptions
+            {
+                Runs = runs, FirstSeed = 1 + ascension * 1_000_000, CharacterId = "FOOL", Ascension = ascension,
+                Content = ContentFilter.All, StepCap = 20_000, MaxListedFailures = 30
+            });
+            Console.WriteLine($"     Fool soak A{ascension}: {result.Runs} runs, {result.Steps} steps, {result.Victories} victories, {result.Defeats} defeats, "
+                + $"{result.Capped} capped, {result.FailureCount} failures, {result.ContentGapCount} content gaps");
+            foreach (var sig in result.FailureSignatures.OrderByDescending(g => g.Value))
+            {
+                Console.WriteLine($"     Fool soak A{ascension} failure x{sig.Value}: {sig.Key}");
+            }
+            foreach (var gap in result.ContentGaps.OrderByDescending(g => g.Value))
+            {
+                Console.WriteLine($"     Fool soak A{ascension} content gap x{gap.Value}: {gap.Key}");
+            }
+            Assert.True(result.FailureCount == 0, $"A{ascension}: {result.FailureCount} of {result.Runs} runs failed:\n" + string.Join("\n", result.Failures));
+            Assert.Equal(0, result.Capped, $"A{ascension}: runs that hit the step cap (stuck)");
+            Assert.Equal(0, result.ContentGapCount, $"A{ascension}: content gaps");
+            Assert.Equal(result.Runs, result.Victories + result.Defeats, $"A{ascension}: every run ends in a victory or a defeat");
+        }
+    }
+
     public static void Test_RunLoop_FullRunsReachTheArchitect()
     {
         int victories = 0;

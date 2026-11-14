@@ -16,9 +16,9 @@ def test_fool_buffers_are_appended_after_map_routes(schema):
     names = schema.names
     assert names[-3:] == ["arrows", "enemy_arrows", "hand_calc"]
     assert names.index("map_routes") == 42, "every earlier buffer keeps its index"
-    assert schema["arrows"].shape == (8,)
+    assert schema["arrows"].shape == (10,)
     assert schema["arrows"].fields == ("slots", "retrieved", "away", "destroyed", "melody_wah", "melody_cho",
-                                       "melody_ki", "melody_n")
+                                       "melody_ki", "melody_n", "encore_plays_left", "mythic_form_upgraded")
     assert schema["enemy_arrows"].shape == (schema.caps["ENEMIES"], 2)
     assert schema["enemy_arrows"].fields == ("impaled_arrows", "hit_counter")
     assert schema["hand_calc"].shape == (schema.caps["HAND"], 3)
