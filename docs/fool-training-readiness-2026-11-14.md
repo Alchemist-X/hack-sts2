@@ -17,12 +17,18 @@ decision; one rule fix for every character on v0.113.0). Every number below was 
   died on Act 2 floor 18) replay decision by decision from their seed to their recorded end: 625 of 625 compared
   decisions agree. This found one real bug, valid for every character on v0.113.0: taking a treasure relic drew one
   random number too few. It is fixed; all v0.113.0 numbers here are on the fixed rules.
-- **The effect descriptors understand the Fool** (descriptor version 5): 702 items a Fool run can meet were judged,
-  575 right, 127 incomplete, 0 wrong. I wrote those rules and judged them myself; nobody else has checked them.
+- **The effect descriptors understand the Fool** (descriptor version 6). An independent audit of 90 sampled items of
+  the 702 a Fool run can meet found 4 wrong rows (Stretch, Quietus's power, Show Off, Pocketwatch) where the author of
+  version 5 had reported 0. Version 6 fixes each by a general rule and closes most of the Fool's incomplete patterns:
+  the sample now judges 75 right, 15 incomplete, 0 wrong (before: 65 / 21 / 4), the whole set 578 / 124 / 0. The
+  after-counts are the judgement of the rules' author, not a second independent audit.
 - **Nothing old changed by accident.** The converted student plays the 128 Silent development games exactly like the
   unconverted one on all three rule settings (old rules, new rules with the Fool locked, new rules default), and the
   unconverted one exactly like the reference runs. The observation buffers that existed before the Fool are
   byte-identical for non-Fool play (pinned digest on v0.111.0 rules, equal before and after the Fool encoder work).
+  These plays were measured with the version-5 descriptor tables; with version 6 the converted student's outputs
+  are bit-equal to the unconverted one on 1,388 real decisions, but the 128-game replays, the baselines and the CPU
+  training smoke below were not re-run.
 - **Fool baselines.** A random policy reaches mean progress 0.103 (A0) / 0.076 (A10). The Silent student, which has
   never seen a Fool card, reaches 0.366 (A0) / 0.262 (A10), 0 wins: it gets to the Act 1 boss in 105 of 128 A0 games
   (HP 77 % on entry) but beats it in only 33 (31 %), and wins no Act 2 boss (0 of 16).
@@ -31,8 +37,8 @@ decision; one rule fix for every character on v0.113.0). Every number below was 
   sessions (each resumed from the previous one's checkpoint) with finite losses. Its last evaluation was 0.4069
   (+0.041 paired against the start, 95 % [+0.013, +0.069] after only 6 small updates; not a training result).
 - **What is not proven:** GPU training (CPU only here), any training longer than 6 updates, the Fool's arrow slots
-  against the game (the recordings do not hold them), Ascension above 1 against the game, and the descriptor
-  judgement by anyone but its author.
+  against the game (the recordings do not hold them), Ascension above 1 against the game, and an independent
+  re-check of the version-6 descriptor judgement.
 
 ## Fool training run on a GPU machine (exact commands)
 
@@ -45,7 +51,7 @@ T=sim/tools/train/.venv/bin/sts2train
 RUN=runs/fool-a0-01
 mkdir -p $RUN/checkpoints
 $T transplant-inputs  student-k20-u4440.pt --out s-v2.pt       # model inputs v2 (zero outlets)
-$T transplant-effects s-v2.pt  --out s-v2e.pt                  # effect descriptors, this library's v5 tables
+$T transplant-effects s-v2.pt  --out s-v2e.pt                  # effect descriptors, this library's v6 tables
 $T transplant-fool    s-v2e.pt --out $RUN/checkpoints/ckpt-0004440.pt   # inputs for the Fool (4 zero outlets)
 
 # reference evaluation of the start point (the paired baseline of the eval_regression alert)
@@ -82,9 +88,9 @@ Read before launching:
   `fool_enemy`, `fool_hand`, `fool_tags` next to the v2 and effect outlets (weight norm, output ratio, active share,
   ablation KL, value change; update sizes per outlet).
 - `--overlap double` is refused with the Fool inputs (as with v2: the lane rollout copies the version-1 buffers only).
-- Descriptor tables: `sim/tools/effects/out/v0.113.0` (version 5, 477 columns). A checkpoint keeps its own tables;
-  `sts2train refresh-effects CK --out NEW [--new-layout]` replaces them (v4 -> v5 needs `--new-layout`, which zeroes the
-  effect outlets).
+- Descriptor tables: `sim/tools/effects/out/v0.113.0` (version 6, 496 columns). A checkpoint keeps its own tables;
+  `sts2train refresh-effects CK --out NEW [--new-layout]` replaces them (v4 or v5 -> v6 needs `--new-layout`, which
+  zeroes the effect outlets; a checkpoint converted before version 6 should be converted again from the student).
 - Not run on a GPU here: the commands above are the CPU-verified ones with `--device cuda`; the eval-at path on a Fool
   set was not run (it uses the same seed-set loader as `--eval-seedset`, which was).
 
@@ -138,6 +144,51 @@ The first fresh pass found 15 wrong (DISLIKE_YOU, FLORESCENCE, GROWTH, KI_VERSE,
 TRICK_SHOT, WAH_HAMMER, WAH_SYMPHONY, BOTTLED_SONG, DISLIKE_YOU_POWER, KI_VERSE_POWER, QUIETUS_POWER,
 SERRATED_ARROWS_POWER, LOST_LUTE_POWER); each was fixed by a rule and re-judged. Every incomplete item with what is
 missing: `sim/tools/effects/review/REVIEW_FOOL.md` (data: `judgements_fool.json`).
+
+### Descriptor version 6: the independent audit and its fixes
+
+An independent auditor (`sim/tools/effects/review/audit_fool_2026-11-14.json`) judged 90 items drawn at random (50 of
+the 149 Fool-specific items, 40 of the other 553) on their own: 65 right, 21 incomplete, **4 wrong**, against the 0 wrong
+above. Wrong: Stretch's power ("gain Block" where the code says a Block modifier for the next card), Quietus's power
+(its x Amount multiplier encoded like Aim's + Amount), Show Off (its growing Aim encoded as damage), Pocketwatch (a
+card-play trigger where the relic is a next-turn draw modifier). Version 6 (`sim/tools/effects/rules_v6.py`; appended
+only: effect `destroy_arrow`, amount kind `times_per_stack`, count `melody_cards_in_piles`, per-clause columns
+`obj_card`, `choose_from`, `choose_from_upg`, one summary column; 477 -> 496 columns) fixes them by general rules:
+
+1. a text clause never replaces a code modifier of a different kind unless its trigger is when the modifier acts (fixes
+   Stretch and Pocketwatch; the other 39 text-gain / code-modifier pairs in the vocabulary are turn- or combat-start
+   draws and energy and stay as they were);
+2. a power whose multiplier hook returns its own Amount multiplies by its stacks (Quietus's power and Hang's power);
+3. "permanently increase this card's X" must name damage, Block or a status (Show Off's Aim -> power_mod Aim), else an
+   explicit unknown;
+4. a text with no decoded clause gets an explicit unknown clause instead of a zero row (Beacon of Hope, Die For You;
+   Judgement is now decoded: kill when the enemy has 30 or less HP).
+
+Then the incomplete patterns, Fool items first: counts (Lost Lute and the "top card" plays, Cho Chorus's ALL, The
+Lovers' and every "fill your Hand", Cho Ki's regained Stretch, Wah Symphony's melody cards), which card (Mourning Blow's
+"this", Ecstasy's / Punch of Joy's Sadness as `obj_card`, Bottled Song's free cards), Ki Chant's and Toolbox's "choose 1
+of N" (`choose_from`), Cho Firm's "gain Block an additional time", Quietus's destroyed Arrow. 44 rows of the v0.113.0
+tables changed (22 of v0.111.0).
+
+| judged | right | incomplete | wrong |
+| --- | ---: | ---: | ---: |
+| audit sample, v5 (the auditor) | 65 | 21 | 4 |
+| audit sample, v6 (the rules' author) | 75 | 15 | 0 |
+| Fool-specific 50: v5 -> v6 | 34 -> 42 | 13 -> 8 | 3 -> 0 |
+| other 40: v5 -> v6 | 31 -> 33 | 8 -> 7 | 1 -> 0 |
+| whole set 702: v5 (its author) -> v6 (the rules' author) | 575 -> 578 | 127 -> 124 | 0 -> 0 |
+
+**The v6 numbers are my own judgement as the author of the v6 rules, with the auditor's strictness; nobody else has
+checked them.** Only the 37 changed rows of the set were re-judged; 10 of them went right -> incomplete because the
+auditor's strictness counts two gaps the v5 judge had accepted ("free to play this turn" names the created cards' types,
+not the cards; "the top card" of the Draw Pile is not marked as the top). Still open (non-Fool, no rule yet): what a
+restriction restricts (Sozu, No Block, Juzu Bracelet), Bread's "all other turns", Pael's Wing's sacrifice trigger, Crab
+Rage's "ally", History Course's copy of the last Attack, and the incomplete rows the sample did not reach.
+
+Checks on the v6 tables: generator tests 97 OK; version diff (old ids a prefix, same columns, every changed row
+explained); trainer suite 479 passed, 1 skipped; the student converted with the v6 tables (transplant-inputs ->
+transplant-effects -> transplant-fool) is bit-equal to the unconverted one on 699 Silent A10 and 689 Fool A0 real
+decisions (11 decision types each, `scripts/analysis/effects_check.py equal`).
 
 ## Seed sets (frozen 2026-11-14)
 

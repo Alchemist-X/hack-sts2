@@ -1,7 +1,7 @@
 {
  "version": "v0.113.0",
  "character": "FOOL",
- "descriptor_version": 5,
+ "descriptor_version": 6,
  "rule": "strict (the 2026-11-14 standard): right = every element of the official text that changes what the item does is encoded; incomplete = something is missing but nothing encoded is false (an explicit unknown counts as missing); wrong = anything encoded is false",
  "judge": "the agent that wrote rules_fool.py judged its own rules (no independent audit)",
  "procedure": "fresh = every Fool review-set item whose row changed since e171c90 or that has no Silent judgement or whose v0.113.0 row differs from v0.111.0; judged on the decoded descriptors; the wrong ones of the first pass were fixed by rules and re-judged. inherited = every other item: the Silent strict v4 verdict (judgements.json; same row on both versions)",
@@ -32,9 +32,10 @@
  "items": {
   "cards": {
    "ABUNDANCE": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "ALCHEMIZE": {
     "verdict": "right",
@@ -103,8 +104,9 @@
    },
    "BLOT_OUT_THE_SKY": {
     "verdict": "incomplete",
-    "note": "\"It's free to play this turn\" is not tied to the created card (obj random only)",
-    "basis": "fresh v5"
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "BOLAS": {
     "verdict": "right",
@@ -163,19 +165,22 @@
     "basis": "fresh v5"
    },
    "CHO_CHORUS": {
-    "verdict": "incomplete",
-    "note": "ALL and \"in your Hand\" of the autoplay are not encoded",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "Block 12/15; autoplay ALL from the Hand, obj wah|ki; Cho tag",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "CHO_FIRM": {
-    "verdict": "incomplete",
-    "note": "\"gain Block an additional time\" is an unknown effect (its has_arrow condition is encoded)",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "Block 6/8; if you have an Arrow, Block 6/8 again; Cho tag",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "CHO_KI": {
-    "verdict": "incomplete",
-    "note": "\"Regain any spent Stretch\": amount not decoded (0 x count)",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "Block 8/11; gain Stretch equal to its stacks (ChoKi re-applies the Stretch it holds); Cho / Ki tags",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "CHO_LIMBS": {
     "verdict": "right",
@@ -247,9 +252,10 @@
     "basis": "fresh v5"
    },
    "DISCOVERY": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "DISLIKE_YOU": {
     "verdict": "right",
@@ -284,9 +290,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "ECSTASY": {
-    "verdict": "incomplete",
-    "note": "the transformed card (a Sadness) is not named; only the Joy result",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "turn start: transform 1 random Sadness (obj_card) in the Hand into Joy; applies ECSTASY_POWER",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "ENCORE": {
     "verdict": "right",
@@ -475,8 +482,9 @@
    },
    "JUDGEMENT": {
     "verdict": "incomplete",
-    "note": "unparsed (execute at 30/40 HP or less)",
-    "basis": "fresh v5"
+    "note": "kill the enemy if its HP is at most 30: the upgraded threshold 40 has no column (cond_n is the base)",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "JUSTICE": {
     "verdict": "right",
@@ -484,8 +492,9 @@
    },
    "KI_CHANT": {
     "verdict": "incomplete",
-    "note": "\"look at the top N, choose 1\" is unknown",
-    "basis": "fresh v5"
+    "note": "select 1 of the top 3/4 (choose_from) into the Hand is encoded; \"discard the rest\" has no object / count",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "KI_HOP": {
     "verdict": "right",
@@ -508,8 +517,10 @@
     "basis": "fresh v5"
    },
    "LOST_LUTE": {
-    "verdict": "right",
-    "basis": "fresh v5"
+    "verdict": "incomplete",
+    "note": "melody_gained -> autoplay 1 from the Draw Pile is encoded; \"the top card(s)\" of the Draw Pile: the position (top, not random) is not encoded",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "LULLABY": {
     "verdict": "right",
@@ -535,9 +546,10 @@
     "basis": "fresh v5"
    },
    "MAYHEM": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "\"the top card(s)\" of the Draw Pile: the position (top, not random) is not encoded",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "MELODIC_SHOT": {
     "verdict": "right",
@@ -566,9 +578,10 @@
     "basis": "fresh v5"
    },
    "MOURNING_BLOW": {
-    "verdict": "incomplete",
-    "note": "transform target (this card) and result (Sadness) are not encoded",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "damage 10/15; transform this card into Sadness; return this card to the Hand",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "MYTHIC_FORM": {
     "verdict": "right",
@@ -653,9 +666,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "PUNCH_OF_JOY": {
-    "verdict": "incomplete",
-    "note": "the transformed card (a Sadness) is not named",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "damage 13/17; transform 1 random Sadness (obj_card) in the Hand into Joy",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "PURITY": {
     "verdict": "right",
@@ -667,9 +681,10 @@
     "basis": "fresh v5"
    },
    "QUIETUS": {
-    "verdict": "incomplete",
-    "note": "\"the Arrow is destroyed\" is missing",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "next Shot this turn x2/x3, once; the Arrow is destroyed (destroy_arrow, same once / this turn)",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "QUIVER": {
     "verdict": "right",
@@ -758,8 +773,9 @@
    },
    "SEEKER_STRIKE": {
     "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "note": "damage; choose 1 of 3 from the Draw Pile into the Hand (choose_from 3)",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "SERRATED_ARROWS": {
     "verdict": "right",
@@ -782,8 +798,9 @@
    },
    "SHOW_OFF": {
     "verdict": "incomplete",
-    "note": "the kill condition and the permanent Aim growth are unknown",
-    "basis": "fresh v5"
+    "note": "Aim 5 and \"permanently increase this card's Aim by 2/3\" (power_mod AIM on this card) are encoded; the condition \"a non-minion enemy dies this turn\" is an explicit unknown",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "SIMPLETON": {
     "verdict": "incomplete",
@@ -819,8 +836,9 @@
    },
    "SPLASH": {
     "verdict": "incomplete",
-    "note": "'from another character' is not encoded",
-    "basis": "inherited (Silent strict v4)"
+    "note": "\"from another character\" is not encoded; the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "SPORE_MIND": {
     "verdict": "right",
@@ -908,17 +926,19 @@
    },
    "THE_LOVERS": {
     "verdict": "incomplete",
-    "note": "\"from other characters\" and the fill count are not encoded",
-    "basis": "fresh v5"
+    "note": "fill the Hand (until full) with random cards, upgraded on the upgrade; \"from other characters\" is not encoded",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "THE_MAGICIAN": {
     "verdict": "right",
     "basis": "fresh v5"
    },
    "THE_MOON": {
-    "verdict": "incomplete",
-    "note": "the created card (Shiv) is not named",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "fill the Hand with Shivs (card SHIV, until full)",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "THE_SHOT": {
     "verdict": "incomplete",
@@ -1032,9 +1052,10 @@
     "basis": "fresh v5"
    },
    "WAH_SYMPHONY": {
-    "verdict": "incomplete",
-    "note": "the count (your cards containing Wah / Cho / Ki) is an unknown count",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "damage 6 to ALL + 4/6 per Wah / Cho / Ki card in your combat piles (count melody_cards_in_piles); Wah tag",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "WAH_TOUCH": {
     "verdict": "right",
@@ -1583,8 +1604,9 @@
    },
    "HEFTY_TABLET": {
     "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "note": "pickup: choose 1 of 3 Rare cards into the Deck; add 1 Injury",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "HISTORY_COURSE": {
     "verdict": "right",
@@ -1683,8 +1705,9 @@
    },
    "LEAD_PAPERWEIGHT": {
     "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "note": "pickup: choose 1 of 2 Colorless cards into the Deck",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "LEAFY_POULTICE": {
     "verdict": "right",
@@ -1990,9 +2013,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "POCKETWATCH": {
-    "verdict": "incomplete",
-    "note": "trigger / 3-card count imprecise",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "right",
+    "note": "a draw modifier of +3 next turn if at most 3 cards were played (cond_n 3); no card-play trigger",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "POLLINOUS_CORE": {
     "verdict": "right",
@@ -2294,8 +2318,9 @@
    },
    "TOOLBOX": {
     "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "note": "combat start: choose 1 of 3 random Colorless cards into the Hand (choose_from 3)",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "TORMENTOUS_COLLAR": {
     "verdict": "right",
@@ -2371,9 +2396,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "VEXING_PUZZLEBOX": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "WAR_HAMMER": {
     "verdict": "right",
@@ -2452,9 +2478,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "ATTACK_POTION": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "BEETLE_JUICE": {
     "verdict": "right",
@@ -2487,8 +2514,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "BOTTLED_SONG": {
-    "verdict": "right",
-    "basis": "fresh v5"
+    "verdict": "incomplete",
+    "note": "create one Wah, one Cho and one Ki card in the Hand is right; the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "CLARITY": {
     "verdict": "right",
@@ -2496,9 +2525,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "COLORLESS_POTION": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "COSMIC_CONCOCTION": {
     "verdict": "right",
@@ -2506,9 +2536,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "CRYSTALLINE_EUPHORIA": {
-    "verdict": "incomplete",
-    "note": "\"Fill your Hand with Sadness\": the card and the count are not encoded",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "add 3 Joy to the Hand; fill the Hand with Sadness",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "CUNNING_POTION": {
     "verdict": "right",
@@ -2691,9 +2722,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "POWER_POTION": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "PRECISION_POTION": {
     "verdict": "right",
@@ -2720,9 +2752,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "SKILL_POTION": {
-    "verdict": "right",
-    "note": "",
-    "basis": "inherited (Silent strict v4)"
+    "verdict": "incomplete",
+    "note": "the cost change (\"It's free / They're free to play this turn\") is not tied to the created card(s): it names their types and the Hand, not \"these cards\"",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "right"
    },
    "SNECKO_OIL": {
     "verdict": "incomplete",
@@ -2928,9 +2961,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "ECSTASY_POWER": {
-    "verdict": "incomplete",
-    "note": "the transformed card (Sadness) is not named",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "turn start: transform 1 x stacks random Sadness (obj_card) in the Hand into Joy",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "ENCORE_POWER": {
     "verdict": "incomplete",
@@ -3076,8 +3110,9 @@
    },
    "LOST_LUTE_POWER": {
     "verdict": "incomplete",
-    "note": "\"the next {Amount} top cards\": the count is not encoded",
-    "basis": "fresh v5"
+    "note": "melody_gained: autoplay 1 x stacks from the Draw Pile; \"the top card(s)\" of the Draw Pile: the position (top, not random) is not encoded",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "LULLABY_POWER": {
     "verdict": "right",
@@ -3085,8 +3120,9 @@
    },
    "MAYHEM_POWER": {
     "verdict": "incomplete",
-    "note": "the number of cards played (stacks) is missing",
-    "basis": "inherited (Silent strict v4)"
+    "note": "turn start: autoplay 1 x stacks from the Draw Pile; \"the top card(s)\" of the Draw Pile: the position (top, not random) is not encoded",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "MINION_POWER": {
     "verdict": "incomplete",
@@ -3167,9 +3203,10 @@
     "basis": "inherited (Silent strict v4)"
    },
    "QUIETUS_POWER": {
-    "verdict": "incomplete",
-    "note": "\"the Arrow is destroyed\" and the times-more amount kind are missing",
-    "basis": "fresh v5"
+    "verdict": "right",
+    "note": "next Shot this turn: damage x stacks (times_per_stack), once, this turn; the Arrow is destroyed",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "RADIANCE_POWER": {
     "verdict": "right",
@@ -3232,8 +3269,9 @@
    },
    "SHOW_OFF_POWER": {
     "verdict": "incomplete",
-    "note": "the kill condition and the Aim growth are unknown",
-    "basis": "fresh v5"
+    "note": "power_mod AIM on Show Off, permanent, x stacks; the kill condition is an explicit unknown",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "SHRIEK_POWER": {
     "verdict": "right",
@@ -3316,8 +3354,9 @@
    },
    "STRETCH_POWER": {
     "verdict": "incomplete",
-    "note": "\"the next time you gain Block from a card\" (trigger, once) is missing",
-    "basis": "fresh v5"
+    "note": "a Block modifier x stacks used once (\"the next time\"); \"from a card\" (Block from other sources does not use it) is not encoded",
+    "basis": "v6 (re-judged by the author of rules_v6.py)",
+    "v5_verdict": "incomplete"
    },
    "SUCK_POWER": {
     "verdict": "right",
@@ -3422,8 +3461,8 @@
   "cards": {
    "n": 229,
    "all": {
-    "right": 197,
-    "incomplete": 32
+    "incomplete": 27,
+    "right": 202
    },
    "fresh": {
     "right": 95,
@@ -3432,6 +3471,10 @@
    "inherited": {
     "right": 102,
     "incomplete": 8
+   },
+   "v6_rejudged": {
+    "incomplete": 10,
+    "right": 10
    }
   },
   "relics": {
@@ -3447,13 +3490,17 @@
    "inherited": {
     "right": 208,
     "incomplete": 47
+   },
+   "v6_rejudged": {
+    "right": 4,
+    "incomplete": 1
    }
   },
   "potions": {
    "n": 67,
    "all": {
-    "right": 60,
-    "incomplete": 7
+    "right": 56,
+    "incomplete": 11
    },
    "fresh": {
     "right": 2,
@@ -3462,13 +3509,17 @@
    "inherited": {
     "right": 58,
     "incomplete": 6
+   },
+   "v6_rejudged": {
+    "incomplete": 5,
+    "right": 1
    }
   },
   "powers": {
    "n": 132,
    "all": {
-    "incomplete": 36,
-    "right": 96
+    "incomplete": 34,
+    "right": 98
    },
    "fresh": {
     "right": 20,
@@ -3477,7 +3528,12 @@
    "inherited": {
     "incomplete": 24,
     "right": 76
+   },
+   "v6_rejudged": {
+    "right": 2,
+    "incomplete": 4
    }
   }
- }
+ },
+ "judge_v6": "the rows that descriptor v6 changed were re-judged by the author of rules_v6.py with the independent auditor's strictness (review/audit_fool_2026-11-14.json); every other verdict is the v5 one"
 }

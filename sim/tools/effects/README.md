@@ -29,7 +29,7 @@ Outputs in `out/<version>/`:
 | file | content |
 |---|---|
 | `manifest.json` | descriptor version, column names, every enum list, source bits |
-| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 460]` (descriptor v4: the 394 v3 columns unchanged, 66 per-clause columns appended; v3 = the 349 v2 columns + 45; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
+| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 496]` (descriptor v6; v4 = 460 columns: the 394 v3 columns unchanged, 66 per-clause columns appended; v3 = the 349 v2 columns + 45; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
 | `<kind>.bin` | the same rows, little-endian int32 (not committed; regenerate) |
 | `<kind>_text.json` | 64-d text vector per id (hashed uni+bigrams, fixed per-term random projection) |
 | `<kind>_decoded.txt` | every item: text, decoded clauses, parser notes (review aid) |
@@ -87,6 +87,22 @@ Contracts (v4):
 - An upgrade-only part keeps the v2 convention (amount 0, amount_upg N): X+1 (Multi-Cast, Tempest), Stack+'s +3.
 - `cond_n` 0 with a power's `{Amount}` threshold (Plow, Shriek, Doom: "HP reaches {Amount} or below") is the stacks.
 - A modifier's object card is `card_id` (Maul, Sovereign Blade); a trigger's card is `trig_card` (Soul).
+
+Descriptor v6 (`rules_v6.py`, after the independent Fool audit `review/audit_fool_2026-11-14.json`; numbers and
+re-judgements in `review/REVIEW_FOOL.md`): appended effect `destroy_arrow`, amount kind `times_per_stack` (a multiplier
+of amount x stacks), count `melody_cards_in_piles`, per-clause columns `obj_card` (cards vocab: the specific card a
+clause acts on; `card_id` stays the created / result card), `choose_from` / `choose_from_upg` (the K of the clause are
+chosen from this many offered cards; 0 = not stated), then the v6 summary block (`eff:destroy_arrow`); 496 columns.
+Contracts added in v6:
+- A text clause never replaces a code-view modifier (block_mod / draw_mod / energy_mod) of the same quantity unless its
+  trigger is the moment the modifier acts (turn / combat start for draw and energy); otherwise the code clause stays,
+  with the text's frequency, condition and object.
+- A multiplier hook that returns the power's own Amount is `times_per_stack`, never the additive `per_stack`.
+- "Increase this card's X": X must be damage (damage_mod), Block (block_mod) or a status (power_mod with that status);
+  anything else is an explicit unknown.
+- An item with text and no decoded clause carries one explicit `unknown` clause (trigger and effect unknown), never a
+  zero row; its parse status stays `unparsed`.
+- `cond_n` of `few_cards_played` is the most cards ("3 or fewer": 3).
 
 After a game update: port lands, new ids pinned (scripts/vocab_pins.py) -> `python3 sim/tools/effects/gen_effects.py
 --version <new>`, `python3 scripts/analysis/effects_version_diff.py --old <prev> --new <new>` (old ids keep their rows;
