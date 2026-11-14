@@ -5,7 +5,8 @@ public sealed class Speedster : CardDef
     public const string CardId = "SPEEDSTER";
     public const int Cost = 2;
     public const string PowerVarName = "SpeedsterPower";
-    public const decimal BasePower = 3m;
+    public const decimal BasePower = 3m; // v0.113.0 Models.Cards/Speedster.cs
+    public const decimal BasePowerV0111 = 2m; // v0.111.0 Models.Cards/Speedster.cs
     public const string SpeedsterPowerId = "SPEEDSTER_POWER";
 
     public Speedster()
@@ -15,7 +16,7 @@ public sealed class Speedster : CardDef
 
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
-        new DynamicVar(PowerVarName, BasePower)
+        new DynamicVar(PowerVarName, (GameVersions.CurrentIsV0113 ? BasePower : BasePowerV0111))
     };
 
     public override void OnPlay(CombatState cs, CardPlay play)

@@ -89,6 +89,7 @@ public static class G3Report
                 ["auto_leaves"] = r.Counters.AutoLeaves,
                 ["hoisted_decisions"] = r.Counters.Hoisted,
                 ["resolved_hand_picks"] = r.Prepared?.ResolvedHandPicks,
+                ["dropped_cancelled_rest_selects"] = r.Prepared?.DroppedCancelledRestSelects,
                 ["reordered_hand_selects"] = r.Prepared?.ReorderedHandSelects,
                 ["dropped_card_reward_skips"] = r.Counters.DroppedSkips,
                 ["pick_order_fixes"] = r.Counters.PickOrderFixes,
