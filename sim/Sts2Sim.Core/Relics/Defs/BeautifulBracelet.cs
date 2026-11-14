@@ -19,7 +19,7 @@ public sealed class BeautifulBracelet : RelicModel
     public override void AfterObtained(RunState rs)
     {
         var swift = new Swift();
-        var chosen = Owner.Deck.Where(c => swift.CanEnchant(c)).TakeRandom(DynamicVars.Cards.IntValue, rs.Rng.Niche).ToList();
+        var chosen = Owner.Deck.Where(c => swift.CanEnchant(c)).TakeRandom(DynamicVars.Cards.IntValue, NonCombatGenerationRng(rs)).ToList();
         foreach (var current in chosen)
         {
             CardCmd.Enchant<Swift>(current, DynamicVars[SwiftKey].IntValue);

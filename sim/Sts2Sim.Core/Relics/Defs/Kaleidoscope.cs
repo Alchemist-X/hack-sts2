@@ -39,7 +39,7 @@ public sealed class Kaleidoscope : RelicModel
         {
             var val2 = new List<CardInstance>();
             var enumerable = rs.Unlocks.CharacterCardPools.Where(p => !ReferenceEquals(p, ownPool)).ToList()
-                .StableShuffle(rs.Rng.Niche, ComparePools).Take(PoolsPerReward);
+                .StableShuffle(NonCombatGenerationRng(rs), ComparePools).Take(PoolsPerReward);
             foreach (var current in enumerable)
             {
                 var options = new CardCreationOptions(new[] { current }, CardCreationSource.Other, CardRarityOddsType.RegularEncounter)

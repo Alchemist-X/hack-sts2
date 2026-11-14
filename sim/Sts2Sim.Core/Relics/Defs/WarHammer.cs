@@ -20,7 +20,7 @@ public sealed class WarHammer : RelicModel
             return;
         }
         var candidates = Owner.Deck.Where(c => c.IsUpgradable).ToList();
-        var chosen = candidates.StableShuffle(rs.Rng.Niche, CardPileCmd.CompareForShuffle).Take(DynamicVars.Cards.IntValue);
+        var chosen = candidates.StableShuffle(NonCombatGenerationRng(rs), CardPileCmd.CompareForShuffle).Take(DynamicVars.Cards.IntValue);
         foreach (var current in chosen)
         {
             CardCmd.Upgrade(rs.Combat, current);

@@ -55,6 +55,21 @@ public sealed class MerchantInventory : ICanonical
         ArgumentNullException.ThrowIfNull(rs);
         ArgumentNullException.ThrowIfNull(player);
         var inventory = new MerchantInventory(player);
+        if (rs.IsV0113)
+        {
+            // v0.113.0 Entities.Merchant/MerchantInventory.cs:127-176: relic entries (rarities from Shops), potion entries and the
+            // removal entry are created first; Setup then populates the character and colorless card entries in order and
+            // finally draws the sale slot (Shops.NextInt(5)). Hook.ShouldAllowMerchantCardRemoval has only the Hoarder modifier
+            // and Blitz overriders (not ported).
+            inventory.PopulateRelicEntries(rs);
+            inventory.PopulatePotionEntries(rs);
+            inventory.CardRemovalEntry = new MerchantCardRemovalEntry(rs, player);
+            inventory.PopulateCharacterCardEntries(rs, saleAfterCards: true);
+            inventory.PopulateColorlessCardEntries(rs);
+            int sale = RngOf(player).Shops.NextInt(inventory._characterCardEntries.Count);
+            inventory._characterCardEntries[sale].SetOnSale();
+            return inventory;
+        }
         inventory.PopulateCharacterCardEntries(rs);
         inventory.PopulateColorlessCardEntries(rs);
         inventory.PopulateRelicEntries(rs);
@@ -67,9 +82,9 @@ public sealed class MerchantInventory : ICanonical
 
     private static PlayerRngSet RngOf(PlayerState player) => player.PlayerRng ?? throw new InvalidOperationException("The merchant needs the player's rng set.");
 
-    private void PopulateCharacterCardEntries(RunState rs)
+    private void PopulateCharacterCardEntries(RunState rs, bool saleAfterCards = false)
     {
-        int onSale = RngOf(Player).Shops.NextInt(ColoredCardTypes.Length);
+        int onSale = saleAfterCards ? -1 : RngOf(Player).Shops.NextInt(ColoredCardTypes.Length);
         var cardPool = CardPools.ForCharacter(Player.CharacterId).GetUnlockedCards(rs.Unlocks, CardPools.MultiplayerConstraintFor(rs)).ToList();
         for (int i = 0; i < ColoredCardTypes.Length; i++)
         {
@@ -98,8 +113,8 @@ public sealed class MerchantInventory : ICanonical
     {
         var rarities = new[]
         {
-            RelicFactory.RollRarity(Player),
-            RelicFactory.RollRarity(Player),
+            RelicFactory.RollRarityForMerchant(rs, Player),
+            RelicFactory.RollRarityForMerchant(rs, Player),
             RelicRarity.Shop,
         };
         for (int i = 0; i < rarities.Length; i++)
