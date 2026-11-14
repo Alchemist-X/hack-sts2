@@ -36,10 +36,25 @@ public sealed class Rng : ICanonical
 
     public static Rng ForPlayerModel(RunRngSet runRng, int playerSlotIndex, string modelIdEntry, ulong mixin = 0uL)
     {
-        return ForPlayerModel(runRng.Seed, playerSlotIndex, modelIdEntry, mixin);
+        return new Rng(RngSeeds.PlayerModel(runRng.Seed, playerSlotIndex, modelIdEntry, mixin)) { ReseededShuffle = runRng.UpFront.ReseededShuffle };
     }
 
     public int Counter => _counter;
+
+    /// <summary>
+    /// v0.113.0 seeding: <c>UnstableShuffle</c> draws one <c>NextUnsignedLong</c> from this RNG and shuffles with a fresh
+    /// <c>new Rng(seed)</c> (v0.113.0 <c>Extensions/ListExtensions.cs:21-37</c>); v0.111.0 shuffled with this RNG directly.
+    /// Not part of the canonical state: it follows the run's <see cref="RunConfig.GameVersion"/> (set by the RNG sets and
+    /// <see cref="RunState"/>), ad-hoc RNGs take <see cref="GameVersions.Default"/>. Copied by <see cref="DeepClone"/>.
+    /// </summary>
+    public bool ReseededShuffle { get; set; } = GameVersions.DefaultIsV0113;
+
+    /// <summary>Sets <see cref="ReseededShuffle"/> for <paramref name="gameVersion"/> and returns this RNG.</summary>
+    public Rng ForGameVersion(string gameVersion)
+    {
+        ReseededShuffle = GameVersions.IsV0113(gameVersion);
+        return this;
+    }
 
     public MegaRandom Kernel => _random;
 
@@ -278,6 +293,7 @@ public sealed class Rng : ICanonical
         return fallback;
     }
 
+    /// <summary>v0.111.0 only (<c>Random/Rng.cs:254-266</c>); removed in v0.113.0 (callers moved to <c>UnstableShuffle</c>).</summary>
     public void Shuffle<T>(IList<T> list)
     {
         for (int num = list.Count - 1; num > 0; num--)
@@ -297,7 +313,7 @@ public sealed class Rng : ICanonical
     /// <summary>Determinization only: restarts the generator from <paramref name="seed"/>, keeping the call counter.</summary>
     internal void Reseed(ulong seed) => _random.Reinitialise(seed);
 
-    public Rng DeepClone() => new(ToSnapshot());
+    public Rng DeepClone() => new(ToSnapshot()) { ReseededShuffle = ReseededShuffle };
 
     public void WriteCanonical(CanonicalWriter w) =>
         WriteCanonicalState(w, _counter, _random.S0, _random.S1, _random.S2, _random.S3);

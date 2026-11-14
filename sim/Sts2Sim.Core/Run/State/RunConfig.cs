@@ -26,6 +26,28 @@ public sealed record RunConfig(string SeedText, string CharacterId, int Ascensio
 
     public ContentFilter Content { get; init; } = ContentFilter.All;
 
+    private readonly string _gameVersion = GameVersions.Default;
+
+    /// <summary>
+    /// Game version whose rules this run follows (<see cref="GameVersions.Known"/>). Old corpora replay with
+    /// "0.111.0"; v0.113.0 changes seeding (UnstableShuffle reseed, NonCombatGeneration stream), map generation,
+    /// the relic pool, shops and rest sites.
+    /// </summary>
+    public string GameVersion
+    {
+        get => _gameVersion;
+        init
+        {
+            if (!GameVersions.IsKnown(value))
+            {
+                throw new ArgumentException($"Unknown game version '{value}' (known: {string.Join(", ", GameVersions.Known)})", nameof(GameVersion));
+            }
+            _gameVersion = value;
+        }
+    }
+
+    public bool IsV0113 => GameVersions.IsV0113(GameVersion);
+
     public void WriteCanonical(CanonicalWriter w)
     {
         w.WriteTag(RunStateCanonicalTags.RunConfig);
@@ -54,5 +76,10 @@ public sealed record RunConfig(string SeedText, string CharacterId, int Ascensio
         w.WriteInt32(progress.NumberOfRuns);
         w.WriteInt32(progress.WongoPoints);
         w.WriteString(Content.Name);
+        // Written only off v0.111.0 so every v0.111.0 state hash (golden traces, G3 corpora) stays byte-identical.
+        if (!string.Equals(GameVersion, GameVersions.V0111, StringComparison.Ordinal))
+        {
+            w.WriteString(GameVersion);
+        }
     }
 }

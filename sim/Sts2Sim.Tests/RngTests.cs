@@ -575,7 +575,7 @@ public static class RngTests
             Assert.Equal(runNames[i], RunRngSet.StreamName(type));
         }
 
-        string[] playerNames = { "rewards", "shops", "transformations" };
+        string[] playerNames = { "rewards", "shops", "transformations", "non_combat_generation" };
         Assert.Equal(playerNames.Length, PlayerRngSet.StreamCount);
         for (int i = 0; i < playerNames.Length; i++)
         {

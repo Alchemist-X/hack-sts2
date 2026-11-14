@@ -86,5 +86,7 @@ public enum PlayerRngType
 {
     Rewards,
     Shops,
-    Transformations
+    Transformations,
+    // v0.113.0 Entities.Rngs/PlayerRngType.cs:8 (appended). Relics that drew from RunState.Rng.Niche draw here in v0.113.0.
+    NonCombatGeneration
 }

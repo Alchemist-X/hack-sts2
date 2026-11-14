@@ -55,7 +55,7 @@ public static class RunLoop
             }
             return given;
         }
-        var rng = new Rng(DeterministicHash.GetDeterministicHashCode(config.SeedText), ActSelectionRngName);
+        var rng = new Rng(DeterministicHash.GetDeterministicHashCode(config.SeedText), ActSelectionRngName).ForGameVersion(config.GameVersion);
         if (ActModel.ActsByIndex.Count == 0)
         {
             throw new NotImplementedException("W3 content: no ActModel defs are ported (Models.Acts/*)");
@@ -114,6 +114,7 @@ public static class RunLoop
         rs.SharedRelicGrabBag = new RelicGrabBag(refreshAllowed: true);
         player.PlayerRng = PlayerRngSet.ForPlayer(config.SeedText, SinglePlayerSlot);
         player.PlayerOdds = new PlayerOddsSet(player.PlayerRng, config.Ascension);
+        rs.ApplyGameVersionToRngs();
         InitializeNewRun(rs);
         GenerateRooms(rs);
         return rs;

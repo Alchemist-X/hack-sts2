@@ -109,7 +109,7 @@ public sealed partial class CombatRoom : AbstractRoom
     public static CombatRunContext RunContext(RunState rs)
     {
         var coord = RoomStack.CurrentMapCoord(rs);
-        return new CombatRunContext(rs.CurrentActIndex, rs.TotalFloor, coord?.col, coord?.row);
+        return new CombatRunContext(rs.CurrentActIndex, rs.TotalFloor, coord?.col, coord?.row) { ReseededShuffle = rs.IsV0113 };
     }
 
     private void StartPreFinishedCombat(RunState rs)

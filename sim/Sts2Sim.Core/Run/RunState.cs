@@ -60,6 +60,28 @@ public sealed partial class RunState : ICanonical
 
     public RunConfig? Config { get; set; }
 
+    /// <summary>Game version whose rules this run follows: <see cref="RunConfig.GameVersion"/>, else <see cref="GameVersions.Default"/>.</summary>
+    public string GameVersion => Config?.GameVersion ?? GameVersions.Default;
+
+    /// <summary>True when this run follows the v0.113.0 rules.</summary>
+    public bool IsV0113 => GameVersions.IsV0113(GameVersion);
+
+    /// <summary>A run-scoped ad-hoc RNG (act maps, events) with this run's shuffle scheme.</summary>
+    public Rng NewRng(ulong seed) => new Rng(seed).ForGameVersion(GameVersion);
+
+    /// <summary>Named-stream form of <see cref="NewRng(ulong)"/> (<c>new Rng(seed, name)</c>).</summary>
+    public Rng NewRng(ulong seed, string name) => new Rng(seed, name).ForGameVersion(GameVersion);
+
+    /// <summary>Re-applies <see cref="GameVersion"/> to the run and player RNG sets (after a config change or a save import).</summary>
+    public void ApplyGameVersionToRngs()
+    {
+        Rng?.ApplyGameVersion(GameVersion);
+        for (int i = 0; i < Players.Count; i++)
+        {
+            Players[i].PlayerRng?.ApplyGameVersion(GameVersion);
+        }
+    }
+
     public List<ActInstance> Acts { get; private set; } = new();
 
     public int CurrentActIndex

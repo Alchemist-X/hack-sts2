@@ -58,7 +58,7 @@ public sealed class StandardActMap : ActMap
     public static StandardActMap CreateFor(RunState runState, bool replaceTreasureWithElites)
     {
         return new StandardActMap(
-            new Rng(runState.Rng.Seed, $"act_{runState.CurrentActIndex + 1}_map"),
+            runState.NewRng(runState.Rng.Seed, $"act_{runState.CurrentActIndex + 1}_map"),
             runState.Act.Def,
             runState.Players.Count > 1,
             replaceTreasureWithElites,

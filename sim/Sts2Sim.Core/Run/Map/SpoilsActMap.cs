@@ -51,7 +51,7 @@ public sealed class SpoilsActMap : ActMap
         ActModel act = runState.Act.Def;
         bool isMultiplayer = runState.Players.Count > 1;
         int rooms = act.GetNumberOfRooms(isMultiplayer);
-        var rng = new Rng(runState.Rng.Seed, "spoils_map");
+        var rng = runState.NewRng(runState.Rng.Seed, "spoils_map");
         MapPointTypeCounts counts = mapPointTypeCountsOverride ?? StandardActMap.WithAscensionElites(act.GetMapPointTypes(rng), runState.Ascension);
         return (rng, rooms, counts);
     }
