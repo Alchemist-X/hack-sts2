@@ -77,13 +77,16 @@ public static class RecordingParityTests
     public static void Test_RecordingParity_ProxySaveLocksTheProxyPotionPoolWithTheCharacters()
     {
         string save = """
-            {"players":[{"character_id":"CHARACTER.FOOL","deck":[{"id":"CARD.FOOLISH_SHOT"},{"id":"CARD.STRIKE_IRONCLAD"}],
+            {"players":[{"character_id":"CHARACTER.FOOL","deck":[{"id":"CARD.FOOLISH_SHOT"},{"id":"CARD.NOT_A_PORTED_CARD"},{"id":"CARD.STRIKE_IRONCLAD"}],
              "relics":[{"id":"RELIC.SONG_BOW"},{"id":"RELIC.WHISPERING_EARRING"},{"id":"RELIC.ANCHOR"}],"potions":[],
              "unlock_state":{"unlocked_epochs":["FOOL1_EPOCH","IRONCLAD4_EPOCH"]}}]}
             """;
         var proxied = JsonNode.Parse(RecordingParity.ProxySave(save, out var dropped))!["players"]![0]!;
         Assert.Equal("CHARACTER." + RecordingParity.ProxyCharacter, proxied["character_id"]!.GetValue<string>());
-        Assert.SequenceEqual(new[] { "CARD.STRIKE_IRONCLAD" }, proxied["deck"]!.AsArray().Select(c => c!["id"]!.GetValue<string>()));
+        // Ported cards stay in the proxy deck whatever their pool (FOOLISH_SHOT is ported since the Fool kernel, fool/kernel 846eeb1);
+        // only unregistered or UnportedCardDef cards are dropped.
+        Assert.SequenceEqual(new[] { "CARD.FOOLISH_SHOT", "CARD.STRIKE_IRONCLAD" }, proxied["deck"]!.AsArray().Select(c => c!["id"]!.GetValue<string>()));
+        Assert.True(dropped.Contains("card NOT_A_PORTED_CARD"), string.Join(",", dropped));
         Assert.SequenceEqual(new[] { "RELIC.ANCHOR" }, proxied["relics"]!.AsArray().Select(c => c!["id"]!.GetValue<string>()));
         Assert.SequenceEqual(new[] { "FOOL1_EPOCH" }, proxied["unlock_state"]!["unlocked_epochs"]!.AsArray().Select(c => c!.GetValue<string>()));
         Assert.True(dropped.Contains("character FOOL"), string.Join(",", dropped));
