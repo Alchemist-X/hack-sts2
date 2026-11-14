@@ -2,7 +2,7 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 596 | 595 | 514 | 68 | 1 | 13 | 1003 | 0 |
+| cards | 596 | 595 | 519 | 63 | 1 | 13 | 1006 | 0 |
 | relics | 297 | 294 | 289 | 8 | 0 | 0 | 355 | 0 |
 | potions | 64 | 64 | 62 | 2 | 0 | 0 | 85 | 0 |
 | powers | 243 | 242 | 229 | 13 | 1 | 0 | 281 | 0 |
@@ -11,10 +11,10 @@
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 537 | 329 | 0.749 | 700 | 679 | 131 |
-| relics | 285 | 194 | 0.732 | 254 | 203 | 109 |
+| cards | 537 | 328 | 0.749 | 702 | 681 | 131 |
+| relics | 285 | 194 | 0.73 | 253 | 202 | 110 |
 | potions | 62 | 41 | 0.785 | 67 | 62 | 14 |
-| powers | 198 | 139 | 0.745 | 165 | 129 | 69 |
+| powers | 198 | 138 | 0.74 | 164 | 128 | 70 |
 
 ## Unparsed (text present, no clause)
 
@@ -25,7 +25,7 @@
 
 ## Partial
 
-- cards (68): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BUFFER, BYRDONIS_EGG, CACOPHONY, CALL_OF_THE_VOID, CHARGE, CONCOCT, CONSTELLATION, CONVERGENCE, COORDINATE, DARK_EMBRACE, DEBILITATE, DELAY, DEMONIC_SHIELD, DEPRECATED_CARD, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, EXPECT_A_FIGHT, FADE, FERAL, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HIGH_FIVE, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, ORBIT, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPINNER, SPITE, SPOILS_MAP, SPUR, SUBROUTINE, TAG_TEAM, TEAR_ASUNDER, TESLA_COIL, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR, VOID_FORM
+- cards (63): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BUFFER, BYRDONIS_EGG, CACOPHONY, CALL_OF_THE_VOID, CHARGE, CONCOCT, CONSTELLATION, COORDINATE, DEATHS_DOOR, DEBILITATE, DEMONIC_SHIELD, DEPRECATED_CARD, DISMANTLE, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, EXPECT_A_FIGHT, FADE, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPINNER, SPITE, SPOILS_MAP, SPUR, SUBROUTINE, TAG_TEAM, TEAR_ASUNDER, TESLA_COIL, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR
 - relics (8): BING_BONG, FUR_COAT, PAELS_TOOTH, PAELS_WING, SEA_GLASS, SILVER_CRUCIBLE, TOUCH_OF_OROBAS, TOY_BOX
 - potions (2): FOUL_POTION, RADIANT_TINCTURE
 - powers (13): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRAB_RAGE_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HIBERNATE_POWER, INFERNO_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, REFLECT_POWER, SEEKING_EDGE_POWER, SURPRISE_POWER, TORIC_TOUGHNESS_POWER
@@ -40,7 +40,7 @@
 
 ### card STAMPEDE [full]
 - text: 'At the end of your turn, {Power} random Attacks in your Hand are played against random enemies.'
-- `WHEN turn_end DO autoplay 0xCount TO cards`
+- `WHEN turn_end DO autoplay 0xCount TO cards OBJ attack|random`
 - `WHEN on_play DO apply_power STAMPEDE_POWER 1 TO self`
 - verdict: TODO
 
@@ -63,7 +63,7 @@
 ### card HIBERNATE [partial]
 - text: 'This turn, your Frost grants ALL allies Block.\nChannel {Repeat} Frost.'
 - `WHEN unknown FREQ this_turn DO unknown [UNKNOWN PART]`
-- `WHEN on_play DO channel_orb 0 TO self`
+- `WHEN on_play DO channel_orb 0 TO self ORB FROST_ORB`
 - verdict: TODO
 
 ### power FREE_ATTACK_POWER [full]
@@ -211,7 +211,7 @@
 
 ### power TRASH_TO_TREASURE_POWER [full]
 - text: 'Whenever you create a Status, Channel {Amount} random Orbs.'
-- `WHEN card_created[status] DO channel_orb 1xStacks TO self`
+- `WHEN card_created[status] DO channel_orb 1xStacks TO self OBJ random`
 - verdict: TODO
 
 ### relic MEAT_ON_THE_BONE [full]

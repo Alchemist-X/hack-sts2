@@ -5,18 +5,19 @@ AMBERGRIS [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power AMBERGRIS_POWER 1 TO self
 ASHWATER [full] kw=[] slots=['combat']
   TEXT: 'Exhaust any number of cards in your Hand.'
-  - WHEN on_play DO exhaust TO cards  (src 3)
+  - WHEN on_play DO exhaust->hand TO cards  (src 3)
 ATTACK_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Attack cards to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ attack|random  (src 3)
+  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards OBJ attack|random FOR this_turn  (src 2)
+  # v3: a sentence referring back takes the previous clause's object type
 BEETLE_JUICE [full] kw=[] slots=['combat']
   TEXT: "Enemy's attacks deal {DamageDecrease}% less damage for the next {Repeat} turns."
   - WHEN on_play FREQ next_n_turns(4) DO damage_mod -30% TO all_enemies  (src 2)
   # code-only dropped: WHEN on_play DO apply_power SHRINK_POWER 4 TO one_enemy
 BLESSING_OF_THE_FORGE [full] kw=[] slots=['combat']
   TEXT: 'Upgrade all cards in your Hand for the rest of combat.'
-  - WHEN on_play DO upgrade ALL TO cards  (src 3)
+  - WHEN on_play DO upgrade->hand ALL TO cards FOR this_combat  (src 3)
 BLOCK_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.'
   - WHEN on_play DO block 12 TO self  (src 3)
@@ -38,11 +39,12 @@ CLARITY [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power CLARITY_POWER 3 TO self
 COLORLESS_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Colorless cards to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ colorless|random  (src 3)
+  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards OBJ colorless|random FOR this_turn  (src 2)
+  # v3: a sentence referring back takes the previous clause's object type
 COSMIC_CONCOCTION [full] kw=[] slots=['combat']
   TEXT: 'Add {Cards} Upgraded Colorless cards into your Hand.'
-  - WHEN on_play DO create_card->hand 3 TO cards  (src 3)
+  - WHEN on_play DO create_card->hand 3 TO cards OBJ upgraded|colorless  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 CUNNING_POTION [full] kw=[] slots=['combat']
   TEXT: 'Add {Cards} Upgraded Shivs into your Hand.'
@@ -73,7 +75,7 @@ ENTROPIC_BREW [full] kw=[] slots=['combat']
   - WHEN on_play DO gain_potion ALL TO self  (src 3)
 ESSENCE_OF_DARKNESS [full] kw=[] slots=['combat']
   TEXT: 'Channel a Dark for each of your Orb Slots.'
-  - WHEN on_play DO channel_orb 1xCount(orb_slots) TO self  (src 3)
+  - WHEN on_play DO channel_orb 1xCount(orb_slots) TO self ORB DARK_ORB  (src 3)
 EXPLOSIVE_AMPOULE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.'
   - WHEN on_play DO damage 10 TO all_enemies  (src 3)
@@ -135,7 +137,7 @@ LIQUID_BRONZE [full] kw=[] slots=['combat']
 LIQUID_MEMORIES [full] kw=[] slots=['combat']
   TEXT: "Put a card from your Discard Pile into your Hand. It's free to play this turn."
   - WHEN on_play DO select_to_hand->hand 1 TO cards  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards FOR this_turn  (src 2)
 LUCKY_TONIC [full] kw=[] slots=['combat']
   TEXT: 'Gain {BufferPower} Buffer.'
   - WHEN on_play DO apply_power BUFFER_POWER 1 TO self  (src 3)
@@ -144,8 +146,9 @@ MAZALETHS_GIFT [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power RITUAL_POWER 1 TO self  (src 3)
 OROBIC_ACID [full] kw=[] slots=['combat']
   TEXT: "Add a random Attack, Skill, and Power into your Hand. They're free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ attack|skill|power|random  (src 3)
+  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards OBJ attack|skill|power|random FOR this_turn  (src 2)
+  # v3: a sentence referring back takes the previous clause's object type
 POISON_POTION [full] kw=[] slots=['combat']
   TEXT: 'Apply {PoisonPower} Poison.'
   - WHEN on_play DO apply_power POISON_POWER 6 TO one_enemy  (src 3)
@@ -171,8 +174,9 @@ POWDERED_DEMISE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power DEMISE_POWER 9 TO one_enemy
 POWER_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Power cards to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ power|random  (src 3)
+  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards OBJ power|random FOR this_turn  (src 2)
+  # v3: a sentence referring back takes the previous clause's object type
 RADIANT_TINCTURE [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Energy} energy. Gain an additional energy at the start of your next {RadiancePower} turns.'
   - WHEN on_play DO energy 1 TO self  (src 3)
@@ -183,7 +187,7 @@ REGEN_POTION [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power REGEN_POWER 5 TO self  (src 3)
 SHACKLING_POTION [full] kw=[] slots=['combat']
   TEXT: 'ALL enemies lose {StrengthPower} Strength this turn.'
-  - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -7 TO all_enemies  (src 2)
+  - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -7 TO all_enemies FOR this_turn  (src 2)
   # code-only dropped: WHEN on_play DO apply_power SHACKLING_POTION_POWER 0xCount TO all_enemies
 SHIP_IN_A_BOTTLE [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block. Next turn, gain {Block} Block.'
@@ -192,15 +196,16 @@ SHIP_IN_A_BOTTLE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power BLOCK_NEXT_TURN_POWER 0xCount TO self
 SKILL_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Skill cards to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card->hand 1 TO cards  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ skill|random  (src 3)
+  - WHEN on_play FREQ this_turn DO cost_change 0 TO cards OBJ skill|random FOR this_turn  (src 2)
+  # v3: a sentence referring back takes the previous clause's object type
 SNECKO_OIL [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards. Randomize the cost of cards in your Hand this turn.'
   - WHEN on_play DO draw 7 TO self  (src 3)
-  - WHEN on_play FREQ this_turn DO cost_change TO cards  (src 2)
+  - WHEN on_play FREQ this_turn DO cost_change->hand TO cards FOR this_turn  (src 2)
 SOLDIERS_STEW [full] kw=[] slots=['combat']
   TEXT: 'All cards containing Strike gain 1 Replay this combat.'
-  - WHEN on_play[strike] DO replay 1 TO cards  (src 2)
+  - WHEN on_play[strike] DO replay 1 TO cards FOR this_combat  (src 2)
 SPEED_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {DexterityPower} Dexterity. At the end of your turn, lose {DexterityPower} Dexterity.'
   - WHEN on_play DO apply_power DEXTERITY_POWER 5 TO self  (src 2)
@@ -208,7 +213,7 @@ SPEED_POTION [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power SPEED_POTION_POWER 5 TO self
 STABLE_SERUM [full] kw=[] slots=['combat']
   TEXT: 'Retain your Hand for {Repeat} turns.'
-  - WHEN on_play FREQ next_n_turns(2) DO retain ALL TO cards  (src 2)
+  - WHEN on_play FREQ next_n_turns(2) DO retain->hand ALL TO cards  (src 2)
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 2 TO self
 STAR_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {Stars} stars.'
@@ -221,7 +226,7 @@ SWIFT_POTION [full] kw=[] slots=['combat']
   - WHEN on_play DO draw 3 TO self  (src 3)
 TOUCH_OF_INSANITY [full] kw=[] slots=['combat']
   TEXT: 'Choose a card in your Hand. It is free to play this combat.'
-  - WHEN on_play DO cost_change 0 TO cards  (src 2)
+  - WHEN on_play DO cost_change 0 TO cards FOR this_combat  (src 2)
 VULNERABLE_POTION [full] kw=[] slots=['combat']
   TEXT: 'Apply {VulnerablePower} Vulnerable.'
   - WHEN on_play DO apply_power VULNERABLE_POWER 3 TO one_enemy  (src 3)

@@ -14,7 +14,7 @@ ANCHOR [full] kw=[] slots=['combat']
   - WHEN combat_start DO block 10 TO self  (src 3)
 ARCANE_SCROLL [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, obtain a random Rare Card to add to your Deck.'
-  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards OBJ rare|random  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 ARCHAIC_TOOTH [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Transform a starter card into an ancient version.'
@@ -41,7 +41,7 @@ BEATING_REMNANT [full] kw=[] slots=['combat']
   - WHEN passive DO hp_loss_mod 20 TO self  (src 3)
 BEAUTIFUL_BRACELET [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Enchant {Cards} random cards in your Deck with Swift 2.'
-  - WHEN pickup FREQ one_shot DO enchant 4 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO enchant->deck 4 TO cards OBJ random ENCHANT SWIFT  (src 3)
 BELLOWS [full] kw=[] slots=['combat']
   TEXT: 'The first Hand you draw each combat is Upgraded.'
   - WHEN turn_start FREQ once_per_combat DO upgrade 1 TO cards  (src 3)
@@ -52,7 +52,7 @@ BELT_BUCKLE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN potion_used DO apply_power DEXTERITY_POWER -2 TO self
 BIG_HAT [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, add {Cards} random Ethereal cards into your Hand.'
-  - WHEN combat_start DO create_card->hand 2 TO cards  (src 3)
+  - WHEN combat_start DO create_card->hand 2 TO cards OBJ ethereal|random  (src 3)
   # trigger text=combat_start code=turn_start
 BIG_MUSHROOM [full] kw=[] slots=['combat', 'pickup']
   TEXT: 'Upon pickup, raise your Max HP by {MaxHp}. At the start of each combat, draw {Cards} fewer cards.'
@@ -61,7 +61,7 @@ BIG_MUSHROOM [full] kw=[] slots=['combat', 'pickup']
   # trigger text=combat_start code=passive
 BIIIG_HUG [full] kw=[] slots=['combat', 'pickup']
   TEXT: 'Upon pickup, remove {Cards} cards from your Deck. Whenever you shuffle your Draw Pile, add a Soot into your Draw Pile.'
-  - WHEN pickup FREQ one_shot DO remove_card 4 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO remove_card->deck 4 TO cards  (src 3)
   - WHEN shuffle DO create_card SOOT->draw 1 TO cards  (src 3)
 BING_BONG [partial] kw=[] slots=['rewards']
   TEXT: 'Whenever you add a card to your Deck, add one additional copy.'
@@ -98,7 +98,7 @@ BONE_TEA [full] kw=[] slots=['combat']
   # trigger text=combat_start code=turn_start
 BOOKMARK [full] kw=[] slots=['combat']
   TEXT: 'At the end of each turn, lower the cost of a random Retained card by 1 until played.'
-  - WHEN turn_end DO cost_change TO cards  (src 2)
+  - WHEN turn_end DO cost_change TO cards FOR until_played  (src 2)
 BOOK_OF_FIVE_RINGS [full] kw=[] slots=['rewards']
   TEXT: 'Every {Cards} cards you add to your Deck, heal {Heal} HP.'
   - WHEN card_gained FREQ every_n(5) DO heal 20 TO self  (src 3)
@@ -129,7 +129,7 @@ BRILLIANT_SCARF [full] kw=[] slots=['combat']
   # trigger text=card_played code=passive
 BRIMSTONE [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, gain {SelfStrength} Strength and ALL enemies gain {EnemyStrength} Strength.'
-  - WHEN turn_start DO apply_power STRENGTH_POWER 2 TO all_enemies  (src 3)
+  - WHEN turn_start DO apply_power STRENGTH_POWER 2 TO self  (src 3)
   - WHEN turn_start DO apply_power STRENGTH_POWER 1 TO all_enemies  (src 3)
 BRONZE_SCALES [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {ThornsPower} Thorns.'
@@ -148,7 +148,7 @@ BYRDPIP [full] kw=[] slots=['pickup']
   # code-only dropped: WHEN combat_start DO summon TO self
 CALLING_BELL [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, obtain a unique Curse and {Relics} Relics.'
-  - WHEN pickup FREQ one_shot DO add_curse 1 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO add_curse 1 TO cards OBJ curse  (src 3)
   - WHEN pickup FREQ one_shot DO gain_relic 3 TO self  (src 2)
   # code-only dropped: WHEN pickup DO card_reward 1 TO self
 CANDELABRA [full] kw=[] slots=['combat']
@@ -176,7 +176,7 @@ CHEMICAL_X [full] kw=[] slots=['combat']
   - WHEN passive DO x_mod 2 TO cards  (src 3)
 CHOICES_PARADOX [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, add 1 of {Cards} random cards into your Hand. Add Retain to the chosen card.'
-  - WHEN combat_start DO create_card->hand 1 TO cards  (src 3)
+  - WHEN combat_start DO create_card->hand 1 TO cards OBJ random  (src 3)
   - WHEN combat_start DO retain 1 TO cards  (src 2)
   # trigger text=combat_start code=turn_start
   # code-only dropped: WHEN turn_start DO other TO self
@@ -196,12 +196,13 @@ CLOAK_CLASP [full] kw=[] slots=['combat']
   - WHEN turn_end DO block 1xCount(cards_in_hand) TO self  (src 3)
 CRACKED_CORE [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, Channel {Lightning} Lightning.'
-  - WHEN combat_start DO channel_orb 1 TO self  (src 3)
+  - WHEN combat_start DO channel_orb 1 TO self ORB LIGHTNING_ORB  (src 3)
   # trigger text=combat_start code=turn_start
 CROSSBOW [full] kw=[] slots=['combat']
   TEXT: "At the start of your turn, add a random Attack into your Hand. It's free to play this turn."
-  - WHEN turn_start DO create_card->hand 1 TO cards  (src 3)
-  - WHEN turn_start FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN turn_start DO create_card->hand 1 TO cards OBJ attack|random  (src 3)
+  - WHEN turn_start FREQ this_turn DO cost_change 0 TO cards OBJ attack|random FOR this_turn  (src 2)
+  # v3: a sentence referring back takes the previous clause's object type
 CURSED_PEARL [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, receive Greed. Gain {Gold} Gold.'
   - WHEN pickup FREQ one_shot DO add_curse 1 TO cards  (src 3)
@@ -231,7 +232,7 @@ DINGY_RUG [full] kw=[] slots=['rewards']
   - WHEN rewards DO reward_mod  (src 3)
 DISTINGUISHED_CAPE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, add {Curses} random Curses and {Cards} Apparitions to your Deck.'
-  - WHEN pickup FREQ one_shot DO add_curse->deck 2 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO add_curse->deck 2 TO cards OBJ curse|random  (src 2)
   - WHEN pickup FREQ one_shot DO create_card APPARITION->deck 3 TO cards  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 2 TO cards
   # code-only dropped: WHEN pickup DO other->deck 3 TO cards
@@ -271,7 +272,7 @@ ECTOPLASM [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO energy_mod 1 TO self
 ELECTRIC_SHRYMP [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Enchant a Skill with Imbued.'
-  - WHEN pickup FREQ one_shot DO enchant 1 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO enchant 1 TO cards OBJ skill ENCHANT IMBUED  (src 3)
 EMBER_TEA [full] kw=[] slots=['combat']
   TEXT: 'At the start of the next {Combats} combats, gain {StrengthPower} Strength.'
   - WHEN combat_start FREQ next_n_combats(5) DO apply_power STRENGTH_POWER 2 TO self  (src 3)
@@ -281,7 +282,7 @@ EMOTION_CHIP [full] kw=[] slots=['combat']
   # trigger text=hp_lost code=turn_start
 EMPTY_CAGE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, remove {Cards} cards from your Deck.'
-  - WHEN pickup FREQ one_shot DO remove_card 2 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO remove_card->deck 2 TO cards  (src 3)
 ETERNAL_FEATHER [full] kw=[] slots=['rest_site']
   TEXT: 'For every {Cards} cards in your Deck, heal {Heal} HP whenever you enter a Rest Site.'
   - WHEN rest_site FREQ every_n(5) DO heal 3 TO self  (src 3)
@@ -330,17 +331,17 @@ FIDDLE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO draw_mod 2 TO self
 FISHING_ROD [full] kw=[] slots=['combat']
   TEXT: 'Every {Combats} normal combats, Upgrade a random card in your Deck.'
-  - WHEN combat_end FREQ every_n_combats(3) DO upgrade 1 TO cards  (src 3)
+  - WHEN combat_end FREQ every_n_combats(3) DO upgrade->deck 1 TO cards OBJ random  (src 3)
 FORGOTTEN_SOUL [full] kw=[] slots=['combat']
   TEXT: 'Whenever you Exhaust a card, deal {Damage} damage to a random enemy.'
   - WHEN card_exhausted DO damage 1 TO random_enemy  (src 3)
 FRAGRANT_MUSHROOM [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, lose {HpLoss} HP and Upgrade {Cards} random cards.'
   - WHEN pickup FREQ one_shot DO lose_hp 15 TO self  (src 3)
-  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards OBJ random  (src 3)
 FRESNEL_LENS [full] kw=[] slots=['rewards']
   TEXT: 'Whenever you add a card that gains Block to your Deck, Enchant it with Nimble {NimbleAmount}.'
-  - WHEN card_gained[block_card] DO enchant TO cards  (src 3)
+  - WHEN card_gained[block_card] DO enchant TO cards ENCHANT NIMBLE  (src 3)
   # code-only dropped: WHEN rewards DO enchant TO cards
   # code-only dropped: WHEN shop DO enchant TO cards
 FROZEN_EGG [full] kw=[] slots=['rewards']
@@ -371,7 +372,7 @@ GAME_PIECE [full] kw=[] slots=['combat']
   - WHEN card_played[power] DO draw 1 TO self  (src 3)
 GHOST_SEED [full] kw=[] slots=['combat']
   TEXT: 'Strikes and Defends gain Ethereal.'
-  - WHEN passive[strike|defend] DO afflict 1 TO cards  (src 2)
+  - WHEN passive[strike|defend] DO afflict 1 TO cards OBJ strike|defend  (src 2)
   # code-only dropped: WHEN card_created DO other TO self
   # code-only dropped: WHEN combat_start DO other TO self
 GIRYA [full] kw=[] slots=['rest_site']
@@ -380,14 +381,14 @@ GIRYA [full] kw=[] slots=['rest_site']
   # code-only dropped: WHEN combat_start DO apply_power STRENGTH_POWER 0xCount TO self
 GLASS_EYE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, obtain 2 Common cards, 2 Uncommon cards, and 1 Rare card.'
-  - WHEN pickup FREQ one_shot DO create_card->deck 5 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card->deck 5 TO cards OBJ common|uncommon|rare  (src 2)
   # code-only dropped: WHEN pickup DO card_reward 1 TO self
 GLITTER [full] kw=[] slots=['rewards']
   TEXT: 'Enchant all card rewards with Glam.'
-  - WHEN rewards DO enchant ALL TO cards  (src 3)
+  - WHEN rewards DO enchant ALL TO cards ENCHANT GLAM  (src 3)
 GNARLED_HAMMER [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Enchant up to {Cards} Attacks with Sharp {SharpAmount}.'
-  - WHEN pickup FREQ one_shot DO enchant 3 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO enchant 3 TO cards OBJ attack ENCHANT SHARP  (src 3)
 GOLDEN_COMPASS [full] kw=[] slots=['map', 'pickup']
   TEXT: 'Upon pickup, replace the Act 2 Map with a single special path.'
   - WHEN pickup FREQ one_shot DO map_mod  (src 3)
@@ -414,16 +415,16 @@ HAPPY_FLOWER [full] kw=[] slots=['combat']
   - WHEN turn_start FREQ every_n_turns(3) DO energy 1 TO self  (src 3)
 HEFTY_TABLET [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, choose 1 of {Cards} Rare cards to add to your Deck, and add 1 Injury to your Deck.'
-  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards OBJ rare  (src 2)
   - WHEN pickup FREQ one_shot DO create_card INJURY->deck 1 TO cards  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 HELICAL_DART [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a Shiv, gain {DexterityPower} Dexterity this turn.'
-  - WHEN card_played[shiv] FREQ this_turn DO apply_power DEXTERITY_POWER 1 TO self  (src 2)
+  - WHEN card_played[shiv] FREQ this_turn DO apply_power DEXTERITY_POWER 1 TO self FOR this_turn  (src 2)
   # code-only dropped: WHEN card_played DO apply_power HELICAL_DART_POWER 1 TO self
 HISTORY_COURSE [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, play a copy of your last played Attack.'
-  - WHEN turn_start DO autoplay TO cards  (src 3)
+  - WHEN turn_start DO autoplay TO cards OBJ attack  (src 3)
   # trigger text=turn_start code=combat_start
 HORN_CLEAT [full] kw=[] slots=['combat']
   TEXT: 'At the start of your 2nd turn, gain {Block} Block.'
@@ -434,7 +435,7 @@ ICE_CREAM [full] kw=[] slots=['combat']
   - WHEN passive DO energy_mod TO self  (src 3)
 INFUSED_CORE [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, Channel {Lightning} Lightning. Lightning deals {ExtraDamage} additional damage.'
-  - WHEN combat_start DO channel_orb 3 TO self  (src 3)
+  - WHEN combat_start DO channel_orb 3 TO self ORB LIGHTNING_ORB  (src 3)
   - WHEN passive DO damage_mod 1 TO self  (src 2)
   # trigger text=combat_start code=turn_start
   # code-only dropped: WHEN passive DO other 1 TO self
@@ -449,9 +450,10 @@ IVORY_TILE [full] kw=[] slots=['combat']
   - WHEN card_played IF cost_at_least(3) DO energy 1 TO self  (src 3)
 JEWELED_MASK [full] kw=[] slots=['combat']
   TEXT: "At the start of each combat, put a random Power from your Draw Pile into your Hand. It's free to play this combat."
-  - WHEN combat_start[power] DO select_to_hand->hand 1 TO cards  (src 3)
-  - WHEN combat_start DO cost_change 0 TO cards  (src 2)
+  - WHEN combat_start[power] DO select_to_hand->hand 1 TO cards OBJ power|random  (src 3)
+  - WHEN combat_start DO cost_change 0 TO cards OBJ power|random FOR this_combat  (src 2)
   # trigger text=combat_start code=turn_start
+  # v3: a sentence referring back takes the previous clause's object type
 JEWELRY_BOX [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, add 1 Apotheosis to your Deck.'
   - WHEN pickup FREQ one_shot DO create_card APOTHEOSIS->deck 1 TO cards  (src 2)
@@ -468,7 +470,7 @@ KALEIDOSCOPE [full] kw=[] slots=['pickup', 'rewards']
   - WHEN pickup FREQ one_shot DO card_reward 2 TO self  (src 3)
 KIFUDA [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Enchant up to {Cards} cards with Adroit.'
-  - WHEN pickup FREQ one_shot DO enchant 3 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO enchant 3 TO cards ENCHANT ADROIT  (src 3)
 KUNAI [full] kw=[] slots=['combat']
   TEXT: 'Every time you play {Cards} Attacks in a single turn, gain {DexterityPower} Dexterity.'
   - WHEN card_played[attack] FREQ every_n(3) DO apply_power DEXTERITY_POWER 1 TO self  (src 3)
@@ -481,7 +483,7 @@ LANTERN [full] kw=[] slots=['combat']
 LARGE_CAPSULE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, obtain {Relics} random Relics. Add an additional Strike and Defend to your Deck.'
   - WHEN pickup FREQ one_shot DO gain_relic 2 TO self  (src 3)
-  - WHEN pickup FREQ one_shot DO create_card->deck 2 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card->deck 2 TO cards OBJ strike|defend  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 LASTING_CANDY [full] kw=[] slots=['combat', 'rewards']
   TEXT: 'Every other combat, your card rewards gain an additional Power.'
@@ -497,11 +499,11 @@ LAVA_ROCK [full] kw=[] slots=['rewards']
   # code-only dropped: WHEN rewards IF boss_combat DO reward_mod 2
 LEAD_PAPERWEIGHT [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, choose 1 of 2 Colorless cards to add to your Deck.'
-  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO create_card->deck 1 TO cards OBJ colorless  (src 2)
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 LEAFY_POULTICE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Transform 1 of your Strikes and 1 of your Defends and lose {MaxHp} Max HP.'
-  - WHEN pickup FREQ one_shot DO transform 2 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO transform 2 TO cards OBJ strike|defend  (src 3)
   - WHEN pickup FREQ one_shot DO lose_max_hp 12 TO self  (src 3)
 LEES_WAFFLE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, raise your Max HP by {MaxHp} and heal all of your HP.'
@@ -579,10 +581,10 @@ MR_STRUGGLES [full] kw=[] slots=['combat']
   - WHEN turn_start DO damage equal-to(turn_number) TO all_enemies  (src 3)
 MUMMIFIED_HAND [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a Power, a random card in your Hand is free to play that turn.'
-  - WHEN card_played[power] DO cost_change 0 TO cards  (src 2)
+  - WHEN card_played[power] DO cost_change 0 TO cards OBJ random  (src 2)
 MUSIC_BOX [full] kw=[] slots=['combat']
   TEXT: 'Create an Ethereal copy of the first Attack you play each turn.'
-  - WHEN card_played[attack] FREQ once_per_turn DO create_card->hand 1 TO cards  (src 3)
+  - WHEN card_played[attack] FREQ once_per_turn DO create_card->hand 1 TO cards OBJ ethereal|attack  (src 3)
   # code-only dropped: WHEN card_played DO other TO self
 MYSTIC_LIGHTER [full] kw=[] slots=['combat']
   TEXT: 'Enchanted Attacks deal {Damage} additional damage.'
@@ -590,7 +592,7 @@ MYSTIC_LIGHTER [full] kw=[] slots=['combat']
 NEOWS_BONES [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, gain {Relics} random Neow Relics. Add {Curses} random Curses to your Deck.'
   - WHEN pickup FREQ one_shot DO gain_relic 2 TO self  (src 2)
-  - WHEN pickup FREQ one_shot DO add_curse->deck 1 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO add_curse->deck 1 TO cards OBJ curse|random  (src 2)
   # code-only dropped: WHEN pickup DO create_card->deck 1 TO cards
 NEOWS_SACRIFICE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, procure 1 Ambergris and add 1 Guilty to your Deck.'
@@ -599,7 +601,7 @@ NEOWS_SACRIFICE [full] kw=[] slots=['pickup']
   # code-only dropped: WHEN pickup DO other->deck 1 TO cards
 NEOWS_TALISMAN [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Upgrade 1 of your Strikes and 1 of your Defends.'
-  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards OBJ strike|defend  (src 3)
 NEOWS_TORMENT [full] kw=[] slots=['pickup']
   TEXT: "Upon pickup, add 1 Neow's Fury to your Deck."
   - WHEN pickup FREQ one_shot DO create_card NEOWS_FURY->deck 1 TO cards  (src 2)
@@ -619,7 +621,7 @@ NUTRITIOUS_OYSTER [full] kw=[] slots=['pickup']
   - WHEN pickup FREQ one_shot DO max_hp 11 TO self  (src 3)
 NUTRITIOUS_SOUP [full] kw=[] slots=['pickup']
   TEXT: "Upon pickup, Enchant all Strikes in your Deck with Tezcatara's Ember."
-  - WHEN pickup FREQ one_shot DO enchant ALL TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO enchant->deck ALL TO cards OBJ strike ENCHANT TEZCATARAS_EMBER  (src 3)
 ODDLY_SMOOTH_STONE [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {DexterityPower} Dexterity.'
   - WHEN combat_start DO apply_power DEXTERITY_POWER 1 TO self  (src 3)
@@ -628,7 +630,7 @@ OLD_COIN [full] kw=[] slots=['pickup']
   - WHEN pickup FREQ one_shot DO gold 300 TO self  (src 3)
 ORANGE_DOUGH [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, add {Cards} random Colorless cards into your Hand.'
-  - WHEN combat_start DO create_card->hand 2 TO cards  (src 3)
+  - WHEN combat_start DO create_card->hand 2 TO cards OBJ colorless|random  (src 3)
   # trigger text=combat_start code=turn_start
 ORICHALCUM [full] kw=[] slots=['combat']
   TEXT: 'If you end your turn without Block, gain {Block} Block.'
@@ -645,7 +647,7 @@ PAELS_BLOOD [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO draw_mod 1 TO self
 PAELS_CLAW [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Enchant all Defends with {EnchantmentName}.'
-  - WHEN pickup FREQ one_shot DO enchant ALL TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO enchant ALL TO cards OBJ defend  (src 3)
 PAELS_EYE [full] kw=[] slots=['combat']
   TEXT: 'The first time each combat you end your turn without playing cards, Exhaust your Hand, and take an extra turn.'
   - WHEN turn_end FREQ once_per_combat IF no_cards_played DO exhaust ALL TO cards  (src 3)
@@ -675,7 +677,7 @@ PAELS_TEARS [full] kw=[] slots=['combat']
   # code-only dropped: WHEN turn_start DO energy 2 TO self
 PAELS_TOOTH [partial] kw=[] slots=['combat', 'pickup']
   TEXT: 'Upon pickup, remove {Cards} cards from your Deck. After each combat, randomly add 1 back Upgraded.'
-  - WHEN pickup FREQ one_shot DO remove_card 5 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO remove_card->deck 5 TO cards  (src 3)
   - WHEN combat_end DO upgrade 1 TO cards  (src 1)
   - WHEN combat_end DO create_card->deck 1 TO cards  (src 1)
   # text sentences parsed 1/2
@@ -686,7 +688,7 @@ PAELS_WING [partial] kw=[] slots=['combat', 'rewards']
   # text sentences parsed 1/2
 PANDORAS_BOX [full] kw=[] slots=['pickup']
   TEXT: 'Transform ALL Strikes and Defends.'
-  - WHEN pickup FREQ one_shot DO transform ALL TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO transform ALL TO cards OBJ strike|defend  (src 3)
 PANTOGRAPH [full] kw=[] slots=['combat']
   TEXT: 'At the start of each Boss combat, heal {Heal} HP.'
   - WHEN combat_start IF boss_combat DO heal 25 TO self  (src 3)
@@ -757,15 +759,16 @@ PRAYER_WHEEL [full] kw=[] slots=['rewards']
   # code-only dropped: WHEN rewards DO reward_mod
 PRECARIOUS_SHEARS [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, remove {Cards} cards from your Deck and lose {Damage} HP.'
-  - WHEN pickup FREQ one_shot DO remove_card 2 TO cards  (src 3)
-  - WHEN pickup FREQ one_shot DO lose_hp 16 TO self  (src 3)
+  - WHEN pickup FREQ one_shot DO remove_card->deck 2 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO lose_hp 16 TO self  (src 2)
   # code-only dropped: WHEN pickup DO damage 0xCount
+  # code-only dropped: WHEN pickup DO self_damage 16 TO self
 PRECISE_SCISSORS [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, remove {Cards} cards from your Deck.'
-  - WHEN pickup FREQ one_shot DO remove_card 1 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO remove_card->deck 1 TO cards  (src 3)
 PRESERVED_FOG [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, remove {Cards} cards from your Deck. Add Folly to your Deck.'
-  - WHEN pickup FREQ one_shot DO remove_card 3 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO remove_card->deck 3 TO cards  (src 3)
   - WHEN pickup FREQ one_shot DO create_card FOLLY->deck 1 TO cards  (src 2)
   # code-only dropped: WHEN pickup DO add_curse 1 TO cards
 PRISMATIC_GEM [full] kw=[] slots=['combat', 'rewards']
@@ -780,7 +783,7 @@ PUMPKIN_CANDLE [full] kw=[] slots=['combat', 'rest_site']
   # code-only dropped: WHEN passive DO energy_mod 1 TO self
 PUNCH_DAGGER [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Enchant an Attack with Momentum {Momentum}.'
-  - WHEN pickup FREQ one_shot DO enchant 1 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO enchant 1 TO cards OBJ attack ENCHANT MOMENTUM  (src 3)
 RADIANT_PEARL [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, add {Cards} Luminesces into your Hand.'
   - WHEN combat_start DO create_card LUMINESCE->hand 1 TO cards  (src 3)
@@ -808,11 +811,11 @@ REGAL_PILLOW [full] kw=[] slots=['rest_site']
   - WHEN rest_site DO heal 15 TO self  (src 3)
 REPTILE_TRINKET [full] kw=[] slots=['combat']
   TEXT: 'Whenever you use a potion, gain {StrengthPower} Strength this turn.'
-  - WHEN potion_used FREQ this_turn DO apply_power STRENGTH_POWER 3 TO self  (src 2)
+  - WHEN potion_used FREQ this_turn DO apply_power STRENGTH_POWER 3 TO self FOR this_turn  (src 2)
   # code-only dropped: WHEN potion_used DO apply_power REPTILE_TRINKET_POWER 3 TO self
 RINGING_TRIANGLE [full] kw=[] slots=['combat']
   TEXT: 'Retain your Hand on the first turn of combat.'
-  - WHEN combat_start DO retain ALL TO cards  (src 2)
+  - WHEN combat_start DO retain->hand ALL TO cards  (src 2)
 RING_OF_THE_DRAKE [full] kw=[] slots=['combat']
   TEXT: 'At the start of your first {Turns} turns, draw {Cards} additional cards.'
   - WHEN turn_start FREQ first_n_turns(3) DO draw 2 TO self  (src 2)
@@ -846,7 +849,7 @@ SAI [full] kw=[] slots=['combat']
   - WHEN turn_start DO block 7 TO self  (src 3)
 SAND_CASTLE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Upgrade {Cards} random cards.'
-  - WHEN pickup FREQ one_shot DO upgrade 6 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO upgrade 6 TO cards OBJ random  (src 3)
 SCREAMING_FLAGON [full] kw=[] slots=['combat']
   TEXT: 'If you end your turn with no cards in your Hand, deal {Damage} damage to ALL enemies.'
   - WHEN turn_end IF hand_empty DO damage 20 TO all_enemies  (src 3)
@@ -885,7 +888,7 @@ SIGNET_RING [full] kw=[] slots=['pickup']
 SILKEN_TRESS [full] kw=[] slots=['pickup', 'rewards']
   TEXT: 'Upon pickup, lose all Gold. Enchant all cards in your first card reward with Glam.'
   - WHEN pickup FREQ one_shot DO lose_gold ALL TO self  (src 3)
-  - WHEN rewards DO enchant ALL TO cards  (src 3)
+  - WHEN rewards DO enchant ALL TO cards ENCHANT GLAM  (src 3)
 SILVER_CRUCIBLE [partial] kw=[] slots=['rewards']
   TEXT: 'The first {Cards} card rewards you see are Upgraded. The first Treasure Chest you open is empty.'
   - WHEN rewards DO upgrade 1 TO cards  (src 3)
@@ -931,7 +934,7 @@ STONE_CALENDAR [full] kw=[] slots=['combat']
   - WHEN turn_end#7 FREQ nth_turn DO damage 52 TO all_enemies  (src 3)
 STONE_CRACKER [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, Upgrade {Cards} random cards in your Draw Pile for the rest of combat.'
-  - WHEN combat_start DO upgrade 2 TO cards  (src 3)
+  - WHEN combat_start DO upgrade->draw 2 TO cards OBJ random FOR this_combat  (src 3)
 STONE_HUMIDIFIER [full] kw=[] slots=['rest_site']
   TEXT: 'Whenever you Rest at a Rest Site, raise your Max HP by {MaxHp}.'
   - WHEN rest_site DO max_hp 5 TO self  (src 3)
@@ -957,7 +960,7 @@ SWORD_OF_STONE [full] kw=[] slots=['combat']
   # code-only dropped: WHEN combat_end IF elite_combat DO other TO self
 SYMBIOTIC_VIRUS [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, Channel {Dark} Dark.'
-  - WHEN combat_start DO channel_orb 1 TO self  (src 3)
+  - WHEN combat_start DO channel_orb 1 TO self ORB DARK_ORB  (src 3)
   # trigger text=combat_start code=turn_start
 TANXS_WHISTLE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, add 1 Whistle to your Deck.'
@@ -990,11 +993,11 @@ TINY_MAILBOX [full] kw=[] slots=['rest_site']
   # code-only dropped: WHEN rest_site DO rest_mod
 TOASTY_MITTENS [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, Exhaust 1 card from your Hand and gain {StrengthPower} Strength.'
-  - WHEN turn_start DO exhaust 1 TO cards  (src 3)
+  - WHEN turn_start DO exhaust->hand 1 TO cards  (src 3)
   - WHEN turn_start DO apply_power STRENGTH_POWER 1 TO self  (src 3)
 TOOLBOX [full] kw=[] slots=['combat']
   TEXT: 'At the start of each combat, choose 1 of {Cards} random Colorless cards and add the chosen card into your Hand.'
-  - WHEN combat_start DO create_card->hand 1 TO cards  (src 3)
+  - WHEN combat_start DO create_card->hand 1 TO cards OBJ colorless|random  (src 3)
   # trigger text=combat_start code=turn_start
 TOUCH_OF_OROBAS [partial] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, replace your starter Relic with an Ancient version.'
@@ -1017,7 +1020,7 @@ TOY_BOX [partial] kw=[] slots=['combat', 'pickup']
   # text sentences parsed 1/2
 TRI_BOOMERANG [full] kw=[] slots=['pickup']
   TEXT: 'Choose {Cards} Attacks in your Deck. Enchant them with Instinct.'
-  - WHEN pickup[attack] FREQ one_shot DO enchant 3 TO cards  (src 3)
+  - WHEN pickup[attack] FREQ one_shot DO enchant 3 TO cards OBJ attack ENCHANT INSTINCT  (src 3)
 TUNGSTEN_ROD [full] kw=[] slots=['combat']
   TEXT: 'Whenever you would lose HP, lose {HpLossReduction} less.'
   - WHEN hp_lost DO hp_loss_mod 1 TO self  (src 3)
@@ -1034,7 +1037,7 @@ UNCEASING_TOP [full] kw=[] slots=['combat']
   - WHEN hand_empty IF hand_empty DO draw 1 TO self  (src 3)
 UNDYING_SIGIL [full] kw=[] slots=['combat']
   TEXT: 'Enemies with at least as much Doom as HP deal 50% less damage.'
-  - WHEN passive IF enemy_has_doom DO damage_mod -50% TO all_enemies  (src 3)
+  - WHEN passive IF doom_at_least_hp DO damage_mod -50% TO all_enemies  (src 3)
 UNSETTLING_LAMP [full] kw=[] slots=['combat']
   TEXT: 'Each combat, the first time you play a card that Debuffs an enemy, double its effect.'
   - WHEN card_played[debuff_card] FREQ once_per_combat DO double TO self  (src 2)
@@ -1061,9 +1064,10 @@ VERY_HOT_COCOA [full] kw=[] slots=['combat']
   # trigger text=combat_start code=turn_start
 VEXING_PUZZLEBOX [full] kw=[] slots=['combat']
   TEXT: "At the start of each combat, add a random card into your Hand. It's free to play this turn."
-  - WHEN combat_start DO create_card->hand 1 TO cards  (src 3)
-  - WHEN combat_start FREQ this_turn DO cost_change 0 TO cards  (src 2)
+  - WHEN combat_start DO create_card->hand 1 TO cards OBJ random  (src 3)
+  - WHEN combat_start FREQ this_turn DO cost_change 0 TO cards OBJ random FOR this_turn  (src 2)
   # trigger text=combat_start code=turn_start
+  # v3: a sentence referring back takes the previous clause's object type
 VITRUVIAN_MINION [full] kw=[] slots=['combat']
   TEXT: 'Cards containing "Minion" deal double damage and gain double Block.'
   - WHEN passive DO damage_mod x2 TO self  (src 3)
@@ -1071,14 +1075,14 @@ VITRUVIAN_MINION [full] kw=[] slots=['combat']
   # code-only dropped: WHEN passive DO block_mod TO self
 WAR_HAMMER [full] kw=[] slots=['combat']
   TEXT: 'Whenever you kill an Elite, Upgrade {Cards} random cards.'
-  - WHEN enemy_killed IF elite_combat DO upgrade 4 TO cards  (src 3)
+  - WHEN enemy_killed IF elite_combat DO upgrade 4 TO cards OBJ random  (src 3)
   # trigger text=enemy_killed code=combat_end
 WAR_PAINT [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Upgrade {Cards} random Skills.'
-  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards OBJ skill|random  (src 3)
 WHETSTONE [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Upgrade {Cards} random Attacks.'
-  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards  (src 2)
+  - WHEN pickup FREQ one_shot DO upgrade 2 TO cards OBJ attack|random  (src 2)
 WHISPERING_EARRING [full] kw=[] slots=['combat']
   TEXT: 'Gain {Energy} energy at the start of each turn. Vakuu plays your first turn for you.'
   - WHEN turn_start DO energy 1 TO self  (src 2)
@@ -1091,7 +1095,7 @@ WHITE_BEAST_STATUE [full] kw=[] slots=['rewards']
   # code-only dropped: WHEN rewards DO reward_mod
 WHITE_STAR [full] kw=[] slots=['rewards']
   TEXT: 'Elites drop an additional Rare card reward.'
-  - WHEN rewards IF elite_combat DO card_reward TO self  (src 2)
+  - WHEN rewards IF elite_combat DO card_reward TO self OBJ rare  (src 2)
   # code-only dropped: WHEN rewards IF elite_combat DO reward_mod
 WINGED_BOOTS [full] kw=[] slots=['map']
   TEXT: 'You may ignore paths when choosing the next rooms to travel to {Rooms} times.'
@@ -1099,7 +1103,7 @@ WINGED_BOOTS [full] kw=[] slots=['map']
 WING_CHARM [full] kw=[] slots=['rewards']
   TEXT: 'A random card in each card reward is Enchanted with Swift {SwiftAmount}.'
   - WHEN rewards DO reward_mod  (src 2)
-  - WHEN rewards DO enchant TO cards  (src 3)
+  - WHEN rewards DO enchant TO cards OBJ random ENCHANT SWIFT  (src 3)
 WONGOS_MYSTERY_TICKET [full] kw=[] slots=['combat']
   TEXT: 'Receive {Repeat} random Relics after {RemainingCombats} combats.'
   - WHEN combat_end FREQ after_n_combats(5) DO gain_relic 3 TO self  (src 2)
