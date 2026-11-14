@@ -1556,6 +1556,7 @@ class MinibatchUpdater:
 
         self.eager = loss_fn
         self.compiled = compile_fn(loss_fn, cfg.compile, use_static_rows(cfg))
+        self.grad_probe = None          # monitor hook (group D): called with the model between backward and the clip
         self.cudagraphs = _cudagraphs(cfg.compile, torch.device(device))
 
     def set_ent_coef(self, v: float) -> None:
@@ -1590,6 +1591,8 @@ class MinibatchUpdater:
         self.opt.zero_grad(set_to_none=True)
         loss, st = self.loss(*args, compiled=compiled)
         loss.backward()
+        if self.grad_probe is not None:     # monitor hook: reads the unclipped gradients (no write)
+            self.grad_probe(self.model)
         gn = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.max_grad_norm)
         self.opt.step()
         if self.push_step_eta > 0:      # after the Adam step, outside the clip and the optimizer
@@ -1939,10 +1942,11 @@ def plan_run(given: dict, resume: str | None = None, log=print) -> tuple[TrainCo
 
 
 def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: Path | None = None,
-          given: dict | None = None, episode_hooks=()) -> dict:
+          given: dict | None = None, episode_hooks=(), monitor=None) -> dict:
     """Train until a budget ends the session (or SIGINT / SIGTERM). `resume` = a checkpoint dict from `plan_run`;
     `given` = the command line's explicit settings (recorded in config.json ``sessions[]``); `episode_hooks` =
-    callables added to ``episodes.EPISODE_HOOKS`` for this call (fields of the episodes.jsonl rows).
+    callables added to ``episodes.EPISODE_HOOKS`` for this call (fields of the episodes.jsonl rows); `monitor` = a
+    ``monitor.MonitorConfig`` (diagnostics / alerts / W&B; None or every group off = no monitor code runs).
 
     Before anything is created: an eval seed set (``eval_seedset`` with ``eval_every``, ``eval_at_seedset`` with
     ``eval_at``) with games of a frozen blind set is refused unless ``allow_blind`` + ``blind_purpose``
@@ -2001,6 +2005,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
     env = (VecEnv if cfg.overlap == "off" else VecPair)(cfg.envs, **env_kwargs(cfg, seed_text))
     old_handlers: dict = {}
     ov = None                           # --overlap double: the lane rollout (sts2train.overlap)
+    mon = None                          # monitor hook: sts2train.monitor (read-only diagnostics, alerts, W&B)
     try:
         if cfg.start_mode == "stream":
             stream = SeedStream(stream_prefix(cfg), cfg.characters, cfg.ascension, guard=guard,
@@ -2237,8 +2242,15 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             + (f" [static rows: cand / prompt_options {cfg.max_rows} wide]" if static else ""))
 
         dtypes = {k: env.buffers[k].dtype for k in env.buffers.arrays}
+        # --- monitor hook: build (loads a --ref-checkpoint under fork_rng; its input buffers join the store) ---
+        from .monitor import build as build_monitor
+        mon = build_monitor(monitor, cfg=cfg, run=run, model=model, spec=spec, device=device, amp=amp, static=static,
+                            teacher=teacher, library=ModelSpec.from_schema(schema_of(load())), upd0=upd0, log=log,
+                            cfg_record=config_dict(cfg))
+        # ---
         # the buffers the student and (kick) the teacher read: each model reads its own from the shared batch
-        bufs = tuple(dict.fromkeys(model.input_buffers + (teacher.input_buffers if teacher is not None else ())))
+        bufs = tuple(dict.fromkeys(model.input_buffers + (teacher.input_buffers if teacher is not None else ())
+                                   + (mon.extra_buffers() if mon is not None else ())))
         if bufs != input_buffers(False) and ov is not None:
             raise ValueError("model inputs version 2 with --overlap double is not supported (run --overlap off)")
         store = RolloutStore(spec, cfg.rollout, cfg.envs, cfg.max_rows, dtypes, device, buffers=bufs)
@@ -2249,6 +2261,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         ex_item = (np.full((cfg.rollout, cfg.envs), -1, dtype=np.int8)    # --explore-push-step: their explore item
                    if ex_mask is not None and cfg.explore_push_step > 0 else None)
         log(f"rollout store: {store.nbytes / 2**20:.0f} MiB on {device}")
+        if mon is not None:                 # monitor hook: the store to read, the updater's grad probe (group D)
+            mon.attach(store, updater)
 
         ckpts = CheckpointManager(run, cfg.keep_ckpts)
         metrics = JsonlWriter(run / "metrics.jsonl", keep_upto=upd0)
@@ -2383,6 +2397,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             if skip:
                 row["best_skip"] = skip
             evals.write(row)
+            if mon is not None:                 # monitor hook: W&B eval row + per-game table, eval alerts
+                mon.on_eval(row, out)
             last_eval = row
             if not cfg.no_best and is_new_best(row, best_eval):   # best.pt: the clean eval with the highest progress
                 best_eval = row
@@ -2442,6 +2458,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        "loop_breaks": lb.get("loop_breaks"), "games_with_loop_breaks": lb.get("games_with_loop_breaks"),
                        "seconds": round(time.monotonic() - t, 2)}
                 evals.write(row)
+                if mon is not None:             # monitor hook
+                    mon.on_eval(row, out)
                 rows.append(row)
             log(f"[eval-at u{upd}] {cfg.eval_at_seedset}: " + "; ".join(
                 f"{r['mode']} " + (f"error {r['error']}" if r.get("error") else
@@ -2662,6 +2680,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 gae = delta + cfg.gamma * cfg.lam * nonterm * gae
                 adv[t] = gae
             ret = adv + store.values
+            if mon is not None:                 # monitor hook: parameter snapshot (group D)
+                mon.before_update(upd + 1)
 
             if cfg.start_mode == "stream":
                 env.prefetch()                      # the lookahead's templates, in a thread while the update runs
@@ -2722,6 +2742,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             stats = torch.stack(stats).cpu().numpy() if stats else None
             update_s = time.monotonic() - t_up
             if stats is not None and not np.isfinite(stats[:, STAT_NAMES.index("loss")]).all():
+                if mon is not None:             # monitor hook: report before the (unchanged) stop
+                    mon.on_nonfinite_loss(upd + 1, dict(zip(stat_names(cfg), (float(x) for x in
+                                                                             np.nanmean(stats, 0)))))
                 raise FloatingPointError(f"non-finite loss at update {upd + 1}")
             sm = dict(zip(stat_names(cfg), (float(x) for x in np.mean(stats, 0)))) if stats is not None else {}
             if stats is not None and cfg.explore_push_step > 0:    # the update's pushed samples: a sum, weighted means
@@ -2831,7 +2854,11 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                              ep_this, shaper), **lb_st, **cy_st, **ex_st,
                    "reward_sum_trained": float(store.rewards.reshape(-1)[idx_all].sum(dtype=np.float64)),
                    **gpu_memory(device)}
+            if mon is not None:                 # monitor hook: the diagnostics fields (read-only)
+                row.update(mon.after_update(upd, adv=adv, ret=ret, idx_all=idx_all, row=row))
             metrics.write(row)
+            if mon is not None:                 # monitor hook: W&B row, alerts (may raise with --alert-stop-on-nan)
+                mon.on_metrics(row)
             episodes_log.write_update(upd, c["sessions"], ep_this)
             failed_starts = track.pop_failed()
             if failed_starts:
@@ -2938,6 +2965,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             t_lb = breaker.totals()
             summary["rollout_loop_breaker"] = {k: t_lb[k] for k in ("k", "window", "loop_breaks", "no_op_actions",
                                                                     "cycle_revisits")}
+        if mon is not None:                     # monitor hook
+            summary["monitor"] = {"t_diag_s": round(mon.t_diag, 2),
+                                   "alerts": mon.alerts.fired if mon.alerts is not None else None}
+            mon.close(summary)
         atomic_write_json(run / "summary.json", summary)
         return summary
     except BaseException as e:
@@ -2957,6 +2988,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         if ov is not None:
             with contextlib.suppress(Exception):
                 ov.close()
+        if mon is not None:                     # monitor hook
+            with contextlib.suppress(Exception):
+                mon.close()
         env.close()
 
 

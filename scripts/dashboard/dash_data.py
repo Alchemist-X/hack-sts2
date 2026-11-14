@@ -1037,7 +1037,47 @@ for tail_run, tail_done, stride in steps:
         break
 metrics.sort(key=lambda m: (m["run"], m["update"]))
 
+# ------------------------------------------------------------------------------------------------ diag / alerts
+# Monitoring fields of the trainer (sts2train.monitor, docs/training-monitoring-2026-11-14.md). Written only when a
+# run has them (diag.json / alerts.json are new datasets; the v2 contract's files are unchanged).
+DIAG_TYPES = ("combat", "card_reward", "reward_other", "map", "rest", "shop", "event", "prompt", "combat_prompt")
+DIAG_SCALARS = ("probe.entropy", "probe.approx_kl", "ref.kl", "ref.agree", "upd.ratio", "upd.policy.ratio",
+                "upd.value.ratio", "upd.trunk.ratio", "upd.encoders.ratio", "adv.std", "adv.p95",
+                "plast.dormant_frac", "plast.srank_frac", "sys.mem_avail_frac", "sys.gpu_util", "t_diag_s")
+
+
+def diag_row(lid, r):
+    out = {"run": lid, "update": intv(r.get("update"))}
+    for k in DIAG_SCALARS:
+        out[k.replace(".", "_")] = num(r.get(k))
+    for t in DIAG_TYPES:
+        for st in ("share", "entropy", "approx_kl", "p_new", "ev", "ref_kl"):
+            out[f"{t}_{st}"] = num(r.get(f"by_type.{t}.{st}"))
+    abl = [num(v) for k, v in r.items() if k.startswith("inputs.") and k.endswith(".ablate_kl") and num(v) is not None]
+    out["inputs_ablate_kl_max"] = max(abl) if abl else None
+    return out
+
+
+diag = []
+for lid in all_ids:
+    rows_ = [diag_row(lid, raw[lid][u]) for u in sorted(raw.get(lid) or {})
+             if any(k.startswith(("by_type.", "upd.", "ref.")) for k in raw[lid][u])]
+    diag += thin(rows_, tail_run if lid in running_set else tail_done, stride)
+alerts_rows = []
+for d, ids in dir_lines.items():
+    for a in read_jsonl(os.path.join(d, "alerts.jsonl")):
+        u = intv(a.get("update"))
+        alerts_rows.append({"run": owner(d, u) if u is not None else (ids[0] if ids else None), "update": u,
+                            "time": a.get("time"), "rule": a.get("rule"), "key": a.get("key"),
+                            "message": str(a.get("message") or "")[:300]})
+
 # ----------------------------------------------------------------------------------------------------------- write
+if diag:
+    p = write(OUT, "diag", diag)
+    print(f"diag.json: {len(diag)} rows, {os.path.getsize(p)} B")
+if alerts_rows:
+    p = write(OUT, "alerts", alerts_rows)
+    print(f"alerts.json: {len(alerts_rows)} rows, {os.path.getsize(p)} B")
 for name, rows in (("status", status), ("plan", plan), ("timeline", timeline), ("metrics", metrics),
                    ("evals", evals), ("lines", lines), ("line_events", line_events), ("throughput", throughput),
                    ("system", system)):

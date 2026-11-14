@@ -446,7 +446,80 @@ def _train_parser(sub) -> argparse.ArgumentParser:
     g.add_argument("--kick-anneal-updates", dest="kick_anneal_updates", type=int, metavar="N",
                    help="then linear to exactly 0 at update H + N, 0 afterwards (default "
                         f"{D.kick_anneal_updates}; H + N must be > 0 with a coefficient > 0)")
+    _monitor_flags(tr)
     return tr
+
+
+def _monitor_flags(tr) -> None:
+    """Monitoring flags (sts2train.monitor; docs/training-monitoring-2026-11-14.md). Their dests start with mon_ and
+    go to `monitor_config`, not to the TrainConfig (they are per session, not part of the run's recipe)."""
+    from .monitor import DEFAULT_ON, MonitorConfig
+
+    M = MonitorConfig()
+    g = tr.add_argument_group("monitoring (read-only diagnostics, in-process alerts, optional W&B)")
+    B = argparse.BooleanOptionalAction
+    g.add_argument("--diag-off", dest="mon_off", action="store_true",
+                   help="every monitoring group off (the flags below can turn single groups back on)")
+    g.add_argument("--diag-all", dest="mon_all", action="store_true",
+                   help="every diagnostics group A-G on (alerts stay as set; W&B stays off unless --wandb)")
+    for grp, letter, what in (("by_type", "A", "per-decision-type statistics"), ("adv", "B", "advantage / return "
+                              "distribution"), ("ref", "C", "reference-policy drift (default: on with a teacher or "
+                              "--ref-checkpoint)"), ("update", "D", "update size per module group"),
+                              ("inputs", "E", "use of zero-initialised input paths"),
+                              ("plasticity", "F", "dormant units and feature rank"), ("sys", "G", "system sampling")):
+        flag = "--diag-" + grp.replace("_", "-")
+        g.add_argument(flag, dest=f"mon_{grp}", action=B,
+                       help=f"group {letter}: {what} (default {'on' if grp in DEFAULT_ON else 'off'})")
+    g.add_argument("--diag-probe-every", dest="mon_probe_every", type=int, metavar="N",
+                   help=f"group A's forward-based statistics every N updates (default {M.probe_every}; 0 = never)")
+    g.add_argument("--diag-probe-states", dest="mon_probe_states", type=int, metavar="S",
+                   help=f"stratified probe sample size (default {M.probe_states})")
+    g.add_argument("--diag-every", dest="mon_diag_every", type=int, metavar="N",
+                   help=f"groups E (ratios, ablations) and F every N updates (default {M.diag_every})")
+    g.add_argument("--diag-ablate-states", dest="mon_ablate_states", type=int, metavar="S",
+                   help=f"group E ablation sample size (default {M.ablate_states})")
+    g.add_argument("--diag-plast-states", dest="mon_plast_states", type=int, metavar="S",
+                   help=f"group F fixed probe batch size (default {M.plast_states})")
+    g.add_argument("--ref-checkpoint", dest="mon_ref_checkpoint", metavar="CKPT",
+                   help="reference policy of group C (default: the run's --teacher)")
+    g.add_argument("--ref-every", dest="mon_ref_every", type=int, metavar="N",
+                   help=f"group C every N updates (default {M.ref_every})")
+    g.add_argument("--ref-states", dest="mon_ref_states", type=int, metavar="S",
+                   help=f"group C sample size (default {M.ref_states})")
+    g.add_argument("--alerts", dest="mon_alerts", action=B, help="group H: in-process alerts (default on)")
+    g.add_argument("--alert-rules", dest="mon_alert_rules", metavar="JSON",
+                   help="alert rule overrides: a JSON file or inline JSON (sts2train.alerts)")
+    g.add_argument("--alert-cmd", dest="mon_alert_cmd", metavar="CMD",
+                   help="command run on every alert with the alert row as JSON on stdin")
+    g.add_argument("--alert-stop-on-nan", dest="mon_alert_stop_on_nan", action="store_true",
+                   help="stop the run when a metrics row has a non-finite loss / grad norm / entropy / KL")
+    g.add_argument("--alert-baseline-eval", dest="mon_alert_baseline_eval", metavar="DIR",
+                   help="pinned baseline evaluation directory for the paired eval-regression rule (default: the "
+                        "first evaluation of each series)")
+    g.add_argument("--wandb", dest="mon_wandb", action=B,
+                   help="group I: mirror metrics / evals / alerts to Weights & Biases (default off; the key only from "
+                        "WANDB_API_KEY or `wandb login`)")
+    g.add_argument("--wandb-project", dest="mon_wandb_project", metavar="P", help=f"default {M.wandb_project}")
+    g.add_argument("--wandb-entity", dest="mon_wandb_entity", metavar="E")
+    g.add_argument("--wandb-name", dest="mon_wandb_name", metavar="NAME", help="default: the run directory's name")
+    g.add_argument("--wandb-group", dest="mon_wandb_group", metavar="G")
+    g.add_argument("--wandb-mode", dest="mon_wandb_mode", choices=("online", "offline", "disabled"))
+
+
+def monitor_config(given: dict):
+    """Pop the mon_* keys out of `given` -> a MonitorConfig (defaults when none was given)."""
+    from .monitor import GROUPS, MonitorConfig
+
+    m = {k[4:]: given.pop(k) for k in list(given) if k.startswith("mon_")}
+    off, all_ = m.pop("off", False), m.pop("all", False)
+    base = MonitorConfig.all_off() if off else MonitorConfig()
+    d = {f: getattr(base, f) for f in base.__dataclass_fields__}
+    if all_:
+        d.update({g: True for g in GROUPS if g not in ("alerts", "wandb", "ref")})
+    if "ref_checkpoint" in m and m["ref_checkpoint"]:
+        m["ref_checkpoint"] = os.path.abspath(os.path.expanduser(m["ref_checkpoint"]))
+    d.update(m)
+    return MonitorConfig.from_dict(d)
 
 
 def _float_or_none(v: str):
@@ -775,6 +848,7 @@ def main(argv=None) -> int:
         from .ppo import plan_run, train
 
         given = {k: v for k, v in vars(a).items() if k != "cmd"}
+        monitor = monitor_config(given)     # the mon_* flags (per session; not part of the TrainConfig)
         resume = given.pop("resume", None)
         if "minutes" in given:
             given["max_hours"] = given.pop("minutes") / 60.0
@@ -833,7 +907,7 @@ def main(argv=None) -> int:
             log("NOTE: --shaped is the LEGACY smoke objective (floor-reached shaping); the default is --objective protocol.")
         log(f"run directory: {cfg.out}")
         try:
-            s = train(cfg, log=log, resume=ck, resume_path=ck_path, given=given)
+            s = train(cfg, log=log, resume=ck, resume_path=ck_path, given=given, monitor=monitor)
         except (BigLocalRunError, SpecMismatch, IsolationError, BlindSetError) as e:
             log(f"error: {e}")
             return 2
