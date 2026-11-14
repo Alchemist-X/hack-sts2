@@ -14,6 +14,17 @@ public sealed class ZenWeaver : EventModel
 
     public const int BreathingTechniquesCards = 1; // v0.113.0 ZenWeaver.cs:147 (was 2)
 
+    /// <summary>v0.111.0 Models.Events/ZenWeaver.cs:377 DynamicVar("BreathingTechniquesCost", 50m).</summary>
+    public const int BreathingTechniquesCostV0111 = 50;
+
+    /// <summary>v0.111.0 Models.Events/ZenWeaver.cs:147 `new CardModel[2]`: two Enlightenment cards.</summary>
+    public const int BreathingTechniquesCardsV0111 = 2;
+
+    /// <summary>The Breathing Techniques price under the run's rules (the encoder's EventOptionVars prefers this accessor).</summary>
+    public static int BreathingTechniquesCostFor(RunState rs) => rs.IsV0113 ? BreathingTechniquesCost : BreathingTechniquesCostV0111;
+
+    public static int BreathingTechniquesCardsFor(RunState rs) => rs.IsV0113 ? BreathingTechniquesCards : BreathingTechniquesCardsV0111;
+
     public const string RemovalSite = "ZEN_WEAVER:REMOVE";
 
     public override string Id => EventId;
@@ -32,8 +43,8 @@ public sealed class ZenWeaver : EventModel
     private void BreathingTechniques(RunState rs)
     {
         var owner = Owner!;
-        PlayerCmd.LoseGold(rs, BreathingTechniquesCost, owner, GoldLossType.Spent);
-        var cards = new CardInstance[BreathingTechniquesCards];
+        PlayerCmd.LoseGold(rs, BreathingTechniquesCostFor(rs), owner, GoldLossType.Spent);
+        var cards = new CardInstance[BreathingTechniquesCardsFor(rs)];
         for (int i = 0; i < cards.Length; i++)
         {
             cards[i] = CardFactory.CreateRunCard(rs, CardRegistry.Get(EnlightenmentId), owner);

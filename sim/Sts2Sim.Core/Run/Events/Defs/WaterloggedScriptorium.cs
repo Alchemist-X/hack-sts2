@@ -10,6 +10,12 @@ public sealed class WaterloggedScriptorium : EventModel
 
     public const int PricklySpongeGold = 120; // v0.113.0 WaterloggedScriptorium.cs (was 99)
 
+    /// <summary>v0.111.0 Models.Events/WaterloggedScriptorium.cs:314 GoldVar("PricklySpongeGold", 99).</summary>
+    public const int PricklySpongeGoldV0111 = 99;
+
+    /// <summary>The Prickly Sponge price under the run's rules (the encoder's EventOptionVars prefers this accessor).</summary>
+    public static int PricklySpongeGoldFor(RunState rs) => rs.IsV0113 ? PricklySpongeGold : PricklySpongeGoldV0111;
+
     public const int Cards = 2;
 
     public const int SpawnGoldRequirement = 55;
@@ -32,7 +38,7 @@ public sealed class WaterloggedScriptorium : EventModel
         options.Add(owner.Gold >= Gold
             ? new EventOption(InitialOptionKey("TENTACLE_QUILL"), TentacleQuill)
             : new EventOption(InitialOptionKey("TENTACLE_QUILL_LOCKED"), null));
-        options.Add(owner.Gold >= PricklySpongeGold
+        options.Add(owner.Gold >= PricklySpongeGoldFor(rs)
             ? new EventOption(InitialOptionKey("PRICKLY_SPONGE"), PricklySponge)
             : new EventOption(InitialOptionKey("PRICKLY_SPONGE_LOCKED"), null));
         return options;
@@ -41,7 +47,7 @@ public sealed class WaterloggedScriptorium : EventModel
     private void PricklySponge(RunState rs)
     {
         var owner = Owner!;
-        PlayerCmd.LoseGold(rs, PricklySpongeGold, owner, GoldLossType.Spent);
+        PlayerCmd.LoseGold(rs, PricklySpongeGoldFor(rs), owner, GoldLossType.Spent);
         var picked = CardSelectCmd.FromDeckForEnchantment(rs, owner, new Steady(), 1, new CardSelectorPrefs(CardSelectorPrefs.EnchantSelectionPrompt, Cards), new ChoiceSource(PricklySpongeSite, Id, ChoiceSource.NoInstance)).ToList();
         foreach (var card in picked)
         {

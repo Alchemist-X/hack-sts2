@@ -8,8 +8,10 @@ namespace Sts2Sim.Core.Run;
 /// </summary>
 internal static class AncientOptionPools
 {
+    /// <summary>v0.111.0 has no filter (no IsAllowed test in Models/AncientEventModel.cs or any ancient of the v0.111.0
+    /// decompile): every option is kept, in order.</summary>
     public static List<EventOption> AllowedOptions(RunState rs, IEnumerable<EventOption> options)
-        => options.Where(o => o.Relic?.IsAllowed(rs) ?? true).ToList();
+        => rs.IsV0113 ? options.Where(o => o.Relic?.IsAllowed(rs) ?? true).ToList() : options.ToList();
 
     private static EventOption? TryChooseRandomAllowedOption(RunState rs, Rng rng, IEnumerable<EventOption> options)
     {
@@ -19,6 +21,13 @@ internal static class AncientOptionPools
 
     public static List<EventOption> GetOptionsFromThreePools(RunState rs, Rng rng, List<EventOption> pool1, List<EventOption> pool2, List<EventOption> pool3)
     {
+        if (!rs.IsV0113)
+        {
+            // v0.111.0 (Models.Events/Orobas.cs, Pael.cs, Tezcatara.cs of the v0.111.0 decompile): one NextItem per pool, in pool
+            // order, no filter and no backfill. Pael drew pool 1 before building pools 2 and 3; building them draws nothing from
+            // the event RNG and creates no model the draw could see, so drawing afterwards gives the same three options.
+            return new List<EventOption> { rng.NextItem((IEnumerable<EventOption>)pool1)!, rng.NextItem((IEnumerable<EventOption>)pool2)!, rng.NextItem((IEnumerable<EventOption>)pool3)! };
+        }
         var result = new List<EventOption>();
         var first = TryChooseRandomAllowedOption(rs, rng, pool1);
         var second = TryChooseRandomAllowedOption(rs, rng, pool2);
