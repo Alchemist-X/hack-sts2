@@ -1,6 +1,10 @@
 """Effect descriptors: do the new parameters learn? (docs/model-effects-2026-11-14.md)
 
-  python scripts/analysis/effects_grads.py START.pt RUN_DIR --out OUT.json [--threads 3]
+  python scripts/analysis/effects_grads.py START.pt RUN_DIR --out OUT.json [--threads 3] [--set effects|fool|all]
+          [--character SILENT --ascension 10]
+
+--set: the new parameters reported (effects = eff_*, the default; fool = the four Fool outlets fool_*; all = both and
+the v2_* tensors); --character / --ascension: the random-play decisions (FOOL A0: decisions with Fool fields).
 
 START.pt = a transplanted checkpoint (outlets zero); RUN_DIR = a train run resumed from it. Reports (1) the gradient
 norm of every new parameter tensor under a policy-gradient + value loss on real decisions of every type (random-play
@@ -27,7 +31,7 @@ def main(argv=None) -> int:
     from sts2vec import load, schema_of
 
     from sts2train.features import ModelSpec, bind_spec, obs_to_torch
-    from sts2train.model import EFFECT_OUTLETS as V2_OUTLETS
+    from sts2train.model import EFFECT_OUTLETS, FOOL_OUTLETS, V2_OUTLETS as V2_ONLY
     from sts2train.ppo import load_checkpoint
     from sts2train.runlog import CheckpointManager, read_jsonl
 
@@ -36,13 +40,20 @@ def main(argv=None) -> int:
     ap.add_argument("run")
     ap.add_argument("--out", required=True)
     ap.add_argument("--threads", type=int, default=3)
+    ap.add_argument("--set", default="effects", choices=("effects", "fool", "all"))
+    ap.add_argument("--character", default="SILENT")
+    ap.add_argument("--ascension", type=int, default=10)
     a = ap.parse_args(argv)
+    prefixes = {"effects": ("eff_",), "fool": ("fool_",), "all": ("eff_", "fool_", "v2_")}[a.set]
+    V2_OUTLETS = {"effects": EFFECT_OUTLETS, "fool": FOOL_OUTLETS,
+                  "all": tuple(EFFECT_OUTLETS) + tuple(FOOL_OUTLETS) + tuple(V2_ONLY)}[a.set]
     torch.set_num_threads(a.threads)
     lib = ModelSpec.from_schema(schema_of(load()))
     bind_spec(lib)
     model, _, ck = load_checkpoint(a.start, library=lib)
     model.train()
-    batches = collect(lib, (ck.get("config") or {}).get("macros") or "", 32, a.threads)
+    batches = collect(lib, (ck.get("config") or {}).get("macros") or "", 32, a.threads, character=a.character,
+                      ascension=a.ascension)
     g = torch.Generator().manual_seed(0)
     model.zero_grad()
     for cat, b in sorted(batches.items()):
@@ -54,7 +65,7 @@ def main(argv=None) -> int:
         loss = -(logp.gather(1, act[:, None]).squeeze(1) * adv).mean() + 0.5 * ((v - 0.5) ** 2).mean()
         loss.backward()
     grads = {n: float(p.grad.norm()) if p.grad is not None else None for n, p in model.named_parameters()
-             if n.startswith("eff_")}
+             if n.startswith(prefixes)}
     old = {n: float(p.grad.norm()) for n, p in model.named_parameters()
            if n in ("c_card.weight", "card_emb.weight", "relic_emb.weight", "power_emb.weight", "item_emb.weight")}
     start = ck["model"]
@@ -62,7 +73,7 @@ def main(argv=None) -> int:
     end = torch.load(newest, map_location="cpu", weights_only=False)
     moved = {n: {"max_abs": float((end["model"][n] - start[n]).abs().max()),
                  "norm_start": float(start[n].norm()), "norm_end": float(end["model"][n].norm())}
-             for n in start if n.startswith("eff_") and n in dict(model.named_parameters())}
+             for n in start if n.startswith(prefixes) and n in dict(model.named_parameters())}
     rows = {}
     for arm in ("v2", "v2e"):
         p = Path(a.run).parent / arm / "metrics.jsonl"

@@ -45,7 +45,9 @@ def test_library_publishes_the_fool_append(schema, live):
     assert [b.name for b in schema.buffers][-3:] == list(FOOL_BUFFERS)
     assert "CardTag" in schema.vocab.enums and "card_tags" in schema.raw
     assert not set(FOOL_BUFFERS) & set(USED_BUFFERS), "no trained model reads the appended buffers"
-    assert not set(FOOL_BUFFERS) & set(live.shapes), "appended buffers are not part of a spec"
+    # since --inputs-fool (2026-11-14) a spec records the Fool buffers (like the V2_BUFFERS); they are model inputs only
+    # of a model with inputs_fool (spec_diff below: a checkpoint without them is still "identical")
+    assert set(FOOL_BUFFERS) <= set(live.shapes) and live.card_tags is not None
 
 
 def test_pre_fool_spec_is_accepted_as_identical(live):

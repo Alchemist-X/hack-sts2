@@ -98,7 +98,8 @@ def test_accepts_differences_outside_the_model_inputs(live):
 def test_live_spec_records_every_embedded_enums_members(live):
     """Widening is verified by member names, so a spec records them for every enum the model embeds (and, for model
     inputs version 2, the V2_ENUMS)."""
-    assert set(live.enum_names) == set(ENUMS) | set(V2_ENUMS)
+    from sts2train.features import FOOL_ENUMS
+    assert set(live.enum_names) == set(ENUMS) | set(V2_ENUMS) | set(FOOL_ENUMS)     # + CardTag (--inputs-fool)
     assert all(len(live.enum_names[k]) == live.enums[k] for k in ENUMS)
 
 
