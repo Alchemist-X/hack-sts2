@@ -21,7 +21,8 @@ public sealed class NewLeaf : RelicModel
         var val2 = RelicDeckPromptsR91.FromDeckForTransformation(rs, Owner, prefs, RelicId).ToList();
         foreach (var current in val2)
         {
-            CardCmd.TransformToRandom(rs, current, rs.Rng.Niche);
+            // v0.113.0: Owner.PlayerRng.Transformations (Models.Relics/NewLeaf.cs:102; was RunState.Rng.Niche)
+            CardCmd.TransformToRandom(rs, current, Owner.PlayerRng.Transformations);
         }
     }
 }

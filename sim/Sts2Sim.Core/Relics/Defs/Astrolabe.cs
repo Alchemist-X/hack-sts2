@@ -21,7 +21,8 @@ public sealed class Astrolabe : RelicModel
         var val2 = RelicDeckPromptsR91.FromDeckForTransformation(rs, Owner, prefs, RelicId).ToList();
         foreach (var current in val2)
         {
-            var cardModel = CardFactory.CreateRandomCardForTransform(rs, current, false, rs.Rng.Niche);
+            // v0.113.0: Owner.PlayerRng.Transformations (Models.Relics/Astrolabe.cs:102; was RunState.Rng.Niche)
+            var cardModel = CardFactory.CreateRandomCardForTransform(rs, current, false, Owner.PlayerRng.Transformations);
             CardCmd.Upgrade(null, cardModel);
             CardCmd.Transform(rs, current, cardModel);
         }
