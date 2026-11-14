@@ -572,7 +572,7 @@ public static class SelfConsistencyTests
             if (full)
             {
                 counts.Candidates++;
-                Assert.Equal(listed, sim.IsLegal(candidate), $"{label}: IsLegal({candidate}) agrees with the legal list");
+                Assert.Equal(listed, sim.IsLegal(candidate), $"{label}: IsLegal({candidate}) agrees with the legal list (phase {sim.Phase}, prompt {sim.PendingChoice}, legal [{string.Join(", ", legal)}])");
             }
             if (!listed && illegalStepped < 2 && (full || candidate.Kind == legal[0].Kind))
             {

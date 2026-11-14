@@ -271,7 +271,11 @@ public static unsafe partial class VecTests
                         "enchantment" => RulesText.EnchantmentTitle(Vocab.Enchantments.NameOf(id)),
                         _ => null,
                     };
-                    if (title == null || !text.Contains(title, StringComparison.Ordinal))
+                    // a "<Relic>Description" placeholder shows the relic's description, not its title (v0.113.0
+                    // THERMAE_NONUPEIPE BathTowelDescription / BathRobesDescription; RulesText EventScope)
+                    bool describesRelic = kind == "relic" && (EventOptionVars.NamesOf(opt.TextKey) ?? Array.Empty<string>())
+                        .Any(n => n.EndsWith("Description", StringComparison.Ordinal));
+                    if (title == null || (!text.Contains(title, StringComparison.Ordinal) && !describesRelic))
                     {
                         problems.Add($"{opt.TextKey}: {kind} {(title ?? "?")} not in \"{text}\"");
                     }
