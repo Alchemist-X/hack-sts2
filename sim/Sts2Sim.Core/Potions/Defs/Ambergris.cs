@@ -4,7 +4,8 @@ public sealed class Ambergris : PotionModel
 {
     public const string PotionId = "AMBERGRIS";
 
-    public const string AmbergrisPowerId = "AMBERGRIS_POWER";
+    // v0.113.0: Apply<ExtraTurnPower> (Models.Potions/Ambergris.cs:92); was AMBERGRIS_POWER in v0.111.0.
+    public const string AmbergrisPowerId = "EXTRA_TURN_POWER";
 
     public const string HealPercentKey = "HealPercent";
 

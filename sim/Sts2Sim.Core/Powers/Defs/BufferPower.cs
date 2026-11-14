@@ -16,6 +16,11 @@ public sealed class BufferPower : PowerModel
         {
             return amount;
         }
+        // v0.113.0: Models.Powers/BufferPower.cs:91-94 (Brightest Flame's HP loss is not prevented)
+        if (cardSource != null && string.Equals(cardSource.Id, BrightestFlame.CardId, StringComparison.Ordinal))
+        {
+            return amount;
+        }
         return 0m;
     }
 

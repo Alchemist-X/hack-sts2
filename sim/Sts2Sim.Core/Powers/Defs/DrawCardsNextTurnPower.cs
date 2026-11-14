@@ -23,11 +23,11 @@ public sealed class DrawCardsNextTurnPower : PowerModel
         return count + Amount;
     }
 
-    public override void AfterSideTurnStart(CombatState cs, CombatSide side, IReadOnlyList<CreatureState> participants)
+    // v0.113.0: Models.Powers/DrawCardsNextTurnPower.cs:94 (state machine :40-50). The power now removes itself after it
+    // modified the hand draw (Hook.AfterModifyingHandDraw only reaches the models that changed the count), replacing the
+    // v0.111.0 AfterSideTurnStart removal.
+    public override void AfterModifyingHandDraw(CombatState cs)
     {
-        if (CombatStatus.ContainsById(participants, Owner) && AmountOnTurnStart != 0)
-        {
-            PowerCmd.Remove(cs, this);
-        }
+        PowerCmd.Remove(cs, this);
     }
 }
