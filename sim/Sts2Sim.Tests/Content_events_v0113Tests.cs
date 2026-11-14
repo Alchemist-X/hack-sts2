@@ -158,6 +158,23 @@ public static class Content_events_v0113Tests
         Assert.Equal(3m, ev.HpLoss, "5% of 60 HP");
         ev.ChooseOption(rs, 1);
         Assert.Equal(57, player.CurrentHp);
+        var wuppy = Assert.NotNull(player.GetRelic<Sts2Sim.Core.Relics.Wuppy>(), "BE_CAUTIOUS obtains the WUPPY relic");
+        Assert.Equal(WuppyInTrouble.CautiousWuppyHp, wuppy.MaxHp);
+        Assert.Equal(WuppyInTrouble.CautiousWuppyHp, wuppy.CurrentHp);
+    }
+
+    public static void Test_EventsV0113_WuppyHelpImmediatelyObtainsStrongWuppyAndInjury()
+    {
+        var rs = NewRun(22UL);
+        var player = rs.Players[0];
+        var ev = Begin(rs, new WuppyInTrouble());
+        ev.ChooseOption(rs, 0);
+        Assert.Equal(60, player.CurrentHp, "no HP cost");
+        Assert.True(player.Deck.Any(c => c.Id == WuppyInTrouble.InjuryId));
+        var wuppy = Assert.NotNull(player.GetRelic<Sts2Sim.Core.Relics.Wuppy>());
+        Assert.Equal(WuppyInTrouble.ImmediateWuppyHp, wuppy.MaxHp);
+        Assert.Equal(WuppyInTrouble.ImmediateWuppyHp, wuppy.CurrentHp);
+        Assert.False(new WuppyInTrouble().IsAllowed(rs), "HasEventPet");
     }
 
     public static void Test_EventsV0113_ShrineTakeWingsAddsClumsy()

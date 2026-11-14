@@ -223,6 +223,70 @@ public sealed class CloneRestSiteOption : RestSiteOption
     }
 }
 
+// NEW in v0.113.0: output/decompiled/v0.113.0/MegaCrit.Sts2.Core.Entities.RestSite/EvolveRestSiteOption.cs. Added by the BYRDPIP
+// relic once SwoopsPlayed >= 6 (Models.Relics/Byrdpip.cs:375-387, v0.113.0 rules only). OnSelect (:230-275): no Byrdpip -> false;
+// else a BYRDINE whose Hair is the Byrdpip's Skin with "version" -> "hair/v" replaces the Byrdpip (RelicCmd.Replace, same relic
+// slot); BYRDINE's pickup turns every BYRD_SWOOP of the deck into GOD_BYRD. The evolution screen and waits are presentation.
+public sealed class EvolveRestSiteOption : RestSiteOption
+{
+    public EvolveRestSiteOption(PlayerState owner) : base(owner)
+    {
+    }
+
+    public override string OptionId => "EVOLVE";
+
+    public override bool OnSelect(RunState rs)
+    {
+        var byrdpip = Owner.GetRelic<Sts2Sim.Core.Relics.Byrdpip>();
+        if (byrdpip == null)
+        {
+            return false;
+        }
+        var byrdine = (Byrdine)RelicRegistry.Create(Byrdine.RelicId);
+        byrdine.Hair = byrdpip.Skin.Replace("version", "hair/v", StringComparison.Ordinal);
+        RelicCmd.Replace(rs, byrdpip, byrdine);
+        return true;
+    }
+}
+
+// NEW in v0.113.0: output/decompiled/v0.113.0/MegaCrit.Sts2.Core.Entities.RestSite/RestoreRestSiteOption.cs. Added by the WUPPY
+// relic at every rest site of its owner (Models.Relics/Wuppy.cs:446-458). Enabled while the first Wuppy relic's CurrentHp is
+// below its MaxHp (:23-34, a dead pet included); OnSelect sets every owned Wuppy's CurrentHp to MaxHp (:41-60), which is the
+// only way a dead Wuppy comes back.
+public sealed class RestoreRestSiteOption : RestSiteOption
+{
+    public RestoreRestSiteOption(PlayerState owner) : base(owner)
+    {
+    }
+
+    public override string OptionId => "RESTORE";
+
+    public override bool IsEnabled
+    {
+        get
+        {
+            var wuppy = Owner.Relics.OfType<Sts2Sim.Core.Relics.Wuppy>().FirstOrDefault();
+            if (wuppy == null)
+            {
+                return false;
+            }
+            return wuppy.CurrentHp < wuppy.MaxHp;
+        }
+    }
+
+    public override bool OnSelect(RunState rs)
+    {
+        foreach (var relic in Owner.Relics)
+        {
+            if (relic is Sts2Sim.Core.Relics.Wuppy wuppy)
+            {
+                wuppy.CurrentHp = wuppy.MaxHp;
+            }
+        }
+        return true;
+    }
+}
+
 public sealed class MendRestSiteOption : RestSiteOption
 {
     public MendRestSiteOption(PlayerState owner) : base(owner)

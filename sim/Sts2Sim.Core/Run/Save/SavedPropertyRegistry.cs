@@ -37,7 +37,12 @@ public static class SavedPropertyRegistry
         ["ARCHAIC_TOOTH"] = Specs("AncientCard", "StarterCard"),
         ["BONE_TEA"] = Specs("CombatsLeft"),
         ["BOOK_OF_FIVE_RINGS"] = Specs("CardsAdded"),
-        ["BYRDPIP"] = Specs("Skin"),
+        // v0.113.0 Models.Relics/Byrdine.cs:258-270
+        ["BYRDINE"] = Specs("Hair"),
+        // v0.113.0 adds SwoopsPlayed (Models.Relics/Byrdpip.cs:312-325, saved always by the game). Registered as
+        // SaveIfNotTypeDefault so a v0.111.0 export (where it is always 0) stays byte-identical; a v0.113.0 export omits a 0,
+        // which the game imports as the same default.
+        ["BYRDPIP"] = new[] { new SavedPropertySpec("Skin"), new SavedPropertySpec("SwoopsPlayed", SavedPropertyCondition.SaveIfNotTypeDefault) },
         ["DUSTY_TOME"] = new[] { new SavedPropertySpec("AncientCard", IsModelId: true) },
         ["EMBER_TEA"] = Specs("CombatsLeft"),
         ["FAKE_HAPPY_FLOWER"] = Specs("TurnsSeen"),
@@ -73,7 +78,9 @@ public static class SavedPropertyRegistry
         ["TUNING_FORK"] = Specs("SkillsPlayed"),
         ["VENERABLE_TEA_SET"] = Specs("GainEnergyInNextCombat"),
         ["WINGED_BOOTS"] = Specs("TimesUsed"),
-        ["WONGOS_MYSTERY_TICKET"] = Specs("CombatsFinished", "GaveRelic")
+        ["WONGOS_MYSTERY_TICKET"] = Specs("CombatsFinished", "GaveRelic"),
+        // v0.113.0 Models.Relics/Wuppy.cs:351-382
+        ["WUPPY"] = Specs("CurrentHp", "MaxHp")
     };
 
     /// <summary>Models.Cards/*.cs <c>[SavedProperty]</c> members, by card id (held by the card's extra state).</summary>

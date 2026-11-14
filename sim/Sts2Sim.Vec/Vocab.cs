@@ -84,8 +84,8 @@ public sealed class VocabList
 /// </summary>
 public static class Vocab
 {
-    /// <summary>Rest-site option ids (RestSiteOption.OptionId).</summary>
-    public static readonly IReadOnlyList<string> RestOptionIds = new[] { "HEAL", "SMITH", "DIG", "COOK", "HATCH", "LIFT", "KINDLE", "CLONE", "MEND" };
+    /// <summary>Rest-site option ids (RestSiteOption.OptionId). v0.113.0 appended EVOLVE (Byrdpip) and RESTORE (Wuppy).</summary>
+    public static readonly IReadOnlyList<string> RestOptionIds = new[] { "HEAL", "SMITH", "DIG", "COOK", "HATCH", "LIFT", "KINDLE", "CLONE", "MEND", "EVOLVE", "RESTORE" };
 
     /// <summary>Card-reward alternative ids (CardRewardAlternative.OptionId).</summary>
     public static readonly IReadOnlyList<string> CardRewardAltIds = new[] { "Skip", "REROLL", "SACRIFICE" };
