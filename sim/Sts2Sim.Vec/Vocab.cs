@@ -8,7 +8,11 @@ using Sts2Sim.Core.Run;
 namespace Sts2Sim.Vec;
 
 /// <summary>
-/// One id vocabulary: index 0 = "" (none / padding), 1 = "?" (unknown), real ids from 2, sorted ordinal.
+/// One id vocabulary: index 0 = "" (none / padding), 1 = "?" (unknown), then the pinned blocks of
+/// <see cref="VocabPins"/> in order (the v0.111.0 lists of encoder 3b73317739c650bd exactly, then the ids v0.113.0
+/// added; every pinned id keeps its index even when no registry lists it any more), then any live id no block pins,
+/// sorted ordinal (<see cref="Tail"/>; VecVocabPinTests requires it to be empty). Ids are never renumbered, so a
+/// checkpoint trained on an older list reads every id it knows at its old index and new ids come after.
 /// <see cref="Index"/> maps unknown ids to 1 and null/"" to 0.
 /// </summary>
 public sealed class VocabList
@@ -21,10 +25,26 @@ public sealed class VocabList
     public VocabList(string kind, IEnumerable<string> ids)
     {
         Kind = kind;
-        var sorted = ids.Where(s => !string.IsNullOrEmpty(s) && s != "?")
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(s => s, StringComparer.Ordinal);
-        Names = new[] { "", "?" }.Concat(sorted).ToArray();
+        var live = ids.Where(s => !string.IsNullOrEmpty(s) && s != "?").Distinct(StringComparer.Ordinal).ToList();
+        var names = new List<string> { "", "?" };
+        var seen = new HashSet<string>(names, StringComparer.Ordinal);
+        if (VocabPins.Blocks.TryGetValue(kind, out var blocks))
+        {
+            foreach (var block in blocks)
+            {
+                foreach (var id in block)
+                {
+                    if (seen.Add(id))
+                    {
+                        names.Add(id);
+                    }
+                }
+            }
+        }
+        PinnedCount = names.Count;
+        Tail = live.Where(s => !seen.Contains(s)).OrderBy(s => s, StringComparer.Ordinal).ToArray();
+        names.AddRange(Tail);
+        Names = names.ToArray();
         var d = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int i = 0; i < Names.Count; i++)
         {
@@ -36,6 +56,12 @@ public sealed class VocabList
     public string Kind { get; }
 
     public IReadOnlyList<string> Names { get; }
+
+    /// <summary>Entries up to and including the last pinned block ("" and "?" count).</summary>
+    public int PinnedCount { get; }
+
+    /// <summary>Live ids no pinned block lists (appended after the pins, sorted).</summary>
+    public IReadOnlyList<string> Tail { get; }
 
     public int Count => Names.Count;
 

@@ -404,6 +404,26 @@ public static class Schema
             }
             w.WriteEndArray();
             w.WriteEndObject();
+
+            // appended 2026-11-14 (v0.113.0): the vocabularies whose first `sizes[k]` entries are exactly the lists of
+            // encoder `encoder_version` (VocabPins; ids are only ever appended). sts2train.features accepts a checkpoint
+            // of that encoder whose list sizes equal these as "widened" (its embedding rows kept, new rows zero).
+            w.WriteStartObject("vocab_pins");
+            w.WriteStartArray("prefixes");
+            w.WriteStartObject();
+            w.WriteString("encoder_version", VocabPins.V0111EncoderVersion);
+            w.WriteStartObject("sizes");
+            foreach (var v in Vocab.Lists.Append(Vocab.CardVars))
+            {
+                if (VocabPins.Blocks.TryGetValue(v.Kind, out var blocks))
+                {
+                    w.WriteNumber(v.Kind, blocks[0].Length + 2);
+                }
+            }
+            w.WriteEndObject();
+            w.WriteEndObject();
+            w.WriteEndArray();
+            w.WriteEndObject();
             w.WriteEndObject();
         }
         return Encoding.UTF8.GetString(ms.ToArray());

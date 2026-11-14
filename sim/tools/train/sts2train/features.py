@@ -50,6 +50,9 @@ class ModelSpec:
     shapes: dict[str, list[int]]              # buffer -> per-env shape
     card_vars: int
     aux_fields: list[str] = field(default_factory=list)
+    # schema "vocab_pins" (2026-11-14): [{"encoder_version", "sizes": {list: size}}], each saying the library's lists
+    # start with exactly that encoder's lists of those sizes (ids only appended). Empty for older libraries.
+    vocab_prefixes: list[dict] = field(default_factory=list)
 
     @classmethod
     def from_schema(cls, schema) -> "ModelSpec":
@@ -62,8 +65,10 @@ class ModelSpec:
             shapes[name] = list(b.shape)
             if b.fields:
                 cols[name] = {f: i for i, f in enumerate(b.fields)}
+        pins = (getattr(schema, "raw", None) or {}).get("vocab_pins") or {}
         return cls(encoder_version=schema.encoder_version, vocab=vocab, enums=enums, enum_names=names, cols=cols,
-                   shapes=shapes, card_vars=len(schema.card_vars), aux_fields=list(schema["aux"].fields))
+                   shapes=shapes, card_vars=len(schema.card_vars), aux_fields=list(schema["aux"].fields),
+                   vocab_prefixes=[dict(p) for p in pins.get("prefixes", [])])
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -104,6 +109,25 @@ def describe_widened(widened: dict) -> str:
                      for k, w in sorted(widened.items()))
 
 
+# Vocabulary-sized inputs besides the embedding tables: the pile count vectors are 2 x the cards vocabulary.
+CARD_COUNT_BUFFERS = ("draw_counts", "discard_counts", "exhaust_counts")
+
+
+def _vocab_widening(o: dict, n: dict, key: str) -> dict | None:
+    """{"from", "to", "added"} when the library's list `key` (a MODEL_VOCABS list or "card_vars") only appended ids to the
+    checkpoint's: the library pins (schema "vocab_pins") that its first `sizes[key]` ids are exactly the lists of the
+    checkpoint's encoder_version, and the checkpoint's size is that prefix. Vocabularies record sizes only, so this
+    pinned-prefix claim (C# VocabPins + VecVocabPinTests) is what tells appended ids from inserted ones."""
+    os_, ns = (o.get("card_vars"), n.get("card_vars")) if key == "card_vars" else \
+        (o.get("vocab", {}).get(key), n.get("vocab", {}).get(key))
+    if not (isinstance(os_, int) and isinstance(ns, int) and 0 < os_ < ns):
+        return None
+    for p in n.get("vocab_prefixes") or []:
+        if p.get("encoder_version") == o.get("encoder_version") and p.get("sizes", {}).get(key) == os_:
+            return {"from": os_, "to": ns, "added": [f"{ns - os_} appended ids"], "vocab": True}
+    return None
+
+
 def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[str], dict[str, dict], list[str]]:
     """(model-input differences, widened enums, other differences) between a checkpoint's spec `old` and the
     library's `new`.
@@ -127,8 +151,12 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
     if o.get("encoder_version") != n.get("encoder_version"):
         other.append(f"encoder_version {o.get('encoder_version')} -> {n.get('encoder_version')}")
     oshp, nshp, ocol, ncol = o.get("shapes", {}), n.get("shapes", {}), o.get("cols", {}), n.get("cols", {})
+    vw = {k: w for k in MODEL_VOCABS + ("card_vars",) if (w := _vocab_widening(o, n, k)) is not None}
     for b in USED_BUFFERS:
         if oshp.get(b) != nshp.get(b):
+            if (b in CARD_COUNT_BUFFERS and "cards" in vw and oshp.get(b) == [2 * vw["cards"]["from"]]
+                    and nshp.get(b) == [2 * vw["cards"]["to"]]):
+                continue
             block.append(f"buffer {b}: shape {oshp.get(b)} -> {nshp.get(b)}")
         if ocol.get(b) != ncol.get(b):
             block.append(f"buffer {b}: columns {_cols_delta(ocol.get(b), ncol.get(b))}")
@@ -140,7 +168,9 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
         if ov.get(k) == nv.get(k):
             continue
         txt = f"vocab {k}: {ov.get(k, 'absent')} -> {nv.get(k, 'absent')}"
-        if k in MODEL_VOCABS:
+        if k in vw:
+            widened[k] = vw[k]
+        elif k in MODEL_VOCABS:
             block.append(txt)
         else:
             other.append(txt + " (not read by the model)")
@@ -168,7 +198,10 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict") -> tuple[list[st
             block.append(f"enum {k} members: -{[x for x in a if x not in b]} +{[x for x in b if x not in a]}"
                          + (f" moved {moved[:6]}" if moved else ""))
     if o.get("card_vars") != n.get("card_vars"):
-        block.append(f"card_vars {o.get('card_vars')} -> {n.get('card_vars')}")
+        if "card_vars" in vw:
+            widened["card_vars"] = vw["card_vars"]
+        else:
+            block.append(f"card_vars {o.get('card_vars')} -> {n.get('card_vars')}")
     return block, widened, other
 
 
@@ -203,8 +236,16 @@ def widen_spec(old: "ModelSpec | dict", new: "ModelSpec | dict", widened: dict) 
     d = copy.deepcopy(old.to_json() if isinstance(old, ModelSpec) else dict(old))
     n = new.to_json() if isinstance(new, ModelSpec) else new
     for k in widened:
-        d["enums"][k] = n["enums"][k]
-        d.setdefault("enum_names", {})[k] = list(n["enum_names"][k])
+        if k == "card_vars":
+            d["card_vars"] = n["card_vars"]
+        elif k in MODEL_VOCABS:
+            d["vocab"][k] = n["vocab"][k]
+            if k == "cards":
+                for b in CARD_COUNT_BUFFERS:
+                    d["shapes"][b] = list(n["shapes"][b])
+        else:
+            d["enums"][k] = n["enums"][k]
+            d.setdefault("enum_names", {})[k] = list(n["enum_names"][k])
     return ModelSpec.from_json(d)
 
 

@@ -709,9 +709,26 @@ def param_count(m: nn.Module) -> int:
     return sum(p.numel() for p in m.parameters())
 
 
+# Embedding tables sized by a vocabulary list (features.MODEL_VOCABS, "card_vars") -> their modules. A list that only
+# appended ids (pinned prefix, features._vocab_widening) widens these tables like an enum (old rows kept, new rows zero);
+# item_emb is sized max(cards, relics, potions).
+VOCAB_EMBEDDINGS = {
+    "cards": ("card_emb", "item_emb"), "relics": ("relic_emb", "item_emb"), "potions": ("potion_emb", "item_emb"),
+    "powers": ("power_emb",), "monsters": ("monster_emb",), "encounters": ("encounter_emb",), "events": ("event_emb",),
+    "orbs": ("orb_emb",), "enchantments": ("enchant_emb",), "afflictions": ("affliction_emb",), "acts": ("act_emb",),
+    "characters": ("char_emb",), "card_vars": ("var_emb",),
+}
+
+
 def widened_tensors(widened) -> list[str]:
-    """state_dict keys of the embedding tables of the `widened` enums (names, taken in sorted order)."""
-    return [f"{m}.weight" for k in sorted(widened) for m in ENUM_EMBEDDINGS[k]]
+    """state_dict keys of the embedding tables of the `widened` enums / vocabulary lists (names, taken in sorted order;
+    each table once)."""
+    out: list[str] = []
+    for k in sorted(widened):
+        for m in (ENUM_EMBEDDINGS.get(k) or VOCAB_EMBEDDINGS[k]):
+            if f"{m}.weight" not in out:
+                out.append(f"{m}.weight")
+    return out
 
 
 def widen_state_dict(state: dict, model: nn.Module, widened) -> dict:
