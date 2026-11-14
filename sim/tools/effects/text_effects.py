@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from descriptor import ENCHANT_IDS, Clause
+import rules_v4
 
 NUM = r'(\{[\w.]+\}|\d+|an?|one|two|three|x)'
 WORDNUM = {'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'twice': 2}
@@ -13,7 +14,13 @@ def _pick_plural(m):
     var, alts = m.group(1), m.group(2)
     parts = alts.split('|')
     form = parts[-1] if len(parts) > 1 else parts[0]
-    return re.sub(r'\{(?::\w+\(\))?\}', '{' + var + '}', form)
+    # v4: the count inside the plural form may name its variable ("{FeralPower:diff()} times"), not only "{}"
+    return re.sub(r'\{(?:' + re.escape(var) + r')?(?::\w+\(\))?\}', '{' + var + '}', form)
+
+
+# v4: one level of nested placeholder inside an IfUpgraded branch ("{IfUpgraded:show:{Cards} copies|a copy}")
+_IFUPG_RE = re.compile(r'\{IfUpgraded:show:((?:[^{}|]|\{[^{}]*\})*)(?:\|((?:[^{}]|\{[^{}]*\})*))?\}')
+_PLURAL_RE = re.compile(r'\{(\w+):plural:([^{}]*(?:\{(?:\w+)?(?::\w+\(\))?\}[^{}]*)*)\}')
 
 
 def render_template(t: str) -> tuple[str, str]:
@@ -24,9 +31,8 @@ def render_template(t: str) -> tuple[str, str]:
 
     def resolve(s, upgraded):
         for _ in range(4):
-            s = re.sub(r'\{IfUpgraded:show:([^{}|]*)(?:\|([^{}]*))?\}',
-                       lambda m: m.group(1) if upgraded else (m.group(2) or ''), s)
-            s = re.sub(r'\{(\w+):plural:([^{}]*(?:\{(?::\w+\(\))?\}[^{}]*)*)\}', _pick_plural, s)
+            s = _IFUPG_RE.sub(lambda m: m.group(1) if upgraded else (m.group(2) or ''), s)
+            s = _PLURAL_RE.sub(_pick_plural, s)
             s = re.sub(r'\{(\w+):energyIcons\(\d*\)\}', lambda m: ('energy' if m.group(1) == 'energyPrefix' else '{' + m.group(1) + '} energy'), s)
             s = re.sub(r'\{(\w+):starIcons\(\)\}', r'{\1} stars', s)
             s = s.replace('{singleStarIcon}', 'star')
@@ -129,7 +135,7 @@ TRIGGER_RULES = [
     (r'whenever you have no cards in (?:your )?hand', 'hand_empty', {}),
     (r'whenever you (?:channel|evoke)|the first time you channel', 'orb_event', {}),
     (r'whenever you (?:gain|spend) .*?(?:stars?|energy)|for every (?:\{\w+\} )?star spent|the first time you spend', 'resource_spent', {}),
-    (r'whenever you gain block|the first time you gain block', 'block_event', {}),
+    (r'whenever you gain block|the first time you gain block|the first (?:\{\w+\}|\d+) times you gain block', 'block_event', {}),
     (r'whenever you enter a \? room|in \? rooms|\? rooms?|climb a floor|ignore paths|act \d map|special path', 'map', {}),
     (r'card rewards?|enemies drop|elites drop|drops? an? additional|boss drops|treasure chest|combat rewards', 'rewards', {}),
     (r'whenever you enter', 'room_entered', {}),
@@ -243,7 +249,7 @@ EFFECT_RULES = [
     (r'(?:obtain|gain) ' + NUM + r' card rewards?', 'card_reward', 1, {'scope': 'self'}),
     (r'reduce (?:the )?(\w+) by ' + NUM + r'|(\w+) is reduced by ' + NUM, 'decay', None, {'scope': 'self'}),
     (r'remove all (\w+) and block from', 'strip', None, {'scope': 'one_enemy'}),
-    (r'trigger the passive(?: ability)?', 'other', None, {'scope': 'self'}),
+    (r'trigger the passive(?: ability)?|trigger all (?:lightning|frost|dark|plasma|glass)\b', 'other', None, {'scope': 'self'}),
     (r'choose (?:a|\d+|\{\w+\}|1 of (?:\{\w+\}|\d+)) cards? (?:in|from) your (?:draw|discard) pile .*?(?:into|to) your hand|put (?:a|\d+|\{\w+\}) .*?cards? from your (?:draw|discard) pile into your hand', 'select_to_hand', None, {'scope': 'cards', 'default': 1}),
     (r'put every [\w ]*?cards? from your (?:draw|discard) pile into your hand', 'select_to_hand', None, {'scope': 'cards', 'amount_kind': 'all'}),
     (r'choose (?:1|one|a|an) of (?:\{\w+\}|\d+) [^.]*?(?:cards?|attacks?|skills?|powers?|packs? of cards)\b[^.]*?(?:to add|and add)[^.]*?(?:into|to) your (hand|deck)', 'create_card', None, {'default': 1}),
@@ -393,7 +399,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
     info['sentences'] = len(sents)
     default_trig = {'card': 'on_play', 'potion': 'on_play', 'relic': 'passive', 'power': 'passive'}[item_kind]
     carry_trig = None
-    for s in sents:
+    for si, s in enumerate(sents):
         low = s.lower()
         trig, extra, tmatch = None, {}, None
         best = None
@@ -795,6 +801,8 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                                freq=freq if tmatch or freq not in ('one_shot',) else 'none', freq_n=freq_n,
                                cond=cond, cond_n=cond_n, effect='unknown', source=2, unknown=1))]
             info['unknown'].append(s)
+        for _p, c in made:
+            c.sent = si                            # v4: the sentence a clause came from (IfUpgraded pairing)
         out.extend(c for _p, c in made)
     for cond, cond_n, cfl in info.get('item_conds', []):
         for c in out:
@@ -810,6 +818,9 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
             if c.freq == 'none' and c.effect != 'unknown' and c.trigger not in ('rest_site', 'shop', 'map', 'rewards',
                                                                                  'pickup'):
                 c.freq, c.freq_n = fq, fq_n
+    if variant == 'base':
+        rules_v4.upgrade_alternatives(out, template, base, upg, item_kind, lex, vars_get, target_type, card_type,
+                                      item_id, text_clauses)
     return out, info
 
 
@@ -1003,6 +1014,7 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
         out.append((pos, c))
         prev = c
     _v3_fields(out, low, trig, item_kind, vars_get, lex)
+    rules_v4.sentence_fields(out, low, trig, item_kind, vars_get, lex, _resolve_amount)
     return out
 
 

@@ -31,6 +31,7 @@ from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CLAUSE_FIELDS
                         FAMILIES, FAMILY_OF_POWER, FREQS, KEYWORDS, MAX_CLAUSES, PARSE_STATUS, PILES, SCOPES, SLOTS,
                         TRIGGERS, Clause, ItemDesc, row_fields)
 from descriptor import CLAUSE_FIELDS_V3, DURATIONS, ENCHANT_IDS, ORB_IDS, encode_clause_v3  # noqa: E402
+from descriptor import CLAUSE_FIELDS_V4, ROOMS, encode_clause_v4  # noqa: E402
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
 import rules_v3  # noqa: E402
 
@@ -430,6 +431,7 @@ def encode_item(item: ItemDesc, vocabs) -> list[int]:
         row[p + 'filter_mask'] = sum(1 << CARD_FILTERS.index(f) for f in set(fl))
         row[p + 'unknown'] = int(bool(c.unknown))
         encode_clause_v3(row, p, c)
+        encode_clause_v4(row, p, c, pidx)
     for c in item.clauses:
         row['trig:' + c.trigger] = 1 if c.trigger != 'none' else 0
         if c.effect != 'none':
@@ -636,13 +638,14 @@ def write_tables(results, vocabs, args, out_dir):
     fields = row_fields()
     manifest = {'descriptor_version': DESCRIPTOR_VERSION, 'game_version': args.version, 'max_clauses': MAX_CLAUSES,
                 'clause_fields': CLAUSE_FIELDS, 'clause_fields_v2': CLAUSE_FIELDS_V2, 'clause_fields_v3': CLAUSE_FIELDS_V3,
+                'clause_fields_v4': CLAUSE_FIELDS_V4,
                 'fields': fields,
                 'text_dim': args.text_dim,
                 'enums': {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                           'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES,
                           'amount_kind': AMOUNT_KINDS, 'count_of': COUNTS, 'parse_status': PARSE_STATUS,
                           'slots': SLOTS, 'keywords': KEYWORDS, 'duration': DURATIONS, 'orb': ORB_IDS,
-                          'enchant': ENCHANT_IDS},
+                          'enchant': ENCHANT_IDS, 'room': ROOMS},
                 'source_bits': {'code': 1, 'text': 2, 'override': 4, 'inherited_from_power': 8},
                 'tables': {}}
     for kind in KINDS:

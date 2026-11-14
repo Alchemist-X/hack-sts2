@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from descriptor import Clause
+import rules_v4
 
 # effects that last for the rest of the combat once a chosen status / curse card is in effect
 _LASTING = {'draw_mod', 'energy_mod', 'play_restriction', 'damage_mod', 'block_mod', 'cost_change', 'power_mod',
@@ -33,6 +34,7 @@ def merge_text_v3(m: Clause, t: Clause) -> None:
             m.trigger = 'passive'           # "Costs 1 less energy for each ...": a standing property, not on play
     if t.repeat_upg is not None and t.repeat and m.repeat == t.repeat:
         m.repeat_upg = t.repeat_upg
+    rules_v4.merge_text_v4(m, t)
 
 
 def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
@@ -42,7 +44,8 @@ def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
     cl = _refers_back_object(item, cl)
     if item.kind == 'card' and meta.get('type') in ('Status', 'Curse'):
         cl = _unplayable_triggers(item, cd, cl)
-    return cl
+    item.clauses = cl
+    return rules_v4.post_rules(item, cb, cd, meta, code, tmpl)
 
 
 def _x_plus_n_upgrade(item, cl, tmpl):
