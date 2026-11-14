@@ -287,9 +287,10 @@ step_py_scripts() {
   python3 sim/tools/inventory/gen_prompt_sites.py --check > "$OUT/prompt-sites-check.log" 2>&1 < /dev/null; ps=$?
   info="$info; prompt_sites --check $([[ $ps == 0 ]] && echo OK || echo FAILED)"
   [[ $ps == 0 ]] || { ok=0; grep -E '^error:' "$OUT/prompt-sites-check.log" | head -6 | sed 's/^/    /'; }
-  local tree="${STS2_DECOMPILE_ROOT:-/Users/Aincrad/dev-proj/hack-sts2/output/server-bootstrap/linux-decompiled}"
+  # the kernel map follows the current game version's decompile (v0.113.0 since 2026-11-14; STS2_CURRENT_TREE)
+  local tree="${STS2_CURRENT_TREE:-/Users/Aincrad/dev-proj/hack-sts2/output/decompiled/v0.113.0}"
   if [[ -d "$tree" ]]; then
-    python3 scripts/kernel_map.py --check --tree "$tree" > "$OUT/kernel-map-check.log" 2>&1 < /dev/null; km=$?
+    python3 scripts/kernel_map.py --check --tree "$tree" --tree-version "${STS2_CURRENT_TREE_VERSION:-0.113.0}" > "$OUT/kernel-map-check.log" 2>&1 < /dev/null; km=$?
     info="$info; kernel_map --check $([[ $km == 0 ]] && echo OK || echo FAILED): $(head -1 "$OUT/kernel-map-check.log" | sed 's/^kernel-map: //')"
     [[ $km == 0 ]] || { ok=0; grep -E '^(check|stale):' "$OUT/kernel-map-check.log" | head -6 | sed 's/^/    /'; }
   else

@@ -58,7 +58,7 @@ Notes:
 | `GATES_BENCH_FILE` | `sim/BENCH.md` | where `--bench` appends |
 | `GATES_OUT` | `tmp/gates/<timestamp>` | log directory |
 | `GATES_TIMEOUT` | 3600 | per-step seconds (needs `timeout` / `gtimeout`) |
-| `STS2_DECOMPILE_ROOT` | `output/server-bootstrap/linux-decompiled` (main checkout) | tree for `kernel_map.py --check` |
+| `STS2_CURRENT_TREE` / `STS2_CURRENT_TREE_VERSION` | `output/decompiled/v0.113.0` (main checkout) / `0.113.0` | tree for `kernel_map.py --check` and `hook_drift.py` (the current game version); `STS2_DECOMPILE_ROOT` stays the v0.111.0 citation tree |
 | `GATES_COMMIT` | `git rev-parse --short HEAD` | commit label for a tree without `.git` (the CI export) |
 
 On Huginn (no G0 bundles, no decompile tree): `scripts/gates.sh --quick --skip g0` (the kernel-map check skips

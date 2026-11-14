@@ -315,8 +315,8 @@ def _show(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tree", default=V.DEFAULT_CITE_TREE, help="rule-truth decompile root")
-    ap.add_argument("--tree-version", default="0.111.0", help="game version of --tree (default 0.111.0)")
+    ap.add_argument("--tree", default=V.CURRENT_TREE, help="decompile root of the current game version (STS2_CURRENT_TREE)")
+    ap.add_argument("--tree-version", default=V.CURRENT_TREE_VERSION, help="game version of --tree (default STS2_CURRENT_TREE_VERSION, 0.113.0)")
     ap.add_argument("--out", default=MAP_PATH)
     ap.add_argument("--check", action="store_true",
                     help="write nothing; exit 1 when the committed map is stale (sim files, specs or the tree "

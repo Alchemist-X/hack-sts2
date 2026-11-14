@@ -48,6 +48,10 @@ SCHEMA = "sts2sim.version-delta/v1"
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CITE_TREE = os.environ.get(
     "STS2_DECOMPILE_ROOT", "/Users/Aincrad/dev-proj/hack-sts2/output/server-bootstrap/linux-decompiled")
+# The decompile of the game version the sim and the recorder currently follow (v0.113.0 since 2026-11-14): the kernel map
+# and the hook map are kept against it, while spec citations (`--cite-tree`) still resolve in the v0.111.0 Linux tree.
+CURRENT_TREE = os.environ.get("STS2_CURRENT_TREE", "/Users/Aincrad/dev-proj/hack-sts2/output/decompiled/v0.113.0")
+CURRENT_TREE_VERSION = os.environ.get("STS2_CURRENT_TREE_VERSION", "0.113.0")
 
 # ---------------------------------------------------------------------------------------------------------------
 # Tree layout -> canonical key

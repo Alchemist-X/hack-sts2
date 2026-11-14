@@ -37,7 +37,7 @@ import version_delta as vd  # noqa: E402
 
 REPO = vd.REPO
 SCHEMA = "sts2sim.hook-drift/v1"
-DEFAULT_TREE = vd.DEFAULT_CITE_TREE  # STS2_DECOMPILE_ROOT or the main checkout's rule-truth Linux tree
+DEFAULT_TREE = vd.CURRENT_TREE  # STS2_CURRENT_TREE or the v0.113.0 decompile (the hook map's latest addendum)
 OK = ("ok", "line_moved")
 MODIFIERS = {"public", "private", "protected", "internal", "static", "virtual", "override", "abstract", "sealed",
              "async", "new", "extern", "unsafe", "readonly", "partial", "required", "volatile", "event", "const"}
@@ -498,7 +498,7 @@ def render_md(rep):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--tree", default=DEFAULT_TREE, help="decompile root (default: the rule-truth Linux tree)")
+    ap.add_argument("--tree", default=DEFAULT_TREE, help="decompile root (default: the current game version's decompile, STS2_CURRENT_TREE)")
     ap.add_argument("--hook-map", default=os.path.join(REPO, "docs", "hook-map.md"))
     ap.add_argument("--mod-src", default=os.path.join(REPO, "mod", "src"))
     ap.add_argument("--no-mod", action="store_true", help="check the hook map only")

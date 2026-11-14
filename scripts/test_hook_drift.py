@@ -184,7 +184,8 @@ class ParseTests(unittest.TestCase):
     def test_real_hook_map_parses(self):
         ts = H.parse_hook_map(os.path.join(H.REPO, "docs", "hook-map.md"))
         kinds = [t["kind"] for t in ts]
-        self.assertGreaterEqual(kinds.count("method"), 25)
+        # v0.113.0 addendum: the two merchant purchase hooks became MerchantEntry.OnTryPurchaseUnsynchronized (24 methods)
+        self.assertGreaterEqual(kinds.count("method"), 24)
         self.assertGreaterEqual(kinds.count("event"), 15)
         self.assertGreaterEqual(kinds.count("field"), 10)
         self.assertTrue(all(t["file"] for t in ts if t["kind"] == "method"))
