@@ -237,6 +237,7 @@ EFFECT_RULES = [
     (r'(\w+) triggers? immediately', 'trigger_now', None, {}),
     (r'add (sly|retain|replay|innate|ethereal) to', 'grant_kw', None, {'scope': 'cards'}),
     (r'^(?:\w+s)(?: and \w+s)? gain (ethereal|innate)\b', 'grant_kw', None, {'scope': 'cards'}),
+    (r'^(?:they|it) gains? (ethereal|innate|sly)\b|apply (ethereal|sly) to (?:them|it)\b', 'grant_kw', None, {'scope': 'cards'}),   # v4
     (r'increase (\w+) by ' + NUM, 'grow', None, {'scope': 'none'}),   # v3: whose status it is, the text does not say
     (r'is summoned|summons\b', 'summon', None, {'scope': 'self'}),
     (r'transforms? into (?:a |an )?[\w ]*relic', 'gain_relic', None, {'scope': 'self', 'default': 1}),
@@ -329,7 +330,7 @@ EFFECT_RULES = [
     (r'\bforge (\{\w+\}|\d+)', 'forge', 1, {'scope': 'self'}),
     (r'\bstun', 'stun', None, {}),
     (r'take an extra turn|extra turn', 'extra_turn', None, {'scope': 'self'}),
-    (r'(?:deal|take)s? (?:\d+% |\{\w+\}% )?(?:more|less|double|triple|additional) (?:attack )?damage|deals? (?:double|triple) damage|additional damage|damage .*?(?:more|less)|deal (?:\{\w+\}|\d+)% additional|(?:double|triple) attack damage', 'damage_mod', None, {}),
+    (r'(?:deal|take)s? (?:\d+% |\{\w+\}% )?(?:more|less|double|triple|additional) (?:attack )?damage|takes? an additional (?:\{\w+\}|\d+)% damage|deals? (?:double|triple) damage|additional damage|damage .*?(?:more|less)|deal (?:\{\w+\}|\d+)% additional|(?:double|triple) attack damage', 'damage_mod', None, {}),
     (r'triple your block', 'block', None, {'amount_kind': 'times', 'scope': 'self', 'default': 3}),
     (r'double the amount|doubles? (?:its|the|block)|double its effect', 'double', None, {'scope': 'self'}),
     (r'lose (?:\{\w+\}|\d+) less|cannot lose more than|lose less', 'hp_loss_mod', None, {'scope': 'self'}),
@@ -553,7 +554,7 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                 if eff == 'max_hp' and re.search(r'lose', body[max(0, m.start() - 6):m.start() + 5]):
                     continue
                 if eff in ('restore', 'trigger_now', 'grant_kw', 'grow'):
-                    word = m.group(1)
+                    word = next((g for g in m.groups() if g), '')
                     pid = lex.power_titles.get(word, '')
                     if eff == 'grant_kw':
                         c.effect = {'retain': 'retain', 'replay': 'replay'}.get(word, 'afflict')
@@ -764,6 +765,11 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
                         c.filters = fl
                     if fl and not c.obj:
                         c.obj = fl
+                elif c.effect in ('create_card', 'cost_change') and fl and not c.obj:
+                    c.obj = fl                     # v4: "Choose an Attack or Power card. Add a copy of that card"
+                if c.effect in ('cost_change', 'retain', 'afflict') and c.pile == 'none' and info.get('choice_pile'):
+                    c.pile = info['choice_pile']   # v4: "Choose a card in your Hand. It is free to play"
+            info.pop('choice_pile', None)
         made = _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, default_trig, vars_get, lex)
         if made:
             info['covered'] += 1
@@ -791,6 +797,9 @@ def text_clauses(template: str, item_kind: str, lex: Lexicon, vars_get, target_t
             info['covered'] += 1                          # a selection preface: the next sentence says what happens
             cm = re.match(r'^choose (\d+|\{\w+\})', low)
             info['choice'] = (_resolve_amount(cm.group(1), vars_get, item_kind) if cm else None, _filters_in(low))
+            pm_ = re.search(r'in your (hand|draw pile|discard pile|deck)', low)
+            if pm_:
+                info['choice_pile'] = {'hand': 'hand', 'draw pile': 'draw', 'discard pile': 'discard', 'deck': 'deck'}[pm_.group(1)]
             continue
         elif re.match(r'^extinguishes after (\{\w+\}|\d+) combats', low):
             info.setdefault('item_freqs', []).append(('next_n_combats', freq_n))

@@ -338,6 +338,54 @@ def _rule_limits(made, low):
                 c.freq, c.freq_n, c.freq_n_kind = 'limited_uses', 1, 'flat'   # one use: "your first card reward"
 
 
+# ------------------------------------------------------------------------------------------------ more phrase rules
+
+def _rule_more(made, low, lex):
+    """Phrases the earlier rules left without their object or limit: "lower the cost of a random Retained card by 1"
+    (amount -1, object retained|random); "dies to Doom" (the trigger's status); "loses all its Strength" (its own
+    clause, the holder's whole Strength); "the first time" without "each" / "this turn" / "on your turn" is one use."""
+    for _p, c in made:
+        if c.effect == 'cost_change' and c.amount_kind in ('none', 'flat') and c.amount == 0:
+            cm = re.search(r'\b(?:lower|reduce) the cost of (a |an |\d+ )?([\w ]*?)cards? by (\d+)\b', low)
+            if cm:
+                c.amount = c.amount_upg = -int(cm.group(3))
+                c.amount_kind = 'flat'
+                ob = tuple(f for f in _filters(cm.group(2)))
+                ob += ('retained',) if 'retained' in cm.group(2) else ()
+                ob += ('random',) if 'random' in cm.group(2) else ()
+                if ob and not c.obj:
+                    c.obj = ob
+    if lex is not None and lex.power_re is not None:
+        names = lex.power_re.pattern[3:-3]
+        dm = re.search(r'\bdies to (' + names + r')\b', low)
+        if dm:
+            for _p, c in made:
+                if c.trigger == 'enemy_killed' and not c.trig_power:
+                    c.trig_power = lex.power_titles.get(dm.group(1), '')
+        lm = re.search(r'\bloses? all (?:its|your|their) (' + names + r')\b', low)
+        pid = lex.power_titles.get(lm.group(1), '') if lm else ''
+        if pid and made and not any(c.effect == 'apply_power' and c.power == pid for _p, c in made):
+            base = made[-1][1]
+            q = Clause(trigger=base.trigger, trig_filter=base.trig_filter, freq=base.freq, freq_n=base.freq_n,
+                       cond=base.cond, cond_n=base.cond_n, effect='apply_power', power=pid, scope='self',
+                       amount=-1, amount_upg=-1, amount_kind='all', source=2, sent=base.sent)
+            made.append((lm.start(), q))
+    gk = re.search(r'^(?:they|it) gains? (?:ethereal|innate|sly)\b|\bapply (?:ethereal|sly) to (?:them|it)\b', low)
+    if gk:                                         # the keyword granted is no filter / object of the cards
+        prev = None
+        for _p, c in made:
+            if c.effect == 'afflict':
+                c.filters, c.trig_filter = (), 'any'
+                c.obj = tuple(prev.obj) if prev is not None else ()
+                c.refers_back = gk.group(0).startswith(('they', 'it'))
+            prev = c
+    if re.match(r'(?:the|each combat, the) first time\b', low) and not re.search(
+            r'\beach (?:turn|combat)\b|\bthis turn\b|\bon your turn\b|\bper (?:turn|combat)\b', low):
+        for _p, c in made:
+            if c.effect != 'unknown' and c.freq == 'none':
+                c.freq, c.freq_n, c.freq_n_kind = 'limited_uses', 1, 'flat'
+
+
 # ------------------------------------------------------------------------------------------------ entry points
 
 def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
@@ -351,6 +399,7 @@ def sentence_fields(made, low, trig, item_kind, vars_get, lex, resolve):
     _rule_filters(made, low, trig, lex)
     _rule_piles(made, low, vars_get, item_kind, resolve)
     _rule_limits(made, low)
+    _rule_more(made, low, lex)
 
 
 # ------------------------------------------------------------------------------------------------ rule 2: IfUpgraded
@@ -429,6 +478,8 @@ def merge_text_v4(m: Clause, t: Clause) -> None:
         m.pile_to = t.pile_to
     if getattr(t, 'pile_text', False):
         m.pile = t.pile                            # the text names the source pile (or none): the code's is a destination
+    if getattr(t, 'refers_back', False):
+        m.refers_back = True
     if getattr(t, 'copy_self', False):
         m.copy_self = True
     if t.scope == 'this_card':
@@ -468,6 +519,9 @@ def post_rules(item, cb, cd, meta: dict, code: list, tmpl: str = '') -> list:
     cl = _alt_x_plus_n(item, cl, tmpl)
     cl = _alt_plus_var(item, cl, tmpl, cb, cd)
     cl = _rarity_split(item, cl)
+    for prev, c in zip(cl, cl[1:]):                # "Add 1 random card ... They gain Ethereal.": that moment, those cards
+        if getattr(c, 'refers_back', False) and c.trigger in ('on_play', 'passive') and prev.sent == c.sent - 1:
+            c.trigger, c.freq, c.freq_n, c.obj = prev.trigger, prev.freq, prev.freq_n, tuple(prev.obj)
     for c in cl:                                   # rule 6: "a copy of this card" is the card itself
         if getattr(c, 'copy_self', False) and not c.card and item.kind == 'card':
             c.card = item.id
