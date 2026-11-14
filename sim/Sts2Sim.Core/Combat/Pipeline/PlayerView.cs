@@ -152,6 +152,11 @@ public static class PlayerView
             case EncorePower encore:
                 amount = encore.PlaysRemaining;
                 return true;
+            // Models.Powers/WitheringPresencePower.cs:133 `DynamicVars["CardsLeft"].IntValue` (first met by the diff on the
+            // Fool replay, 62HT28MSUWTR floor 48 AEONGLASS_BOSS; DisplayAmountToPlayer already returned it)
+            case WitheringPresencePower withering:
+                amount = (int)withering.CardsLeft;
+                return true;
         }
         amount = 0;
         return false;

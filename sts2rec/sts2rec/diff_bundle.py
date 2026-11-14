@@ -73,6 +73,7 @@ SEEDING_BY_VERSION = {
     "v0.107.1": "legacy_v18",
     "v0.110.1": "xxh64",
     "v0.111.0": "xxh64",
+    "v0.113.0": "xxh64",
 }
 OLD_SEED_PREFIX = "old"
 
@@ -90,6 +91,8 @@ STARTER_DECKS: dict[str, tuple[str, ...]] = {
     "REGENT": ("STRIKE_REGENT",) * 4
     + ("DEFEND_REGENT",) * 4
     + ("FALLING_STAR", "VENERATE"),
+    # v0.113.0 only: Models.Characters/Fool.cs:52-64 (5 Strike, 4 Defend, Foolish Shot)
+    "FOOL": ("STRIKE_FOOL",) * 5 + ("DEFEND_FOOL",) * 4 + ("FOOLISH_SHOT",),
 }
 ASCENDERS_BANE = "ASCENDERS_BANE"
 ASCENDERS_BANE_LEVEL = 5  # Entities.Ascension/AscensionLevel.cs: AscendersBane = 5
@@ -912,7 +915,12 @@ def _hand_key(card: Mapping[str, Any]) -> tuple[Any, ...]:
 # 1786880759-X20BJH1S4R seq 110, two plain Strikes read "6" and "9" damage against a
 # Vulnerable enemy). Every other recorded field (name, keywords = hover tips with
 # enchantments / afflictions / added keywords, star cost, playability, ...) takes part.
-_NON_INSTANCE_HAND_FIELDS = frozenset({"index", "description"})
+#
+# ``instance_id`` (recorder 0.4+, PassiveStateBuilder.CardInstanceId) is a recorder-side
+# identity counter, not a game field: it tells copies apart without describing them, so it
+# is left out of the view and used only to follow one instance from the pre- to the
+# post-action hand (resolve_hand_index).
+_NON_INSTANCE_HAND_FIELDS = frozenset({"index", "description", "instance_id"})
 
 
 def _instance_view(card: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
@@ -948,6 +956,12 @@ def resolve_hand_index(
     candidates = [i for i, card in enumerate(pre_hand) if card.get("id") == card_id]
     if not candidates:
         return None, f"played_card_not_in_pre_hand:{card_id}"
+    # Recorder 0.4+: the instance that left the hand is named by its instance_id.
+    if post_hand is not None and all(card.get("instance_id") is not None for card in pre_hand):
+        post_ids = {card.get("instance_id") for card in post_hand}
+        gone = [i for i in candidates if pre_hand[i].get("instance_id") not in post_ids]
+        if len(gone) == 1:
+            return gone[0], None
     views = [_instance_view(card) for card in pre_hand]
 
     def rest(items: Sequence[Any], index: int) -> tuple[Any, ...]:

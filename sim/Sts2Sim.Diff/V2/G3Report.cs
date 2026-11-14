@@ -17,6 +17,26 @@ public static class G3Report
 
     public static bool ReachedEnd(G3RunResult r) => r.Error == null && r.Prepared?.TruncatedAt == null && FirstDivergence(r) == null && r.Segments.Count > 0;
 
+    private static JsonObject SoftDiffSummary(G3RunResult r)
+    {
+        var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var seg in r.Segments)
+        {
+            foreach (var soft in seg.SoftDiffs)
+            {
+                string path = System.Text.RegularExpressions.Regex.Replace(soft.Diff.Path, @"\[(\d+|combat_id=\d+)\]", "[]");
+                string key = path + (soft.Diff.Note != null ? " | " + soft.Diff.Note : string.Empty);
+                counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
+            }
+        }
+        var o = new JsonObject();
+        foreach (var (k, v) in counts)
+        {
+            o[k] = v;
+        }
+        return o;
+    }
+
     public static string Line(G3RunResult r)
     {
         if (r.Error != null)
@@ -85,16 +105,21 @@ public static class G3Report
                 ["recorded_floor"] = r.RecordedFloor,
                 ["segments_in_bundle"] = r.Prepared?.SegmentsInBundle,
                 ["dropped_retry_attempts"] = r.Prepared?.DroppedAttempts.Count,
+                // soft (tolerated) field differences, by path with the indices stripped, then the note
+                ["soft_diffs"] = SoftDiffSummary(r),
                 ["stale_pre_states"] = r.Counters.StalePreStates,
                 ["auto_leaves"] = r.Counters.AutoLeaves,
                 ["hoisted_decisions"] = r.Counters.Hoisted,
                 ["resolved_hand_picks"] = r.Prepared?.ResolvedHandPicks,
+                ["synthesized_shop_actions"] = r.Prepared?.SynthesizedShopActions,
                 ["dropped_cancelled_rest_selects"] = r.Prepared?.DroppedCancelledRestSelects,
                 ["reordered_hand_selects"] = r.Prepared?.ReorderedHandSelects,
                 ["dropped_card_reward_skips"] = r.Counters.DroppedSkips,
                 ["pick_order_fixes"] = r.Counters.PickOrderFixes,
                 ["dropped_duplicate_proceeds"] = r.Counters.DroppedDuplicateProceeds,
                 ["lagging_relic_lists"] = r.Counters.LaggingRelicLists,
+                ["clicked_reward_snapshots"] = r.Counters.ClickedRewardSnapshots,
+                ["dropped_architect_dialogue"] = r.Counters.DroppedArchitectDialogue,
                 ["lagging_event_proceeds"] = r.Counters.LaggingEventProceeds,
                 ["post_purchase_removal_snapshots"] = r.Counters.PostPurchaseRemovalSnapshots,
                 ["truncated_at"] = r.Prepared?.TruncatedAt,

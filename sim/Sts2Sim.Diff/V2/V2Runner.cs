@@ -633,17 +633,24 @@ public static class V2Runner
 
     // Powers whose shown amount moves without a recorded event (SLOW_POWER per card in AfterCardPlayed,
     // Models.Powers/SlowPower.cs:32-38; HARDENED_SHELL_POWER per hit, HardenedShellPower.cs:25; TENDER_POWER per card,
-    // TenderPower.cs:229). The exporter's roll-forward (`oracle.rolled_forward`, diff-bundle-v2.md) replays pending
+    // TenderPower.cs:229; IMPALED_POWER shows HitCounter, decremented per powered hit by its applier in AfterDamageReceived,
+    // v0.113.0 Models.Powers/ImpaledPower.cs DisplayAmount / AfterDamageReceived). The exporter's roll-forward (`oracle.rolled_forward`, diff-bundle-v2.md) replays pending
     // events onto an older snapshot and cannot advance them, so on such pre_states their amount is soft.
     public static readonly IReadOnlySet<string> EventlessCounterPowers = new HashSet<string>(StringComparer.Ordinal)
     {
-        "SLOW_POWER", "HARDENED_SHELL_POWER", "TENDER_POWER"
+        "SLOW_POWER", "HARDENED_SHELL_POWER", "TENDER_POWER", "IMPALED_POWER"
     };
 
     public const string RolledForwardCounterNote = "rolled-forward pre_state: the exporter cannot advance this event-less counter";
 
     public static FieldDiff SoftenRolledForwardCounter(FieldDiff diff)
     {
+        // IMPALED_POWER also leaves without an event when its counter runs out: the third hit dislodges the arrow and
+        // RemoveIfNoArrows removes the power (ImpaledPower.cs AfterDamageReceived -> ArrowCmd.DislodgeArrow -> RemoveIfNoArrows).
+        if (diff.Severity == DiffSeverity.Hard && diff.Path.EndsWith(".powers[IMPALED_POWER]", StringComparison.Ordinal) && diff.Sim == null)
+        {
+            return diff with { Severity = DiffSeverity.Soft, Note = RolledForwardCounterNote };
+        }
         if (diff.Severity != DiffSeverity.Hard || !diff.Path.EndsWith("].amount", StringComparison.Ordinal))
         {
             return diff;
