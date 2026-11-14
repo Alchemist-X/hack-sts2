@@ -111,8 +111,9 @@ v0.113 新卡进卡池），现在都按 run 的版本切换（v0.111.0 规则�
 - 判断：这是规则变化，不是故障。没有崩溃、非法动作、卡死、封顶，结果里 error 为 0；分数整体上移且第 3 幕到达数翻倍，
   与 v0.113.0 地图生成（休息点从第 5 行起、精英从第 6 行起）、Silent 牌加强（幻影之刃、迅捷者、齐射、记忆之死）等改动方向一致。
   这些原因没有逐一隔离验证。
-- 评测运行：服务器 `night-int-eval1`（提交 b0e245b；之后的提交只改 v0.111.0 路径、测试与工具，不改 v0.113.0 规则），报告
-  `/data/raven/hack-sts2/testbox/night-int-eval1/tmp/eval/dev-v0113/report.json`；基线 `diag-whatif-dev-base/tmp/whatif/dev-base`。
+- 评测运行：服务器 `night-int-eval1`（提交 b0e245b，2 线程）与 `night-int-eval2`（提交 5de235f，4 线程，46 min）：128 局逐局相同
+  （进度、步数、楼层），0.5405；报告 `/data/raven/hack-sts2/testbox/night-int-eval2/tmp/eval/dev-v0113-final/report.json`；基线
+  `diag-whatif-dev-base/tmp/whatif/dev-base`。
 
 ### 测试
 
