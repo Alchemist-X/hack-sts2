@@ -242,6 +242,17 @@ DESCR: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
         ("rests, shops", ">= 0", "rest sites / shops reachable from this node (distinct nodes, this node included)"),
         ("boss_dist", "-1/>= 0", "moves from this node to the act's boss (0 at the boss; -1 = not reachable, e.g. the second boss)"),
     ]),
+    "arrows": ("combat only: the Fool's arrow bar and melody symbols (all 0 for a player without arrows or melodies)", [
+        ("slots, retrieved, away, destroyed, melody_wah, melody_cho, melody_ki, melody_n", ">= 0; 0/1, 0..3",
+         "arrow slots (Destroyed included), ready (white icon), impaled in an enemy (faded), destroyed (hidden); Wah / Cho / Ki symbol lit (a card with that tag finished playing this turn), lit count"),
+    ]),
+    "enemy_arrows": ("row j = `enemies` row j: the player's IMPALED_POWER on that enemy (0 = not impaled)", [
+        ("impaled_arrows, hit_counter", ">= 0", "arrows stuck in it; the icon's number = powered hits by the player left before one is dislodged"),
+    ]),
+    "hand_calc": ("row i = `hand` row i: numbers the card text shows that `hand` lacks", [
+        ("hits_preview, calc_var_id, calc_value", ">= 0; {cv}, int",
+         "hits per play with the global hooks (e.g. THUMBSCREW; MELODIC_SHOT 1 + melodies; `hits` stays unhooked); the first plain calculated var (e.g. STEADY_CADENCE `CalculatedCards`) and its value (0 = none)"),
+    ]),
 }
 
 
@@ -356,6 +367,13 @@ def render(schema) -> str:
         unc = [f for f in fields if f not in covered]
         if unc:
             raise SystemExit(f"gen_env_spec: card_static: undescribed columns {unc}")
+    tag_fields = tuple(getattr(schema, "card_tags_fields", ()))
+    if tag_fields:
+        if tag_fields != ("tag_mask",):
+            raise SystemExit(f"gen_env_spec: card_tags: undescribed columns {tag_fields}")
+        out += ["", f"Static card tags (`schema.card_tags`, int32 [{schema.card_tags.shape[0]}, 1]: row = `cards` id; schema JSON "
+                "`card_tags`): `tag_mask` bit 1<<k, k = `CardTag` (Shoot, Wah, Cho, Ki, Strike, ...); 0 for unported ids; "
+                "`schema.has_card_tag(ids, \"Shoot\")`."]
     out += ["", "Enum values (`schema.vocab.enums[name][value]`):", ""]
     for name, values in schema.vocab.enums.items():
         out.append(f"- `{name}`: " + ", ".join(f"{i} {v or '∅'}" for i, v in enumerate(values)))

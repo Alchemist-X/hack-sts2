@@ -17,6 +17,8 @@ BUFFER_ORDER = [
     "reward_choices",
     # appended with the map-routing features (2026-11-04)
     "map_routes",
+    # appended with the Fool observation fields (v0.113.0, 2026-11-14)
+    "arrows", "enemy_arrows", "hand_calc",
 ]
 
 DTYPES = {  # §D3.1
@@ -168,8 +170,9 @@ def test_buffer_sizes_and_pointer_order(schema):
     assert bufs.nbytes == n * schema.bytes_per_env
     # changes only with a schema change (26,710 + 4 aux columns in E3 train-smoke + 4,216 for the six appended buffers
     # + 1,600 for reward_choices + 2,520 for map_routes; + 1,452 for the v0.113.0 pinned vocabularies: 3 pile-count
-    # buffers x 2 x 121 new card ids x int16)
-    assert schema.bytes_per_env == 36_514
+    # buffers x 2 x 121 new card ids x int16; + 200 for the Fool fields: arrows 8, enemy_arrows 6 x 2, hand_calc 10 x 3,
+    # int32)
+    assert schema.bytes_per_env == 36_714
     with pytest.raises(ValueError):
         schema.allocate(0)
 

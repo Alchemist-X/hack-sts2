@@ -166,6 +166,10 @@ class Schema:
     # ((0, 0), ()) for a library built before the append
     card_static: np.ndarray = field(default_factory=lambda: np.zeros((0, 0), dtype=np.int32))
     card_static_fields: tuple[str, ...] = ()
+    # static card tags (Fool observation append 2026-11-14): row = cards vocab id, column tag_mask (bit = 1 << CardTag,
+    # names in vocab.enums["CardTag"]); empty ((0, 0), ()) for a library built before the append
+    card_tags: np.ndarray = field(default_factory=lambda: np.zeros((0, 0), dtype=np.int32))
+    card_tags_fields: tuple[str, ...] = ()
 
     @staticmethod
     def from_json(text: str) -> "Schema":
@@ -193,6 +197,12 @@ class Schema:
             s.card_static = np.asarray(cs["rows"], dtype=np.int32).reshape(len(cs["rows"]), len(s.card_static_fields))
             if s.card_static.shape[0] != len(s.vocab.cards):
                 raise ValueError(f"card_static has {s.card_static.shape[0]} rows, the cards vocabulary {len(s.vocab.cards)}")
+        ct = raw.get("card_tags")
+        if ct is not None:
+            s.card_tags_fields = tuple(ct["fields"])
+            s.card_tags = np.asarray(ct["rows"], dtype=np.int32).reshape(len(ct["rows"]), len(s.card_tags_fields))
+            if s.card_tags.shape[0] != len(s.vocab.cards):
+                raise ValueError(f"card_tags has {s.card_tags.shape[0]} rows, the cards vocabulary {len(s.vocab.cards)}")
         return s
 
     def __getitem__(self, name: str) -> BufferSpec:
@@ -237,6 +247,21 @@ class Schema:
         if not self.card_static_fields:
             raise KeyError("this library publishes no card_static table (built before 2026-11-04)")
         return Columns("card_static", self.card_static_fields)
+
+    def card_tags_cols(self) -> Columns:
+        """``T = schema.card_tags_cols(); schema.card_tags[obs["hand"][..., H.card_id], T.tag_mask]`` (static tag table)."""
+        if not self.card_tags_fields:
+            raise KeyError("this library publishes no card_tags table (built before 2026-11-14)")
+        return Columns("card_tags", self.card_tags_fields)
+
+    def card_tag_bit(self, tag: str) -> int:
+        """``1 << CardTag[tag]`` (e.g. ``"Shoot"``), the bit of ``tag`` in ``card_tags[..., tag_mask]``."""
+        return 1 << self.vocab.enum("CardTag").index_of(tag)
+
+    def has_card_tag(self, card_ids, tag: str) -> np.ndarray:
+        """Boolean array, True where the card id(s) carry ``tag`` (unported and padding ids: False)."""
+        mask = self.card_tags[np.asarray(card_ids), self.card_tags_cols().tag_mask]
+        return (mask & self.card_tag_bit(tag)) != 0
 
     @property
     def supports_floor_step_cap(self) -> bool:
