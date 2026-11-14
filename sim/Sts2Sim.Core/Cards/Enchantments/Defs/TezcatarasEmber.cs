@@ -3,13 +3,15 @@ namespace Sts2Sim.Core.Cards.Enchantments;
 public sealed class TezcatarasEmber : EnchantmentModel
 {
     public const string EnchantmentId = "TEZCATARAS_EMBER";
+    public const string DamageKey = "Damage";
     public const decimal BaseDamage = 3m;
 
     public override string Id => EnchantmentId;
 
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
-        new DamageVar(BaseDamage, ValueProp.Move)
+        // v0.113.0 TezcatarasEmber.cs: a plain DynamicVar("Damage", 3) instead of DamageVar.
+        new DynamicVar(DamageKey, BaseDamage)
     };
 
     protected override void OnEnchant()
@@ -25,6 +27,6 @@ public sealed class TezcatarasEmber : EnchantmentModel
         {
             return 0m;
         }
-        return DynamicVars.Damage.BaseValue;
+        return DynamicVars[DamageKey].BaseValue;
     }
 }
