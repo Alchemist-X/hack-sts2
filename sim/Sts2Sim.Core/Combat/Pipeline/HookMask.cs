@@ -190,12 +190,15 @@ public enum HookId : byte
     ShouldStopCombatFromEnding,
     ShouldTakeExtraTurn,
     ShouldForcePotionReward,
-    ShouldAllowFreeTravel
+    ShouldAllowFreeTravel,
+
+    // Appended (v0.113.0 Models/AbstractModel.cs:878); keep new ids at the end and HookCount on the last one.
+    ModifyPreBlockDamageTarget
 }
 
 public sealed class HookMask
 {
-    public const int HookCount = (int)HookId.ShouldAllowFreeTravel + 1;
+    public const int HookCount = (int)HookId.ModifyPreBlockDamageTarget + 1;
 
     private const BindingFlags InstanceMethods = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 

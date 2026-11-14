@@ -1356,8 +1356,8 @@ public static class HookTests
     public static void Test_Hooks_MaskBitsMatchTheOverriddenVirtuals()
     {
         var virtuals = typeof(AbstractModel).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly).Where(m => m.IsVirtual).Select(m => m.Name).ToList();
-        Assert.Equal(182, virtuals.Count, "AbstractModel declares the 182 hook virtuals");
-        Assert.Equal(182, HookMask.HookCount);
+        Assert.Equal(183, virtuals.Count, "AbstractModel declares the 183 hook virtuals");
+        Assert.Equal(183, HookMask.HookCount);
         Assert.SequenceEqual(Enum.GetNames<HookId>().OrderBy(n => n, StringComparer.Ordinal), virtuals.OrderBy(n => n, StringComparer.Ordinal), "one HookId per virtual");
         Assert.Equal(0, HookMask.For(typeof(EmptyModel)).Count);
         var derived = HookMask.For(typeof(DerivedOverride));

@@ -1774,6 +1774,23 @@ public static class Hook
         return creature;
     }
 
+    // v0.113.0 Hooks/Hook.cs:11533-11550: starts from null and folds every listener of combatState.IterateHookListeners() (the
+    // plain listener order, as ModifyUnblockedDamageTarget); a null combat state gives null.
+    public static CreatureState? ModifyPreBlockDamageTarget(CombatState? cs, CreatureState originalTarget, decimal amount, ValueProp props, CreatureState? dealer)
+    {
+        if (cs == null)
+        {
+            return null;
+        }
+        CreatureState? creature = null;
+        var listeners = ListenerSnapshot.Combat(cs, HookId.ModifyPreBlockDamageTarget);
+        while (listeners.MoveNext())
+        {
+            creature = listeners.Current.ModifyPreBlockDamageTarget(cs, originalTarget, creature, amount, props, dealer);
+        }
+        return creature;
+    }
+
     public static IReadOnlySet<RoomType> ModifyUnknownMapPointRoomTypes(RunState rs, IReadOnlySet<RoomType> roomTypes)
     {
         IReadOnlySet<RoomType> result = new HashSet<RoomType>(roomTypes);

@@ -123,7 +123,9 @@ public static partial class CreatureCmd
     public static IReadOnlyList<DamageResult> Damage(CombatState cs, IReadOnlyList<CreatureState>? targets, DamageVar damageVar, CreatureState? dealer, CardInstance? cardSource, CardPlay? cardPlay)
         => Damage(cs, targets, damageVar.BaseValue, damageVar.Props, dealer, cardSource, cardPlay);
 
-    public static IReadOnlyList<DamageResult> Damage(CombatState cs, IReadOnlyList<CreatureState>? targets, decimal amount, ValueProp props, CreatureState? dealer, CardInstance? cardSource, CardPlay? cardPlay)
+    // v0.113.0 Commands/CreatureCmd.cs:3951/:3957 add modifyDamageHookType (default All), passed to Hook.ModifyDamage; the only
+    // non-default caller is Omnislice's splash (Cap). v0.111.0 always used All.
+    public static IReadOnlyList<DamageResult> Damage(CombatState cs, IReadOnlyList<CreatureState>? targets, decimal amount, ValueProp props, CreatureState? dealer, CardInstance? cardSource, CardPlay? cardPlay, ModifyDamageHookType modifyDamageHookType = ModifyDamageHookType.All)
     {
         if (targets == null)
         {
@@ -158,20 +160,37 @@ public static partial class CreatureCmd
                 continue;
             }
             List<AbstractModel>? modifiers = null;
-            decimal modifiedAmount = Hook.ModifyDamage(rs, combatState, originalTarget, dealer, amount, props, cardSource, cardPlay, ModifyDamageHookType.All, ref modifiers);
+            decimal modifiedAmount = Hook.ModifyDamage(rs, combatState, originalTarget, dealer, amount, props, cardSource, cardPlay, modifyDamageHookType, ref modifiers);
             Hook.AfterModifyingDamageAmount(rs, combatState, cardSource, modifiers);
             Hook.BeforeDamageReceived(rs, combatState, originalTarget, modifiedAmount, props, dealer, cardSource);
             var blocker = CombatStatus.PetOwnerOf(cs, originalTarget) ?? originalTarget;
-            decimal blockedDamage = CreatureInternals.DamageBlockInternal(blocker, modifiedAmount, props);
+            int firstResult = results.Count;
+            decimal damageRemaining = modifiedAmount;
+            if (cs.IsV0113)
+            {
+                // v0.113.0 Commands/CreatureCmd.cs:3992-4004 (state machine :913-924): the pre-block target is asked with the
+                // UNMODIFIED amount; if one answers it loses the modified amount first (HpLossHookPhase.BeforeWuppy runs no
+                // listener, Hooks/Hook.cs:11001/:11040), its result goes first in this target's results, and only its overkill
+                // reaches block / BeforeOsty / the unblocked target. v0.111.0 has no such step.
+                var preBlockTarget = Hook.ModifyPreBlockDamageTarget(combatState, originalTarget, amount, props, dealer);
+                if (preBlockTarget != null)
+                {
+                    modifiers = null;
+                    decimal preBlockAmount = Hook.ModifyHpLost(rs, combatState, originalTarget, damageRemaining, props, dealer, cardSource, HpLossHookPhase.BeforeWuppy, ref modifiers);
+                    var preBlockResult = CreatureInternals.LoseHpInternal(preBlockTarget, preBlockAmount, props);
+                    results.Add(preBlockResult);
+                    damageRemaining = preBlockResult.OverkillDamage;
+                }
+            }
+            decimal blockedDamage = CreatureInternals.DamageBlockInternal(blocker, damageRemaining, props);
             modifiers = null;
-            decimal unblockedDamage = Hook.ModifyHpLost(rs, combatState, originalTarget, Math.Max(modifiedAmount - blockedDamage, 0m), props, dealer, cardSource, HpLossHookPhase.BeforeOsty, ref modifiers);
+            decimal unblockedDamage = Hook.ModifyHpLost(rs, combatState, originalTarget, Math.Max(damageRemaining - blockedDamage, 0m), props, dealer, cardSource, HpLossHookPhase.BeforeOsty, ref modifiers);
             Hook.AfterModifyingHpLostBeforeOsty(rs, combatState, modifiers);
             var unblockedDamageTarget = combatState == null ? originalTarget : Hook.ModifyUnblockedDamageTarget(combatState, originalTarget, unblockedDamage, props, dealer);
             modifiers = null;
             unblockedDamage = Hook.ModifyHpLost(rs, combatState, unblockedDamageTarget, unblockedDamage, props, dealer, cardSource, HpLossHookPhase.AfterOsty, ref modifiers);
             Hook.AfterModifyingHpLostAfterOsty(rs, combatState, modifiers);
             var unblockedDamageResult = CreatureInternals.LoseHpInternal(unblockedDamageTarget, unblockedDamage, props);
-            int firstResult = results.Count;
             results.Add(unblockedDamageResult);
             bool wasBlockBroken = originalTarget.Block <= 0 && blockedDamage > 0m;
             bool wasFullyBlocked = (props & ValueProp.Unblockable) == 0 && (blockedDamage > 0m || originalTarget.Block > 0) && (int)unblockedDamage == 0;

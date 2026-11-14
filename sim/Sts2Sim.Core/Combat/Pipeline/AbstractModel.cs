@@ -488,6 +488,11 @@ public abstract class AbstractModel
 
     public virtual CreatureState ModifyUnblockedDamageTarget(CombatState cs, CreatureState target, decimal amount, ValueProp props, CreatureState? dealer) => target;
 
+    // v0.113.0 Models/AbstractModel.cs:878-881. Folded by Hook.ModifyPreBlockDamageTarget starting from null; a non-null result
+    // takes the hit before block in CreatureCmd.Damage (v0.113.0 Commands/CreatureCmd.cs:3994-4005). amount is the UNMODIFIED
+    // damage (before ModifyDamage). Only listener in the game: Models.Powers/WuppysLoyaltyPower.cs:28.
+    public virtual CreatureState? ModifyPreBlockDamageTarget(CombatState cs, CreatureState originalTarget, CreatureState? target, decimal amount, ValueProp props, CreatureState? dealer) => target;
+
     public virtual EventModel ModifyNextEvent(RunState rs, EventModel currentEvent) => currentEvent;
 
     public virtual IReadOnlySet<RoomType> ModifyUnknownMapPointRoomTypes(RunState rs, IReadOnlySet<RoomType> roomTypes) => roomTypes;
