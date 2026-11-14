@@ -233,4 +233,18 @@ public static class Content_v0113_batch3_p7Tests
         Assert.False(cs.Player.HasPower<ChoBarbsPower>(), "enemy turn end: removed");
         Assert.Equal(2, cs.Player.GetPowerAmount<ThornsPower>(), "the temporary 4 Thorns are taken back");
     }
+
+    public static void Test_V0113B3P7_LagavulinMatriarchDominionDrainsOnceAtPlayerTurnEnd()
+    {
+        Assert.Equal("LAGAVULIN_MATRIARCH_DOMINION_POWER", DeterministicHash.Slugify(nameof(LagavulinMatriarchDominionPower)));
+        Assert.False(GameVersions.IsIncluded(typeof(LagavulinMatriarchDominionPower), GameVersions.Default));
+        var cs = NewCombat();
+        var power = Assert.NotNull(PowerCmd.Apply<LagavulinMatriarchDominionPower>(cs, cs.Player, 2m, cs.Monsters[0], null));
+        power.AfterSideTurnEnd(cs, CombatSide.Enemy, new CreatureState[] { cs.Monsters[0] });
+        Assert.True(cs.Player.HasPower<LagavulinMatriarchDominionPower>(), "enemy turn end: nothing");
+        power.AfterSideTurnEnd(cs, CombatSide.Player, new CreatureState[] { cs.Player });
+        Assert.Equal(-2, cs.Player.GetPowerAmount<StrengthPower>());
+        Assert.Equal(-2, cs.Player.GetPowerAmount<DexterityPower>());
+        Assert.False(cs.Player.HasPower<LagavulinMatriarchDominionPower>(), "removed after draining");
+    }
 }
