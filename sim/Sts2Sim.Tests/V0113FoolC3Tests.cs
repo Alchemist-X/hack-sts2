@@ -307,7 +307,7 @@ public static class V0113FoolC3Tests
         Assert.Equal(card.InstanceId, power.ShowOffInstanceId, "ShowOffInstance = this card (ShowOff.cs OnPlay)");
         Assert.True(cs.Player.ExhaustPile.Contains(card), "Exhaust");
 
-        CreatureCmd.Damage(cs, m1, 100m, ValueProp.Unpowered, (CreatureState?)null);
+        CreatureCmd.Damage(cs, m1, 100m, ValueProp.Unpowered, (CreatureState)null!);
         Assert.True(m1.IsDead);
         Assert.Equal(2, ShowOff.GetIncreasedAim(card));
         Assert.Equal(7, ShowOff.GetCurrentAim(card), "CurrentAim = BaseAim + IncreasedAim");
@@ -316,7 +316,7 @@ public static class V0113FoolC3Tests
         Assert.Equal(7m, deckCard.Vars["AimPower"].BaseValue);
         Assert.Null(cs.Player.GetPower<ShowOffPower>(), "removed after its kill");
 
-        CreatureCmd.Damage(cs, m2, 100m, ValueProp.Unpowered, (CreatureState?)null);
+        CreatureCmd.Damage(cs, m2, 100m, ValueProp.Unpowered, (CreatureState)null!);
         Assert.Equal(2, ShowOff.GetIncreasedAim(deckCard), "no power, no more growth");
 
         // upgrade keeps the growth: ShowOffPower +1, AimPower = 5 + IncreasedAim
@@ -334,7 +334,7 @@ public static class V0113FoolC3Tests
         PowerCmd.Apply<MinionPower>(cs, minion, 1m, minion, null);
         var card = AddToHand(cs, ShowOff.CardId);
         CardCmd.AutoPlay(cs, card, null);
-        CreatureCmd.Damage(cs, minion, 100m, ValueProp.Unpowered, (CreatureState?)null);
+        CreatureCmd.Damage(cs, minion, 100m, ValueProp.Unpowered, (CreatureState)null!);
         Assert.True(minion.IsDead);
         Assert.Equal(0, ShowOff.GetIncreasedAim(card), "a death that does not trigger fatal (MINION) does not count");
         Assert.NotNull(cs.Player.GetPower<ShowOffPower>());
@@ -357,7 +357,7 @@ public static class V0113FoolC3Tests
         CardCmd.AutoPlay(cs, b, null);
         Assert.Equal(2, cs.Player.Powers.Count(p => p is ShowOffPower), "Instanced: one per play");
         Assert.Equal(10, cs.Player.GetPower<AimPower>()!.Amount);
-        CreatureCmd.Damage(cs, m, 100m, ValueProp.Unpowered, (CreatureState?)null);
+        CreatureCmd.Damage(cs, m, 100m, ValueProp.Unpowered, (CreatureState)null!);
         Assert.Equal(2, ShowOff.GetIncreasedAim(a));
         Assert.Equal(3, ShowOff.GetIncreasedAim(b), "each power grows its own card by its own amount (upgraded: 3)");
         Assert.Equal(0, cs.Player.Powers.Count(p => p is ShowOffPower));

@@ -320,7 +320,7 @@ public static class V0113SmallFixesTests
         Assert.Equal(75, cost);
         using (rs.Choice.PushSelectorScope(new VakuuCardSelector()))
         {
-            Assert.True(entry.OnTryPurchaseWrapper(rs, null));
+            Assert.True(entry.OnTryPurchaseWrapper(rs, null!));
         }
         Assert.Equal(300 - cost, player.Gold);
         Assert.Equal(deck - 1, player.Deck.Count);

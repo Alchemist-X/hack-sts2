@@ -296,7 +296,7 @@ public static class V0113FoolC1Tests
         var m = AddMonster(cs, 10);
         var other = AddMonster(cs, 50);
         ArrowCmd.GainArrowSlot(cs.Player);
-        CreatureCmd.Damage(cs, m, 20m, ValueProp.Unpowered, (CreatureState?)null);
+        CreatureCmd.Damage(cs, m, 20m, ValueProp.Unpowered, (CreatureState)null!);
         Assert.True(m.IsDead);
         var probe = Probe(cs);
         AutoPlay(cs, BlossomShot.CardId, m);
@@ -387,7 +387,7 @@ public static class V0113FoolC1Tests
         var dead = AddMonster(cs2, 5);
         AddMonster(cs2, 50);
         ArrowCmd.GainArrowSlot(cs2.Player);
-        CreatureCmd.Damage(cs2, dead, 10m, ValueProp.Unpowered, (CreatureState?)null);
+        CreatureCmd.Damage(cs2, dead, 10m, ValueProp.Unpowered, (CreatureState)null!);
         PowerCmd.Apply<AimPower>(cs2, cs2.Player, 3m, cs2.Player, null);
         var probe2 = Probe(cs2);
         AutoPlay(cs2, RainShot.CardId, dead);
