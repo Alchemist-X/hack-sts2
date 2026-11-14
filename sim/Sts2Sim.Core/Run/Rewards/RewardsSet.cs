@@ -100,11 +100,23 @@ public sealed partial class RewardsSet : ICanonical
         ArgumentNullException.ThrowIfNull(rs);
         ArgumentNullException.ThrowIfNull(room);
         Room = room;
-        if (room.RoomType == RoomType.Boss && rs.CurrentActIndex >= rs.Acts.Count - 1)
+        bool finalActBoss = room.RoomType == RoomType.Boss && rs.CurrentActIndex >= rs.Acts.Count - 1;
+        if (!rs.IsV0113)
         {
-            return this;
+            // v0.111.0 Rewards/RewardsSet.cs:416-433: a boss room of the last act offers nothing, not even ExtraRewards.
+            if (finalActBoss)
+            {
+                return this;
+            }
+            if (!TryGenerateTutorialRewards(rs, Player, room))
+            {
+                Rewards.AddRange(GenerateRewardsFor(rs, Player, room));
+            }
         }
-        if (!TryGenerateTutorialRewards(rs, Player, room))
+        // v0.113.0 Rewards/RewardsSet.cs:416-434: only the default rewards are skipped for a last-act boss room; the room's
+        // ExtraRewards (The Hunt, Royalties, Heist, Forbidden Grimoire, Swipe) are still appended below. The
+        // Hook.TryReplaceDefaultRoomRewards branch (:420) has only BlitzRunModel as overrider, so it is not ported.
+        else if (!finalActBoss && !TryGenerateTutorialRewards(rs, Player, room))
         {
             Rewards.AddRange(GenerateRewardsFor(rs, Player, room));
         }
