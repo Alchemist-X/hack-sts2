@@ -23,6 +23,16 @@ public sealed class Expertise : CardDef
     public override void OnPlay(CombatState cs, CardPlay play)
     {
         var expertise = play.Card;
+        if (!cs.IsV0113)
+        {
+            // v0.111.0 Models.Cards/Expertise.cs (OnPlay): single-turn Retain on each drawn card, no RetainHandPower
+            var drawn = CardPileCmd.DrawCards(cs, expertise.Vars.Cards.IntValue, expertise.Owner);
+            for (int i = 0; i < drawn.Count; i++)
+            {
+                CardCmd.ApplySingleTurnRetain(drawn[i]);
+            }
+            return;
+        }
         var owner = expertise.Owner;
         CardPileCmd.DrawCards(cs, expertise.Vars.Cards.IntValue, owner);
         PowerCmd.Apply(cs, RetainHandPowerId, owner, RetainHandAmount, owner, expertise);

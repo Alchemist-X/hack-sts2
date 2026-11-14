@@ -10,8 +10,9 @@ public sealed class TezcatarasEmber : EnchantmentModel
 
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
-        // v0.113.0 TezcatarasEmber.cs: a plain DynamicVar("Damage", 3) instead of DamageVar.
-        new DynamicVar(DamageKey, BaseDamage)
+        // v0.113.0 TezcatarasEmber.cs:15: a plain DynamicVar("Damage", 3); v0.111.0 TezcatarasEmber.cs:13: DamageVar(3, Move)
+        // (same name and value, different var class and props, which the canonical state records).
+        GameVersions.CurrentIsV0113 ? new DynamicVar(DamageKey, BaseDamage) : new DamageVar(BaseDamage, ValueProp.Move)
     };
 
     protected override void OnEnchant()
@@ -27,6 +28,6 @@ public sealed class TezcatarasEmber : EnchantmentModel
         {
             return 0m;
         }
-        return DynamicVars[DamageKey].BaseValue;
+        return DynamicVars[DamageKey].BaseValue; // v0.111.0 DynamicVars.Damage: the same var (DamageVar.DefaultName == DamageKey)
     }
 }

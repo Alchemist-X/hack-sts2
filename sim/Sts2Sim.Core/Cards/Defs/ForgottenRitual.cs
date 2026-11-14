@@ -27,7 +27,8 @@ public sealed class ForgottenRitual : CardDef
     {
         var forgottenRitual = play.Card;
         // v0.113.0 (Models.Cards/ForgottenRitual.cs:73,134): energy only if the owner exhausted a card this turn
-        if (!WasCardExhaustedThisTurn(cs, forgottenRitual))
+        // (v0.111.0 Models.Cards/ForgottenRitual.cs OnPlay: energy unconditionally)
+        if (cs.IsV0113 && !WasCardExhaustedThisTurn(cs, forgottenRitual))
         {
             return;
         }

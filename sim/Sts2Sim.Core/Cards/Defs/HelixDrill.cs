@@ -17,6 +17,15 @@ public sealed class HelixDrill : CardDef
         }
         int ownerId = card.Owner.CombatId;
         int num = cs.History.SumThisTurn<EnergySpentEntry>(cs, c => c.Amount, e => e.Stamp.ActorId == ownerId);
+        if (!cs.IsV0113)
+        {
+            // v0.111.0 Models.Cards/HelixDrill.cs:109-112: while the card is in the Play pile, subtract its modified cost
+            if (pile.Type == PileType.Play)
+            {
+                num -= card.EnergyCost.GetWithModifiers(cs, card, CostModifiers.All);
+            }
+            return num;
+        }
         // v0.113.0 (Models.Cards/HelixDrill.cs:109-113): while this card's own play is in flight (started this turn, not
         // finished), subtract the energy that play actually spent (was: the card's modified cost while in the Play pile)
         var started = cs.History.LastOf<CardPlayStartedEntry>(e => e.HappenedThisTurn(cs) && e.Stamp.ActorId == ownerId && e.CardPlay.IsPlayOf(card));

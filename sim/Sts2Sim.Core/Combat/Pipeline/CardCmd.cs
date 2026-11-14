@@ -249,7 +249,18 @@ public static partial class CardCmd
     }
 
     public static EnchantmentModel? Enchant<T>(CardInstance card, decimal amount) where T : EnchantmentModel, new()
-        => Enchant(new T(), card, amount);
+    {
+        EnchantmentModel enchantment = new T();
+        // Under older rules a registered enchantment with a frozen copy (RulesUntilAttribute: SWIFT, SOWN under v0.111.0) is
+        // created as that copy; under GameVersions.Default the registry type is T itself and nothing changes.
+        if (EnchantmentRegistry.Models.FrozenCopies != null
+            && EnchantmentRegistry.Models.Contains(enchantment.Id)
+            && EnchantmentRegistry.TypeOf(enchantment.Id) != typeof(T))
+        {
+            enchantment = EnchantmentRegistry.Create(enchantment.Id);
+        }
+        return Enchant(enchantment, card, amount);
+    }
 
     public static EnchantmentModel? Enchant(string enchantmentId, CardInstance card, decimal amount)
         => Enchant(EnchantmentRegistry.Create(enchantmentId), card, amount);
