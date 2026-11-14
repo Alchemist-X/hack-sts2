@@ -55,17 +55,47 @@
 - 库存的派生分类（`classify/run_all.py`）：新内核命令 `Cmd.TryWait` 等没有记录，脚本停在 `kernel/annotate_cmds.py`；
   需要逐个补记录。
 
-## 4. 现有模型的兼容性
+## 4. 现有模型的兼容性（HARD RULE 4）
 
-（见第 6 节数字）
+- **词表钉死**：`scripts/vocab_pins.py` 从学生模型所用库（encoder `3b73317739c650bd`，commit 06a2c25）的 schema dump
+  （`sim/specs/vocab/schema-3b73317739c650bd.vocab.json`）生成 `sim/Sts2Sim.Vec/VocabPins.g.cs`：每个词表 =
+  `""`、`"?"`、v0.111.0 原列表（原顺序，含已不在注册表里的 id，例如 AMBERGRIS_POWER），再接 v0.113.0 新增 id（按字母序，
+  包括还没移植的 Fool 内容，以后移植时 id 不再移动）。测试 `VecTests.Test_Vec_VocabListsKeepTheV0111IdsAndAppendNewOnes`
+  逐个核对前缀、并要求没有未钉住的活 id。schema 新增 `vocab_pins` 段声明前缀大小。
+- **sts2train**：`features._vocab_widening` 把“钉死前缀 + 追加”的词表增长当 widening（和枚举 widening 一样：旧行保留，新行 0），
+  卡牌计数 buffer（2 × 卡牌词表）随之变宽；`model.VOCAB_EMBEDDINGS` 列出受影响的表（card/relic/potion/power/monster/
+  encounter/event/orb/enchantment/affliction/act/character/var 与 item_emb）。
+- **学生 checkpoint 实测**（服务器上 `sts2train eval` 的加载日志）：`check_spec_compat` 接受，模型输入除 widening 外完全相同：
+  RewardType 7 → 8（+UpgradeCard），cards 598 → 719（+121），characters 7 → 8（+FOOL），events 68 → 73，monsters 113 → 115，
+  potions 66 → 69，powers 245 → 286，relics 299 → 316；card_vars 133 不变，其余枚举不变。教师 checkpoint 也是同一 encoder。
+- **含义变化**：旧 id 的含义只在规则改动处变化（例：MEMENTO_MORI 变成 3 费随机目标 19 伤，PHANTOM_BLADES、SPEEDSTER、SALVO
+  数值变化）——模型看到的是同一个 id、新的规则；新 id 的嵌入是 0 向量（模型把它们当作“没见过的东西”）。AMBERGRIS_POWER 保留
+  id，但游戏里不再出现（改成 EXTRA_TURN_POWER，新 id）。`event_option_values`（非模型输入）里 DOORS_OF_LIGHT_AND_DARK 的
+  LIGHT 选项不再有 Cards 数值。
 
 ## 5. 测试与闸门
 
-（见第 6 节数字）
+| 项 | 结果 |
+| --- | --- |
+| 构建（服务器，Release） | 0 警告 0 错误（每次运行） |
+| C# 全量（除 RunLoopTests，见下） | 见第 6 节 |
+| RunLoopTests | 14/14 通过；`FullRunsReachTheArchitect` 3850 s（06a2c25 同机 1263 s）：种子 9 的 100 万血随机走在 THE_LOST_AND_FORGOTTEN 里僵持（第 1961 回合、抽牌堆 5000 张），测试本身的病态，非规则错误 |
+| Python（train / vec / eval） | 见第 6 节 |
+| selftest 300 局（`Sts2Sim.Server --selftest 300 --content ported_only`） | 300 完成，0 崩溃，0 封顶，0 服务端错误（62.7 s） |
+| scripts 单元测试 / kernel_map --check / prompt sites / event option vars | 53 OK / 0 unmapped / 最新 / 最新 |
+| G0（v0.107.1 P0 4 个 bundle） | 4/4 一致，69/69 决策 |
+| G3（11 个 v0.110.1/v0.111.0 整局，按录制版本的 v0.111.0 规则路径） | 06a2c25：楼层 [0,2,5,5,7,11,11,17,22,27,29]；迁移后：[0,2,3,5,5,7,7,11,11,17,22]。两局提前分叉，都是 v0.113.0 的内容改动（taint）：NBNDT3 在 WATERLOGGED_SCRIPTORIUM（海绵价格），GM28 在未知房间（DOWSING 改了未知房间的随机集合） |
+| v2 战斗段（同一批 bundle） | 06a2c25：20 一致 / 4 硬分叉；迁移后 19 / 5：新增 PLRUV s65，TUNNELER 的 From Below 23 → 24（v0.113.0 数值改动，taint） |
+| 新版本闸门（v0.113.0 录像） | **开着**：还没有 v0.113.0 录像 |
+
+G0/G3 的 bundle 只在本机（`sim-source-recreation` worktree 的 tmp/），所以在本机 nice 跑；为找出提前分叉的原因又用
+`scripts/g3_at_commit.sh` 对合并点做了二分（每次本地构建约 6 s + 重放 2 s），查出 porter 把好几处 **RNG 流的搬家**写成了无条件
+改动（NEW_LEAF/ASTROLABE/PANDORAS_BOX/WING_CHARM、ENTROPY/STAMPEDE、BEAT_DOWN/CATASTROPHE/UPROAR、THIEVING_HOPPER、事件抽遗物稀有度、
+v0.113 新卡进卡池），现在都按 run 的版本切换，旧录像在 v0.111.0 路径上和 06a2c25 一致，剩下的分叉只来自 taint 表里的内容改动。
 
 ## 6. 结果
 
-TBD
+TBD_RESULTS
 
 ## 7. 留给用户的事
 

@@ -392,8 +392,8 @@ def test_resume_widened_checkpoint_records_the_widening(tmp_path, live, stage1):
     assert rc["checkpoint_encoder_version"] == STAGE1 and conf["checkpoint_encoder_version"] == STAGE1
     assert conf["sessions"][1]["model_inputs"] == "widened" and conf["sessions"][1]["widened_enums"] == want
     assert any(m.startswith(f"resume across encoder versions: checkpoint {STAGE1} -> ")
-               and "widened enums: RunActionKind 21 -> " in m for m in logs), logs
-    assert any(m.startswith(f"resumed from {ck2_path}") and "; widened RunActionKind 21 -> " in m for m in logs), logs
+               and "widened enums: " in m and "RunActionKind 21 -> " in m for m in logs), logs
+    assert any(m.startswith(f"resumed from {ck2_path}") and "; widened " in m and "RunActionKind 21 -> " in m for m in logs), logs
     _, spec3, ck3 = load_checkpoint(run / "checkpoints" / "ckpt-0000003.pt")
     assert spec3.encoder_version == live.encoder_version and spec3.enums["RunActionKind"] == len(kinds)
     assert ck3["updates"] == 3 and ck3["model"]["c_kind.weight"].shape[0] == len(kinds)
@@ -499,7 +499,7 @@ def test_vocab_embeddings_are_exactly_the_tables_a_vocabulary_sizes(live):
 def test_student_checkpoint_plays_alike_on_old_ids(live):
     """A model of the student's spec, widened to this library: on real observations whose cards are all v0.111.0 ids
     (pile counts beyond the old vocabulary zero), its value and logits equal the old model's (count buffers cut to the
-    old width) bit for bit; the new rows are zero."""
+    old width) up to float summation order; the new rows are zero."""
     from sts2vec import PoolSpec, VecEnv, random_actions
 
     from sts2train.features import CARD_COUNT_BUFFERS, bind_spec, obs_to_torch
@@ -530,7 +530,8 @@ def test_student_checkpoint_plays_alike_on_old_ids(live):
                     xo[b] = xo[b][:, :2 * oc]
                 lo, vo = old(xo)
                 ln, vn = new(xn)
-                assert torch.equal(vo, vn) and torch.equal(lo, ln)
+                # the pile-count products run over a wider card table (zero rows): equal up to float summation order
+                assert torch.allclose(vo, vn, rtol=1e-5, atol=1e-6) and torch.allclose(lo, ln, rtol=1e-5, atol=1e-6)
                 compared += int(keep.sum())
             obs, *_ = env.step(random_actions(rng, obs["cand_n"]))
     assert compared > 500, compared
