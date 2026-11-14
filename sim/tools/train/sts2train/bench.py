@@ -39,7 +39,7 @@ _ENUM_COLS = {"phase": "RunPhase", "decision_kind": "RunPhase", "prompt_kind": "
               "reward_type": "RewardType", "status": "RelicStatus", "target_type": "TargetType",
               "category": "ShopCategory", "option_id": "RestOption", "kind_of_item": "PromptItemKind",
               "alt_id": "CardRewardAlt", "item_kind_0": "ItemKind", "item_kind_1": "ItemKind"}
-_ENUM_BY_BUFFER = {("hand", "type"): "CardType", ("card_reward", "type"): "CardType",
+_ENUM_BY_BUFFER = {("hand", "type"): "CardType", ("card_reward", "type"): "CardType", ("reward_choices", "type"): "CardType",
                    ("enemy_intents", "type"): "IntentType", ("cand", "kind"): "RunActionKind"}
 _FIXED = {"present": (0, 2), "usable_now": (0, 2), "is_debuff": (0, 2), "visited": (0, 2), "current": (0, 2),
           "legal_next": (0, 2), "enabled": (0, 2), "locked": (0, 2), "proceed": (0, 2), "stocked": (0, 2),
