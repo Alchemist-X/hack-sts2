@@ -142,6 +142,11 @@ public static class PlayerView
             case AutomationPower automation:
                 amount = automation.DisplayAmount;
                 return true;
+            // v0.113.0 Models.Powers/ImpaledPower.cs:449 `DisplayAmount => HitCounter` (the recorder records this as the
+            // power's amount; the Core Amount stays 1)
+            case ImpaledPower impaled:
+                amount = impaled.HitCounter;
+                return true;
         }
         amount = 0;
         return false;
