@@ -43,11 +43,18 @@ public static partial class PassiveStateBuilder
         // Enemies
         var enemies = new List<Dictionary<string, object?>>();
         var entityCounts = new Dictionary<string, int>();
+        // 0.4.2: the local player's arrow slots, for enemy.impaled (absent with no slots).
+        IReadOnlyList<MegaCrit.Sts2.Core.Entities.FoolArrows.ArrowSlot>? myArrows = null;
+        try { myArrows = me?.PlayerCombatState?.Arrows; } catch { myArrows = null; }
         foreach (var creature in combatState.Enemies)
         {
             if (creature.IsAlive)
             {
-                enemies.Add(BuildEnemyState(creature, entityCounts));
+                var enemy = BuildEnemyState(creature, entityCounts);
+                var impaled = BuildImpaledState(creature, me, myArrows);
+                if (impaled != null)
+                    enemy["impaled"] = impaled;
+                enemies.Add(enemy);
             }
         }
         battle["enemies"] = enemies;

@@ -9,6 +9,13 @@ internal static class SessionMetaJson
 {
     public const int SchemaVersion = 1;
 
+    /// <summary>
+    /// Additive minor revision of schema_version 1 (absent = 0). 1 = recorder 0.4.2: Fool
+    /// state (player.arrows / player.melody / enemy.impaled / card tags) and the arrow_* events.
+    /// schema_version itself stays 1 so every existing reader keeps accepting the session.
+    /// </summary>
+    public const int SchemaMinor = 1;
+
     public static JsonObject BuildManifest(
         SessionMeta meta,
         long stateCount,
@@ -34,6 +41,7 @@ internal static class SessionMetaJson
         return new JsonObject
         {
             ["schema_version"] = SchemaVersion,
+            ["schema_minor"] = SchemaMinor,
             ["recorder_version"] = meta.RecorderVersion,
             ["game"] = new JsonObject
             {

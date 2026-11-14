@@ -1015,6 +1015,8 @@ multiplayer modes (the recorder still disables itself in multiplayer).
 | `patch:PlayerChoiceContext.PushModel` | `GameActions.Multiplayer/PlayerChoiceContext.cs` | 32 | 34 | `void PushModel(AbstractModel model)` |
 | `patch:NTreasureRoom.OnChestButtonReleased` | `Nodes.Rooms/NTreasureRoom.cs` | 578 | 560 | `void OnChestButtonReleased(NButton _)` |
 | `patch:CardReward.Reroll` | `Rewards/CardReward.cs` | 761 | 766 | `void Reroll()` |
+| `patch:Hook.AfterArrowImpaled` (**new 0.4.2**, prefix, Fool) | `Hooks/Hook.cs` | — | 9142 | `Task AfterArrowImpaled(ICombatState combatState, ImpaledPower power, ArrowSlot arrow, PlayerChoiceContext context, CardModel? source)` |
+| `patch:Hook.AfterArrowDislodged` (**new 0.4.2**, prefix, Fool) | `Hooks/Hook.cs` | — | 9125 | `Task AfterArrowDislodged(ICombatState combatState, ImpaledPower power, ArrowSlot arrow, PlayerChoiceContext context, CardModel? source)` |
 
 Events: `RunManager.RunStarted` (`Runs/RunManager.cs:3585`), `RoomEntered`/`RoomExited`/`ActEntered`
 (:3615/:3649/:3717), `SaveManager.Saved` (`Saves/SaveManager.cs:1029`), `CombatManager.PlayerEndedTurn`
@@ -1024,6 +1026,8 @@ Events: `RunManager.RunStarted` (`Runs/RunManager.cs:3585`), `RoomEntered`/`Room
 `ChecksumTracker.ChecksumGenerated`/`IsEnabled` (`Multiplayer.Game/ChecksumTracker.cs:110/72`),
 `RestSiteSynchronizer.AfterPlayerOptionChosen` (`Multiplayer.Game/RestSiteSynchronizer.cs:472`),
 `GameAction.BeforeExecuted`/`BeforeCancelled` (`GameActions/GameAction.cs:323/353`).
+Recorder 0.4.2, per combat: `ArrowSlot.ArrowStatusUpdated` (`Entities.FoolArrows/ArrowSlot.cs:45`),
+`PlayerCombatState.ArrowsChanged` (`Entities.Players/PlayerCombatState.cs:267`).
 
 FieldRefs and reflection: `RunManager._startTime` (long, `Runs/RunManager.cs:3112`), `EndPlayerTurnAction._turnNumber`
 (int, `GameActions/EndPlayerTurnAction.cs:15`), `UndoEndPlayerTurnAction._turnNumber` (int, `GameActions/UndoEndPlayerTurnAction.cs:15`),
@@ -1033,6 +1037,10 @@ FieldRefs and reflection: `RunManager._startTime` (long, `Runs/RunManager.cs:311
 (int?, `GameActions/PickRelicAction.cs:15`), private `CombatHistoryEntry.RoundNumber`/`CurrentSide`
 (`Combat.History/CombatHistoryEntry.cs:22/29`), `NTreasureRoom._relicCollection` (`Nodes.Rooms/NTreasureRoom.cs:433`),
 `NTreasureRoom._chestButton` (`Nodes.Rooms/NTreasureRoom.cs:427`), `SpecialCardReward._card` (`Rewards/SpecialCardReward.cs:95`).
+Recorder 0.4.2 Fool state, public read-only members: `PlayerCombatState.Arrows` (`Entities.Players/PlayerCombatState.cs:169`),
+`ImpaledPower.Arrows` (`Models.Powers/ImpaledPower.cs:453`) / `HitCounter` (int, `Models.Powers/ImpaledPower.cs:461`),
+`ArrowShotEntry.Slot` (`Combat.History.Entries/ArrowShotEntry.cs:11`), `CardModel.Tags` (`Models/CardModel.cs:2059`),
+`ArrowSlot.Status` (`Entities.FoolArrows/ArrowSlot.cs:19`) / `owner` (`Entities.FoolArrows/ArrowSlot.cs:13`).
 
 ### Runtime check (open)
 
@@ -1044,3 +1052,53 @@ visit produced `shop_purchase` / `shop_card_removal` actions with source
 `hook:MerchantEntry.OnTryPurchaseUnsynchronized` (one record per purchase, none for a cancelled removal);
 the shop state lists `items` (not the "Shop inventory is not ready" error); `run_ended` appears once;
 `recorder.log` has no exceptions; `native/saves/` and `native/replays/` fill as before.
+
+
+## Fool state addendum (recorder 0.4.2, v0.113.0)
+
+2026-11-14. Adds the Fool's visible combat state (docs/design.md "Fool state", manifest
+`schema_minor` 1). Built against the frozen v0.113.0 copy
+(`output/game-backups/v0.113.0-build-as-of-2026-11-13`); `scripts/RecorderContractCheck` now also
+resolves the Fool targets (`PASS: 2 Fool hook targets/signatures and 18 Fool members resolve.`), and
+`scripts/hook_drift.py` covers the two new rows of the v0.113.0 patched-members table and the new
+event and field entries under it. **Not yet loaded by the game** (see "Fool runtime check" below).
+
+What the player sees, and where the recorder reads it (citations as above, `MegaCrit.Sts2.Core.`
+dropped):
+
+| On screen | Game source | Recorded as |
+|---|---|---|
+| Fool bar visible | `Nodes.Combat/NFoolCombatUi.cs:162` RefreshVisibility: character is the Fool, or at least one arrow slot, or a lit symbol | gate for every field below (absent otherwise) |
+| One icon per arrow slot: white = Retrieved, faded = Away, hidden = Destroyed | `Nodes.Combat/NFoolArrowUi.cs:101,167`; slots `Entities.Players/PlayerCombatState.cs:169` (ordered; GainArrow :358) | `player.arrows.list[].status`, counts |
+| Arrow sprite stuck in an enemy | `Nodes.Vfx/NImpaledArrowVfx.cs`; the enemy's IMPALED_POWER (one per applier) holds the slots, `Models.Powers/ImpaledPower.cs:453` | `player.arrows.list[].in_combat_id`, `enemy.impaled.arrows` / `slots` |
+| IMPALED_POWER icon number | DisplayAmount = HitCounter (`Models.Powers/ImpaledPower.cs:449,461`); visible only for the local applier (:451) | `enemy.impaled.hit_counter` (also that power's `amount` in `enemy.status`) |
+| Wah / Cho / Ki symbols | `Nodes.Combat/NFoolCombatUi.cs:225-245` calls MelodyCmd.PlayedThisTurn (`Commands/MelodyCmd.cs:115`) per tag | `player.melody.{wah,cho,ki,count}` (the same call) |
+| Shoot / Wah / Cho / Ki keywords | CardModel.Tags (`Models/CardModel.cs:2059`), enum `Entities.Cards/CardTag.cs` | `tags` on hand and pile cards |
+
+Not recorded because the UI does not show it: the per-arrow DestroyAfterImpaled flag (set by
+QUIETUS_POWER, `Models.Powers/QuietusPower.cs:190`; the power itself is visible in `status`).
+
+Event sources (observation only; every handler is wrapped and reports through `recorder.log`):
+
+| Entry | Source | Notes |
+|---|---|---|
+| `arrow_shot` | combat history ArrowShotEntry (`Combat.History/CombatHistory.cs:140`, written by ArrowCmd.TryShootArrow `Commands/ArrowCmd.cs:1219` after Status = Away) | already recorded by 0.4.1 with `entry_type` / `description`; 0.4.2 appends `slot`. Hook.AfterArrowShot (`Hooks/Hook.cs:9159`) also fires with a null arrow when none was available; it is not patched (nothing changes on screen). |
+| `arrow_impaled` | prefix on Hook.AfterArrowImpaled, called only by ArrowCmd.ImpaleTarget (`Commands/ArrowCmd.cs:510`, AttackCommand path, source null; :772, card path) after AddArrow | fields `slot`, `target_combat_id`, `target`, `arrows_in_target`, `hit_counter`, `card_source` |
+| `arrow_dislodged` | prefix on Hook.AfterArrowDislodged, called only by ArrowCmd.DislodgeArrow (:325) after RemoveFirstArrow and before RetrieveArrow (:342); the game skips it for a destroy-after-impale arrow | same fields |
+| `arrow_retrieved` / `arrow_destroyed` | ArrowSlot.ArrowStatusUpdated (the event NFoolArrowUi listens to), subscribed per slot at CombatManager.CombatSetUp (after Player.ResetCombatState builds the per-combat PlayerCombatState, `Combat/CombatManager.cs:6604` then :6638) and dropped at CombatEnded | transition Away to Retrieved, or any status to Destroyed; Retrieved to Away is `arrow_shot` |
+| `arrow_slot_gained` | PlayerCombatState.ArrowsChanged (fired by GainArrow) | a slot gained during combat (QUIVER; the non-Fool Shoot rule, `Entities.Cards/CardPile.cs:269`) |
+
+Why the status event and not a patch on the ArrowSlot.Status setter or ArrowCmd.RetrieveArrow: the
+setter is a few IL bytes and may be inlined by the JIT into its callers, which would silently bypass a
+Harmony patch; the C# event is what the game's own UI relies on, so it fires on every change.
+
+### Fool runtime check (open)
+
+Static checks only. After the first Fool combat with 0.4.2, in the session directory: `manifest.json`
+has `recorder_version` `0.4.2`, `schema_minor` `1` and an empty `degraded_hooks`; combat snapshots in
+`states.jsonl` have `player.arrows` (`slots` 1 at combat start, one `Retrieved` row), `player.melody`,
+`tags` on hand and pile cards, and `impaled` on an enemy after a Shoot card hit it, with `slots`
+pointing at an `Away` row whose `in_combat_id` is that enemy's `combat_id`; `events.jsonl` has
+`arrow_shot` with `slot`, then `arrow_impaled`, and after three powered hits (or the enemy's death)
+`arrow_dislodged` followed by `arrow_retrieved`; `recorder.log` has no `FoolTap` errors. A run with
+another character must show none of these fields.

@@ -79,6 +79,9 @@ class Manifest:
     # "gz" when the JSONL streams were compressed at completion (or by
     # `sts2rec pack`); None/absent = plain streams (crash sessions stay plain).
     compression: str | None = None
+    # Additive minor revision of schema_version 1 (recorder >= 0.4.2; absent = 0).
+    # 1 = Fool state (player.arrows / melody, enemy.impaled, card tags, arrow_* events).
+    schema_minor: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +203,7 @@ def parse_manifest(raw: Any, *, source: str = MANIFEST_NAME) -> Manifest:
             degraded_hooks=tuple(raw.get("degraded_hooks", ())),
             part=int(raw.get("part", 1)),
             compression=_parse_compression(raw.get("compression"), source),
+            schema_minor=int(raw.get("schema_minor", 0)),
         )
     except (TypeError, ValueError) as error:
         raise ManifestError(f"{source}: malformed field value: {error}") from error

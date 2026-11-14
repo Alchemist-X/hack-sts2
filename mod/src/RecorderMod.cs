@@ -23,7 +23,7 @@ namespace Sts2Recorder.Game;
 [ModInitializer("Initialize")]
 public static class RecorderMod
 {
-    public const string Version = "0.4.1";
+    public const string Version = "0.4.2";
     public const string HarmonyId = "alchemist-x.sts2recorder";
     private const string ConfigFileName = "Sts2Recorder.conf";
 
@@ -111,11 +111,13 @@ public static class RecorderMod
             ActionPipeline.ApplyPatches(harmony);
             HumanFunnels.ApplyPatches(harmony);
             DecisionHooks.ApplyPatches(harmony);
+            FoolTap.ApplyPatches(harmony);
 
             TrySubscribe("event:RunManager.RunStarted",
                 () => RunManager.Instance.RunStarted += RunLifecycle.OnRunStarted);
             EventTap.SubscribeStaticEvents();
             Snapshots.SubscribeStaticEvents();
+            FoolTap.SubscribeStaticEvents();
 
             var tree = (SceneTree)Engine.GetMainLoop();
             tree.Connect(SceneTree.SignalName.ProcessFrame, Callable.From(DrainMainThreadQueue));

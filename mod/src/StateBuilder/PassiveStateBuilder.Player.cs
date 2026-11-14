@@ -57,6 +57,10 @@ public static partial class PassiveStateBuilder
             state["energy"] = combatState.Energy;
             state["max_energy"] = combatState.MaxEnergy;
 
+            // 0.4.2: the Fool bar (arrows, melody symbols); null when the game hides it.
+            var fool = ReadFoolView(player, combatState);
+            bool withTags = fool != null;
+
             // Stars (The Regent's resource, conditionally shown)
             if (player.Character.ShouldAlwaysShowStarCounter || combatState.Stars > 0)
             {
@@ -68,7 +72,7 @@ public static partial class PassiveStateBuilder
             int cardIndex = 0;
             foreach (var card in combatState.Hand.Cards)
             {
-                hand.Add(BuildCardState(card, cardIndex));
+                hand.Add(BuildCardState(card, cardIndex, withTags));
                 cardIndex++;
             }
             state["hand"] = hand;
@@ -85,9 +89,9 @@ public static partial class PassiveStateBuilder
             drawCards.Sort((c1, c2) => c1.Rarity != c2.Rarity
                 ? c1.Rarity.CompareTo(c2.Rarity)
                 : string.Compare(c1.Id.Entry, c2.Id.Entry, StringComparison.Ordinal));
-            state["draw_pile"] = BuildPileCardList(drawCards, PileType.Draw);
-            state["discard_pile"] = BuildPileCardList(combatState.DiscardPile.Cards, PileType.Discard);
-            state["exhaust_pile"] = BuildPileCardList(combatState.ExhaustPile.Cards, PileType.Exhaust);
+            state["draw_pile"] = BuildPileCardList(drawCards, PileType.Draw, withTags);
+            state["discard_pile"] = BuildPileCardList(combatState.DiscardPile.Cards, PileType.Discard, withTags);
+            state["exhaust_pile"] = BuildPileCardList(combatState.ExhaustPile.Cards, PileType.Exhaust, withTags);
 
             // Orbs
             var orbQueue = combatState.OrbQueue;
@@ -126,6 +130,13 @@ public static partial class PassiveStateBuilder
             if (pets.Count > 0)
             {
                 state["pets"] = pets;
+            }
+
+            // 0.4.2 Fool state (absent unless the Fool bar is visible; docs/design.md "Fool state").
+            if (fool != null)
+            {
+                state["arrows"] = BuildArrowsState(player, fool);
+                state["melody"] = BuildMelodyState(fool);
             }
         }
 
@@ -352,7 +363,7 @@ public static partial class PassiveStateBuilder
         };
     }
 
-    private static Dictionary<string, object?> BuildCardState(CardModel card, int index)
+    private static Dictionary<string, object?> BuildCardState(CardModel card, int index, bool withTags = false)
     {
         card.CanPlay(out var unplayableReason, out _);
 
@@ -362,6 +373,8 @@ public static partial class PassiveStateBuilder
         state["target_type"] = card.TargetType.ToString();
         state["can_play"] = unplayableReason == UnplayableReason.None;
         state["unplayable_reason"] = unplayableReason != UnplayableReason.None ? unplayableReason.ToString() : null;
+        if (withTags)
+            state["tags"] = BuildCardTags(card);
         return state;
     }
 
@@ -398,19 +411,23 @@ public static partial class PassiveStateBuilder
         }
     }
 
-    private static List<Dictionary<string, object?>> BuildPileCardList(IEnumerable<CardModel> cards, PileType pile)
+    private static List<Dictionary<string, object?>> BuildPileCardList(IEnumerable<CardModel> cards, PileType pile,
+        bool withTags = false)
     {
         var list = new List<Dictionary<string, object?>>();
         foreach (var card in cards)
         {
             // Pile cards only need a subset - keep it lightweight
-            list.Add(new Dictionary<string, object?>
+            var entry = new Dictionary<string, object?>
             {
                 ["name"] = SafeGetText(() => card.Title),
                 ["cost"] = GetCostDisplay(card),
                 ["star_cost"] = GetStarCostDisplay(card),
                 ["description"] = SafeGetCardDescription(card, pile)
-            });
+            };
+            if (withTags)
+                entry["tags"] = BuildCardTags(card);
+            list.Add(entry);
         }
         return list;
     }

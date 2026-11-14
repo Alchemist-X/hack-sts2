@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from .fool import check_fool_state
 from .errors import JsonlError, ManifestError, RecordError
 from .decision_coverage import audit_decision
 from .session import (
@@ -256,6 +257,10 @@ def validate_session(session_dir: Path | str) -> ValidationReport:
         errors.extend(count_mismatches)
     warnings.extend(_native_warnings(session_dir, manifest))
     states_by_seq = {record.seq: record for record in results["states"].records}
+    # Recorder >= 0.4.2 Fool state: shape problems are warnings, never errors.
+    for record in results["states"].records:
+        for problem in check_fool_state(record.state):
+            warnings.append(f"fool state: state seq={record.seq}: {problem}")
     for action in results["actions"].records:
         before = states_by_seq.get(action.state_seq)
         audit = audit_decision(before.state if before else None, action.action)
