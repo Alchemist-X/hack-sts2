@@ -203,6 +203,8 @@ public static class Vocab
         ("PromptItemKind", PromptItemKinds.Names),
         ("EndKind", EnumNames<EndKind>()),
         ("ItemKind", ItemKinds.Names),
+        // appended 2026-11-14 (Fool observation fields): decodes the card_tags table's tag_mask bits (bit = 1 << CardTag)
+        ("CardTag", EnumNames<CardTag>()),
     };
 
     /// <summary>Names indexed by underlying value; requires values 0..n-1 without gaps.</summary>
