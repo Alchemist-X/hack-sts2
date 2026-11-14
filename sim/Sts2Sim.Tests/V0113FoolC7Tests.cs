@@ -52,6 +52,19 @@ public static class V0113FoolC7Tests
         AssertCard(Vitriol.CardId, typeof(Vitriol), 0, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy,
             Array.Empty<CardKeyword>(), Array.Empty<CardTag>(), new[] { "WeakPower" }, new[] { 2m });
 
+        // JOY already has a catalog row (Token pool); the def must agree with it (the 12 pool cards get rows in batch I)
+        Assert.True(CardCatalog.TryGet(Joy.CardId, out var joyRow));
+        var joyDef = CardRegistry.Get(Joy.CardId);
+        Assert.Equal(joyRow.Type, joyDef.Type);
+        Assert.Equal(joyRow.Rarity, joyDef.Rarity);
+        Assert.Equal(joyRow.TargetType, joyDef.TargetType);
+        Assert.Equal(joyRow.CanonicalCost, joyDef.CanonicalCost);
+        Assert.Equal(joyRow.CostsX, joyDef.CostsX);
+        Assert.Equal(joyRow.MultiplayerConstraint, joyDef.MultiplayerConstraint);
+        Assert.Equal(joyRow.CanBeGeneratedInCombat, joyDef.CanBeGeneratedInCombat);
+        Assert.Equal(joyRow.CanBeGeneratedByModifiers, joyDef.CanBeGeneratedByModifiers);
+        Assert.True(ReferenceEquals(joyDef, CardCatalog.Resolve(Joy.CardId)), "JOY resolves to the ported def");
+
         Assert.True(CardRegistry.Get(Jest.CardId).GainsBlock, "Jest.cs:117");
         Assert.False(CardRegistry.Get(Growth.CardId).GainsBlock);
         foreach (var id in new[] { Joy.CardId, Anguish.CardId, AllIsWell.CardId, BrightenUp.CardId, Ecstasy.CardId, Ennui.CardId, Growth.CardId,
