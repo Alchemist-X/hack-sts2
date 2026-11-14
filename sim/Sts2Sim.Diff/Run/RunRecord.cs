@@ -57,6 +57,16 @@ public sealed class RunRecord
 
     public const string SupportedBuildId = "v0.111.0";
 
+    /// <summary>v0.113.0 histories: schema 11 (Saves.Migrations.RunHistories/RunHistoryV10ToV11.cs only moves custom games to is_custom_game).</summary>
+    public const int V0113HistorySchemaVersion = 11;
+
+    public const string V0113BuildId = "v0.113.0";
+
+    /// <summary>The rules version this record was played under (saves: by schema; histories: by build id).</summary>
+    public string RulesVersion => Kind == RunRecordKind.Save
+        ? SavedRun.GameVersionForSchema(SchemaVersion)
+        : string.Equals(BuildId, V0113BuildId, StringComparison.Ordinal) || SchemaVersion >= V0113HistorySchemaVersion ? GameVersions.V0113 : GameVersions.V0111;
+
     public string Source { get; init; } = string.Empty;
 
     public RunRecordKind Kind { get; init; }
@@ -91,18 +101,18 @@ public sealed class RunRecord
     {
         if (Kind == RunRecordKind.History)
         {
-            if (SchemaVersion != SupportedHistorySchemaVersion)
+            if (SchemaVersion != SupportedHistorySchemaVersion && SchemaVersion != V0113HistorySchemaVersion)
             {
-                yield return $".run schema_version {SchemaVersion} (only {SupportedHistorySchemaVersion})";
+                yield return $".run schema_version {SchemaVersion} (only {SupportedHistorySchemaVersion} and {V0113HistorySchemaVersion})";
             }
-            if (!string.Equals(BuildId, SupportedBuildId, StringComparison.Ordinal))
+            if (!string.Equals(BuildId, SupportedBuildId, StringComparison.Ordinal) && !string.Equals(BuildId, V0113BuildId, StringComparison.Ordinal))
             {
-                yield return $"build {BuildId ?? "<none>"} (rules are {SupportedBuildId})";
+                yield return $"build {BuildId ?? "<none>"} (rules are {SupportedBuildId} and {V0113BuildId})";
             }
         }
-        else if (SchemaVersion != SavedRun.SupportedSchemaVersion)
+        else if (!SavedRun.IsSupportedSchema(SchemaVersion))
         {
-            yield return $"save schema_version {SchemaVersion} (only {SavedRun.SupportedSchemaVersion})";
+            yield return $"save schema_version {SchemaVersion} (only {SavedRun.SupportedSchemaVersion} and {SavedRun.V0113SchemaVersion})";
         }
         if (!string.Equals(GameMode, SavedRun.StandardGameMode, StringComparison.Ordinal))
         {

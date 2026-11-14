@@ -6,6 +6,9 @@ using Sts2Sim.Diff.Run;
 
 namespace Sts2Sim.Tests;
 
+// v0.111.0 fixtures (schema 20 save, v0.111.0 history): the oracles called directly run under the rules they were
+// recorded with; RunOracleRunner.CheckRecord scopes each record by RunRecord.RulesVersion itself.
+[RulesVersion("0.111.0")]
 public static class RunOracleTests
 {
     private const string FixtureName = "run_save_a8_silent_boss1.save";
