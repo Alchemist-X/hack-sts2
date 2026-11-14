@@ -116,9 +116,30 @@ v0.113 新卡进卡池），现在都按 run 的版本切换，旧录像在 v0.1
 
 ### 测试
 
-TBD_TESTS
+全部在服务器 raven 的测试容器里跑（`scripts/test_remote.sh` / 会话的 `diag_remote.sh`）。
+
+| 套件 | 提交 | 结果 |
+| --- | --- | --- |
+| `dotnet build sim/Sts2Sim.sln -c Release` | 每次运行 | 0 警告 0 错误 |
+| C# 全量（`Sts2Sim.Tests`，除 RunLoopTests） | e52da2f | 1247 / 1248；唯一失败 `VecTests.Test_Vec_CardStaticTable`（新钉住的 Fool 卡在 v0.113.0 知识表里有构造参数、模拟器里是 0 行）在 5de235f 修正，`VecTests.Test_Vec_*` 8/8 复跑通过 |
+| RunLoopTests | 04584b9 | 15 / 15（之后的提交只改 v0.111.0 路径与测试） |
+| pytest train | e52da2f | 381 passed |
+| pytest vec | e52da2f | 132 passed |
+| pytest eval | e52da2f | 84 passed |
+| scripts 单元测试（version_delta、kernel_map、version_stubs、hook_drift） | 5de235f | 53 OK |
+| inventory 单元测试 | 5de235f | 43 OK |
+
+测试改动的原则：v0.113.0 真改了规则的测试按新树更新并写明出处（卡池大小、Rocket 招式名、MEMENTO_MORI、遗物池 151、
+catalog 数量、预设参数量、schema 字节数等）；钉的是 v0.111.0 随机数/录像的 golden（EndToEnd、Loop、Rng、Map、RecordedXxh64、
+ReplayRuns、RunOracle、Diff/DiffV2、SelfConsistency F2 等）加 `[RulesVersion("0.111.0")]`，继续检查 v0.111.0 路径（v0.113.0
+路径由 V0113KernelTests 与 Content_v0113 系列覆盖）。SelfConsistency F2 的种子 4 是唯一重钉的旧 golden：它在 v0.111.0 路径上
+碰到 v0.113.0 改过的卡（二分到 p2 合并）。SelfConsistency 的闭包检查新增一条例外：无序多选提示里“非规范顺序”的选择合法但不在
+列表里（设计如此，v0.113.0 的随机走第一次走到 MORPHIC_GROVE 的 2 张变形）。没有删除任何测试。
 
 ## 7. 留给用户的事
+
+- 新版本闸门是开着的：没有 v0.113.0 的录像，就证明不了洗牌、地图、商店、新事件在模拟器里和真游戏一致（各 porter 只对照了
+  反编译源码）。
 
 - 用 recorder 0.4.1 正常玩 1–2 局 v0.113.0（含一次商店购买、最好一次删牌），然后按 `docs/hook-map.md` v0.113.0 附录
   的“Runtime check”核对。这些录像也是新版本 G0/G3 闸门需要的数据：**在此之前新版本闸门是开着的**。
