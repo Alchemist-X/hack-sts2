@@ -1,50 +1,83 @@
 # The Fool as a training target: readiness (2026-11-14)
 
-Branch `integ/v0113-fool` (not pushed). It merges `fool/int` (the Fool ported into the v0.113.0 simulator) into
-`integ/v0113-all` (the model work: inputs v2, effect descriptors, training monitor) and adds what a Fool training run
-needs.
+Branch `integ/v0113-fool` (not pushed) is **the trunk for Fool training**. It merges `fool/int` (the Fool ported into
+the v0.113.0 simulator) into `integ/v0113-all` (the model work: inputs v2, effect descriptors, training monitor), adds
+what a Fool training run needs, and merges `fool/replay` (both of the user's recorded Fool runs replay decision by
+decision; one rule fix for every character on v0.113.0). Every number below was measured on the final code
+(merge ad0f7bd + the two test commits after it), CPU, this Mac, under the memory guard.
 
 ## In plain words
 
-- **The trainer can now train on the Fool.** One branch holds the Fool simulator and the newest model. The model has a
-  new optional input set, "inputs for the Fool" (`--inputs-fool`): it reads the Fool's arrows (how many are ready, away
-  in enemies or destroyed), which melody symbols are lit this turn, Encore and Mythic Form, how many arrows are stuck in
-  each enemy and its hit counter, the hit count and calculated number shown on each hand card, and each card's tags
-  (Strike, Shoot, Wah, Cho, Ki, ...). The current Silent model can be converted to read them without changing a single
-  output (`sts2train transplant-fool`), so training can start from it.
-- **The effect descriptors understand the Fool.** The generator has rules for shooting arrows, impaling, dislodging,
-  Aim, gaining arrows, melodies and their conditions, Joy / Sadness and tarots (descriptor version 5). Every item a
-  Fool run can meet (702) was judged: 575 right, 127 incomplete, 0 wrong. I wrote those rules and judged them myself;
-  nobody else has checked them.
-- **Nothing old changed.** With the old rules the converted student plays the 128 Silent development games exactly as
-  before; with the new rules and the Fool locked, exactly as the gated environment did.
-- **Fool baselines.** Two frozen development sets of 128 Fool games (Ascension 0 and 10). A random policy reaches mean
-  progress 0.103 (A0) / 0.076 (A10). The Silent student, which has never seen a Fool card, reaches 0.365 (A0) / 0.262
-  (A10): most of what it knows about fights and routes transfers, but it dies in Act 1 in 95 of 128 A0 games.
-- **What is not proven:** GPU training (only CPU here), any long Fool training, and anything about the simulator beyond
-  what the two recorded Fool runs compared (run generation and first turns; no fight replayed decision by decision).
+- **The trainer can train on the Fool.** One branch holds the Fool simulator and the newest model. The model has an
+  optional input set for the Fool (`--inputs-fool`): arrows (ready, away in enemies, destroyed), the melody symbols lit
+  this turn, Encore and Mythic Form, arrows stuck in each enemy and its hit counter, the hit count and calculated number
+  shown on each hand card, and each card's tags (Strike, Shoot, Wah, Cho, Ki, ...). The Silent model converts to read
+  them without changing a single output (`sts2train transplant-fool`), so training starts from it.
+- **The simulator plays the Fool like the game.** Both recorded Fool runs (62HT28MSUWTR, A0, won; E7CN98EFUTH6, A1,
+  died on Act 2 floor 18) replay decision by decision from their seed to their recorded end: 625 of 625 compared
+  decisions agree. This found one real bug, valid for every character on v0.113.0: taking a treasure relic drew one
+  random number too few. It is fixed; all v0.113.0 numbers here are on the fixed rules.
+- **The effect descriptors understand the Fool** (descriptor version 5): 702 items a Fool run can meet were judged,
+  575 right, 127 incomplete, 0 wrong. I wrote those rules and judged them myself; nobody else has checked them.
+- **Nothing old changed by accident.** The converted student plays the 128 Silent development games exactly like the
+  unconverted one on all three rule settings (old rules, new rules with the Fool locked, new rules default), and the
+  unconverted one exactly like the reference runs. The observation buffers that existed before the Fool are
+  byte-identical for non-Fool play (pinned digest on v0.111.0 rules, equal before and after the Fool encoder work).
+- **Fool baselines.** A random policy reaches mean progress 0.103 (A0) / 0.076 (A10). The Silent student, which has
+  never seen a Fool card, reaches 0.366 (A0) / 0.262 (A10), 0 wins: it gets to the Act 1 boss in 105 of 128 A0 games
+  (HP 77 % on entry) but beats it in only 33 (31 %), and wins no Act 2 boss (0 of 16).
+- **The training loop works with everything on.** A short CPU run on the Fool from the converted student, with all
+  input sets, the full monitor, an in-training evaluation on the Fool A0 set every 2 updates and alerts, ran three
+  sessions (each resumed from the previous one's checkpoint) with finite losses. Its last evaluation was 0.4069
+  (+0.041 paired against the start, 95 % [+0.013, +0.069] after only 6 small updates; not a training result).
+- **What is not proven:** GPU training (CPU only here), any training longer than 6 updates, the Fool's arrow slots
+  against the game (the recordings do not hold them), Ascension above 1 against the game, and the descriptor
+  judgement by anyone but its author.
 
-## What a Fool training run needs
+## Fool training run on a GPU machine (exact commands)
 
-From the Silent student (`student-k20-u4440.pt`, not committed):
+From the Silent student `student-k20-u4440.pt` (not committed; copy it to the machine). The simulator library must be
+built from this branch (`dotnet build sim/Sts2Sim.sln -c Release`) and the trainer venv synced
+(`uv sync --project sim/tools/train`).
 
 ```bash
-T=sim/tools/train/.venv/bin/sts2train          # uv sync --project sim/tools/train --offline
-$T transplant-inputs  student-k20-u4440.pt --out s-v2.pt      # model inputs v2 (zero outlets)
-$T transplant-effects s-v2.pt  --out s-v2e.pt                 # effect descriptors, the library's v5 tables
-$T transplant-fool    s-v2e.pt --out RUN/checkpoints/ckpt-0004440.pt   # inputs for the Fool (4 zero outlets)
-$T train --resume auto --out RUN --characters FOOL --ascension 0 \
-    --eval-seedset fool-a0-dev-s128 [the usual run flags: --device cuda, --envs, --rollout, --lr, ...]
+T=sim/tools/train/.venv/bin/sts2train
+RUN=runs/fool-a0-01
+mkdir -p $RUN/checkpoints
+$T transplant-inputs  student-k20-u4440.pt --out s-v2.pt       # model inputs v2 (zero outlets)
+$T transplant-effects s-v2.pt  --out s-v2e.pt                  # effect descriptors, this library's v5 tables
+$T transplant-fool    s-v2e.pt --out $RUN/checkpoints/ckpt-0004440.pt   # inputs for the Fool (4 zero outlets)
+
+# reference evaluation of the start point (the paired baseline of the eval_regression alert)
+$T eval --seedset fool-a0-dev-s128 --checkpoint $RUN/checkpoints/ckpt-0004440.pt --out $RUN/../fool-a0-u4440 \
+    --device cuda --loop-breaker off --macros all --policy greedy
+
+$T train --resume auto --out $RUN --device cuda \
+    --characters FOOL --ascension 0 \
+    --inputs-v2 --inputs-effects --inputs-fool \
+    --diag-all \
+    --eval-every 50 --eval-seedset fool-a0-dev-s128 --loop-breaker off \
+    --eval-at-every 200 --eval-at-seedset fool-a10-dev-s128 --eval-at-modes greedy-off \
+    --alert-baseline-eval $RUN/../fool-a0-u4440 --alert-cmd "tee -a $RUN/alert-cmd.jsonl" \
+    --lr LR --envs N --rollout R --minibatch M [--minutes MIN | --max-updates U]
 ```
 
+Read before launching:
+- **A resumed checkpoint brings the student's last run configuration.** Without overrides the run would use the k20
+  run's final values: `lr` 1.25e-05, `--no-best`, the periodic loop breaker on, and fixed-endpoint evaluations every
+  100 updates on `silent-a10-dev-v1` (all seen in the CPU smoke). Pass `--lr`, `--envs`, `--rollout`, `--minibatch`,
+  `--eval-at-every`, `--eval-at-seedset` and `--loop-breaker` explicitly; `--best` undoes `--no-best` if wanted.
+- `--alert-cmd` is an argument list, not a shell command (no `;`, `>>`, pipes): `tee -a FILE` works, a shell string
+  fails with "alert-cmd exited 1" in the log.
 - The input flags travel in the checkpoint (`arch`: `inputs_v2`, `inputs_effects`, `inputs_fool`); passing them again is
   allowed, dropping them is refused ("a resume cannot change the architecture"). Resuming a checkpoint without the Fool
   inputs with `--inputs-fool` is refused with a pointer to `transplant-fool`.
-- A fresh model: `--inputs-v2 --inputs-effects --inputs-fool` (any combination; all off = the old model op for op).
+- A fresh model instead of the student: `--inputs-v2 --inputs-effects --inputs-fool --preset ...` (any combination;
+  all off = the old model op for op).
 - Rules: v0.113.0 is the default (the Fool exists only there); the default profile has the Fool unlocked.
-  `STS2_FOOL_LOCKED=1` / `STS2_GAME_VERSION=0.111.0` are regression switches only.
-- Evaluation: `$T eval --seedset fool-a0-dev-s128 --checkpoint CK --out OUT --threads 5 --device cpu --loop-breaker off
-  --macros all --policy greedy` (the same for `fool-a10-dev-s128`).
+  `STS2_FOOL_LOCKED=1` and `STS2_GAME_VERSION=0.111.0` are regression switches only; never set them for Fool training.
+- Standalone evaluation (as for the baselines below): `$T eval --seedset fool-a0-dev-s128 --checkpoint CK --out OUT
+  --threads 5 --device cpu --loop-breaker off --macros all --policy greedy` (the same for `fool-a10-dev-s128`).
 - Monitor: on by default; `--diag-all` adds every group. The "use of new inputs" group lists `fool_arrows`,
   `fool_enemy`, `fool_hand`, `fool_tags` next to the v2 and effect outlets (weight norm, output ratio, active share,
   ablation KL, value change; update sizes per outlet).
@@ -52,6 +85,8 @@ $T train --resume auto --out RUN --characters FOOL --ascension 0 \
 - Descriptor tables: `sim/tools/effects/out/v0.113.0` (version 5, 477 columns). A checkpoint keeps its own tables;
   `sts2train refresh-effects CK --out NEW [--new-layout]` replaces them (v4 -> v5 needs `--new-layout`, which zeroes the
   effect outlets).
+- Not run on a GPU here: the commands above are the CPU-verified ones with `--device cuda`; the eval-at path on a Fool
+  set was not run (it uses the same seed-set loader as `--eval-seedset`, which was).
 
 ## The model inputs for the Fool
 
@@ -116,53 +151,110 @@ seeds, from all 1,176 seeds of the 10 existing sets and from each other. No blin
 added to the seed-set character lists (`sts2vec.protocol.CHARACTERS`, `sts2eval.seedsets.CHARACTERS`); the default
 training mix (`ALL_CHARACTERS`) is unchanged.
 
-## Baselines (CPU, greedy, loop breaker off, macros all; mean progress with a 95 % t interval)
+## Baselines on the final code (fixed rules; CPU, greedy, loop breaker off, macros all)
+
+Mean progress with a 95 % t interval; wins with a Wilson interval. Evaluation directories (not committed):
+`<scratch>/night/fool/final-work/ev-fool-{a0,a10}-{rand,stu}`.
 
 | policy | set | mean progress | median | wins | games ending in act 1 / 2 / 3 |
 | --- | --- | --- | ---: | --- | --- |
 | random (`sts2vec eval --policy random --seed 0`, macros off) | fool-a0 | 0.1034 [0.0957, 0.1111] | 0.098 | 0 (Wilson 0-2.9 %) | 128 / 0 / 0 |
-| random | fool-a10 | 0.0760 [0.0695, 0.0825] | 0.078 | 0 | 128 / 0 / 0 |
-| Silent student, transplanted (all three input sets), no Fool training | fool-a0 | 0.3653 [0.3404, 0.3903] | 0.314 | 0 | 95 / 33 / 0 |
-| the same | fool-a10 | 0.2615 [0.2433, 0.2797] | 0.275 | 0 | 119 / 9 / 0 |
+| random | fool-a10 | 0.0760 [0.0695, 0.0825] | 0.078 | 0 (0-2.9 %) | 128 / 0 / 0 |
+| Silent student, transplanted (all three input sets), no Fool training | fool-a0 | 0.3660 [0.3407, 0.3914] | 0.314 | 0 (0-2.9 %) | 95 / 33 / 0 |
+| the same | fool-a10 | 0.2618 [0.2436, 0.2800] | 0.275 | 0 (0-2.9 %) | 119 / 9 / 0 |
 
-For scale, the same student as the Silent on its own development set: 0.539 (Fool unlocked profile), 0.542 (locked).
-The A0 student evaluation was repeated on the re-transplanted checkpoint: 128 / 128 games identical.
+Against the same evaluations before the treasure fix: random A0 122 identical / 6 hash-only, A10 125 / 3, means
+unchanged; student A0 26 identical / 82 hash-only / 20 with different actions (0.3653 -> 0.3660), A10 48 / 79 / 1
+(0.2615 -> 0.2618). For scale, the same student as the Silent on its own development set: 0.5432 (default profile),
+0.5510 (Fool locked).
 
-## Gates
+Where runs end. Random: every game dies in Act 1, nearly all in hallway fights (A0: 105 monster, 18 elite, 5 event
+fights; A10: 113 / 13 / 2), mostly to the weak openers (Shrinker Beetle, Seapunk, Toadpoles, Fuzzy Wurm Crawler).
+
+### Failure anatomy of the student on the Fool sets
+
+From the per-game summaries (`final-work/anatomy.py`).
+
+| | fool-a0 | fool-a10 |
+| --- | --- | --- |
+| runs ending in act 1: at the boss / elite / hallway | 72 / 16 / 7 | 54 / 49 / 16 |
+| runs ending in act 2: at the boss / elite / hallway | 16 / 5 / 12 | 2 / 2 / 5 |
+| reached the Act 1 boss (floor 17) | 105 of 128, HP on entry 77 % of max | 63 of 128, HP 72 % |
+| Act 1 boss won | 33 of 105 (31 %) | 9 of 63 (14 %) |
+| Act 2 boss won | 0 of 16 (HP on entry 74 %) | 0 of 2 (HP 49 %) |
+
+Act 1 bosses (A0, entered / won): The Kin 11 / 6, Ceremonial Beast 22 / 8, Soul Fysh 20 / 7, Waterfall Giant 21 / 7,
+Lagavulin Matriarch 15 / 3, Vantom 16 / 2. A10: Ceremonial Beast 14 / 2, Soul Fysh 15 / 1, Vantom 12 / 2, Waterfall
+Giant 8 / 2, Lagavulin Matriarch 8 / 0, The Kin 6 / 2. Act 2 bosses at A0: Knowledge Demon 0 / 7, Kaiser Crab 0 / 6,
+The Insatiable 0 / 3.
+
+Reading: at A0 the student routes and survives Act 1 hallways well (HP is high on entering the boss) and then loses
+the boss fight; at A10 the Act 1 elites are the second wall (49 runs end there: Terror Eel 13, Bygone Effigy 12, Phrog
+Parasite 9, Byrdonis 6, Skulking Colony 5, Phantasmal Gardeners 4). It plays Fool cards with weights that never saw
+them, so the boss losses are where Fool training should show first. The deck at the end has a median of 17 cards (A0)
+and 4 relics.
+
+## Gates on the final code
 
 | gate | result |
 | --- | --- |
-| C# build + full suite (with the v0.113.0 recordings) | 0 errors; 1,658 passed, 0 failed (RecordingParity 62HT28MSUWTR 165 identical / 37 not comparable) |
-| vec pytest | 136 passed |
-| trainer pytest (merged tree, before the Fool inputs) | 459 passed, 2 failed, 1 skipped: preset sizes in `test_inputs_v2` (+224 from the 28 Fool card_vars; aligned with `test_smoke`), `test_runlog::test_cli_refuses_large_preset_on_cpu` (fails on both source commits, known) |
-| trainer pytest (final code) | 476 passed, 3 failed, 1 skipped; two failures were tests pinning the old spec contract (`test_fool_encoder_compat`: a spec now records the Fool buffers; `test_resume_compat`: + the CardTag members), updated and re-run (those two files: 32 passed); the third is the known `test_runlog` failure. The whole suite was not re-run after that test-only change |
-| vec pytest (final) / eval seed-set tests | 136 passed / 15 passed (the two new frozen sets pinned) |
-| new tests | `tests/test_inputs_fool.py` 19 passed (bit-equality on Fool decisions with non-zero Fool fields, plain and with v2 + effects with non-zero outlets; a gradient reaches each outlet and each outlet changes the outputs; refusals; monitor lists the outlets; transplanted Fool run trains and resumes); effects generator 89 OK (`V5FoolRules`); trainer effect tests 43 passed |
-| transplant | student 19,667,104 -> v2 20,126,992 -> v2 + effects (v5) 20,264,336 -> + Fool 20,274,704 parameters |
-| bit-equality on real decisions (`effects_check.py equal`, 64 per type) | Silent A10: 11 decision types, all pairs bit-equal (student vs v2, v2+effects, v2+effects+Fool, Fool only). Fool A0: 11 types bit-equal; non-zero Fool fields in combat (arrows and hand_calc in all 64) and prompts; enemy_arrows non-zero in only 1 of these decisions (the unit test covers 24 with impaled enemies). Final checkpoint (latest tables): bit-equal on Fool decisions |
-| old rules, 128 games vs `evalcmp/v0111-base` | 128 identical (0 hash-only, 0 actions), mean 0.489506578125 = base |
-| new rules `STS2_FOOL_LOCKED=1`, 128 games vs `gates/fin-eval2-v113` | 128 identical, mean 0.542365390625 = base |
-| training smoke, Fool A0, CPU (`night/fool/modelwork/smoke.sh`: 32 envs x 16 steps, minibatch 128, `--diag-all`) | (A) from the transplanted student (all three input sets): updates 4440 -> 4443 -> 4445 in two sessions (resume works), losses finite; monitor fields in metrics.jsonl: 132 `by_type.*`, 133 `inputs.*`, 107 `upd.*`, 3 `sys.*`; the four Fool outlets have non-zero training gradients (`upd.in.fool_*.grad_norm` at the last update: arrows 0.0137, enemy 0.0367, hand 0.0058, tags 0.148) and moved (max abs 1.4e-4 / 1.7e-4 / 1.2e-4 / 1.4e-4); active shares arrows 0.32, hand 0.058, enemy 0.014, tags 0.11. The offline gradient check at the start point (`effects_grads.py --set all --character FOOL --ascension 0`, 32 random-play decisions per type) gives fool_arrows 0.052, fool_hand 0.024, fool_tags 1.07 and fool_enemy 0 (those decisions had no impaled enemy); of all new tensors only `eff_enc.ref_proj.trig_power` did not move. (B) a randomly initialised small preset with all three input sets (1,420,302 parameters): updates 1 -> 3 -> 5 in two sessions, losses finite, the same monitor fields, every Fool outlet non-zero after training |
+| C# build + full suite (`STS2SIM_V0113_RECORDINGS` set) | 0 errors; **1,660 passed, 0 failed** (RecordingParity 62HT28MSUWTR 165 identical / 37 not comparable, E7CN98EFUTH6 40 / 2; includes `FoolReplayTests` and the Fool soak) |
+| pre-Fool buffers digest (the test that the Fool observation work left the 43 older buffers byte-identical for non-Fool play) | v0.111.0 twin `Test_VecFool_PreExistingBuffersUnchangedForNonFoolPlay_V0111`: e68a916d3f206d7a, measured equal on `fool/base` 674ab7b (before the Fool encoder work) and on the trunk. v0.113.0 test: re-pinned once 9b554f1ffd9002e2 -> 05a0d816f47c8db7 for the treasure fix only; control reproduced here: the trunk with only the treasure draw disabled gives exactly 9b554f1ffd9002e2 (and `fool/base` gives it too). No other golden moved |
+| replay of both recorded Fool runs (`Sts2Sim.Diff g3` on bundles re-exported with the trunk's `Sts2Sim.Core`) | 625 / 625 compared decisions agree; 62HT 122 / 122 segments, 48 / 48 floors; E7CN 42 / 42, 18 / 18; both reach the recorded end |
+| vec pytest / eval pytest (whole) / trainer pytest (whole) | 136 passed / 86 passed / **479 passed, 0 failed, 1 skipped** (pre-existing skip, also in earlier runs: `test_inputs_v2::test_transplant_equal_on_real_decisions[card_reward]`, its random-play sample reaches no card_reward decision) |
+| `test_runlog::test_cli_refuses_large_preset_on_cpu` (the known failure) | fixed: the test had its own copy of the large preset's parameter count (15,816,894), which went stale when the 28 Fool card_vars added 224 parameters (live 15,817,118; `test_smoke.test_preset_sizes` had been updated). The code was right; the test now derives the count from the live schema |
+| old rules (`STS2_GAME_VERSION=0.111.0`), student, 128 Silent A10 dev games vs `evalcmp/v0111-base` | 128 identical, mean 0.489506578125 |
+| new rules, Fool locked (`STS2_FOOL_LOCKED=1`), vs `fool/replay-eval-v0113-locked` | 128 identical, mean 0.550991726562 |
+| new rules default, vs `fool/replay-eval-v0113-default` | 128 identical, mean 0.543246226562 |
+| the three again with the fully transplanted student (inputs v2 + effects v5 + Fool) vs the untransplanted runs | 128 / 128 identical each (same three means) |
+| transplant (rebuilt here) | student 19,667,104 -> v2 20,126,992 -> v2 + effects (v5) 20,264,336 -> + Fool 20,274,704 parameters (weights 870973d17bd1f6fd -> 116353a0f6682ea9 -> 84f832c1b8c0ce3f -> 9b8f84e976acea9a) |
+| bit-equality on real decisions (`effects_check.py equal`, earlier on this branch, unchanged code paths) | Silent A10 and Fool A0: 11 decision types each, all bit-equal |
+| in-training evaluation smoke (below) | pass |
 
-The two 128-game gates ran on the checkpoint transplanted with the tables of commit 3ff995c; the final checkpoint
-(`refresh-effects` to the tables of b7e3014, same layout) differs only in descriptor table contents behind zero outlets,
-and is bit-equal to the student on Fool decisions.
+### In-training evaluation smoke (Fool A0, CPU)
+
+Script `<scratch>/night/fool/final-work/smoke.sh` + `smoke3.sh`: from the transplanted student, all three input sets,
+`--diag-all`, 32 envs x 16 steps, minibatch 128, `--eval-every 2 --eval-seedset fool-a0-dev-s128` (128 games: the
+trainer has no option for fewer), alerts on with an extra probe rule that fires on every metrics row, `--alert-cmd`,
+`--alert-baseline-eval` = the standalone u4440 evaluation.
+
+- Three sessions, 4440 -> 4442 -> 4444 -> 4446, each `--resume auto` from the previous session's checkpoint; losses
+  finite (approx KL at most 0.0014, grad norm 1.6-4.1); each metrics row carries 28 `inputs.fool_*` and 16
+  `upd.in.fool_*` fields.
+- In-training evaluations: u4442 0.3685, u4444 0.3849 (both with the loop breaker on, inherited from the student's
+  config), u4446 0.4069 [0.3767, 0.4371] with `--loop-breaker off` (paired against the standalone u4440 evaluation:
+  +0.0409, 95 % [+0.0133, +0.0685]; 6 updates of 512 steps each, so this is a smoke, not a training result). About
+  105-118 s per 128-game evaluation on 5 threads.
+- Alerts: the probe fired once per session (rate limit 1,800 s), 3 rows in `alerts.jsonl`. `--alert-cmd` with a shell
+  string failed ("alert-cmd exited 1", logged, the run went on: the option is an argument list); with `tee -a FILE` the
+  row arrived in the file. `eval_regression` was made sensitive in session 3 (drop -1, consecutive 1) with u4444 as
+  baseline and did not fire, correctly: progress rose.
+- Session 3 overrode the inherited `eval_at_every` 100 (`--eval-at-every 0`) and the loop breaker; both took effect.
 
 ## What is proven and what is not
 
-Proven (CPU, this Mac): the merge is green; the Fool inputs and the v5 descriptors are function-preserving on the
-student (bit-equal outputs, identical 128-game plays on both old rule sets); every new outlet gets a gradient and moves
-in a short Fool run; runs resume.
+Proven (CPU, this Mac, final code):
+- the merge is green: C# 1,660 / 1,660, Python 136 + 86 + 479 (1 pre-existing skip), 0 failures;
+- the simulator reproduces both recorded Fool runs decision by decision to their end (625 / 625);
+- the Fool inputs and the v5 descriptors are function-preserving on the student: identical 128-game plays on all three
+  rule settings, bit-equal outputs on real decisions;
+- the 43 old observation buffers are byte-identical for non-Fool play, rule-independently (v0.111.0 digest, equal on
+  `fool/base` and the trunk);
+- the old rule set and the Fool-locked profile reproduce their reference runs exactly;
+- a Fool training run with every input set, the full monitor, in-training evaluation on a Fool set and alerts trains,
+  evaluates and resumes; every Fool outlet gets a gradient (earlier smoke on this branch).
 
-Not proven: GPU (CUDA / MPS) training and evaluation paths; the in-training evaluation on a Fool seed set (`--eval-every`
-was 0 in the smoke; the standalone `sts2train eval` on the Fool sets works); any learning beyond a few updates; the
-simulator's Fool fights against the real game beyond the recordings (no fight replayed decision by decision; arrow slots
-are not in the 0.4.x recordings); the descriptor judgement by anyone but its author.
+Not proven:
+- GPU (CUDA / MPS) training and evaluation; the `--eval-at` path on a Fool seed set;
+- any learning beyond 6 updates; whether the +0.04 after 6 updates persists;
+- the Fool's arrow slots against the game (not in the 0.4.x recordings; recorder 0.4.2 records them but is not
+  installed), Ascension above 1 against the game, the six WHISPERING_EARRING fights' first turns, multiplayer;
+- the descriptor judgement by anyone but its author.
 
 ## Commits
 
 e171c90 merge fool/int; 6d99590 tables regenerated; 452e5a2 trainer --inputs-fool, transplant-fool, monitor, seed sets;
-3ff995c descriptor v5 rules; b7e3014 Fool review and the rules its first pass needed; then this document, the
-`effects_grads.py --set/--character` option and the two test updates. Work files (not committed): the scratchpad
-`night/fool/modelwork/` (checkpoints `ckpt/s-final.pt` = the converted student with the final tables, evaluation
-directories `ev-*`, `base-random-*`, `equal-*.json`, `smoke/`).
+3ff995c descriptor v5 rules; b7e3014 Fool review; d17d0b6 readiness document, `effects_grads.py --set/--character`, two
+spec-contract tests; ad0f7bd merge fool/replay; 70c6922 digest test (v0.111.0 twin, v0.113.0 re-pin); c7341ed
+large-preset refusal test; then the documents. Work files (not committed): `<scratch>/night/fool/final-work/`
+(checkpoints `ckpt/`, evaluations `ev-*`, smoke `smoke/`, scripts) and `<scratch>/night/fool/final-replay/`.
