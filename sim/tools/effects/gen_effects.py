@@ -160,10 +160,13 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
             elif t.trigger not in ('on_play', 'passive'):
                 item.notes.append(f'trigger text={t.trigger} code={c.trigger}')
                 m.trigger = t.trigger
-        for f in ('freq', 'cond', 'trig_filter'):
+        for f in ('freq', 'trig_filter'):
             dv = {'freq': 'none', 'cond': 'none', 'trig_filter': 'any'}[f]
             if getattr(t, f) != dv:
                 setattr(m, f, getattr(t, f))
+        m.cond, m.cond_n = t.cond, (t.cond_n or (m.cond_n if t.cond == c.cond else 0))   # conditions: what the text says
+        if item.kind == 'power' and c.trigger == 'on_play' and t.trigger == 'passive' and t.effect != 'apply_power':
+            m.trigger = 'passive'           # "While X is alive, ALL your cards are Ethereal": a standing state
         for f in ('freq_n', 'cond_n', 'trig_n'):
             if getattr(t, f) and not getattr(m, f):
                 setattr(m, f, getattr(t, f))
@@ -215,6 +218,25 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         merged = [c for c in merged if c.effect != 'unknown'] if sum(1 for c in merged if c.effect == 'unknown') <= sum(
             1 for c in merged if c.source == 1) else merged
     return merged, dropped_code
+
+
+def dedupe_clauses(cl):
+    """Drop a clause that repeats another one (same effect, target, status / card, amount and filters); of two that
+    differ only in a generic passive / pickup trigger, keep the specific one."""
+    out = []
+    for c in cl:
+        k = (c.effect, c.scope, c.power, c.card, c.pile, c.amount, c.amount_upg, c.amount_kind, c.trig_filter, c.cond)
+        dup = None
+        for o in out:
+            ko = (o.effect, o.scope, o.power, o.card, o.pile, o.amount, o.amount_upg, o.amount_kind, o.trig_filter, o.cond)
+            if ko == k and (o.trigger == c.trigger or 'passive' in (o.trigger, c.trigger)) and o.freq == c.freq:
+                dup = o
+                break
+        if dup is None:
+            out.append(c)
+        elif dup.trigger == 'passive' and c.trigger != 'passive':
+            out[out.index(dup)] = c
+    return out
 
 
 def apply_override(item: ItemDesc, ov: dict):
@@ -277,8 +299,12 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
         if r is None and name.lower().startswith('calculated'):
             r = vt.get('CalculationBase')
         if r is None and cd is not None:          # a const of the def named like the placeholder (DamageIncrease)
-            cm = re.search(r'\bconst\s+\w+\s+(' + re.escape(name) + r')\s*=', cd.text, re.I)
-            v = cb.const(cd, cm.group(1)) if cm else None
+            v = None
+            for pat in (re.escape(name), 'Base' + re.escape(name), re.escape(name) + r'\w*', r'Base' + re.escape(name) + r'\w*'):
+                cm = re.search(r'\bconst\s+\w+\s+(' + pat + r')\s*=', cd.text, re.I)
+                if cm:
+                    v = cb.const(cd, cm.group(1))
+                    break
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 r = (v, v)
         return r
@@ -302,7 +328,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
                 u.var = 'upgrade_only'
                 merged.append(u)
                 have.add((u.trigger, u.effect, u.power, u.card))
-    item.clauses = merged
+    item.clauses = dedupe_clauses(merged)
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
         kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())
@@ -311,7 +337,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
             item.clauses.append(Clause(trigger='on_discard_self', cond='during_your_turn', effect='autoplay',
                                        scope='cards', source=1))
     # parse status
-    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.var != 'free'
+    unresolved = [c for c in item.clauses if c.amount_kind == 'flat' and c.amount == 0 and c.var not in ('free', '')
                   and c.effect not in ('upgrade', 'transform', 'enchant', 'exhaust', 'discard', 'retain', 'other')]
     if not item.has_text and not item.clauses:
         item.status = 'empty'

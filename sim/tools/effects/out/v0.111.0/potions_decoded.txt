@@ -208,7 +208,7 @@ SPEED_POTION [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power SPEED_POTION_POWER 5 TO self
 STABLE_SERUM [full] kw=[] slots=['combat']
   TEXT: 'Retain your Hand for {Repeat} turns.'
-  - WHEN on_play FREQ next_n_turns(2) DO retain 1xCount TO cards  (src 2)
+  - WHEN on_play FREQ next_n_turns(2) DO retain ALL TO cards  (src 2)
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 2 TO self
 STAR_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {Stars} stars.'
@@ -219,11 +219,9 @@ STRENGTH_POTION [full] kw=[] slots=['combat']
 SWIFT_POTION [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.'
   - WHEN on_play DO draw 3 TO self  (src 3)
-TOUCH_OF_INSANITY [partial] kw=[] slots=['combat']
+TOUCH_OF_INSANITY [full] kw=[] slots=['combat']
   TEXT: 'Choose a card in your Hand. It is free to play this combat.'
-  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   - WHEN on_play DO cost_change 0 TO cards  (src 2)
-  # text sentences parsed 1/2
 VULNERABLE_POTION [full] kw=[] slots=['combat']
   TEXT: 'Apply {VulnerablePower} Vulnerable.'
   - WHEN on_play DO apply_power VULNERABLE_POWER 3 TO one_enemy  (src 3)
