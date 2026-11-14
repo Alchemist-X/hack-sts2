@@ -79,7 +79,7 @@
 | --- | --- |
 | 构建（服务器，Release） | 0 警告 0 错误（每次运行） |
 | C# 全量（除 RunLoopTests，见下） | 见第 6 节 |
-| RunLoopTests | 14/14 通过；`FullRunsReachTheArchitect` 3850 s（06a2c25 同机 1263 s）：种子 9 的 100 万血随机走在 THE_LOST_AND_FORGOTTEN 里僵持（第 1961 回合、抽牌堆 5000 张），测试本身的病态，非规则错误 |
+| RunLoopTests | 15/15 通过；`FullRunsReachTheArchitect` 3850 s（06a2c25 同机 1263 s）：种子 9 的 100 万血随机走在 THE_LOST_AND_FORGOTTEN 里僵持（第 1961 回合、抽牌堆 5000 张），测试本身的病态，非规则错误 |
 | Python（train / vec / eval） | 见第 6 节 |
 | selftest 300 局（`Sts2Sim.Server --selftest 300 --content ported_only`） | 300 完成，0 崩溃，0 封顶，0 服务端错误（62.7 s） |
 | scripts 单元测试 / kernel_map --check / prompt sites / event option vars | 53 OK / 0 unmapped / 最新 / 最新 |
@@ -91,7 +91,7 @@
 G0/G3 的 bundle 只在本机（`sim-source-recreation` worktree 的 tmp/），所以在本机 nice 跑；为找出提前分叉的原因又用
 `scripts/g3_at_commit.sh` 对合并点做了二分（每次本地构建约 6 s + 重放 2 s），查出 porter 把好几处 **RNG 流的搬家**写成了无条件
 改动（NEW_LEAF/ASTROLABE/PANDORAS_BOX/WING_CHARM、ENTROPY/STAMPEDE、BEAT_DOWN/CATASTROPHE/UPROAR、THIEVING_HOPPER、事件抽遗物稀有度、
-v0.113 新卡进卡池），现在都按 run 的版本切换，旧录像在 v0.111.0 路径上和 06a2c25 一致，剩下的分叉只来自 taint 表里的内容改动。
+v0.113 新卡进卡池），现在都按 run 的版本切换（v0.111.0 规则下卡池也不含 v0.113.0 新卡）；修完后 11 局里 9 局与 06a2c25 完全相同，剩下 2 局的提前分叉只来自 taint 表里的内容改动。
 
 ## 6. 结果
 
@@ -108,7 +108,7 @@ v0.113 新卡进卡池），现在都按 run 的版本切换，旧录像在 v0.1
 
 - 128 局全部换了轨迹（洗牌、地图、商店的随机数都变了，没有一局逐步相同）；按进度比：62 局变好，51 局变差，15 局进度相同。
   逐种子配对差 +0.051（标准误 0.021）。
-- 判断：这是规则变化，不是故障。没有崩溃、非法动作、卡死、封顶，也没有内容缺口导致的错误；分数整体上移且第 3 幕到达数翻倍，
+- 判断：这是规则变化，不是故障。没有崩溃、非法动作、卡死、封顶，结果里 error 为 0；分数整体上移且第 3 幕到达数翻倍，
   与 v0.113.0 地图生成（休息点从第 5 行起、精英从第 6 行起）、Silent 牌加强（幻影之刃、迅捷者、齐射、记忆之死）等改动方向一致。
   这些原因没有逐一隔离验证。
 - 评测运行：服务器 `night-int-eval1`（提交 b0e245b；之后的提交只改 v0.111.0 路径、测试与工具，不改 v0.113.0 规则），报告
@@ -140,7 +140,6 @@ ReplayRuns、RunOracle、Diff/DiffV2、SelfConsistency F2 等）加 `[RulesVersi
 
 - 新版本闸门是开着的：没有 v0.113.0 的录像，就证明不了洗牌、地图、商店、新事件在模拟器里和真游戏一致（各 porter 只对照了
   反编译源码）。
-
 - 用 recorder 0.4.1 正常玩 1–2 局 v0.113.0（含一次商店购买、最好一次删牌），然后按 `docs/hook-map.md` v0.113.0 附录
   的“Runtime check”核对。这些录像也是新版本 G0/G3 闸门需要的数据：**在此之前新版本闸门是开着的**。
 - 允许一段时间让 Mac 跑无头游戏：重切冻结存档基线、bench 配置换到 v0.113.0、stub run_bench 冒烟（harness MANIFEST）。
