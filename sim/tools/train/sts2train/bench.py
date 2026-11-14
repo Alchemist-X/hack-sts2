@@ -211,7 +211,8 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     given.update(minibatch=a.minibatch, max_rows=a.max_rows, compile=mode, amp=bool(a.amp), grad_ckpt=bool(a.grad_ckpt),
                  deck_counts=bool(getattr(a, "deck_counts", False)), aux_heads=bool(getattr(a, "aux_heads", False)),
                  inputs_v2=bool(getattr(a, "inputs_v2", False)),
-                 inputs_effects=bool(getattr(a, "inputs_effects", False)))
+                 inputs_effects=bool(getattr(a, "inputs_effects", False)),
+                 inputs_fool=bool(getattr(a, "inputs_fool", False)))
     if a.static_rows is not None:
         given["static_rows"] = a.static_rows
     cfg = resolve_config(given)
@@ -240,7 +241,7 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     label = f"compile={mode}" + (" static-rows" if static else " dynamic-rows") + (" amp" if amp else "") + \
         (" grad-ckpt" if cfg.grad_ckpt else "") + (" deck-counts" if cfg.deck_counts else "") + \
         (" aux-heads" if cfg.aux_heads else "") + (" inputs-v2" if cfg.inputs_v2 else "") + \
-        (" inputs-effects" if cfg.inputs_effects else "")
+        (" inputs-effects" if cfg.inputs_effects else "") + (" inputs-fool" if cfg.inputs_fool else "")
     log(f"== {label}: {n_params:,} parameters ({', '.join(f'{k}={v}' for k, v in arch.items())}), minibatch {B}, "
         f"max_rows {R}, device {device}")
 

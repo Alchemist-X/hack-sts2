@@ -8,7 +8,10 @@ import re
 from pathlib import Path
 
 SEEDSET_DIR = Path(__file__).resolve().parent.parent / "seedsets"
-CHARACTERS = ("IRONCLAD", "SILENT", "DEFECT", "REGENT", "NECROBINDER")
+# the five pre-Fool characters (the official and smoke sets hold four games of each) and every character a seed set may
+# name: the Fool (v0.113.0 rules only) since 2026-11-14 (fool-a0-dev-v1, fool-a10-dev-v1)
+STD_CHARACTERS = ("IRONCLAD", "SILENT", "DEFECT", "REGENT", "NECROBINDER")
+CHARACTERS = STD_CHARACTERS + ("FOOL",)
 _SEED_RE = re.compile(r"^[A-Z0-9]{1,10}$")
 
 

@@ -14,7 +14,7 @@ def test_committed_seedsets(name, n, asc):
     assert d["content"] == "ported_only"
     assert len(d["games"]) == n
     per = Counter(g["character"] for g in d["games"])
-    assert set(per) == set(S.CHARACTERS)
+    assert set(per) == set(S.STD_CHARACTERS)
     assert set(per.values()) == {n // 5}
     for g in d["games"]:
         assert len(g["seed"]) <= 10 and g["seed"].isalnum() and g["seed"].upper() == g["seed"]
@@ -26,6 +26,9 @@ FROZEN = {  # protocol v0.2 (docs/sts2-bench-protocol-v0.2-2026-11-01.md): never
     "smoke-a0-v1": ("a0-s10", "ef6f0ac92552406ad00cf9a9cb8c15d290a5e255cf1870ff6b458422ad570ebb"),
     "silent-a0-v1": ("silent-a0-s20", "1c0bf087e2b28e986484b412b64c705706996f79dac261de3d80abc8e7c15206"),
     "silent-a10-v1": ("silent-a10-s20", "e82165b0a2e86c5700d87eba86b17c4b8e657393d4fb6c4498b661983d322199"),
+    # the Fool development sets (2026-11-14; v0.113.0 rules; D1A0FO001..128 / D1A10FO001..128)
+    "fool-a0-dev-v1": ("fool-a0-dev-s128", "bcb3228c9e498e126bf722ebadcdb8757cfb4f88ffaaeff990d9c32fa1b7a779"),
+    "fool-a10-dev-v1": ("fool-a10-dev-s128", "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7"),
 }
 
 

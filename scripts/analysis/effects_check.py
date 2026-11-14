@@ -62,10 +62,15 @@ def cmd_equal(a) -> int:
         x, y = p.split(":")
         pairs.append((x, y))
     macros = (cks["base"].get("config") or {}).get("macros") or ""
-    batches = collect(lib, macros, a.per_cat, a.threads)
-    res = {"models": {n: {"path": p, "params": param_count(models[n]), "weights_hash": cks[n].get("weights_hash"),
+    batches = collect(lib, macros, a.per_cat, a.threads, character=a.character, ascension=a.ascension)
+    res = {"character": a.character, "ascension": a.ascension,
+           "fool_fields_nonzero": {cat: {bf: int((b[bf] != 0).any(axis=tuple(range(1, b[bf].ndim))).sum())
+                                         for bf in ("arrows", "enemy_arrows", "hand_calc") if bf in b}
+                                   for cat, b in batches.items()},
+           "models": {n: {"path": p, "params": param_count(models[n]), "weights_hash": cks[n].get("weights_hash"),
                           "inputs_v2": bool(getattr(models[n], "inputs_v2", False)),
                           "inputs_effects": bool(getattr(models[n], "inputs_effects", False)),
+                          "inputs_fool": bool(getattr(models[n], "inputs_fool", False)),
                           "effects_report": cks[n].get("effects_report")} for n, p in named},
            "macros": macros, "threads": a.threads, "reps": a.reps, "per_type": {}, "pairs": [f"{x}:{y}" for x, y in pairs]}
     all_equal = True
@@ -237,6 +242,9 @@ def main(argv=None) -> int:
     e.add_argument("--per-cat", type=int, default=64)
     e.add_argument("--reps", type=int, default=10)
     e.add_argument("--threads", type=int, default=3)
+    e.add_argument("--character", default="SILENT", help="random-play character of the collected decisions "
+                   "(FOOL: decisions with non-zero Fool fields; default SILENT)")
+    e.add_argument("--ascension", type=int, default=10, help="(default 10)")
     k = sub.add_parser("cost")
     k.add_argument("models", nargs="+", help="NAME=CHECKPOINT")
     k.add_argument("--out", required=True)

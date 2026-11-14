@@ -235,6 +235,12 @@ def _train_parser(sub) -> argparse.ArgumentParser:
                         "effect descriptor (sim/tools/effects tables, one shared encoder; docs/model-effects-2026-11-14.md"
                         "); composable with --inputs-v2; part of the architecture: an existing checkpoint continues on it "
                         "only through `sts2train transplant-effects` (default off)")
+    g.add_argument("--inputs-fool", dest="inputs_fool", action=argparse.BooleanOptionalAction,
+                   help="inputs for the Fool: also read the arrows row (slots, melody symbols, Encore, Mythic Form), "
+                        "enemy_arrows (impaled arrows, hit counter), hand_calc (hooked hit count, calculated var) and "
+                        "the static card tag table (docs/fool-training-readiness-2026-11-14.md); composable with "
+                        "--inputs-v2 / --inputs-effects; part of the architecture: an existing checkpoint continues on "
+                        "it only through `sts2train transplant-fool` (default off)")
     g.add_argument("--aux-heads", dest="aux_heads", action=argparse.BooleanOptionalAction,
                    help="auxiliary heads on the state: win_prob (BCE to the episode outcome) and combat_hp_pred (hp "
                         "fraction at the end of the current combat, squared error), trained with the PPO loss; part "
@@ -552,6 +558,8 @@ def _bench_parser(sub) -> argparse.ArgumentParser:
                    help="the --inputs-v2 model (model inputs version 2; random version-2 buffers)")
     b.add_argument("--inputs-effects", dest="inputs_effects", action="store_true",
                    help="the --inputs-effects model (effect descriptors; the library's tables)")
+    b.add_argument("--inputs-fool", dest="inputs_fool", action="store_true",
+                   help="the --inputs-fool model (inputs for the Fool; zero Fool buffers)")
     b.add_argument("--minibatch", type=int, default=2048, help="(default 2048)")
     b.add_argument("--envs", type=int, default=None, help="rollout inference batch (default = --minibatch)")
     b.add_argument("--max-rows", dest="max_rows", type=int, default=64, help="(default 64)")
@@ -777,6 +785,16 @@ def main(argv=None) -> int:
     te.add_argument("--out", required=True, help="output checkpoint path")
     te.add_argument("--init-seed", dest="init_seed", type=int, default=0,
                     help="seed of the descriptor encoder's init (the outlets are zero; default 0)")
+    tfo = sub.add_parser("transplant-fool",
+                         help="convert a checkpoint to read the inputs for the Fool (same logits and values; the Fool "
+                              "fields enter through zero-initialised outlets)",
+                         description="Loads a checkpoint without the inputs for the Fool (it must pass the model-input "
+                                     "check against the sts2vec library, as --resume; a pinned-vocabulary checkpoint is "
+                                     "widened first), builds the same architecture with --inputs-fool, copies every "
+                                     "weight, leaves the four outlets at zero and writes OUT. "
+                                     "docs/fool-training-readiness-2026-11-14.md.")
+    tfo.add_argument("checkpoint")
+    tfo.add_argument("--out", required=True, help="output checkpoint path")
     rf = sub.add_parser("refresh-effects",
                         help="replace an effect-descriptor checkpoint's tables by the library's current ones",
                         description="A checkpoint keeps the descriptor tables it was trained with (they are in its "
@@ -807,6 +825,18 @@ def main(argv=None) -> int:
                      for k in ("cards", "relics", "potions", "powers")}
             transplant_effects_checkpoint(a.checkpoint, a.out, ModelSpec.from_schema(sch), init_seed=a.init_seed,
                                           vocab_names=names)
+        except (SpecMismatch, ValueError) as e:
+            print(f"error: {e}", flush=True)
+            return 2
+        return 0
+    if a.cmd == "transplant-fool":
+        from sts2vec import load, schema_of
+
+        from .features import ModelSpec, SpecMismatch
+        from .ppo import transplant_fool_checkpoint
+
+        try:
+            transplant_fool_checkpoint(a.checkpoint, a.out, ModelSpec.from_schema(schema_of(load())))
         except (SpecMismatch, ValueError) as e:
             print(f"error: {e}", flush=True)
             return 2

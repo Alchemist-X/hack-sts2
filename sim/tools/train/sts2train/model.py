@@ -45,6 +45,16 @@ lookup elsewhere): hand, deck, piles, card rewards, reward choices, candidates, 
 (item_emb by kind), relic rows, the treasure relic, event relics and items, potion rows, player and enemy powers. The
 P_kind (`EFFECT_OUTLETS`) are bias-free and zero-initialised, so a transplanted checkpoint (`transplant_effects_state_dict`,
 `sts2train transplant-effects`) computes exactly the old logits and values. docs/model-effects-2026-11-14.md.
+
+Inputs for the Fool (``inputs_fool``, 2026-11-14, train ``--inputs-fool``; off by default and then op for op the model
+above; composable with ``inputs_v2`` and ``inputs_effects``): the network also reads the Fool observation fields
+(sim/VEC.md "Fool fields"): the `arrows` row (arrow slots retrieved / away / destroyed, the lit melody symbols, Encore
+plays left, Mythic Form upgraded) into the global (player / state) token, `enemy_arrows` (impaled arrows, hit counter)
+into each enemy token, `hand_calc` (hooked hit count, the first calculated var and its value) into each hand card, and
+the schema's static card tag table (`card_tags`: Strike / Defend / Shiv / Wah / Cho / Ki / Shoot ...) as a residual on
+every card-id read, like the static card table. Every path ends in a bias-free zero-initialised outlet (`FOOL_OUTLETS`),
+so a transplanted checkpoint (`transplant_fool_state_dict`, `sts2train transplant-fool`) computes exactly the old logits
+and values. docs/fool-training-readiness-2026-11-14.md.
 """
 
 from __future__ import annotations
@@ -57,7 +67,7 @@ import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
 from .effects import D_E, EFFECT_KINDS, EffectEncoder, fit, load_tables, same_layout, table_hash, vocab_hash
-from .features import ROW_TRUNCATED, USED_BUFFERS, V2_BUFFERS, ModelSpec, input_buffers
+from .features import FOOL_BUFFERS, ROW_TRUNCATED, USED_BUFFERS, V2_BUFFERS, ModelSpec, input_buffers
 
 NEG = -1e9
 HASH_BUCKETS = 1021
@@ -81,7 +91,7 @@ ARCH_DEFAULTS = PRESETS["smoke"]
 # Optional parts of the architecture (bool, off = the model above): `aux_heads` = win-probability and combat-hp heads
 # on the state (sts2train.heads); `deck_counts` = count-aware deck / pile pooling (Policy._deck_bag). A checkpoint's
 # "arch" lists the ones that are on; `arch_of` defaults the rest to off.
-MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects")
+MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects", "inputs_fool")
 # --mask-drop-potion (wave 20; `Policy.drop_potion_masked`): the RunActionKind of a potion drop row, the RewardType of a
 # potion reward and the ShopCategory of a shop potion. Specs written before 2026-11-04 record no ShopCategory names:
 # its members are then Vocab.cs ShopCategoryIds behind the vocabulary convention ("" at 0, "?" at 1), checked by size.
@@ -113,6 +123,13 @@ EFFECT_OUTLETS = tuple(f"eff_out_{k}" for k in EFFECT_KINDS) + tuple(f"eff_out_i
 EFFECT_BUFFERS = tuple(f"eff_{t}_{k}" for k in EFFECT_KINDS for t in ("rows", "text"))
 REWARD_ITEM_KINDS = {"SpecialCard": "cards", "Relic": "relics", "Potion": "potions"}   # RewardType -> item_id kind
 SHOP_ITEM_KINDS = {"card": "cards", "colorless_card": "cards", "relic": "relics", "potion": "potions"}
+# Inputs for the Fool: the zero-initialised bias-free outlets (the only parameters through which the Fool fields reach
+# the logits and the value): arrows row -> global token pre-activation, enemy_arrows -> enemy encoder pre-activation,
+# hand_calc -> hand card encoder pre-activation, card_tags -> residual on the card table.
+FOOL_OUTLETS = ("fool_arrows", "fool_enemy", "fool_hand", "fool_tags")
+FOOL_ARROW_COLS = ("slots", "retrieved", "away", "destroyed", "melody_wah", "melody_cho", "melody_ki", "melody_n",
+                   "encore_plays_left", "mythic_form_upgraded")
+FOOL_TAG_BITS = 16  # card_tags tag_mask bits read (the CardTag enum has 10 members; bits above its size are zero)
 PILE_STATS = 6      # deck_counts: distinct ids and upgraded copies of each combat pile (_piles)
 # Embedding tables sized by an enum the model embeds (features.ENUMS) -> their modules in `Policy`. A checkpoint whose
 # enum gained members appended at its end ("widened", features.check_spec_compat) keeps its rows in these tables and
@@ -213,7 +230,7 @@ class Block(nn.Module):
 class Policy(nn.Module):
     def __init__(self, spec: ModelSpec, d: int = 96, s: int = 256, depth: int = 0, heads: int = 4, ff_mult: int = 4,
                  aux_heads: bool = False, deck_counts: bool = False, inputs_v2: bool = False,
-                 inputs_effects: bool = False):
+                 inputs_effects: bool = False, inputs_fool: bool = False):
         super().__init__()
         self.spec = spec
         self.d, self.s = d, s
@@ -364,13 +381,17 @@ class Policy(nn.Module):
             self.combat_head = nn.Sequential(nn.Linear(s, ha), nn.ReLU(), nn.Linear(ha, 1))
         # model inputs version 2: last of all, so every earlier parameter keeps its init draws
         self.inputs_v2 = bool(inputs_v2)
-        self.input_buffers = input_buffers(self.inputs_v2)     # the observation buffers forward reads
+        self.inputs_fool = bool(inputs_fool)
+        self.input_buffers = input_buffers(self.inputs_v2, self.inputs_fool)   # the observation buffers forward reads
         if self.inputs_v2:
             self._init_inputs_v2(spec, d)
         # effect descriptors: after version 2, so every earlier parameter keeps its init draws
         self.inputs_effects = bool(inputs_effects)
         if self.inputs_effects:
             self._init_effects(spec)
+        # inputs for the Fool: after the effect descriptors, so every earlier parameter keeps its init draws
+        if self.inputs_fool:
+            self._init_fool(spec, d)
 
     # ------------------------------------------------------------------------------------------------ effects
 
@@ -422,8 +443,8 @@ class Policy(nn.Module):
     @property
     def zero_outlets(self) -> tuple:
         """The zero-initialised residual input paths besides V2_OUTLETS (diagnostics.find_outlets): the effect
-        outlets when the model reads effect descriptors."""
-        return EFFECT_OUTLETS if self.inputs_effects else ()
+        outlets when the model reads effect descriptors, the Fool outlets when it reads the Fool fields."""
+        return (EFFECT_OUTLETS if self.inputs_effects else ()) + (FOOL_OUTLETS if self.inputs_fool else ())
 
     def effects_record(self) -> dict:
         """The spec record of the tables this model holds (its buffers): the layout, and per kind rows and hash."""
@@ -557,7 +578,8 @@ class Policy(nn.Module):
         {kind: table or None (= the plain embedding module), "item_<kind>": residual on item_emb or absent}. Cards:
         card_emb, + the static card features (inputs_v2); with inputs_effects every kind's table + P_kind(enc(rows)).
         The residual of the padding row 0 is kept at zero (it means "no item")."""
-        T = {"cards": self.card_table() if self.inputs_v2 else None, "relics": None, "potions": None, "powers": None}
+        T = {"cards": self.card_table() if (self.inputs_v2 or self.inputs_fool) else None, "relics": None,
+             "potions": None, "powers": None}
         if not self.inputs_effects:
             return T
         res = self._effect_residuals()
@@ -660,16 +682,83 @@ class Policy(nn.Module):
 
     def card_table(self) -> torch.Tensor:
         """The card embedding table every card-id read uses: card_emb (version 1); + the zero-initialised projection of
-        the static card features (version 2)."""
+        the static card features (version 2); + the zero-initialised projection of the card tags (inputs for the
+        Fool)."""
+        out = self.card_emb.weight
+        if self.inputs_v2:
+            out = out + self.static_residual()
+        if self.inputs_fool:
+            out = out + self.tags_residual()
+        return out
+
+    def static_residual(self) -> torch.Tensor:
+        """v2_static(static card features) [V_cards, 48] (model inputs version 2)."""
         W = self.card_emb.weight
-        if not self.inputs_v2:
-            return W
         cat = self._cs_cat
         st = torch.cat([self._cs_num, F.one_hot(cat[:, 0], self._n_ctype).float(),
                         F.one_hot(cat[:, 1], self._n_rarity).float(), F.one_hot(cat[:, 2], self._n_target).float(),
                         bits(self._cs_kw[:, 0], CS_KW_BITS), bits(self._cs_kw[:, 1], CS_KW_BITS),
                         self.var_emb(self._cs_var).flatten(-2)], -1)
-        return W + self.v2_static(st.to(W.dtype))
+        return self.v2_static(st.to(W.dtype))
+
+    def tags_residual(self) -> torch.Tensor:
+        """fool_tags(card tag bits) [V_cards, 48] (inputs for the Fool)."""
+        return self.fool_tags(bits(self._ct_mask, FOOL_TAG_BITS).to(self.card_emb.weight.dtype))
+
+    # ------------------------------------------------------------------------------------------------ inputs for the Fool
+
+    def _init_fool(self, spec: ModelSpec, d: int) -> None:
+        missing = [b for b in FOOL_BUFFERS + ("card_tags",) if b not in spec.cols or b not in spec.shapes]
+        if missing or spec.card_tags is None:
+            raise ValueError(f"the inputs for the Fool need a spec with {missing or ['the card_tags rows']} (a library "
+                             "from fool/encoder on, 2026-11-14; an existing checkpoint's spec is extended by "
+                             "`sts2train transplant-fool`)")
+        C = spec.cols
+        if list(C["arrows"]) != list(FOOL_ARROW_COLS):
+            raise ValueError(f"arrows columns {list(C['arrows'])}: expected {list(FOOL_ARROW_COLS)}")
+        for b, want in (("enemy_arrows", ("impaled_arrows", "hit_counter")),
+                        ("hand_calc", ("hits_preview", "calc_var_id", "calc_value"))):
+            if list(C[b]) != list(want):
+                raise ValueError(f"{b} columns {list(C[b])}: expected {list(want)}")
+        if spec.shapes["enemy_arrows"][0] != spec.shapes["enemies"][0] or spec.shapes["hand_calc"][0] != spec.shapes["hand"][0]:
+            raise ValueError("enemy_arrows / hand_calc rows do not follow the enemies / hand rows")
+        self.set_card_tags(spec.card_tags, C["card_tags"])
+        n_a = len(FOOL_ARROW_COLS) + 1                          # symlog of the 10 columns + "has arrow slots"
+        self.fool_arrows = nn.Linear(n_a, self.global_mlp.l1.out_features, bias=False)   # -> global token
+        self.fool_enemy = nn.Linear(3, self.enemy_mlp.l1.out_features, bias=False)      # -> each enemy token
+        self.fool_hand = nn.Linear(2 + 8 + 1, self.card_mlp.l1.out_features, bias=False)  # -> each hand card
+        self.fool_tags = nn.Linear(FOOL_TAG_BITS, self.card_emb.embedding_dim, bias=False)  # -> card table residual
+        for name in FOOL_OUTLETS:
+            nn.init.zeros_(getattr(self, name).weight)
+
+    def set_card_tags(self, rows, cols: dict[str, int] | None = None) -> None:
+        """(Re)load the static card tag table (rows = cards vocab ids, `cols` = its column map; default the spec's): not
+        part of the state_dict, the model reads the table of the library it runs on (`ppo.load_checkpoint`)."""
+        cols = cols or self.spec.cols["card_tags"]
+        t = torch.as_tensor(rows, dtype=torch.long)
+        if t.dim() != 2 or t.shape[0] != self.card_emb.num_embeddings:
+            raise ValueError(f"card_tags {tuple(t.shape)}: expected {self.card_emb.num_embeddings} rows")
+        self.register_buffer("_ct_mask", t[:, cols["tag_mask"]].to(self.card_emb.weight.device), persistent=False)
+
+    def _fool_global(self, x) -> torch.Tensor:
+        """arrows row -> the global encoder's extra pre-activation [B, d] (zero outlet fool_arrows)."""
+        a = x["arrows"].float()
+        f = torch.cat([symlog(a), (a[..., :1] > 0).float()], -1)
+        return self.fool_arrows(f)
+
+    def _fool_enemy(self, x) -> torch.Tensor:
+        """enemy_arrows rows -> the enemy encoder's extra pre-activation [B, E, d] (zero outlet fool_enemy)."""
+        e = x["enemy_arrows"].float()
+        return self.fool_enemy(torch.cat([symlog(e), (e[..., :1] > 0).float()], -1))
+
+    def _fool_hand(self, x) -> torch.Tensor:
+        """hand_calc rows -> the hand card encoder's extra pre-activation [B, H, d] (zero outlet fool_hand)."""
+        h, c = x["hand_calc"], self.spec.cols["hand_calc"]
+        vid = h[..., c["calc_var_id"]].clamp(0, self.spec.card_vars - 1)
+        f = torch.cat([symlog(h[..., c["hits_preview"]].float()).unsqueeze(-1),
+                       symlog(h[..., c["calc_value"]].float()).unsqueeze(-1),
+                       self.var_emb(vid), (h[..., c["calc_var_id"]] != 0).float().unsqueeze(-1)], -1)
+        return self.fool_hand(f)
 
     @staticmethod
     def _mlp_plus(mlp: RowMLP, x: torch.Tensor, extra: torch.Tensor) -> torch.Tensor:
@@ -775,7 +864,8 @@ class Policy(nn.Module):
         """table[..., [the COL_GROUPS columns of `key`]] through a device index (no host->device copy)."""
         return table.index_select(-1, getattr(self, f"_ix_{key}"))
 
-    def _cards(self, rows: torch.Tensor, extra_f: torch.Tensor | None, T: dict | None = None) -> torch.Tensor:
+    def _cards(self, rows: torch.Tensor, extra_f: torch.Tensor | None, T: dict | None = None,
+               extra_pre: torch.Tensor | None = None) -> torch.Tensor:
         """hand / card_reward rows [B, R, 22] (+ hand_f/hand_dmg [B, R, 8]) -> [B, R, d]. `T`: the forward's id tables
         (`id_tables`; None = card_emb)."""
         c = self.spec.cols["hand"]
@@ -795,6 +885,8 @@ class Policy(nn.Module):
             extra_f = rows.new_zeros(*rows.shape[:-1], self.spec.shapes["hand_f"][1] + self.spec.shapes["hand_dmg"][1],
                                      dtype=torch.float32)
         parts.append(symlog(extra_f))
+        if extra_pre is not None:       # inputs for the Fool: hand_calc (zero outlet fool_hand)
+            return self._mlp_plus(self.card_mlp, torch.cat(parts, -1), extra_pre)
         return self.card_mlp(torch.cat(parts, -1))
 
     def _piles(self, x, T: dict | None = None) -> torch.Tensor:
@@ -853,18 +945,24 @@ class Policy(nn.Module):
         B = gi.shape[0]
         gc = self._gi_id_cols
         gnum = torch.cat([symlog(gi[:, self.gi_num_idx].float()), x["global_f"].float()], -1)
-        glob = self.global_mlp(torch.cat([
+        glob_x = torch.cat([
             gnum, self.phase_emb(gi[:, gc["phase"]].clamp_min(0)), self.phase_emb(gi[:, gc["decision_kind"]].clamp_min(0)),
             self.char_emb(gi[:, gc["character"]]), self.act_emb(gi[:, gc["act_id"]]),
             self.encounter_emb(gi[:, gc["boss_id"]]), self.encounter_emb(gi[:, gc["second_boss_id"]]),
             self.prompt_kind_emb(gi[:, gc["prompt_kind"]].clamp_min(0)), self.event_emb(gi[:, gc["event_id"]]),
             self.pile_emb(gi[:, gc["prompt_pile"]].clamp_min(0)), self._emb("relics", gi[:, gc["treasure_relic_id"]], T),
-        ], -1))
+        ], -1)
+        fool = self.inputs_fool
+        if fool:                        # the arrows row into the global (player / state) token (zero outlet fool_arrows)
+            glob = self._mlp_plus(self.global_mlp, glob_x, self._fool_global(x))
+        else:
+            glob = self.global_mlp(glob_x)
 
         # hand (+ effective numbers)
         v2 = self.inputs_v2
         hand = x["hand"]
-        hand_e = self._cards(hand, torch.cat([x["hand_f"], x["hand_dmg"]], -1), T)
+        hand_e = self._cards(hand, torch.cat([x["hand_f"], x["hand_dmg"]], -1), T,
+                             self._fool_hand(x) if fool else None)
         hand_m = hand[..., C["hand"]["card_id"]] != 0
 
         # deck: bag of card embeddings (deck_counts: count-aware bag + count features)
@@ -924,8 +1022,12 @@ class Policy(nn.Module):
         epw = (epw * epm).sum(2) / epm.sum(2).clamp_min(1.0)
         hpv = self._cols("enemy_hpv", en).float()
         frac = (hpv[..., 0] / hpv[..., 1].clamp_min(1.0)).unsqueeze(-1)
-        en_e = self.enemy_mlp(torch.cat([self.monster_emb(en[..., ec["monster_id"]]), symlog(hpv), frac,
-                                         self._cols("enemy_flags", en).float(), intents, epw], -1))
+        en_x = torch.cat([self.monster_emb(en[..., ec["monster_id"]]), symlog(hpv), frac,
+                          self._cols("enemy_flags", en).float(), intents, epw], -1)
+        if fool:                        # enemy_arrows into each enemy token (zero outlet fool_enemy)
+            en_e = self._mlp_plus(self.enemy_mlp, en_x, self._fool_enemy(x))
+        else:
+            en_e = self.enemy_mlp(en_x)
         enemies = masked_mean(en_e, en_m)
 
         al, ac = x["allies"], C["allies"]
@@ -1353,4 +1455,39 @@ def transplant_effects_state_dict(old_state: dict, model: Policy) -> tuple[dict,
     params = {n for n, _ in model.named_parameters()}
     rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new if k in params)),
            "outlets": list(EFFECT_OUTLETS), "tables": {k: dict(v) for k, v in model.spec.effects["kinds"].items()}}
+    return out, rec
+
+
+# ------------------------------------------------------------------------------------------------ transplant (+ Fool)
+
+
+def fool_state_names(model: Policy) -> list[str]:
+    """state_dict keys the inputs for the Fool add (the outlets)."""
+    return [k for k in model.state_dict() if k.split(".")[0] in FOOL_OUTLETS]
+
+
+def transplant_fool_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict]:
+    """A model state without the Fool inputs (a checkpoint's "model") for `model` (inputs_fool on, otherwise the same
+    size knobs and flags): every old tensor copied unchanged, the new ones (`fool_state_names`: the zero outlets
+    `FOOL_OUTLETS`) taken from `model` as built. Refused (ValueError) when the old state is not exactly `model` without
+    its Fool part, or an outlet is not zero. -> (state for `model.load_state_dict(strict=True)`, record)."""
+    if not getattr(model, "inputs_fool", False):
+        raise ValueError("transplant_fool_state_dict: the target model is not built with inputs_fool")
+    if any(k.split(".")[0] in FOOL_OUTLETS for k in old_state):
+        raise ValueError("transplant_fool_state_dict: the checkpoint already reads the Fool inputs")
+    want = model.state_dict()
+    new = fool_state_names(model)
+    extra = sorted(set(old_state) - set(want))
+    lacking = sorted(set(want) - set(old_state) - set(new))
+    shape = [k for k in old_state if k in want and tuple(old_state[k].shape) != tuple(want[k].shape)]
+    if extra or lacking or shape:
+        raise ValueError(f"transplant_fool_state_dict: the checkpoint is not this model without the Fool inputs "
+                         f"(extra {extra[:6]}, missing {lacking[:6]}, shape differs {shape[:6]}); build the target with "
+                         "the checkpoint's size knobs and flags")
+    for name in FOOL_OUTLETS:
+        if bool(want[f"{name}.weight"].abs().max() != 0):
+            raise ValueError(f"transplant_fool_state_dict: outlet {name} is not zero")
+    out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
+    rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new)),
+           "outlets": list(FOOL_OUTLETS)}
     return out, rec

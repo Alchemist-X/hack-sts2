@@ -356,7 +356,8 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
 
     schema = schema_of(load())
     library = ModelSpec.from_schema(schema)
-    compat = check_spec_compat(spec, library, what="evaluate", inputs_v2=getattr(model, "inputs_v2", False))
+    compat = check_spec_compat(spec, library, what="evaluate", inputs_v2=getattr(model, "inputs_v2", False),
+                               inputs_fool=getattr(model, "inputs_fool", False))
     if spec_compat is not None:
         compat = spec_compat
     if compat["other_differences"] or compat.get("widened_enums"):

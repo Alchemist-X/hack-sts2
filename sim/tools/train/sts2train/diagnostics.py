@@ -57,7 +57,13 @@ SRANK_DELTA = 0.01          # Kumar et al. 2021: srank = smallest k with sum_{i<
 OUTLET_BASE = {"v2_route": ("node_mlp.l1", "out"), "v2_event": ("event_mlp.l1", "out"),
                "v2_shop_card": ("shop_mlp.l1", "out"), "v2_route_cur": ("map_proj", "out2d"),
                "v2_rc_pool": ("global_mlp", "out"), "v2_rc_cand": ("c_state", "out"),
-               "v2_deck_cand": ("c_state", "out")}
+               "v2_deck_cand": ("c_state", "out"),
+               # inputs for the Fool: each adds to the first pre-activation of the encoder it feeds
+               "fool_arrows": ("global_mlp.l1", "out"), "fool_enemy": ("enemy_mlp.l1", "out"),
+               "fool_hand": ("card_mlp.l1", "out")}
+# outlets that act on id tables (rows = vocabulary ids, not samples): no forward-hook probe; their ratios come from
+# static_outlet_ratio / effect_outlet_ratios / fool_tags_ratio
+TABLE_OUTLETS = ("v2_static", "fool_tags")
 PROXY_BASE = {"v2_rc_pool": "the global table token (the pooled card-reward token it is added to is not a module "
                             "output)",
               "v2_rc_cand": "the state's term c_state(state) of every candidate's pre-activation",
@@ -407,7 +413,7 @@ class OutletProbe:
     def __init__(self, model, outlets):
         # v2_static and the effect outlets act on id tables (rows = vocabulary ids, not samples): their ratios come from
         # static_outlet_ratio / effect_outlet_ratios
-        self.model, self.outlets = model, [o for o in outlets if o != "v2_static" and not o.startswith("eff_out")]
+        self.model, self.outlets = model, [o for o in outlets if o not in TABLE_OUTLETS and not o.startswith("eff_out")]
         self.acc: dict[str, list[float]] = {}
         self.handles = []
         mods = dict(model.named_modules())
@@ -466,10 +472,21 @@ def static_outlet_ratio(model) -> dict:
         return {}
     with torch.no_grad():
         W = model.card_emb.weight.float()
-        E = model.card_table().float()
-        dlt = (E - W)[1:]
+        dlt = model.static_residual().float()[1:]
         return {"inputs.v2_static.out_ratio": float(dlt.norm(dim=-1).mean() / W[1:].norm(dim=-1).mean().clamp_min(1e-12)),
                 "inputs.v2_static.active_frac": 1.0}
+
+
+def fool_tags_ratio(model) -> dict:
+    """fool_tags: ||fool_tags(card_tags)|| / ||card_emb.weight|| over the card rows (ids >= 1); active_frac = share of
+    card ids with at least one tag. {} without the inputs for the Fool."""
+    if not getattr(model, "inputs_fool", False) or not hasattr(model, "fool_tags"):
+        return {}
+    with torch.no_grad():
+        W = model.card_emb.weight.float()
+        r = model.tags_residual().float()[1:]
+        return {"inputs.fool_tags.out_ratio": float(r.norm(dim=-1).mean() / W[1:].norm(dim=-1).mean().clamp_min(1e-12)),
+                "inputs.fool_tags.active_frac": float((model._ct_mask[1:] != 0).float().mean())}
 
 
 def effect_outlet_ratios(model) -> dict:
@@ -492,7 +509,8 @@ def effect_outlet_ratios(model) -> dict:
             cols = [fields.index(c) for c in ("has_def", "has_text") if c in fields]
             act = (rows[1:, cols] != 0).any(-1) if cols else (rows[1:] != 0).any(-1)
             frac = float(act.float().mean()) if act.numel() else None
-            base = (model.card_table() if (k == "cards" and getattr(model, "inputs_v2", False))
+            base = (model.card_table() if (k == "cards" and (getattr(model, "inputs_v2", False)
+                                                              or getattr(model, "inputs_fool", False)))
                     else getattr(model, ID_EMBEDDINGS[k]).weight).float()[1:]
             r = res[k].float()[1:]
             out[f"inputs.eff_out_{k}.out_ratio"] = float(r.norm(dim=-1).mean() / base.norm(dim=-1).mean().clamp_min(1e-12))

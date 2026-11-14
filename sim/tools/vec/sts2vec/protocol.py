@@ -27,7 +27,10 @@ ACTS = 3
 # Rooms per act incl. the start (Ancient) and boss rows; A10 (DoubleBoss) adds a second boss row to act 3.
 DEFAULT_ACT_ROOMS = {1: 17, 2: 16, 3: 15}
 DOUBLE_BOSS_ASCENSION = 10
-CHARACTERS = ("IRONCLAD", "SILENT", "DEFECT", "REGENT", "NECROBINDER")
+# the five pre-Fool characters (the official and smoke sets hold four games of each) and every character a seed set may
+# name: the Fool (v0.113.0 rules only) since 2026-11-14 (fool-a0-dev-v1, fool-a10-dev-v1)
+STD_CHARACTERS = ("IRONCLAD", "SILENT", "DEFECT", "REGENT", "NECROBINDER")
+CHARACTERS = STD_CHARACTERS + ("FOOL",)
 RESULTS = ("win", "loss", "capped", "stuck", "crashed", "aborted", "error")
 
 # ------------------------------------------------------------------------------------------------ progress

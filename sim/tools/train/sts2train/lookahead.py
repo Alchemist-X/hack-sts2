@@ -613,7 +613,8 @@ def _load(checkpoint, cfg: LookaheadConfig, dll=None, log=print):
 
     model, spec, ck = load_checkpoint(checkpoint, cfg.device, library=ModelSpec.from_schema(schema_of(load(dll))))
     compat = ck.get("spec_compat") or check_spec_compat(spec, ModelSpec.from_schema(schema_of(load(dll))),
-                                                        inputs_v2=model.inputs_v2)
+                                                        inputs_v2=model.inputs_v2,
+                                                        inputs_fool=getattr(model, "inputs_fool", False))
     if compat["other_differences"] or compat.get("widened_enums"):
         log(f"note: checkpoint encoder_version {compat['checkpoint_encoder_version']}, library "
             f"{compat['library_encoder_version']}: model inputs {compat.get('model_inputs', 'identical')}"

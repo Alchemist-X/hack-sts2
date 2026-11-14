@@ -147,9 +147,9 @@ def test_off_is_version_one(lib):
     assert not any(k.startswith("v2_") or k.startswith("_cs_") for k in dict(m.named_buffers()) | m.state_dict())
     sizes = {name: param_count(Policy(lib, **kw)) for name, kw in PRESETS.items()}
     # the same numbers as test_smoke.test_preset_sizes: RestOption +EVOLVE, +RESTORE (wave 2) added 32 to each preset
-    # (960,766 / 1,187,230 / 2,839,198 / 4,173,790 / 15,816,862 before)
-    assert sizes == {"smoke": 960_798, "small": 1_187_262, "mid": 2_839_230, "mid-deep": 4_173_822,
-                     "large": 15_816_894}, sizes
+    # (960,766 / 1,187,230 / 2,839,198 / 4,173,790 / 15,816,862 before) and the 28 Fool card_vars (fool/int: +224 each)
+    assert sizes == {"smoke": 961_022, "small": 1_187_486, "mid": 2_839_454, "mid-deep": 4_174_046,
+                     "large": 15_817_118}, sizes
     # the same seed draws the same version-1 parameters with the v2 part on (it is built last)
     torch.manual_seed(0)
     m2 = Policy(lib, **ARCH, inputs_v2=True)

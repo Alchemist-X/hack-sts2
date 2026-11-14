@@ -49,15 +49,20 @@ def classify(obs, spec) -> list[set[str]]:
     return out
 
 
-def collect(spec, macros: str, per_cat: int, threads: int, steps: int = 6000) -> dict:
+def collect(spec, macros: str, per_cat: int, threads: int, steps: int = 6000, character: str = "SILENT",
+            ascension: int = 10) -> dict:
+    """Real observations per decision type from random play (`character` at `ascension`; the default is the Silent A10
+    collection every earlier check used). Collects the buffers of model inputs v2 and, when the library has them, of
+    the inputs for the Fool."""
     from sts2vec import PoolSpec, VecEnv, random_actions
 
     from sts2train.features import input_buffers
 
-    bufs = input_buffers(True)
+    bufs = input_buffers(True, all(b in spec.shapes for b in ("arrows", "enemy_arrows", "hand_calc")))
     got: dict[str, list] = {}
-    env = VecEnv(128, threads=threads, pool=PoolSpec(characters=("SILENT",), ascension=10, count=128,
-                                                      seed_prefix="IV2CHK"), seed_text="IV2CHK", macros=macros or None)
+    pre = "IV2CHK" if character == "SILENT" else f"IV2CHK{character[:4]}"
+    env = VecEnv(128, threads=threads, pool=PoolSpec(characters=(character,), ascension=ascension, count=128,
+                                                      seed_prefix=pre), seed_text=pre, macros=macros or None)
     try:
         env.pool.warm()
         rng = np.random.default_rng(11)

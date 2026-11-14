@@ -34,9 +34,17 @@ V2_ENUMS = ("ItemKind",)
 V2_ONE_HOT_ENUMS = ("CardType", "CardRarity", "TargetType")    # sizes of the v2 static card features' one-hot columns
 
 
-def input_buffers(inputs_v2: bool = False) -> tuple[str, ...]:
-    """The observation buffers a model reads: USED_BUFFERS, + V2_BUFFERS for model inputs version 2."""
-    return USED_BUFFERS + V2_BUFFERS if inputs_v2 else USED_BUFFERS
+# Inputs for the Fool (2026-11-14, `Policy(inputs_fool=True)`, train --inputs-fool; off by default; composable with
+# --inputs-v2 / --inputs-effects): the Fool observation fields appended on fool/encoder (sim/VEC.md "Fool fields"), plus
+# the schema's static card tag table (`ModelSpec.card_tags`) and the CardTag members. docs/fool-training-readiness-2026-11-14.md.
+FOOL_BUFFERS = ("arrows", "enemy_arrows", "hand_calc")
+FOOL_ENUMS = ("CardTag",)
+
+
+def input_buffers(inputs_v2: bool = False, inputs_fool: bool = False) -> tuple[str, ...]:
+    """The observation buffers a model reads: USED_BUFFERS, + V2_BUFFERS for model inputs version 2, + FOOL_BUFFERS for
+    the inputs for the Fool."""
+    return USED_BUFFERS + (V2_BUFFERS if inputs_v2 else ()) + (FOOL_BUFFERS if inputs_fool else ())
 
 
 # Buffers whose leading row axis is truncated (training stores at most this many rows; eval passes all of them).
@@ -73,21 +81,25 @@ class ModelSpec:
     # sizes, text width), descriptor / game version, source, and per kind {"rows", "hash", "vocab_hash"} of the tables
     # the model holds (its buffers). None for every other model and for specs written before 2026-11-14.
     effects: dict | None = None
+    # the schema's static card tag table (rows = cards vocab ids, columns = cols["card_tags"]: tag_mask, bit = 1 <<
+    # CardTag); read only by the inputs for the Fool (absent from specs written before 2026-11-14 and from libraries
+    # without the table)
+    card_tags: list | None = None
 
     @classmethod
     def from_schema(cls, schema) -> "ModelSpec":
         vocab = {k: len(v) for k, v in schema.vocab.lists.items()}
         enums = {k: len(v) for k, v in schema.vocab.enums.items()}
         names = {k: [schema.vocab.enums[k].name(i) for i in range(len(schema.vocab.enums[k]))] for k in ENUMS}
-        for k in V2_ENUMS:              # recorded for model inputs version 2; spec_diff reads them only for v2 models
+        for k in V2_ENUMS + FOOL_ENUMS:  # recorded for v2 / Fool inputs; spec_diff reads them only for those models
             if k in schema.vocab.enums:
                 names[k] = [schema.vocab.enums[k].name(i) for i in range(len(schema.vocab.enums[k]))]
         cols, shapes = {}, {}
-        for name in USED_BUFFERS + ("aux", "last_episode") + V2_BUFFERS:
+        for name in USED_BUFFERS + ("aux", "last_episode") + V2_BUFFERS + FOOL_BUFFERS:
             try:
                 b = schema[name]
             except KeyError:
-                if name in V2_BUFFERS:  # an older library: a v2 model refuses it in spec_diff
+                if name in V2_BUFFERS + FOOL_BUFFERS:  # an older library: a v2 / Fool model refuses it in spec_diff
                     continue
                 raise
             shapes[name] = list(b.shape)
@@ -100,16 +112,26 @@ class ModelSpec:
             shapes["card_static"] = list(cs.shape)
             cols["card_static"] = {f: i for i, f in enumerate(schema.card_static_fields)}
             card_static = cs.astype(int).tolist()
+        card_tags = None
+        ct = getattr(schema, "card_tags", None)
+        if ct is not None and getattr(ct, "size", 0) and getattr(schema, "card_tags_fields", ()):
+            shapes["card_tags"] = list(ct.shape)
+            cols["card_tags"] = {f: i for i, f in enumerate(schema.card_tags_fields)}
+            card_tags = ct.astype(int).tolist()
         return cls(encoder_version=schema.encoder_version, vocab=vocab, enums=enums, enum_names=names, cols=cols,
                    shapes=shapes, card_vars=len(schema.card_vars), aux_fields=list(schema["aux"].fields),
-                   vocab_prefixes=[dict(p) for p in pins.get("prefixes", [])], card_static=card_static)
-
-    def to_json(self) -> dict:
-        return asdict(self)
+                   vocab_prefixes=[dict(p) for p in pins.get("prefixes", [])], card_static=card_static,
+                   card_tags=card_tags)
 
     @classmethod
     def from_json(cls, d: dict) -> "ModelSpec":
         return cls(**d)
+
+    def to_json(self) -> dict:
+        d = asdict(self)
+        if d.get("card_tags") is None:  # specs without the Fool table serialise exactly as before (no new key)
+            d.pop("card_tags", None)
+        return d
 
 
 class SpecMismatch(ValueError):
@@ -195,7 +217,7 @@ def _enum_prefix_widening(o: dict, n: dict, key: str) -> dict | None:
 
 
 def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
-              inputs_v2: bool = False) -> tuple[list[str], dict[str, dict], list[str]]:
+              inputs_v2: bool = False, inputs_fool: bool = False) -> tuple[list[str], dict[str, dict], list[str]]:
     """(model-input differences, widened enums, other differences) between a checkpoint's spec `old` and the
     library's `new`.
 
@@ -215,7 +237,11 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
     V2_ENUMS member names are model inputs too (compared exactly; a checkpoint spec without them is refused: convert
     a version-1 checkpoint with `sts2train transplant-inputs`). The table's values are not compared as an input: the
     model reads the library's table (`Policy.set_card_static`, done by `ppo.load_checkpoint`); a change is reported
-    in the other differences."""
+    in the other differences.
+
+    `inputs_fool` (inputs for the Fool): the FOOL_BUFFERS, the card tag table's columns and shape and the CardTag
+    member names are model inputs in the same way (a checkpoint spec without them is refused: convert it with
+    `sts2train transplant-fool`); the table's values are read from the library and reported when they differ."""
     o = old.to_json() if isinstance(old, ModelSpec) else dict(old)
     n = new.to_json() if isinstance(new, ModelSpec) else dict(new)
     block: list[str] = []
@@ -225,7 +251,8 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
         other.append(f"encoder_version {o.get('encoder_version')} -> {n.get('encoder_version')}")
     oshp, nshp, ocol, ncol = o.get("shapes", {}), n.get("shapes", {}), o.get("cols", {}), n.get("cols", {})
     vw = {k: w for k in MODEL_VOCABS + ("card_vars",) if (w := _vocab_widening(o, n, k)) is not None}
-    for b in USED_BUFFERS + ((V2_BUFFERS + ("card_static",)) if inputs_v2 else ()):
+    for b in (USED_BUFFERS + ((V2_BUFFERS + ("card_static",)) if inputs_v2 else ())
+              + ((FOOL_BUFFERS + ("card_tags",)) if inputs_fool else ())):
         if oshp.get(b) != nshp.get(b):
             if (b in CARD_COUNT_BUFFERS and "cards" in vw and oshp.get(b) == [2 * vw["cards"]["from"]]
                     and nshp.get(b) == [2 * vw["cards"]["to"]]):
@@ -234,6 +261,10 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
                     and oshp[b][1:] == nshp[b][1:] and oshp[b][:1] == [vw["cards"]["from"]]
                     and nshp[b][:1] == [vw["cards"]["to"]]):
                 continue                # rows = cards vocabulary ids: widened with it (the model reads the library's)
+            if (b == "card_tags" and "cards" in vw and isinstance(oshp.get(b), list) and isinstance(nshp.get(b), list)
+                    and oshp[b][1:] == nshp[b][1:] and oshp[b][:1] == [vw["cards"]["from"]]
+                    and nshp[b][:1] == [vw["cards"]["to"]]):
+                continue                # the same for the card tag table
             block.append(f"buffer {b}: shape {oshp.get(b)} -> {nshp.get(b)}")
         if ocol.get(b) != ncol.get(b):
             block.append(f"buffer {b}: columns {_cols_delta(ocol.get(b), ncol.get(b))}")
@@ -271,8 +302,8 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
         else:
             block.append(txt)
     for k in sorted(set(on) | set(nn_)):
-        if k not in ENUMS and not (inputs_v2 and k in V2_ENUMS):
-            continue                    # recorded for model inputs version 2 only
+        if k not in ENUMS and not (inputs_v2 and k in V2_ENUMS) and not (inputs_fool and k in FOOL_ENUMS):
+            continue                    # recorded for model inputs version 2 / the Fool inputs only
         if k in on and k not in widened and on.get(k) != nn_.get(k):
             a, b = on.get(k) or [], nn_.get(k) or []
             moved = [x for x in a if x in b and a.index(x) != b.index(x)]
@@ -300,17 +331,31 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
         elif oc != nc:
             ndiff = sum(1 for a, b in zip(oc, nc) if a != b) + abs(len(oc) - len(nc))
             other.append(f"card_static: {ndiff} card rows differ (the model reads the library's table)")
+    if inputs_fool:
+        for k in FOOL_ENUMS:
+            if k not in on or k not in nn_:
+                block.append(f"enum {k} members: {'absent' if k not in on else 'recorded'} -> "
+                             f"{'absent' if k not in nn_ else 'recorded'} (inputs for the Fool)")
+            if oe.get(k) != ne.get(k) and k not in ENUMS:
+                block.append(f"enum {k}: {oe.get(k, 'absent')} -> {ne.get(k, 'absent')} (inputs for the Fool)")
+        oc, nc = o.get("card_tags"), n.get("card_tags")
+        if oc is None or nc is None:
+            block.append(f"card_tags table: {'absent' if oc is None else 'present'} -> "
+                         f"{'absent' if nc is None else 'present'} (inputs for the Fool)")
+        elif oc != nc:
+            ndiff = sum(1 for a, b in zip(oc, nc) if a != b) + abs(len(oc) - len(nc))
+            other.append(f"card_tags: {ndiff} card rows differ (the model reads the library's table)")
     return block, widened, other
 
 
 def check_spec_compat(old: "ModelSpec | dict", new: "ModelSpec | dict", *, what: str = "resume",
-                      inputs_v2: bool = False) -> dict:
+                      inputs_v2: bool = False, inputs_fool: bool = False) -> dict:
     """Accept a checkpoint spec `old` for the library spec `new` when the model's inputs are identical or only widened
     (`spec_diff`), else raise `SpecMismatch` listing every difference. Returns the record kept in config.json:
     ``{"checkpoint_encoder_version", "library_encoder_version", "model_inputs": "identical" | "widened",
     "widened_enums": {enum: {"from", "to", "added"}}, "other_differences"}``; with "widened" the model is built from
     `widen_spec(old, new, ...)` (= the library's sizes) and loads the checkpoint through `model.widen_state_dict`."""
-    block, widened, other = spec_diff(old, new, inputs_v2=inputs_v2)
+    block, widened, other = spec_diff(old, new, inputs_v2=inputs_v2, inputs_fool=inputs_fool)
     o = old.to_json() if isinstance(old, ModelSpec) else old
     n = new.to_json() if isinstance(new, ModelSpec) else new
     ov, nv = o.get("encoder_version"), n.get("encoder_version")
@@ -349,6 +394,10 @@ def widen_spec(old: "ModelSpec | dict", new: "ModelSpec | dict", widened: dict) 
                     d["shapes"]["card_static"] = list(n["shapes"]["card_static"])
                     if n.get("card_static") is not None:
                         d["card_static"] = copy.deepcopy(n["card_static"])
+                if "card_tags" in d.get("shapes", {}) and "card_tags" in n.get("shapes", {}):
+                    d["shapes"]["card_tags"] = list(n["shapes"]["card_tags"])
+                    if n.get("card_tags") is not None:
+                        d["card_tags"] = copy.deepcopy(n["card_tags"])
         else:
             d["enums"][k] = n["enums"][k]
             d.setdefault("enum_names", {})[k] = list(n["enum_names"][k])
