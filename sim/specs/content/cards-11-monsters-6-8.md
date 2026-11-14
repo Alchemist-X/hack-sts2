@@ -3,10 +3,10 @@
 Kernel edits: `CardCmd.TransformDeckCardTo(rs, original, replacementId)` (deck branch of `Commands/CardCmd.cs:2052-2065`; FloorAddedToDeck + map-history CardsTransformed dropped, no fields); `PowerModel.CloneDetached()` (`Models/AbstractModel.cs:155-171` + `Models/PowerModel.cs:703-712`: owner null; `InitInternalData` reset not mirrored); `CardDef.GetCardType(card)` + `CardInstance.Type` routed through it (per-instance type for MadScience).
 
 ## Cards
-- BYRDONIS_EGG — Models.Cards/ByrdonisEgg.cs:8 — TryModifyRestSiteOptions adds `HatchRestSiteOption` (R4).
+- BYRDONIS_EGG — Models.Cards/ByrdonisEgg.cs:8 — TryModifyRestSiteOptions adds `HatchRestSiteOption` (R4); v0.113.0 (`ByrdonisEgg.cs:27`): not when a Hatch option is already present.
 - CREATIVE_AI — Models.Cards/CreativeAi.cs:15 — PowerUp anim dropped.
 - DEPRECATED_CARD — Models.Cards/DeprecatedCard.cs:13 — DeckVersion nulled as `DeckVersionId = NoDeckVersion`; shouldShowInCardLibrary dropped.
-- DOWSING — Models.Cards/Dowsing.cs:17 — CurrentRoomCount = `rs.CurrentRooms.Count`, CurrentMapPoint = `rs.Map.GetPoint(rs.CurrentMapCoord)`; TransformTo<Abundance> via new `CardCmd.TransformDeckCardTo`; RoomsEntered setter's Rooms var sync done in the def (importer FillProperties sets the state only).
+- DOWSING — Models.Cards/Dowsing.cs:17 — CurrentRoomCount = `rs.CurrentRooms.Count`, CurrentMapPoint = `rs.Map.GetPoint(rs.CurrentMapCoord)`; TransformTo<Abundance> via new `CardCmd.TransformDeckCardTo`; RoomsEntered setter's Rooms var sync done in the def (importer FillProperties sets the state only). v0.113.0 (`Dowsing.cs:97,122,144-166`): 4 rooms (was 5), Rooms var = max(1, 4 - entered), and from 3 entered Unknown rooms on `ModifyUnknownMapPointRoomTypes` drops Monster and Elite.
 - FORBIDDEN_GRIMOIRE — Models.Cards/ForbiddenGrimoire.cs:14 — `[SimExclude]` until FORBIDDEN_GRIMOIRE_POWER (powers batch 8, unowned) is ported.
 - GENETIC_ALGORITHM — Models.Cards/GeneticAlgorithm.cs:16 — CurrentBlock/IncreasedBlock in extra state; Block var synced in the def; save import does not resync the var.
 - GUILTY — Models.Cards/Guilty.cs:15 — AfterCombatEnd deck listener; `Pile.Type == Deck` read as `IsInDeck`.

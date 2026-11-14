@@ -6,7 +6,8 @@ public sealed class Dowsing : CardDef
 {
     public const string CardId = "DOWSING";
     public const int Cost = -1;
-    public const int MaxRooms = 5;
+    public const int MaxRooms = 4; // v0.113.0 (Models.Cards/Dowsing.cs:97); was 5
+    public const int CombatFreeAfterRooms = 3;
     public const string RoomsKey = "Rooms";
     public const string AbundanceCardId = "ABUNDANCE";
     public const ushort StateTag = 0xCB63;
@@ -40,7 +41,7 @@ public sealed class Dowsing : CardDef
     private static void SetRoomsEntered(CardInstance card, int value)
     {
         ((DowsingState)card.Extra!).RoomsEntered = value;
-        card.Vars[RoomsKey].BaseValue = MaxRooms - value;
+        card.Vars[RoomsKey].BaseValue = Math.Max(1, MaxRooms - value); // v0.113.0 Dowsing.cs:122
     }
 
     private sealed class DowsingState : CardExtraState
@@ -64,6 +65,18 @@ public sealed class Dowsing : CardDef
         }
 
         public override AbstractModel CloneFor(CardInstance newOwner) => new DowsingListener(newOwner);
+
+        // v0.113.0 (Models.Cards/Dowsing.cs:144-166): from the third Unknown room on, Unknown points roll neither Monster nor Elite
+        public override IReadOnlySet<RoomType> ModifyUnknownMapPointRoomTypes(RunState rs, IReadOnlySet<RoomType> roomTypes)
+        {
+            var val2 = new HashSet<RoomType>(roomTypes);
+            if (GetRoomsEntered(Card) >= CombatFreeAfterRooms)
+            {
+                val2.Remove(RoomType.Monster);
+                val2.Remove(RoomType.Elite);
+            }
+            return val2;
+        }
 
         public override void BeforeRoomEntered(RunState rs, AbstractRoom room)
         {
