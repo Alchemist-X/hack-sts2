@@ -201,17 +201,32 @@ def write_review_md(review_dir):
              + ', '.join(rs['excluded_multiplayer_only']) + '.\n')
     L += ['## Rule\n', J['rule'] + '.\n', J['procedure'] + '\n',
           '## Counts (right / incomplete / wrong)\n',
-          '| kind | n | first pass (v1 tables) | v2 self-review (lenient) | strict pass (v3 tables) |',
-          '|---|---|---|---|---|']
-    tot = {c: {'right': 0, 'incomplete': 0, 'wrong': 0} for c in ('before', 'v2_lenient', 'strict_v3')}
+          '| kind | n | first pass (v1 tables) | v2 self-review (lenient) | strict pass (v3 tables) | v4 tables |',
+          '|---|---|---|---|---|---|']
+    tot = {c: {'right': 0, 'incomplete': 0, 'wrong': 0} for c in ('before', 'v2_lenient', 'strict_v3', 'strict_v4')}
     fmt = lambda d: f"{d.get('right', 0)} / {d.get('incomplete', 0)} / {d.get('wrong', 0)}"
     for k, v in J['counts'].items():
         for c in tot:
             for x in tot[c]:
                 tot[c][x] += v[c].get(x, 0)
-        L.append(f"| {k} | {v['n']} | {fmt(v['before'])} | {fmt(v['v2_lenient'])} | {fmt(v['strict_v3'])} |")
+        L.append(f"| {k} | {v['n']} | {fmt(v['before'])} | {fmt(v['v2_lenient'])} | {fmt(v['strict_v3'])} | "
+                 f"{fmt(v.get('strict_v4', v['strict_v3']))} |")
     L.append(f"| all | {sum(tot['before'].values())} | {fmt(tot['before'])} | {fmt(tot['v2_lenient'])} | "
-             f"{fmt(tot['strict_v3'])} |\n")
+             f"{fmt(tot['strict_v3'])} | {fmt(tot['strict_v4'])} |\n")
+    if 'v4_procedure' in J:
+        L.append('v4 column: ' + J['v4_procedure'] + '\n')
+    a3 = J.get('audit3_resample')
+    if a3:
+        L += ["## The third audit's samples (audit3_2026-11-14.json), re-judged on the v4 tables\n",
+              '| sample | n | audit3 on the v3 tables | v4 tables |', '|---|---|---|---|']
+        for s_ in ('silent', 'other'):
+            L.append(f"| {s_}, seed {a3[s_]['seed']} | {a3[s_]['n']} | {fmt(a3[s_]['audit3_on_v3'])} | {fmt(a3[s_]['v4'])} |")
+        L += ['', '| item | v4 verdict | what is missing | basis |', '|---|---|---|---|']
+        for s_ in ('silent', 'other'):
+            for i, x in a3[s_]['items'].items():
+                if x['verdict'] != 'right':
+                    L.append(f"| {i} | {x['verdict']} | {x['note']} | {x['basis']} |")
+        L.append('')
     a = J['audit_resample']
     L += ['## The independent audit\'s samples, re-judged on the v3 tables\n',
           '| sample | n | audit on v2 | strict, v3 tables |', '|---|---|---|---|',
@@ -224,11 +239,20 @@ def write_review_md(review_dir):
           '## Wrong at the start of the strict pass (each fixed by a rule)\n', '| item | what was false |', '|---|---|']
     for i, x in J['strict_pass_wrong_fixed'].items():
         L.append(f'| {i} | {x} |')
-    L += ['\n## Still incomplete (strict pass, v3 tables)\n', '| item | what is missing |', '|---|---|']
+    L += ['\n## Still incomplete (strict pass; v4 tables for the items whose row changed, v3 verdicts otherwise)\n',
+          '| item | what is missing |', '|---|---|']
     for k in gen_effects.KINDS:
         for i, x in J['items'][k].items():
             if x['verdict'] != 'right':
                 L.append(f"| {k[:-1]}:{i} | {x['note']} |")
+    if J.get('v4_changed_outside_set'):
+        oc = J['v4_changed_outside_set']
+        n_ = {v: sum(1 for x in oc.values() if x['verdict'] == v) for v in ('right', 'incomplete', 'wrong')}
+        L += [f"\n## Rows the v4 rules changed outside the set ({len(oc)}: {fmt(n_)})\n",
+              '| item | what is missing |', '|---|---|']
+        for i, x in oc.items():
+            if x['verdict'] != 'right':
+                L.append(f"| {i} | {x['note']} |")
     L += ['\n## Wrong in the first pass on the v1 tables (fixed in v2)\n', '| item | what was false |', '|---|---|']
     for k in gen_effects.KINDS:
         for i, x in B['items'][k].items():

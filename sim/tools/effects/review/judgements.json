@@ -1,6 +1,6 @@
 {
  "version": "v0.111.0",
- "descriptor_version": 3,
+ "descriptor_version": 4,
  "rule": "strict (the 2026-11-14 auditor's standard): right = every element of the official text that changes what the item does is encoded; incomplete = something is missing but nothing encoded is false (an explicit unknown marker counts as missing); wrong = anything encoded is false",
  "procedure": "descriptor v3 tables (gen_effects.py --explain) read against the official text with values, every one of the 658 review-set items judged again under the strict rule (not only changed items); items found wrong were fixed by general rules (each with a unit test) and the changed items re-judged; the final verdicts are on the committed v3 tables. One reviewer, who also wrote the v3 rules: not independent.",
  "counts": {
@@ -19,6 +19,11 @@
     "right": 184,
     "incomplete": 17,
     "wrong": 0
+   },
+   "strict_v4": {
+    "right": 187,
+    "incomplete": 14,
+    "wrong": 0
    }
   },
   "relics": {
@@ -35,6 +40,11 @@
    "strict_v3": {
     "right": 214,
     "incomplete": 51,
+    "wrong": 0
+   },
+   "strict_v4": {
+    "right": 217,
+    "incomplete": 48,
     "wrong": 0
    }
   },
@@ -53,6 +63,11 @@
     "right": 61,
     "incomplete": 3,
     "wrong": 0
+   },
+   "strict_v4": {
+    "right": 58,
+    "incomplete": 6,
+    "wrong": 0
    }
   },
   "powers": {
@@ -70,6 +85,11 @@
     "right": 93,
     "incomplete": 35,
     "wrong": 0
+   },
+   "strict_v4": {
+    "right": 99,
+    "incomplete": 29,
+    "wrong": 0
    }
   }
  },
@@ -83,7 +103,7 @@
    "ABUNDANCE": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "ACCELERANT": {
     "verdict": "incomplete",
@@ -118,7 +138,7 @@
    "ANOINTED": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "ANTICIPATE": {
     "verdict": "right",
@@ -193,7 +213,7 @@
    "BOLAS": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "BOUNCING_FLASK": {
     "verdict": "right",
@@ -213,7 +233,7 @@
    "BULLET_TIME": {
     "verdict": "incomplete",
     "note": "'You cannot draw additional cards' is a play_restriction without its object (drawing)",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "BURN": {
     "verdict": "right",
@@ -223,7 +243,7 @@
    "BURST": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "BYRD_SWOOP": {
     "verdict": "right",
@@ -333,12 +353,12 @@
    "DISCOVERY": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "DISTRACTION": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "DODGE_AND_ROLL": {
     "verdict": "right",
@@ -351,9 +371,9 @@
     "basis": "strict v3 pass"
    },
    "DOWSING": {
-    "verdict": "incomplete",
-    "note": "the 5 ? rooms count and the card it becomes (Abundance) are not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "DRAMATIC_ENTRANCE": {
     "verdict": "right",
@@ -362,8 +382,8 @@
    },
    "DUAL_WIELD": {
     "verdict": "incomplete",
-    "note": "the object (an Attack or Power chosen in hand) and 'copies of that card' are not encoded",
-    "basis": "strict v3 pass"
+    "note": "that the created cards are copies of the chosen card is not encoded (their type attack|power and the count 1/2 are)",
+    "basis": "v4 re-judge (row changed)"
    },
    "ECHOING_SLASH": {
     "verdict": "right",
@@ -373,7 +393,7 @@
    "ENLIGHTENMENT": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "ENTHRALLED": {
     "verdict": "right",
@@ -528,7 +548,7 @@
    "HIDDEN_DAGGERS": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "HIDDEN_GEM": {
     "verdict": "incomplete",
@@ -623,7 +643,7 @@
    "METAMORPHOSIS": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "MIND_BLAST": {
     "verdict": "right",
@@ -643,7 +663,7 @@
    "NEOWS_FURY": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "NEUTRALIZE": {
     "verdict": "right",
@@ -663,7 +683,7 @@
    "NOSTALGIA": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "NOXIOUS_FUMES": {
     "verdict": "right",
@@ -728,7 +748,7 @@
    "POUNCE": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "PRECISE_CUT": {
     "verdict": "right",
@@ -771,9 +791,9 @@
     "basis": "strict v3 pass"
    },
    "REBOUND": {
-    "verdict": "incomplete",
-    "note": "'the next card you play this turn' (which card, one) is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "REFLEX": {
     "verdict": "right",
@@ -828,17 +848,17 @@
    "SECRET_TECHNIQUE": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SECRET_WEAPON": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SEEKER_STRIKE": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SERPENT_FORM": {
     "verdict": "right",
@@ -853,7 +873,7 @@
    "SHADOW_STEP": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SHAME": {
     "verdict": "right",
@@ -913,7 +933,7 @@
    "SPLASH": {
     "verdict": "incomplete",
     "note": "'from another character' is not encoded",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SPORE_MIND": {
     "verdict": "right",
@@ -926,14 +946,14 @@
     "basis": "strict v3 pass"
    },
    "STACK": {
-    "verdict": "incomplete",
-    "note": "the upgraded '+3' Block is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "STORM_OF_STEEL": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRANGLE": {
     "verdict": "right",
@@ -943,7 +963,7 @@
    "STRATAGEM": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRIKE_SILENT": {
     "verdict": "right",
@@ -988,12 +1008,12 @@
    "THINKING_AHEAD": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "THRUMMING_HATCHET": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "TOOLS_OF_THE_TRADE": {
     "verdict": "right",
@@ -1058,7 +1078,7 @@
    "WISH": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "WITHER": {
     "verdict": "right",
@@ -1175,7 +1195,7 @@
    "BLACK_STAR": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "BLESSED_ANTLER": {
     "verdict": "right",
@@ -1220,7 +1240,7 @@
    "BRILLIANT_SCARF": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "BRONZE_SCALES": {
     "verdict": "right",
@@ -1288,9 +1308,9 @@
     "basis": "strict v3 pass"
    },
    "CLAWS": {
-    "verdict": "incomplete",
-    "note": "the transform target (Maul) is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "CLOAK_CLASP": {
     "verdict": "right",
@@ -1300,7 +1320,7 @@
    "CROSSBOW": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "CURSED_PEARL": {
     "verdict": "right",
@@ -1460,7 +1480,7 @@
    "FISHING_ROD": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "FORGOTTEN_SOUL": {
     "verdict": "right",
@@ -1488,9 +1508,9 @@
     "basis": "strict v3 pass"
    },
    "GAMBLING_CHIP": {
-    "verdict": "right",
-    "note": "",
-    "basis": "strict v3 pass"
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "GAME_PIECE": {
     "verdict": "right",
@@ -1510,12 +1530,12 @@
    "GLASS_EYE": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "GLITTER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "GNARLED_HAMMER": {
     "verdict": "incomplete",
@@ -1595,7 +1615,7 @@
    "JEWELED_MASK": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "JEWELRY_BOX": {
     "verdict": "right",
@@ -1609,8 +1629,8 @@
    },
    "JUZU_BRACELET": {
     "verdict": "incomplete",
-    "note": "the map change (no regular combats in ? rooms) is map_mod without detail",
-    "basis": "strict v3 pass"
+    "note": "what changes in ? rooms (no regular combats) is map_mod without detail",
+    "basis": "v4 re-judge (row changed)"
    },
    "KALEIDOSCOPE": {
     "verdict": "incomplete",
@@ -1650,12 +1670,12 @@
    "LAVA_LAMP": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "LAVA_ROCK": {
     "verdict": "incomplete",
     "note": "'the Act 1 Boss' (act) is not encoded",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "LEAD_PAPERWEIGHT": {
     "verdict": "right",
@@ -1765,7 +1785,7 @@
    "MUMMIFIED_HAND": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "MUSIC_BOX": {
     "verdict": "right",
@@ -1960,7 +1980,7 @@
    "PLANISPHERE": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "POCKETWATCH": {
     "verdict": "incomplete",
@@ -1983,9 +2003,9 @@
     "basis": "strict v3 pass"
    },
    "PRAYER_WHEEL": {
-    "verdict": "incomplete",
-    "note": "the 'Normal enemies' condition is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "PRECARIOUS_SHEARS": {
     "verdict": "right",
@@ -2133,14 +2153,14 @@
     "basis": "strict v3 pass"
    },
    "SILKEN_TRESS": {
-    "verdict": "incomplete",
-    "note": "the 'first card reward' limit is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "SILVER_CRUCIBLE": {
     "verdict": "incomplete",
-    "note": "'first 3 card rewards' / 'first chest is empty' limits missing",
-    "basis": "strict v3 pass"
+    "note": "'the first chest is empty' is reward_mod (treasure, once) without its direction",
+    "basis": "v4 re-judge (row changed)"
    },
    "SLING_OF_COURAGE": {
     "verdict": "right",
@@ -2158,9 +2178,9 @@
     "basis": "strict v3 pass"
    },
    "SNECKO_SKULL": {
-    "verdict": "incomplete",
-    "note": "the trigger's status filter (whenever you apply Poison) is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "SOZU": {
     "verdict": "incomplete",
@@ -2350,7 +2370,7 @@
    "VEXING_PUZZLEBOX": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "WAR_HAMMER": {
     "verdict": "right",
@@ -2380,7 +2400,7 @@
    "WHITE_STAR": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "WINGED_BOOTS": {
     "verdict": "right",
@@ -2390,7 +2410,7 @@
    "WING_CHARM": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "WONGOS_MYSTERY_TICKET": {
     "verdict": "right",
@@ -2415,14 +2435,14 @@
     "basis": "strict v3 pass"
    },
    "ASHWATER": {
-    "verdict": "right",
-    "note": "",
-    "basis": "strict v3 pass"
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "ATTACK_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "BEETLE_JUICE": {
     "verdict": "right",
@@ -2452,7 +2472,7 @@
    "BOTTLED_POTENTIAL": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "CLARITY": {
     "verdict": "right",
@@ -2462,7 +2482,7 @@
    "COLORLESS_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "COSMIC_CONCOCTION": {
     "verdict": "right",
@@ -2492,12 +2512,12 @@
    "DROPLET_OF_PRECOGNITION": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "DUPLICATOR": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "ENERGY_POTION": {
     "verdict": "right",
@@ -2560,9 +2580,9 @@
     "basis": "strict v3 pass"
    },
    "GAMBLERS_BREW": {
-    "verdict": "right",
-    "note": "",
-    "basis": "strict v3 pass"
+    "verdict": "incomplete",
+    "note": "'any number of cards' (the player's count) has no column: explicit unknown marker",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "GHOST_IN_A_JAR": {
     "verdict": "right",
@@ -2572,7 +2592,7 @@
    "GIGANTIFICATION_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "GLOWWATER_POTION": {
     "verdict": "right",
@@ -2597,7 +2617,7 @@
    "LIQUID_MEMORIES": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "LUCKY_TONIC": {
     "verdict": "right",
@@ -2612,7 +2632,7 @@
    "OROBIC_ACID": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass; wrong at the start of the pass ('a random Attack, Skill, and Power' as 1 card; now 3), fixed by a rule"
+    "basis": "v4 re-judge (row changed)"
    },
    "POISON_POTION": {
     "verdict": "right",
@@ -2652,7 +2672,7 @@
    "POWER_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "RADIANT_TINCTURE": {
     "verdict": "incomplete",
@@ -2677,7 +2697,7 @@
    "SKILL_POTION": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SNECKO_OIL": {
     "verdict": "incomplete",
@@ -2715,9 +2735,9 @@
     "basis": "strict v3 pass"
    },
    "TOUCH_OF_INSANITY": {
-    "verdict": "right",
-    "note": "",
-    "basis": "strict v3 pass"
+    "verdict": "incomplete",
+    "note": "the count (one chosen card) has no column (pile hand and free this combat are encoded)",
+    "basis": "v4 re-judge (row changed); right on the v3 tables"
    },
    "VULNERABLE_POTION": {
     "verdict": "right",
@@ -2797,9 +2817,9 @@
     "basis": "strict v3 pass"
    },
    "BUFFER_POWER": {
-    "verdict": "incomplete",
-    "note": "'prevent the next N times' is an hp_loss_mod 1 per stack, not a full prevention",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "BURROWED_POWER": {
     "verdict": "right",
@@ -2809,7 +2829,7 @@
    "BURST_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "CALAMITY_POWER": {
     "verdict": "right",
@@ -2818,8 +2838,8 @@
    },
    "CHAINS_OF_BINDING_POWER": {
     "verdict": "incomplete",
-    "note": "first N cards drawn as once_per_turn; the affliction (Bound) is not named",
-    "basis": "strict v3 pass"
+    "note": "the affliction (Bound) is not named (the first-N count per stack is encoded)",
+    "basis": "v4 re-judge (row changed)"
    },
    "CLARITY_POWER": {
     "verdict": "right",
@@ -2879,7 +2899,7 @@
    "DOUBLE_DAMAGE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "DRAW_CARDS_NEXT_TURN_POWER": {
     "verdict": "right",
@@ -2889,7 +2909,7 @@
    "DUPLICATION_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "ENERGY_NEXT_TURN_POWER": {
     "verdict": "right",
@@ -2952,9 +2972,9 @@
     "basis": "strict v3 pass"
    },
    "FREE_SKILL_POWER": {
-    "verdict": "incomplete",
-    "note": "the count of next Skills (stacks) is missing",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "GALVANIC_POWER": {
     "verdict": "incomplete",
@@ -2962,9 +2982,9 @@
     "basis": "strict v3 pass"
    },
    "GIGANTIFICATION_POWER": {
-    "verdict": "incomplete",
-    "note": "'the next N Attacks' (consumed) is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "HARDENED_SHELL_POWER": {
     "verdict": "incomplete",
@@ -3044,7 +3064,7 @@
    "NOSTALGIA_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "NOXIOUS_FUMES_POWER": {
     "verdict": "right",
@@ -3097,9 +3117,9 @@
     "basis": "strict v3 pass"
    },
    "PLOW_POWER": {
-    "verdict": "incomplete",
-    "note": "'loses all its Strength' missing",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "POISON_POWER": {
     "verdict": "right",
@@ -3132,9 +3152,9 @@
     "basis": "strict v3 pass"
    },
    "REBOUND_POWER": {
-    "verdict": "incomplete",
-    "note": "the number of cards (stacks) is missing",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "REGEN_POWER": {
     "verdict": "right",
@@ -3189,12 +3209,12 @@
    "SHADOW_STEP_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SHRIEK_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SHRINK_POWER": {
     "verdict": "right",
@@ -3209,7 +3229,7 @@
    "SLIPPERY_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "SLOW_POWER": {
     "verdict": "right",
@@ -3254,12 +3274,12 @@
    "STRANGLE_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRATAGEM_POWER": {
     "verdict": "right",
     "note": "",
-    "basis": "strict v3 pass; wrong at the start of the pass ('choose {Amount} cards' as 1 card; now per stack), fixed by a rule"
+    "basis": "v4 re-judge (row changed)"
    },
    "STRENGTH_POWER": {
     "verdict": "right",
@@ -3337,9 +3357,9 @@
     "basis": "strict v3 pass"
    },
    "VIGOR_POWER": {
-    "verdict": "incomplete",
-    "note": "'your next Attack' (consumed) is not encoded",
-    "basis": "strict v3 pass"
+    "verdict": "right",
+    "note": "",
+    "basis": "v4 re-judge (row changed); incomplete on the v3 tables"
    },
    "VITAL_SPARK_POWER": {
     "verdict": "incomplete",
@@ -3484,5 +3504,1138 @@
     "orb counts"
    ]
   }
- }
+ },
+ "v4_changed_outside_set": {
+  "card:ADAPTIVE_STRIKE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:AGGRESSION": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ALL_FOR_ONE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ANGER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ARMAMENTS": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:BEGONE": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; the upgraded result Minion Strike+ has no column (explicit unknown marker)"
+  },
+  "card:BUFFER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:CALL_OF_THE_VOID": {
+   "verdict": "incomplete",
+   "note": "the keyword granted (Ethereal) has no column: afflict without the keyword"
+  },
+  "card:COMPACT": {
+   "verdict": "incomplete",
+   "note": "the upgraded result Fuel+ has no column (explicit unknown marker)"
+  },
+  "card:CONQUEROR": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:CORRUPTION": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:COSMIC_INDIFFERENCE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:CRUELTY": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DARKNESS": {
+   "verdict": "incomplete",
+   "note": "'trigger the passive ability' has no effect member ('other'); twice on upgrade is encoded"
+  },
+  "card:DEVOUR_LIFE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DIRGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DREDGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:DUALCAST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:FERAL": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:FLATTEN": {
+   "verdict": "incomplete",
+   "note": "that Osty deals the damage; the condition 'if Osty has attacked this turn' is an unknown marker"
+  },
+  "card:FOREGONE_CONCLUSION": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:GLIMMER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:GRAVEBLAST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:GUARDS": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; 'any number of cards' and the upgraded result Minion Sacrifice+ are unknown markers"
+  },
+  "card:HAUNT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:HEADBUTT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:HEIRLOOM_HAMMER": {
+   "verdict": "incomplete",
+   "note": "that the created card is a copy of the chosen Colorless card is not encoded"
+  },
+  "card:HOLOGRAM": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:IMITATION_LEARNING": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; explicit unknown markers"
+  },
+  "card:INFERNAL_BLADE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:KNOCKDOWN": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; damage unresolved, 'from other players' not encoded (double / triple is)"
+  },
+  "card:MAKE_IT_SO": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:MULTI_CAST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:ONE_TWO_PUNCH": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PARRY": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PARTICLE_WALL": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PHOTON_CUT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:PRIMAL_FORCE": {
+   "verdict": "incomplete",
+   "note": "the upgraded result Giant Rock+ has no column (explicit unknown marker)"
+  },
+  "card:QUASAR": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:REAVE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:REBOOT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:RIGHT_HAND_HAND": {
+   "verdict": "incomplete",
+   "note": "that Osty deals the damage is not encoded"
+  },
+  "card:SCRAPE": {
+   "verdict": "incomplete",
+   "note": "the discard's filter (cards drawn that do not cost 0) has no column: explicit unknown marker"
+  },
+  "card:SEANCE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SEEKING_EDGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SHATTER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SHINING_STRIKE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SHROUD": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SIGNAL_BOOST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:STOKE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SUBROUTINE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SUMMON_FORTH": {
+   "verdict": "incomplete",
+   "note": "'from anywhere' (any pile) has no pile value"
+  },
+  "card:SWORD_SAGE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:SYNTHESIS": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:TAG_TEAM": {
+   "verdict": "incomplete",
+   "note": "multiplayer-only; damage unresolved, 'another player plays' not encoded"
+  },
+  "card:TEMPEST": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:TESLA_COIL": {
+   "verdict": "incomplete",
+   "note": "'trigger all Lightning' has no effect member ('other'); twice on upgrade is encoded"
+  },
+  "card:TRUE_GRIT": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:UNDEATH": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:UNRELENTING": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:VEILPIERCER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:VICIOUS": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:VOID_FORM": {
+   "verdict": "right",
+   "note": ""
+  },
+  "card:WHITE_NOISE": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:AGGRESSION_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:CALL_OF_THE_VOID_POWER": {
+   "verdict": "incomplete",
+   "note": "the keyword granted (Ethereal) has no column: afflict without the keyword"
+  },
+  "power:CONQUEROR_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:CORRUPTION_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:CRUELTY_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:DEBILITATE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:DEVOUR_LIFE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:ECHO_FORM_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FERAL_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FOREGONE_CONCLUSION_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FREE_ATTACK_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:FREE_POWER_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:HAUNT_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:NECRO_MASTERY_POWER": {
+   "verdict": "incomplete",
+   "note": "explicit unknown marker (HP loss mirrored from Osty)"
+  },
+  "power:ONE_TWO_PUNCH_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:PARRY_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SEEKING_EDGE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SHROUD_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SIC_EM_POWER": {
+   "verdict": "incomplete",
+   "note": "'Osty hits' (only Osty's attacks trigger it) is not encoded"
+  },
+  "power:SIGNAL_BOOST_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:SWORD_SAGE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:THIEVERY_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:UNMOVABLE_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:VEILPIERCER_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:VICIOUS_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "power:VOID_FORM_POWER": {
+   "verdict": "right",
+   "note": ""
+  },
+  "relic:BOOKMARK": {
+   "verdict": "right",
+   "note": ""
+  },
+  "relic:BOOK_REPAIR_KNIFE": {
+   "verdict": "incomplete",
+   "note": "the 'non-Minion' condition is not encoded (dies to Doom is)"
+  },
+  "relic:METRONOME": {
+   "verdict": "right",
+   "note": ""
+  },
+  "relic:RUINED_HELMET": {
+   "verdict": "right",
+   "note": ""
+  }
+ },
+ "audit3_resample": {
+  "silent": {
+   "seed": 31337,
+   "n": 80,
+   "audit3_on_v3": {
+    "right": 60,
+    "incomplete": 18,
+    "wrong": 2
+   },
+   "v4": {
+    "right": 73,
+    "incomplete": 7,
+    "wrong": 0
+   },
+   "items": {
+    "relic:LOST_WISP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:STRIKE_SILENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:FREE_SKILL_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:SNECKO_SKULL": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:DUAL_WIELD": {
+     "verdict": "incomplete",
+     "note": "that the created cards are copies of the chosen card is not encoded (their type attack|power and the count 1/2 are)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "potion:BONE_BREW": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:TOOLS_OF_THE_TRADE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:MASTER_PLANNER_POWER": {
+     "verdict": "incomplete",
+     "note": "card_played[skill] afflict: the keyword granted (Sly) is not encoded",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:METAMORPHOSIS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "right"
+    },
+    "relic:PLANISPHERE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:CLOAK_CLASP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:SHURIKEN": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PIERCING_WAIL_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PREP_TIME_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SHADOW_STEP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:AFTERIMAGE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:GOLD_AXE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:CHAINS_OF_BINDING_POWER": {
+     "verdict": "incomplete",
+     "note": "the affliction (Bound) is not named (the first-N count per stack is encoded)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "relic:PRECISE_SCISSORS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:LAVA_LAMP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:VERY_HOT_COCOA": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:UP_MY_SLEEVE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:AUTOMATION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SIDESTEP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:FUR_COAT": {
+     "verdict": "incomplete",
+     "note": "pickup map_mod 8 right; '1 HP enemies' is an explicit unknown clause",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:THINKING_AHEAD": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:LANTERN": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SLICE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:NEMESIS_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:SKITTISH_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:VOLLEY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PLOW_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:POLLINOUS_CORE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SERPENT_FORM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SOUL": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PHANTOM_BLADES_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:ECHOING_SLASH": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DAUGHTER_OF_THE_WIND": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DREAM_CATCHER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:STRANGLE_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "relic:BELT_BUCKLE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:FOLLY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:MEAT_ON_THE_BONE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:LUCKY_FYSH": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:INJURY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:BAG_OF_PREPARATION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:HELICAL_DART": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:POISON_POTION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:GLASS_EYE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:ABUNDANCE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "right"
+    },
+    "card:POUNCE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "potion:POWDERED_DEMISE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:ENLIGHTENMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:ACCURACY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DISTRACTION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "right"
+    },
+    "relic:OLD_COIN": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:STAR_POTION": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SPEEDSTER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:SILKEN_TRESS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:DAGGER_SPRAY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:LUCKY_TONIC": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:POSSESS_STRENGTH_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:BACK_ATTACK_RIGHT_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:STRATAGEM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:NEOWS_TORMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:SWORD_OF_STONE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DIAMOND_DIADEM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DEBT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:SMOGGY_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:HELLO_WORLD": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:LOST_COFFER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:MAD_SCIENCE": {
+     "verdict": "incomplete",
+     "note": "variant card: one explicit unknown clause",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:PINPOINT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "potion:TOUCH_OF_INSANITY": {
+     "verdict": "incomplete",
+     "note": "the count (one chosen card) has no column (pile hand and free this combat are encoded)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "power:CONFUSED_POWER": {
+     "verdict": "incomplete",
+     "note": "random cost on draw: explicit unknown amount",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "potion:ESSENCE_OF_DARKNESS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:DIVINE_DESTINY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:STRAWBERRY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:VELVET_CHOKER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DRAMATIC_ENTRANCE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    }
+   }
+  },
+  "other": {
+   "seed": 271828,
+   "n": 40,
+   "audit3_on_v3": {
+    "right": 22,
+    "incomplete": 16,
+    "wrong": 2
+   },
+   "v4": {
+    "right": 37,
+    "incomplete": 3,
+    "wrong": 0
+   },
+   "items": {
+    "card:VOID_FORM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "power:MIND_ROT_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:CRUELTY": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:BOOK_REPAIR_KNIFE": {
+     "verdict": "incomplete",
+     "note": "the 'non-Minion' condition is not encoded (dies to Doom is)",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:CHAOS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:METEOR_STRIKE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:PARRY_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:BOOKMARK": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:BLIGHT_STRIKE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:UNRELENTING": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:COMPILE_DRIVER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:SENTRY_MODE_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:FERAL": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:ALIGNMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DEFRAGMENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:ARMAMENTS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "wrong"
+    },
+    "card:SHINING_STRIKE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:DUALCAST": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:GLOW": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:STAR_NEXT_TURN_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:TURBO": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:BRIMSTONE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SOW": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:MANGLE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "power:FEEL_NO_PAIN_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:DEFEND_REGENT": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SUBROUTINE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:RUINED_HELMET": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:LEAP": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:GRAVEBLAST": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:CALL_OF_THE_VOID": {
+     "verdict": "incomplete",
+     "note": "the keyword granted (Ethereal) has no column: afflict without the keyword",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "relic:METRONOME": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:REAVE": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "power:NEUROSURGE_POWER": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:SNAP": {
+     "verdict": "incomplete",
+     "note": "7/10 damage + Retain on a hand card; that Osty deals the damage is not encoded",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "incomplete"
+    },
+    "card:CONQUEROR": {
+     "verdict": "right",
+     "note": "",
+     "basis": "v4 re-judge (row changed)",
+     "audit3": "incomplete"
+    },
+    "card:PAGESTORM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:IMPERVIOUS": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "card:HYPERBEAM": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    },
+    "relic:FUNERARY_MASK": {
+     "verdict": "right",
+     "note": "",
+     "basis": "unchanged row: the auditor's verdict",
+     "audit3": "right"
+    }
+   }
+  }
+ },
+ "v4_procedure": "descriptor v4 rules (sim/tools/effects/rules_v4.py) written by the same engineer who judges them: every item whose row changed against the v3 tables (171 of 1,200 ids: the 394 v3 columns, the v4 columns beyond their base defaults, or the text vector) re-judged under the strict standard; the third audit's 120 sample items (seeds 31337 / 271828) re-judged where their row changed, the auditor's verdict kept where it did not. Not independent."
 }

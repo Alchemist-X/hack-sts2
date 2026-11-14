@@ -6,7 +6,7 @@ vocabulary id of the vec binding (row i = the id the network already embeds). De
 
 ```bash
 python3 sim/tools/effects/gen_effects.py --version v0.111.0          # ~1.5 s, standard library only
-python3 -m unittest discover -s sim/tools/effects/tests              # 72 tests, ~4 s
+python3 -m unittest discover -s sim/tools/effects/tests              # 80 tests, ~4 s
 python3 sim/tools/effects/gen_effects.py --explain card:NEUTRALIZE relic:ANCHOR power:*   # descriptors in words
 python3 sim/tools/effects/review_set.py [--explain]                  # the Silent review set (658 items) -> review/
 python3 sim/tools/effects/review_set.py --review-md                  # review/REVIEW.md from the judgement files
@@ -16,15 +16,16 @@ python3 sim/tools/effects/gen_effects.py --schema schema.json        # also chec
 
 Inputs (read-only): `sim/Sts2Sim.Core/**` (definitions; the id vocabularies are rebuilt exactly as
 `sim/Sts2Sim.Vec/Vocab.cs` does: registry ids, plus the card catalog), `knowledge/source/<version>/*.jsonl` (official
-English text), `overrides.json` (reviewed fixes, 12 entries; descriptor v3 corrected three of them: Accelerant 'other'
-instead of power_mod, Confused an unknown cost amount instead of +3, Fan of Knives hit_all, Debilitate N turns x2).
+English text), `overrides.json` (reviewed fixes, 11 entries; descriptor v3 corrected three of them: Accelerant 'other'
+instead of power_mod, Confused an unknown cost amount instead of +3, Fan of Knives hit_all, Debilitate N turns x2;
+descriptor v4 removed Cruelty (a general rule reads it now) and moved Debilitate / Thievery to the holder frame).
 
 Outputs in `out/<version>/`:
 
 | file | content |
 |---|---|
 | `manifest.json` | descriptor version, column names, every enum list, source bits |
-| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 394]` (descriptor v3: the 349 v2 columns unchanged, 45 appended: 36 per-clause + 9 summary; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
+| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 460]` (descriptor v4: the 394 v3 columns unchanged, 66 per-clause columns appended; v3 = the 349 v2 columns + 45; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
 | `<kind>.bin` | the same rows, little-endian int32 (not committed; regenerate) |
 | `<kind>_text.json` | 64-d text vector per id (hashed uni+bigrams, fixed per-term random projection) |
 | `<kind>_decoded.txt` | every item: text, decoded clauses, parser notes (review aid) |
@@ -32,6 +33,8 @@ Outputs in `out/<version>/`:
 
 Review (`review/`): `review_set.json` (what a Silent A10 run can meet, from the sim's pool data), `judgements_before.json`
 (first pass on the v1 tables), `audit_2026-11-14.json` (independent audit of the v2 tables: fresh samples of 60 + 40),
+`audit3_2026-11-14.json` (independent audit of the v3 tables: 80 + 40; re-judged on the v4 tables in `judgements.json`,
+`audit3_resample`),
 `judgements.json` (descriptor v3: a strict pass over all 658 items under the auditor's standard, the audit's 100 sample
 items re-judged, the items the strict pass found wrong and the rule that fixed each), `REVIEW.md` (counts, every item
 still incomplete with what is missing). Procedure and numbers: the design note, sections "Review" and "Descriptor v3".
@@ -42,17 +45,44 @@ Modules: `csharp_scan.py` (class / const / method reader for the defs), `code_ef
 commands -> effects, dynamic vars -> amounts), `text_effects.py` (template rendering and phrase rules, including the v3
 phrase rules and `_v3_fields`: object type, orb, enchantment, duration, self-cost, set-to amounts), `rules_v3.py` (v3
 rules on merged clauses: carrying the text's v3 fields over the code clause, triggers of status / curse cards, X+N
-upgrades, referring-back objects), `descriptor.py` (append-only enums, the row layout, `encode_clause_v3`),
+upgrades, referring-back objects), `rules_v4.py` (v4 phrase rules per sentence, the IfUpgraded pairing, the v4 merge
+carry-over and item-level rules; called from text_effects / rules_v3), `descriptor.py` (append-only enums, the row
+layout, `encode_clause_v3` / `encode_clause_v4`),
 `gen_effects.py` (merge, encode, report, `--explain`), `review_set.py` (review set, REVIEW.md). Test fixture
-`tests/fixtures/manifest_v2_layout.json` pins the v2 columns and enum lists (v3 must keep them as a prefix).
+`tests/fixtures/manifest_v2_layout.json` and `manifest_v3_layout.json` pin the v2 and v3 columns and enum lists (each
+later version keeps them as a prefix).
 
 Descriptor v3 per-clause columns (after the v2 summary block): `obj_mask` (bits over `CARD_FILTERS`: the type /
 filter of the cards the clause creates, chooses, upgrades, transforms, enchants, exhausts, plays or prices; `random`
 = picked at random), `repeat_upg` (the upgraded repeat), `orb` (`ORB_IDS`, the binding's orbs vocabulary order),
 `enchant` (`ENCHANT_IDS`, the binding's enchantments vocabulary order), `duration` / `duration_n` (`DURATIONS`:
 this_turn, next_turn, n_turns, this_combat, until_played, until_other, permanent); then the summary columns of the enum
-members appended in v3. For a clause other than create_card, `pile` is the pile its object cards come from ("Upgrade
-2 random cards in your Draw Pile" -> draw).
+members appended in v3.
+
+Descriptor v4 per-clause columns (after the v3 summary block; `rules_v4.py`, design note section "Descriptor v4"):
+`freq_n_kind` (`flat`: freq_n is the count; `per_stack`: the count is freq_n x the power's stacks), the upgraded card's
+`freq_upg`, `freq_n_upg`, `amount_kind_upg`, `obj_mask_upg`, `duration_upg`, `duration_n_upg` (equal to the base column
+unless the text's `{IfUpgraded:show:A|B}` alternative or the def changes it), `pile_to` (`PILES`), `trig_power`
+(powers vocab), `trig_card` (cards vocab), `room` (`ROOMS`: question_room, monster, elite, boss, rest_site, shop,
+treasure). No enum member was appended to an existing list in v4, so the v4 summary block is empty.
+
+Contracts (v4):
+- Piles: `pile` is the SOURCE pile of the cards a clause acts on ("Upgrade 2 random cards in your Draw Pile" -> draw;
+  "Put a card from your Discard Pile into your Hand" -> discard), 0 when the text names none; on create_card / add_curse
+  (the cards have no source) it is the destination. `pile_to` is where moved or created cards go (select_to_hand: hand,
+  or draw for "on top of your Draw Pile"; shuffle_into_draw: draw; create_card / add_curse: the same as `pile`).
+- Holder frame: a power row is described from its holder's side. "self" is the creature holding the power, the enemy
+  scopes are the holder's opponents. Strangle (held by the enemy: "this enemy loses N HP") is lose_hp TO self like
+  Poison and Demise; Thievery's stolen Gold and Sic 'Em's Summon (the player's: the holder's opponent) are one_enemy.
+  Piles are always the player's (only the player has piles).
+- Counts on frequencies: "The first N ... each turn / combat" is once_per_turn / once_per_combat with freq_n = N (> 1
+  means the first N); "the next N <cards>" and "the next N times" are limited_uses with freq_n = N (consumed), and a
+  modifier on "the next N cards you play" lasts until_played (or this_turn when the text says so). "The first <card
+  reward / chest>" and "the first time" without "each" / "this turn" are limited_uses 1.
+- "Free" / "costs 0" is cost_change with amount_kind set_to and amount 0 (v3 wrote flat 0, "changes by 0").
+- An upgrade-only part keeps the v2 convention (amount 0, amount_upg N): X+1 (Multi-Cast, Tempest), Stack+'s +3.
+- `cond_n` 0 with a power's `{Amount}` threshold (Plow, Shriek, Doom: "HP reaches {Amount} or below") is the stacks.
+- A modifier's object card is `card_id` (Maul, Sovereign Blade); a trigger's card is `trig_card` (Soul).
 
 After a game update: port lands -> `python3 sim/tools/effects/gen_effects.py --version v0.113.0`, read `report.md`
 (unparsed / partial lists, agreement table), fix phrase rules first, add an `overrides.json` entry only for one-off
