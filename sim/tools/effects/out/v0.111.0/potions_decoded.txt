@@ -74,15 +74,14 @@ ENTROPIC_BREW [full] kw=[] slots=['combat']
 ESSENCE_OF_DARKNESS [full] kw=[] slots=['combat']
   TEXT: 'Channel a Dark for each of your Orb Slots.'
   - WHEN on_play DO channel_orb 1xCount(orb_slots) TO self  (src 3)
-  - WHEN on_play DO orb_slot 1xCount(orb_slots) TO self  (src 2)
 EXPLOSIVE_AMPOULE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.'
   - WHEN on_play DO damage 10 TO all_enemies  (src 3)
-FAIRY_IN_A_BOTTLE [partial] kw=[] slots=['combat']
+FAIRY_IN_A_BOTTLE [full] kw=[] slots=['combat']
   TEXT: 'When your HP would be reduced to 0, instead this potion is discarded and you heal to 30% of your Max HP.'
-  - WHEN on_play DO heal 0xCount TO self  (src 1)
-  - WHEN would_die DO prevent_death TO self  (src 1)
-  # text sentences parsed 0/1
+  - WHEN would_die DO prevent_death TO self  (src 3)
+  - WHEN would_die DO heal 30% TO self  (src 3)
+  # trigger text=would_die code=on_play
 FIRE_POTION [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.'
   - WHEN on_play DO damage 20 TO one_enemy  (src 3)
@@ -222,6 +221,7 @@ SWIFT_POTION [full] kw=[] slots=['combat']
   - WHEN on_play DO draw 3 TO self  (src 3)
 TOUCH_OF_INSANITY [partial] kw=[] slots=['combat']
   TEXT: 'Choose a card in your Hand. It is free to play this combat.'
+  - WHEN unknown DO unknown [UNKNOWN PART]  (src 2)
   - WHEN on_play DO cost_change 0 TO cards  (src 2)
   # text sentences parsed 1/2
 VULNERABLE_POTION [full] kw=[] slots=['combat']

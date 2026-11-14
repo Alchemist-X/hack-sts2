@@ -97,7 +97,39 @@ def power_type(cd):
     return m.group(1) if m else ''
 
 
-def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_text=False):
+# a code-only clause survives a text that exists only when the text names its effect (support words, lower case)
+EFFECT_SUPPORT = {
+    'damage': r'damage|\bdeal', 'block': r'block', 'draw': r'\bdraw', 'energy': r'energy', 'stars': r'star',
+    'heal': r'\bheal', 'max_hp': r'max hp', 'lose_hp': r'\bhp\b|damage', 'lose_max_hp': r'max hp',
+    'gold': r'gold', 'lose_gold': r'gold', 'remove_power': r'remove', 'create_card': r'\badd|create|obtain|shuffle',
+    'upgrade': r'upgrade', 'transform': r'transform', 'remove_card': r'remove', 'enchant': r'enchant(?!ed)',
+    'afflict': r'afflict|ethereal|downgrade|tainted|sly|bound', 'discard': r'discard', 'exhaust': r'exhaust',
+    'retain': r'retain', 'select_to_hand': r'into your hand|on top|return', 'shuffle_into_draw': r'shuffle',
+    'autoplay': r'\bplay', 'gain_potion': r'potion', 'potion_slot': r'potion slot', 'gain_relic': r'relic',
+    'card_reward': r'card reward', 'cost_change': r'cost|free', 'channel_orb': r'channel', 'evoke_orb': r'evoke',
+    'orb_slot': r'orb slot', 'summon': r'summon|accompan', 'forge': r'forge', 'stun': r'stun', 'kill': r'kill|dies',
+    'damage_mod': r'damage', 'block_mod': r'block', 'draw_mod': r'draw', 'energy_mod': r'energy',
+    'retain_block': r'block', 'extra_turn': r'extra turn', 'prevent_death': r'revive|instead|would die|reduced to 0',
+    'price_mod': r'price|discount|merchant', 'reward_mod': r'reward|drop', 'rest_mod': r'rest site|\brest\b',
+    'map_mod': r'map|path|\? room', 'gold_mod': r'gold', 'hp_loss_mod': r'lose|\bhp\b', 'replay': r'replay|extra time',
+    'add_curse': r'curse', 'end_turn': r'end your turn', 'x_mod': r'\bx\b', 'lose_energy': r'energy',
+    'double': r'double', 'play_restriction': r'cannot|can only|may not|no longer', 'hit_all': r'all enemies',
+}
+DECK_ONE_SHOT = {'transform', 'upgrade', 'remove_card', 'enchant', 'create_card', 'gain_relic', 'gold', 'max_hp',
+                 'add_curse', 'card_reward', 'gain_potion', 'potion_slot', 'lose_max_hp', 'lose_hp'}
+
+
+def supported(c, low_text, power_titles_of=None):
+    """Does the item's text name this code clause's effect (and, for a status, the status)?"""
+    if c.effect == 'apply_power' or c.effect == 'power_mod':
+        title = (power_titles_of or {}).get(c.power, '')
+        return bool(title) and title in low_text
+    rx = EFFECT_SUPPORT.get(c.effect)
+    return bool(rx and re.search(rx, low_text))
+
+
+def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_text=False, low_text='',
+          power_titles_of=None):
     """Text is the player-readable truth for trigger / condition / frequency; code for effect, amounts and scope."""
     used = set()
     merged = []
@@ -120,7 +152,11 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
         m.source = c.source | t.source
         if t.trigger != c.trigger:
             if t.trigger == 'passive' and c.trigger == 'pickup':
-                m.trigger = 'passive'
+                # a relic sentence without "Upon pickup": a one-time deck / resource change keeps the code's pickup
+                # (Pandora's Box), a standing modifier is passive (Belt Buckle)
+                m.trigger = 'pickup' if t.effect in DECK_ONE_SHOT else 'passive'
+                if m.trigger == 'pickup':
+                    m.freq = 'one_shot'
             elif t.trigger not in ('on_play', 'passive'):
                 item.notes.append(f'trigger text={t.trigger} code={c.trigger}')
                 m.trigger = t.trigger
@@ -148,8 +184,8 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
             m.scope = t.scope
         if t.scope in ('all_enemies', 'random_enemy') and m.scope == 'one_enemy':
             m.scope = t.scope
-        if t.scope in ('one_enemy', 'all_enemies', 'random_enemy', 'ally') and m.scope == 'self' \
-                and t.effect in ('stun', 'apply_power', 'lose_hp', 'block'):
+        if (t.scope in ('one_enemy', 'all_enemies', 'random_enemy', 'ally') and m.scope == 'self'
+                and t.effect in ('stun', 'apply_power', 'lose_hp', 'block')) or t.scope == 'ally':
             m.scope = t.scope
         if not m.power and t.power:
             m.power = t.power
@@ -165,10 +201,19 @@ def merge(code: list, text: list, item: ItemDesc, keep=lambda c: False, partial_
     for i, c in enumerate(code):
         if i in used:
             continue
-        if not text or keep(c) or (partial_text and c.trigger in text_trigs and c.effect not in ('other',)):
+        if c.var == 'upgrade_only':
+            dropped_code.append(c)          # the upgraded card's extra: comes from the upgraded text, if it says so
+        elif not low_text or keep(c):
+            merged.append(c)                # no text at all (code is the only view) / a Power card's own power
+        elif (partial_text and ('unknown' in text_trigs or c.trigger in text_trigs) and c.effect not in ('other',)
+              and supported(c, low_text, power_titles_of)):
             merged.append(c)
         else:
             dropped_code.append(c)
+    # an unknown marker whose sentence a surviving code clause explains is no longer needed
+    if any(c.source & 1 and not c.source & 2 for c in merged):
+        merged = [c for c in merged if c.effect != 'unknown'] if sum(1 for c in merged if c.effect == 'unknown') <= sum(
+            1 for c in merged if c.source == 1) else merged
     return merged, dropped_code
 
 
@@ -237,13 +282,26 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 r = (v, v)
         return r
-    text, info = text_clauses(tmpl, k1, lex, get, target_type, meta.get('type', ''))
+    text, info = text_clauses(tmpl, k1, lex, get, target_type, meta.get('type', ''), item_id=iid)
     item.code_view = code
     item.text_view = text
     is_power_card = kind == 'cards' and meta.get('type') == 'Power'
     merged, dropped = merge(code, text, item, keep=lambda c: is_power_card and c.trigger == 'on_play'
                             and c.effect == 'apply_power' and c.scope == 'self',
-                            partial_text=info['covered'] < info['sentences'])
+                            partial_text=info['covered'] < info['sentences'] or bool(info['unknown']),
+                            low_text=item.text.lower(), power_titles_of=lex.title_of_power)
+    # the upgraded text: an effect it names that the base text does not is an upgrade-only clause (base 0)
+    if kind == 'cards' and tmpl and render_template(tmpl)[1] != render_template(tmpl)[0]:
+        up_text, _ = text_clauses(tmpl, k1, lex, get, target_type, meta.get('type', ''), variant='upg', item_id=iid)
+        have = {(c.trigger, c.effect, c.power, c.card) for c in merged}
+        for u in up_text:
+            if u.effect != 'unknown' and (u.trigger, u.effect, u.power, u.card) not in have:
+                u.amount, u.amount_kind = 0, (u.amount_kind if u.amount_kind != 'none' else 'flat')
+                if not u.amount_upg:
+                    u.amount_upg = 1
+                u.var = 'upgrade_only'
+                merged.append(u)
+                have.add((u.trigger, u.effect, u.power, u.card))
     item.clauses = merged
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
@@ -511,6 +569,11 @@ def build(args):
     for pid, cd in defs['powers'].items():
         vt = read_vars(cb, cd)
         power_cache[pid] = code_clauses(cb, cd, 'power', vt)[0]
+        ov = overrides.get(f'power:{pid}')
+        if ov and ov.get('clauses'):        # a reviewed power override is also what its Power card inherits
+            tmp = ItemDesc(kind='power', id=pid)
+            apply_override(tmp, ov)
+            power_cache[pid] = tmp.clauses
 
     results = {}
     for kind in KINDS:

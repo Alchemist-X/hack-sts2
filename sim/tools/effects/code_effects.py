@@ -87,6 +87,12 @@ def read_vars(cb: CodeBase, cd: ClassDef) -> VarTable:
                 name = VAR_DEFAULT.get(cls, cls[:-3])
                 val = cb.const(cd, args[0]) if args else 0
             if isinstance(name, str):
+                if not isinstance(val, (int, float)) and len(args) > 1 and re.match(r'^[A-Z]\w*$', args[1].strip()):
+                    # a property backed by an initialised field: `private int _combatsLeft = 1;`
+                    prop = args[1].strip()
+                    fm = re.search(r'\b_' + prop[0].lower() + prop[1:] + r'\s*=\s*(-?\d+(?:\.\d+)?)m?\s*;', cd.text)
+                    if fm:
+                        val = float(fm.group(1)) if '.' in fm.group(1) else int(fm.group(1))
                 if not isinstance(val, (int, float)):
                     val = 0
                 vt.add(name, val)
@@ -407,8 +413,11 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
         if hname in PASSIVE_HOOKS and hname not in ('ModifyCardPlayCount',):
             trig = HOOK_TRIGGER.get(hname, 'passive') if HOOK_TRIGGER.get(hname) in ('shop', 'rewards', 'map', 'rest_site', 'gold_gained', 'would_die') else 'passive'
         trig, trig_n, cond = refine_trigger(hname, trig, body, item_kind)
-        if item_kind == 'power' and hname in ('AfterApplied', 'BeforeApplied'):
-            trig = 'passive'
+        own_change = item_kind == 'power' and hname == 'AfterPowerAmountChanged' and re.search(
+            r'ReferenceEquals\(\s*power\s*,\s*this\s*\)', body)
+        if item_kind == 'power' and (hname in ('AfterApplied', 'BeforeApplied') or own_change):
+            # the power's own application (or its own amount change): the holder gains / loses the stat now
+            trig = 'on_play' if CMD_RE.search(body) else 'passive'
         filt = card_filter(body) if trig in ('card_played', 'card_exhausted', 'card_discarded', 'card_drawn', 'card_gained', 'card_created') else 'any'
         if item_kind == 'card' and trig == 'card_drawn' and re.search(r'ReferenceEquals\(\s*card\s*,\s*this|card\s*==\s*this|ReferenceEquals\(\s*\w+\s*,\s*Card\b', body):
             trig = 'on_draw_self'
@@ -426,6 +435,7 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
             tail = body[close:semi] if semi > 0 else ''
             args_wo_cs = args[1:] if args and args[0].strip() in ('cs', 'rs', 'combat', 'this.cs', 'state') else args
             c = Clause(trigger=trig, trig_n=trig_n, cond=cond, effect=eff, source=1, trig_filter=filt)
+            upgrade_only = _upgrade_guarded(body, m.start())   # issued only by the upgraded card
             if (cmd, meth) == ('PowerCmd', 'Apply'):
                 pid, shift = power_of_apply(cb, cd, gen, args_wo_cs)
                 c.power = pid
@@ -433,7 +443,17 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
                 tgt = args_wo_cs[ti] if len(args_wo_cs) > ti else ''
                 amt = args_wo_cs[ai] if len(args_wo_cs) > ai else ''
                 c.scope = classify_target(tgt, body, item_kind, target_type)
+                if item_kind == 'power' and (hname in ('AfterApplied', 'BeforeApplied') or own_change) \
+                        and tgt.strip() in ('target', 'Owner', 'owner'):
+                    c.scope = 'self'
                 c.amount, c.amount_upg, c.amount_kind, c.var = amount_of(cb, cd, amt, vt, item_kind)
+                if item_kind == 'power' and c.amount_kind == 'per_count' and re.search(r'(?<![\w.])amount\b', amt):
+                    c.amount, c.amount_upg, c.amount_kind = 1, 1, 'per_stack'   # the hook's applied amount = stacks
+                if re.search(r'\bSign\b', amt):
+                    sign = -1 if re.search(r'IsPositive\s*=>\s*false', cd.text) else 1
+                    if re.match(r'^\s*-', amt):
+                        sign = -sign
+                    c.amount, c.amount_upg = sign * abs(c.amount), sign * abs(c.amount_upg)
             elif (cmd, meth) == ('DamageCmd', 'Attack'):
                 amt = args_wo_cs[0] if args_wo_cs else ''
                 c.amount, c.amount_upg, c.amount_kind, c.var = amount_of(cb, cd, amt, vt, item_kind)
@@ -481,6 +501,8 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
                 c.repeat = int(loop[0])
             if c.amount_kind == 'none' and eff in ('create_card', 'upgrade', 'transform', 'channel_orb', 'gain_potion', 'gain_relic', 'card_reward', 'add_curse', 'remove_card'):
                 c.amount, c.amount_upg, c.amount_kind = 1, 1, 'flat'
+            if upgrade_only:
+                c.var = 'upgrade_only'
             made.append(c)
         if hname in HOOK_EFFECT and not made:
             eff, scope = HOOK_EFFECT[hname]
@@ -496,6 +518,25 @@ def code_clauses(cb: CodeBase, cd: ClassDef, item_kind: str, vt: VarTable, targe
             made.append(c)
         clauses.extend(made)
     return dedupe(clauses), hooks_seen
+
+
+def _upgrade_guarded(body: str, pos: int) -> bool:
+    """True when the command at pos sits inside an `if (... IsUpgraded ...)` block (single statement or braces)."""
+    for m in re.finditer(r'\bif\s*\(([^)]*IsUpgraded[^)]*)\)', body):
+        if '!' in m.group(1):
+            continue
+        j = m.end()
+        rest = body[j:]
+        k = len(rest) - len(rest.lstrip())
+        if rest[k:k + 1] == '{':
+            end = match_close(body, j + k)
+            if j + k < pos < end:
+                return True
+        else:
+            end = body.find(';', j)
+            if j <= pos <= end:
+                return True
+    return False
 
 
 def refine_trigger(hname, trig, body, item_kind):
@@ -541,12 +582,22 @@ def card_filter(body):
 
 
 def dedupe(cl):
-    out, seen = [], set()
+    out, seen = [], {}
     for c in cl:
         k = (c.trigger, c.effect, c.power, c.card, c.scope, c.amount, c.trig_filter)
+        k2 = (c.trigger, c.effect, c.power, c.card, c.scope, c.trig_filter)
         if k in seen:
             continue
-        seen.add(k)
+        if k2 in seen and c.effect == 'apply_power':
+            # the same status change issued from two hooks (BeforeApplied + its own AfterPowerAmountChanged):
+            # one clause, preferring a stack-scaled amount
+            prev = seen[k2]
+            if prev.amount_kind != 'per_stack' and c.amount_kind == 'per_stack':
+                out[out.index(prev)] = c
+                seen[k2] = c
+            continue
+        seen[k] = c
+        seen[k2] = c
         out.append(c)
     return out
 
