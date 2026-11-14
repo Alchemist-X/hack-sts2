@@ -229,7 +229,7 @@ EFFECT_RULES = [
     (r'(\w+) triggers? immediately', 'trigger_now', None, {}),
     (r'add (sly|retain|replay|innate|ethereal) to', 'grant_kw', None, {'scope': 'cards'}),
     (r'^(?:\w+s)(?: and \w+s)? gain (ethereal|innate)\b', 'grant_kw', None, {'scope': 'cards'}),
-    (r'increase (\w+) by ' + NUM, 'grow', None, {'scope': 'self'}),
+    (r'increase (\w+) by ' + NUM, 'grow', None, {'scope': 'none'}),   # v3: whose status it is, the text does not say
     (r'is summoned|summons\b', 'summon', None, {'scope': 'self'}),
     (r'transforms? into (?:a |an )?[\w ]*relic', 'gain_relic', None, {'scope': 'self', 'default': 1}),
     (r'prevent the next (\{\w+\}|\d+) times|only loses? (\{\w+\}|\d+) hp instead', 'hp_loss_mod', 1, {'scope': 'self'}),
@@ -255,6 +255,7 @@ EFFECT_RULES = [
     (r'(?:takes?|loses?) ' + NUM + r' (?:damage|hp)\b', 'lose_hp', 1, {'scope': 'self'}),
     (r'gains? block equal to|block equal to', 'block', None, {'amount_kind': 'equal_to', 'scope': 'self'}),
     (r'(?:gains?|with|grants?|and) (?:an additional |additional |another )?' + NUM + r' block', 'block', 1, {'scope': 'self'}),
+    (r'double your block gain', 'block_mod', None, {'amount_kind': 'times', 'scope': 'self', 'default': 2}),  # v3 (Shadowmeld)
     (r'double your block', 'block', None, {'amount_kind': 'times', 'scope': 'self', 'default': 2}),
     (r'\bdouble x\b', 'x_mod', None, {'amount_kind': 'times', 'scope': 'this_card', 'default': 2}),   # v3 (Heavenly Drill)
     (r'\bkill (?:all )?(?:enemies|the enemy|it)\b', 'kill', None, {}),                                # v3 (End of Days)
@@ -983,7 +984,7 @@ def _post_sentence(made, low, body, trig, filt, tmatch, item_kind, card_type, de
                     c.amount, c.amount_upg, c.amount_kind, c.var = r
         out.append((pos, c))
         prev = c
-    _v3_fields(out, low, trig, item_kind, vars_get)
+    _v3_fields(out, low, trig, item_kind, vars_get, lex)
     return out
 
 
@@ -1034,7 +1035,7 @@ def duration_of(low: str):
     return 'none', 0
 
 
-def _v3_fields(made, low, trig, item_kind, vars_get):
+def _v3_fields(made, low, trig, item_kind, vars_get, lex=None):
     """Per-clause v3 columns read from the clause's sentence: object type, orb, enchantment, duration, self-cost."""
     dur, dur_n = duration_of(low)
     self_cost = item_kind == 'card' and re.match(r"^(?:this card )?costs? ", low)
@@ -1055,7 +1056,9 @@ def _v3_fields(made, low, trig, item_kind, vars_get):
                 fl = fl + ('random',)
             c.obj = fl
         if e in OBJ_EFFECTS and e != 'create_card' and c.pile == 'none':
-            pm = re.search(r'(?:in|from) your (hand|draw pile|discard pile|deck|exhaust pile)', low[pos:pos + 90])
+            pm = re.search(r'(?:in|from|on top of) your (hand|draw pile|discard pile|deck|exhaust pile)', low[pos:pos + 90])
+            if not pm and len(re.findall(r'(?:in|from|on top of) your (?:hand|draw pile|discard pile|deck|exhaust pile)', low)) == 1:
+                pm = re.search(r'(?:in|from|on top of) your (hand|draw pile|discard pile|deck|exhaust pile)', low)
             if pm:                                 # v3: the pile the object cards come from ("in your Draw Pile")
                 c.pile = {'hand': 'hand', 'draw pile': 'draw', 'discard pile': 'discard', 'deck': 'deck',
                           'exhaust pile': 'exhaust'}[pm.group(1)]
@@ -1078,8 +1081,22 @@ def _v3_fields(made, low, trig, item_kind, vars_get):
             if em:
                 name = em.group(1).replace("'", '').strip().upper().replace(' ', '_')
                 c.enchant = name if name in ENCHANT_NAMES else '?'
-        if e in ('cost_change', 'damage_mod', 'block_mod') and re.search(r"this card's|\bits (?:cost|damage|block)\b|this card costs", low):
+        if e in ('cost_change', 'damage_mod', 'block_mod') and re.search(
+                r"this card's|\bits (?:cost|damage|block)\b|this card costs|(?:cost|damage|block) of this card", low):
             c.scope = 'this_card'
+        if e == 'select_to_hand' and re.search(r'\breturn this(?: card)? to your hand', low):
+            c.scope = 'this_card'                  # v3: "return this to your Hand" (Bolas)
+        if e in ('damage_mod', 'block_mod', 'cost_change') and not c.card and lex is not None and lex.card_re is not None:
+            am = re.search(r'\ball (.+?) cards\b', low)  # v3: "Increase the damage of ALL Maul cards": that card id
+            cm = lex.card_re.fullmatch(am.group(1)) if am else None
+            if cm and lex.card_titles.get(cm.group(1)):
+                c.card = lex.card_titles[cm.group(1)]
+        if e in ('damage', 'apply_power') and not c.repeat:
+            rm = re.search(r'(\{\w+\}|\d+) times\b', low[pos:])
+            if rm and not re.search(r'\bfor each|\bthe next|\bfirst', low[pos:rm.start() + pos]):
+                r = _resolve_amount(rm.group(1), vars_get, item_kind)
+                if r and r[2] == 'flat' and r[0] > 1:
+                    c.repeat, c.repeat_upg = int(r[0]), int(r[1])     # v3: "Apply 3 Poison to a random enemy 3/4 times"
         if e == 'cost_change' and self_cost:
             c.scope, c.trigger = 'this_card', 'passive'   # "Costs 1 less energy for each ...": a property of the card in hand
         if dur != 'none' and e in DURABLE and c.duration == 'none':
