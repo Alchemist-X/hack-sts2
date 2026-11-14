@@ -42,7 +42,8 @@ public sealed class ThievingHopper : MonsterDef
     {
         c => c.Enchantment is not Imbued && c.Rarity == CardRarity.Uncommon,
         c => c.Enchantment is not Imbued && c.Rarity is CardRarity.Common or CardRarity.Rare or CardRarity.Event,
-        c => c.Enchantment is not Imbued && c.Rarity is CardRarity.Basic or CardRarity.Quest,
+        // v0.113.0 ThievingHopper.cs:840: Basic only (Quest cards are now excluded from the candidates, line 640).
+        c => c.Enchantment is not Imbued && c.Rarity == CardRarity.Basic,
         c => c.Rarity == CardRarity.Ancient || c.Enchantment is Imbued
     };
 
@@ -97,7 +98,7 @@ public sealed class ThievingHopper : MonsterDef
             }
             var player = current2 as PlayerState ?? CombatStatus.FindCreature(cs, ((MonsterState)current2).PetOwnerId) as PlayerState;
             ArgumentNullException.ThrowIfNull(player);
-            var val7 = player.DrawPile.Cards.Concat(player.DiscardPile.Cards).Where(c => c.FindDeckVersion() != null).ToList();
+            var val7 = player.DrawPile.Cards.Concat(player.DiscardPile.Cards).Where(c => c.FindDeckVersion() != null && c.Rarity != CardRarity.Quest).ToList();
             IEnumerable<CardInstance> enumerable = val7;
             foreach (var priority in StealPriorities)
             {
@@ -112,7 +113,8 @@ public sealed class ThievingHopper : MonsterDef
             {
                 continue;
             }
-            var cardToSteal = cs.Run.Rng.CombatCardGeneration.NextItem(enumerable)!;
+            // v0.113.0 ThievingHopper.cs:656: the CombatCardSelection stream (was CombatCardGeneration).
+            var cardToSteal = cs.Run.Rng.CombatCardSelection.NextItem(enumerable)!;
             CardPileCmd.RemoveFromCombat(cs, cardToSteal);
             cardsToSteal.Add(cardToSteal);
         }
