@@ -20,7 +20,8 @@ torch.manual_seed(0); m = Policy(spec, **arch)
 with torch.no_grad():
     for n in EFFECT_OUTLETS: getattr(m, n).weight.normal_(0, 0.3)
     for p in m.eff_enc.parameters(): p.add_(torch.randn_like(p) * 0.2)
-opt = torch.optim.Adam(m.parameters(), lr=1e-3)
+opt = torch.optim.Adam(m.parameters(), lr=1e-3, eps=1e-5)
+opt.zero_grad(); sum((p * torch.randn_like(p)).sum() for p in m.parameters()).backward(); opt.step()
 torch.save(make_checkpoint(m, opt, spec, resolve_config(dict(arch)), {"updates": 3, "env_steps": 100}, np.random.default_rng(0), torch.device("cpu")), d / "v6.pt")
 refresh_effects_checkpoint(d / "v6.pt", d / "v7.pt", tables_dir=new_t.source, extend=True, old_tables_dir=v6.source, log=print)
 old, _, _ = load_checkpoint(d / "v6.pt", library=lib)
@@ -39,6 +40,7 @@ x = obs_to_torch(random_obs(lib, 64, np.random.default_rng(0), max_cand=16, max_
 hit = shows_items(lib, x, touched)
 with torch.no_grad():
     a, b = old(x, aux=True), new(x, aux=True)
+print("clean", int((~hit).sum()), "of 64")
 for i in range(64):
     same = torch.equal(a[0][i], b[0][i]) and torch.equal(a[1][i], b[1][i]) and all(torch.equal(a[2][h][i], b[2][h][i]) for h in a[2])
     if hit[i] or same: continue
@@ -47,7 +49,7 @@ for i in range(64):
         a1, b1 = old(xi, aux=True), new(xi, aux=True)
     s1 = torch.equal(a1[0], b1[0]) and torch.equal(a1[1], b1[1])
     which = [n for n in ("logits",) if not torch.equal(a[0][i], b[0][i])] + (["value"] if not torch.equal(a[1][i], b[1][i]) else []) + [h for h in a[2] if not torch.equal(a[2][h][i], b[2][h][i])]
-    print("decision", i, "differs in", which, "batch1 same:", s1)
+    print("decision", i, "differs in", which, "batch1 same:", s1, "max abs", float((a[0][i] - b[0][i]).abs().max()), float((a[1][i] - b[1][i]).abs().max()))
     for buf, t in xi.items():
         if t.dtype.is_floating_point: continue
         cols = lib.cols.get(buf)
