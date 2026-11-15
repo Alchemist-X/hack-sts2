@@ -109,10 +109,11 @@ public static partial class VecEncoderTests
     /// <summary>
     /// Digest of buffers 0-45 (specs, then the bytes of every third decision point of 10 seeded random runs of the five
     /// non-Fool characters, v0.113.0 rules, Fool locked; the recipe of PreFoolBuffersDigest). Measured on the skeleton
-    /// commit (v3/forecast 6eba63e, no forecast code) with this test added temporarily: <see cref="ForecastOldBuffersDigest"/>.
-    /// The forecast encoder must leave it unchanged.
+    /// commit (v3/forecast 6eba63e = skeleton.patch on 509d552, no forecast code) with this test added temporarily (throwaway
+    /// detached commit e543462, team server, 2026-11-15): 6dd710ec1b22a91b (2303 states, 1902 in combat); the same value with
+    /// the forecast encoder (c008894). The forecast encoder must leave it unchanged.
     /// </summary>
-    private const string ForecastOldBuffersDigest = "MEASURE_ME";
+    private const string ForecastOldBuffersDigest = "6dd710ec1b22a91b";
 
     public static void Test_V3Forecast_OldBuffersUnchanged()
     {
