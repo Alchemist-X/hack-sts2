@@ -344,7 +344,9 @@ def test_checkpoint_extend(lib, v6, plus, tmp_path, monkeypatch):
     monkeypatch.setenv("STS2_EFFECTS_DIR", new_t.source)
     new, spec2, ck2 = load_checkpoint(tmp_path / "v7.pt", library=lib)
     assert ck2["effects_report"] == [], ck2["effects_report"]          # equal to the (new) library tables
-    assert spec2.effects["descriptor_version"] == 7 and len(spec2.effects["encoder_parts"]) == 2
+    # the synthetic tables are the library's version + 1 (v6 -> 7 on train/fool-arms, v7 -> 8 here)
+    assert spec2.effects["descriptor_version"] == int(v6.layout["descriptor_version"]) + 1
+    assert len(spec2.effects["encoder_parts"]) == 2
     rec = ck2["effects_refresh"][-1]
     assert rec["extended"] and rec["changed_items"] == {k: info["touched"].get(k, []) for k in E.EFFECT_KINDS}
     # every old weight kept
