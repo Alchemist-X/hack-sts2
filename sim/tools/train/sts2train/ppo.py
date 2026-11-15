@@ -1096,15 +1096,103 @@ def transplant_fool_checkpoint(src, dst, library: ModelSpec, *, log=print) -> di
     return record
 
 
+def _extend_effects(ck: dict, model: Policy, before: dict, old_names: list, tables, src: Path, dst: Path, *,
+                    old_tables_dir=None, init_seed: int = 0, log=print) -> dict:
+    """refresh-effects --extend (`Policy.extend_effect_tables`): the model keeps what it learned; Adam keeps the
+    moments and step of every old parameter (an embedding that grew gets zero moment rows for its new members, as the
+    vocabulary widening does), the new parameters start fresh."""
+    old_enum_names = None
+    if old_tables_dir is not None:
+        old_t = effects_mod.load_tables(old_tables_dir)
+        if not effects_mod.same_layout(before, old_t.layout):
+            raise ValueError(f"--old-tables {old_t.source}: its column layout is not the checkpoint's (descriptor "
+                             f"version {old_t.layout['descriptor_version']} vs {before.get('descriptor_version')})")
+        bad = []
+        for k in effects_mod.EFFECT_KINDS:
+            r, t = effects_mod.fit(old_t, k, before["kinds"][k]["rows"])
+            if effects_mod.table_hash(r, t) != before["kinds"][k]["hash"]:
+                bad.append(k)
+        if bad:
+            raise ValueError(f"--old-tables {old_t.source}: its {', '.join(bad)} tables are not the checkpoint's (hash "
+                             "differs): pass the tables the checkpoint was trained with")
+        old_enum_names = old_t.enum_names
+    old_params = {n: p.detach().clone() for n, p in model.named_parameters()}
+    info = model.extend_effect_tables(tables, old_enum_names=old_enum_names, init_seed=init_seed)
+    after = model.spec.effects
+    new_names = [n for n, _ in model.named_parameters()]
+    params = dict(model.named_parameters())
+    kept = [n for n in old_names if n in params]
+    if len(kept) != len(old_names):
+        raise ValueError(f"refresh-effects --extend: parameters lost {sorted(set(old_names) - set(params))}")
+    for n in old_names:                 # every old weight is kept (an embedding that grew: its old rows)
+        o, w = old_params[n], params[n].detach()
+        if not torch.equal(w[tuple(slice(0, s) for s in o.shape)], o):
+            raise ValueError(f"refresh-effects --extend: {n} changed")
+    out = dict(ck)
+    out.update(spec=model.spec.to_json(), model={k: v.detach().cpu() for k, v in model.state_dict().items()},
+               weights_hash=weights_hash(model), params=param_count(model))
+    opt_note = "none (weights-only checkpoint)"
+    if ck.get("optimizer"):
+        opt = ck["optimizer"]
+        groups = opt.get("param_groups") or []
+        if len(groups) != 1 or list(groups[0]["params"]) != list(range(len(old_names))):
+            raise ValueError("refresh-effects --extend: expected one optimizer parameter group over all parameters")
+        pos = {n: i for i, n in enumerate(new_names)}
+        state = {}
+        for i, v in opt.get("state", {}).items():
+            n = old_names[i]
+            per = dict(v)
+            shape = tuple(params[n].shape)
+            for key, t in per.items():
+                if torch.is_tensor(t) and t.dim() > 0 and tuple(t.shape) == tuple(old_params[n].shape) \
+                        and tuple(t.shape) != shape:
+                    z = t.new_zeros(shape)
+                    z[: t.shape[0]] = t
+                    per[key] = z
+            state[pos[n]] = per
+        g = dict(groups[0])
+        g["params"] = list(range(len(new_names)))
+        out["optimizer"] = {"state": state, "param_groups": [g]}
+        opt_note = (f"{len(state)} old parameters keep their Adam moments and step ({len(info['grown'])} grown embeddings "
+                    f"padded with zero moment rows); {len(info['new'])} new parameters start fresh")
+    s = info["summary"]
+    change = {k: {"from": before["kinds"][k]["hash"], "to": after["kinds"][k]["hash"]} for k in effects_mod.EFFECT_KINDS}
+    vocab = tables.vocab
+    rec = {"from": str(src), "source": tables.source, "tables": change, "game_version": after["game_version"],
+           "at": _now_iso(), "extended": True, "init_seed": int(init_seed),
+           "descriptor_version": {"from": before.get("descriptor_version"), "to": after.get("descriptor_version")},
+           "columns": {"from": len(before.get("fields", [])), "to": len(after.get("fields", []))},
+           "grown_enums": s["grown_enums"], "new_enums": s["new_enums"], "new_columns": len(s["new_columns"]),
+           "new_part": s["new_part"], "grown_params": info["grown"], "new_params": info["new"],
+           "zero_extensions": info["zero"], "optimizer": opt_note,
+           "changed_items": {k: [vocab[k][i] for i in v] for k, v in info["changed"].items()},
+           "from_weights_hash": ck.get("weights_hash"), "weights_hash": out["weights_hash"]}
+    out.setdefault("effects_refresh", []).append(rec)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    atomic_torch_save(out, dst)
+    nchg = {k: len(v) for k, v in info["changed"].items()}
+    log(f"refresh-effects --extend: {src} -> {dst}: descriptor version {rec['descriptor_version']['from']} -> "
+        f"{rec['descriptor_version']['to']}, {rec['columns']['from']} -> {rec['columns']['to']} columns "
+        f"({len(s['new_columns'])} new); grown enums {s['grown_enums'] or 'none'}; new enums {s['new_enums'] or 'none'}; "
+        f"items whose descriptor changed {nchg}; every old weight kept, {len(info['grown'])} embeddings grew (new rows "
+        f"zero), {len(info['zero'])} zero first-layer extensions, {len(info['new']) - len(info['zero'])} new column "
+        f"modules (seed {init_seed}); optimizer: {opt_note}; weights {rec['from_weights_hash']} -> {rec['weights_hash']}")
+    return change
+
+
 def refresh_effects_checkpoint(src, dst, *, tables_dir=None, new_layout: bool = False, init_seed: int = 0,
-                               log=print) -> dict:
+                               extend: bool = False, old_tables_dir=None, log=print) -> dict:
     """`sts2train refresh-effects`: replace an effect-descriptor checkpoint's tables by the library's current ones
     (`tables_dir`, default `effects.effects_dir()`; the rows are the first ones of each table, as many as the
     checkpoint's vocabulary). Same column layout: everything else is kept. Another layout (a checkpoint with
     descriptor-version-2 tables and the library's version-4 ones) needs `new_layout`: the encoder is rebuilt for the new
     layout from `init_seed` and the outlets are zeroed (the model then computes exactly the model without effect
     descriptors; `Policy.set_effect_tables`); the optimizer keeps the state of every other parameter, the encoder and
-    the outlets start fresh. Returns {kind: {"from", "to"}}."""
+    the outlets start fresh. A layout that only appends to the checkpoint's (descriptor version 6 -> 7: enum members
+    appended, columns added) takes `extend` instead: everything learned is kept and the model computes bit-identical
+    outputs for every item whose row did not change (`_extend_effects`, `Policy.extend_effect_tables`;
+    `old_tables_dir` = the tables the checkpoint was trained with, to check that the enums only appended).
+    Returns {kind: {"from", "to"}}."""
     src, dst = Path(src), Path(dst)
     ck = torch.load(src, map_location="cpu", weights_only=False)
     arch = arch_of(ck.get("arch") or ck.get("config"))
@@ -1116,6 +1204,17 @@ def refresh_effects_checkpoint(src, dst, *, tables_dir=None, new_layout: bool = 
     before = copy.deepcopy(model.spec.effects)
     old_names = [n for n, _ in model.named_parameters()]
     tables = effects_mod.load_tables(tables_dir)
+    if extend and new_layout:
+        raise ValueError("refresh-effects: --extend keeps the learned encoder, --new-layout throws it away; pick one")
+    if extend and not effects_mod.same_layout(before, tables.layout):
+        return _extend_effects(ck, model, before, old_names, tables, src, dst, old_tables_dir=old_tables_dir,
+                               init_seed=init_seed, log=log)
+    if not new_layout and not effects_mod.same_layout(before, tables.layout):
+        raise ValueError(
+            f"the tables of {tables.source} have another column layout than the model's (descriptor version "
+            f"{tables.layout['descriptor_version']} vs {before.get('descriptor_version')}): `sts2train refresh-effects "
+            "--extend` keeps what the model learned when the new layout only appends (enum members, columns); "
+            "`--new-layout` rebuilds the encoder and zeroes the outlets")
     info = model.set_effect_tables(tables, new_layout=new_layout, init_seed=init_seed)
     after = model.spec.effects
     change = {k: {"from": before["kinds"][k]["hash"], "to": after["kinds"][k]["hash"]} for k in effects_mod.EFFECT_KINDS}
