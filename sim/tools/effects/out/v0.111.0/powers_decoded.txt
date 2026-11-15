@@ -292,8 +292,8 @@ FLEX_POTION_POWER [full] kw=[] slots=['combat']
 FLUTTER_POWER [full] kw=[] slots=['combat']
   TEXT: 'Receives {DamageDecrease}% less damage from Attacks. Deal attack damage {Amount} times to Stun it.'
   - WHEN passive DO damage_mod -50% TO self FLAGS received|powered_attacks  (src 4)
-  - WHEN hp_lost FREQ every_n(1xStacks) IF unblocked DO stun TO self FLAGS powered_attacks  (src 4)
-  # override: v7: x0.5 powered attack damage received; each unblocked powered hit decrements, at 0 the holder is stunned
+  - WHEN hp_lost FREQ every_n(1xStacks) IF unblocked DO stun TO self FLAGS powered_attacks|removed_after  (src 4)
+  # override: v7: x0.5 powered attack damage received; each unblocked powered hit decrements, at 0 the holder is stunned (the counter power is gone at 0: once)
 FOCUSED_STRIKE_POWER [full] kw=[] slots=['combat']
   TEXT: ''
   - WHEN on_play DO apply_power FOCUS_POWER 1xStacks TO self  (src 1)
