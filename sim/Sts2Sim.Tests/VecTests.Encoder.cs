@@ -399,6 +399,7 @@ public static partial class VecEncoderTests
             "NextMove.Id", "NextMove?.Id", "nextMove.Id", "nextMove?.Id", "MoveId", ".StateLog", "CurrentStateId",
             "PerformedAtLeastOnce", "PerformedFirstMove", "m.Extra", "MonsterExtraState", "EncounterExtra", "SeedText", ".Rng",
             "Odds", "GrabBag", "NextEventId", "NextNormalEncounter", "NextEliteEncounter", "InstanceId", "CurrentRelicIds",
+            ".Move1", ".Move2",
         };
         foreach (var file in files)
         {

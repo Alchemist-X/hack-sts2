@@ -938,16 +938,31 @@ methods declared in `ObservationEncoder.V3.cs`; neither sets a status bit. The b
 (`Test_V3_PreExistingBuffersUnchanged`, digest `PreV3Digest`).
 
 <!-- v3:forecast:begin (owner F edits only between these markers) -->
-**Forecast** (`Sts2Sim.Core/Monsters/MoveForecast.cs`, whitelist `ForecastWhitelist.cs`). Row j = `enemies` row j;
-dead, absent and AI-less rows are zero. Step k (k = 1, 2) is the k-th move after the shown `NextMove`. The walk follows
-`MoveStateDef` follow-ups; a `ConditionalBranchStateDef` is evaluated only when (monster, branch) is whitelisted and no
-move on the walk before it is one of the entry's mutating moves; a `RandomBranchStateDef`, an unlisted or unsafe
-conditional, an unresolvable follow-up or a shown move whose identity the player cannot tell apart (same displayed
-intents as another possible outcome of the last roll, with a different forecast) makes the step unknown
-(`known_k = 0`, its rows zero). Intents of a known step are `PlayerView.Intent` of that move's intents at the current
-modifiers (Strength the enemy gains before that move is not added). Initial whitelist: KNOWLEDGE_DEMON
-`CurseOfKnowledgeBranch` (its counter = the number of curse choices the player was shown this combat; mutating move
-CURSE_OF_KNOWLEDGE_MOVE).
+**Forecast** (`Sts2Sim.Core/Monsters/MoveForecast.cs`, whitelist `ForecastWhitelist.cs`, encoder
+`ObservationEncoder.Forecast.cs`). Row j = `enemies` row j; dead, absent, AI-less, machine-reset rows and enemies
+without a shown move are zero. Step k (k = 1, 2) is the k-th move after the shown `NextMove`. The walk follows a move's
+follow-up exactly as `FindNextMoveState` resolves it (`FollowUpState.Id ?? FollowUpStateId`, empty = the initial
+state, else the registered state; a shown STUNNED move is followed through its `FollowUpStateId`). A
+`ConditionalBranchStateDef` is evaluated only when (monster, branch) is whitelisted and none of the entry's mutating
+moves is on the walk up to that point (shown move included). The step is unknown (`known_k = 0`, its rows zero, and
+every later step unknown) at a `RandomBranchStateDef`, an unlisted or unsafe conditional, an unresolvable follow-up, more
+than 16 branch hops, or a step move with a computed damage / hit count (`AttackIntent.HasComputedDamage`,
+`MultiAttackIntent.HasComputedRepeats`: such a lambda may read hidden monster state). Preconditions, else both steps
+unknown: the shown move is the AI's current state; no shown intent is Hidden / Unknown; and the shown move's identity is
+visible: among the outcomes of the roll that produced it (the moves reachable from the follow-up of the enemy's last
+performed move, or from the initial state before its first move, every registered move after an unregistered one such
+as STUNNED; a shown move outside that set was forced by a visible event and stands alone), every move showing the same
+intents must give the same step intents (else that step is unknown) and the same cycle (else `cycle_len` = 0).
+Intents of a known step are `PlayerView.Intent` of that move's intents at the current modifiers (Strength the enemy
+gains before that move is not added: an underestimate). `moves_done` = this enemy's entries in the combat history
+(`MonsterPerformedMoveEntries`, STUNNED included): a count, never which moves. `cycle_len` = the first k in 1..8 with
+the walk back at the shown move (all transitions known), else 0: the period if nothing changes, not a promise. The
+walker never calls an RNG or `GetNextState` / `ResolveNextState` / `RollMove` and writes nothing. Initial whitelist:
+KNOWLEDGE_DEMON `CurseOfKnowledgeBranch` (its counter = the number of curse choices the player was shown this combat;
+mutating move CURSE_OF_KNOWLEDGE_MOVE). Every other conditional (15 monsters) is unknown in package 1. Tests:
+`MoveForecastTests` (Act-2 bosses turn by turn, unknown cases, `RealisedUnderReseed`, `FunctionOfVisibleState`),
+`VecEncoderTests.Test_V3Forecast_EncoderMatchesWalker`, `Test_V3Forecast_OldBuffersUnchanged`, and
+`Test_VecEncoder_NoMoveIds` (also forbids `.Move1` / `.Move2` in the encoder sources).
 <!-- v3:forecast:end -->
 
 The two subsections are owned by different people; keep this paragraph between them so that their edits merge
