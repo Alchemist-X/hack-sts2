@@ -76,5 +76,49 @@ encoder decodes it correctly through `x.long() >> b & 1`. A 33rd member cannot b
 
 ## Evidence
 
-See the notes file of this branch's work and the commit message of the evidence run. The results are filled in below
-once they have run.
+- **The refactor changes nothing.** On the v6 tables, the new `EffectEncoder` and the `train/fool-arms` one were given
+  the same state dict and produce bit-identical output for all four kinds. Their init draws, parameter order and
+  state-dict keys are identical as well.
+- **Unit tests** (`tests/test_effects_extend.py`) cover:
+  - encoder identity on unchanged rows;
+  - the exact set of changed items;
+  - carried and grown weights, zero extensions;
+  - liveness and gradient of the new columns;
+  - a stacked second upgrade;
+  - reading by name;
+  - all refusals;
+  - at checkpoint level: bit-identical policy outputs on random batches without touched items, Adam state carry,
+    load / report / refresh again, and one optimizer step.
+- **Real checkpoint, synthetic v6plus tables** (raven, `scripts/analysis/effects_extend_smoke.sh`).
+  - Setup: Fool run-1 `pinned-0005700.pt` (sha256 070cb028...). Weights after the upgrade are fc2cbb48037f9320 (from
+    cbc032670b7b34bb).
+  - v6plus has 504 columns. The appended enum members are `effect` +1 (with its mask column) and `trig_filter` +1
+    (bit 31). The new columns are a numeric clause column and a categorical item column.
+  - Encoder and residual tables: every row of an unchanged item is bit-identical. Of the touched items, only the
+    corrected card and the power that uses the new member differ at upgrade time.
+  - Real Fool A10 decisions, 11 types, 694 decisions in total:
+    - Fool-relevant touched items (Vulnerable, Weak, Foolish Shot, ...): only 9 decisions show no touched item, and all
+      9 are identical. 683 of the 685 that do show one differ, by at most 0.007 in a logit.
+    - Rare touched items (other characters' cards, relics and powers): 664 decisions show no touched item, and all 664
+      are identical.
+    - These counts used the touched-decision detector before `item_id_<k>` was added. The fixed detector is stricter,
+      so the set of decisions counted as showing no touched item can only shrink.
+  - Training: 3 CPU updates from the upgraded checkpoint against 3 from the original (Ascension 10, the same small
+    settings).
+    - First update loss 0.0339578 vs 0.0339588, approx_kl 6.54e-6 vs 6.51e-6, grad norm 2.3953 vs 2.3947.
+    - A second session resumed from the trainer's own checkpoint, which keeps descriptor version 7 and both parts.
+    - The zero extensions moved: norms 4.7e-4 (clause) and 1.1e-3 (item).
+- **Real v7 tables** (`model/effects-v7` @ 3c7fdd4, 532 columns), encoder level:
+  - The upgrade is accepted: 7 enums grew; `affliction` and `flags` are new; there are 36 new columns.
+  - The new part holds the `affliction` embedding, the `cond_power` reference, 20 `flags` bits, `cond_n_upg` and 12
+    mask columns.
+  - Every unchanged item is bit-identical (0 exceptions over 1,390 rows).
+  - Changed items: cards 122, relics 8, potions 4, powers 82. Not all of them move at upgrade time: items with values
+    only in the new columns stay identical until the extensions learn.
+
+## Not verified
+
+- A GPU / bf16 run of the upgraded checkpoint. The identity argument (base + exact zero) holds under autocast too,
+  but it was only run on CPU fp32.
+- What the model gains from the v7 columns once trained. That needs a real training run.
+- Whether v7's corrected rows are themselves right. That is the other branch's audit.

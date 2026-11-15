@@ -405,4 +405,5 @@ def test_checkpoint_extend(lib, v6, plus, tmp_path, monkeypatch):
     refresh_effects_checkpoint(tmp_path / "v7.pt", tmp_path / "v7b.pt", tables_dir=new_t.source, log=_quiet)
     again, spec3, _ = load_checkpoint(tmp_path / "v7b.pt", library=lib)
     assert spec3.effects["encoder_parts"] == spec2.effects["encoder_parts"]
-    assert torch.equal(sd_new["eff_enc.clause_ext.1.weight"], again.state_dict()["eff_enc.clause_ext.1.weight"])
+    saved = torch.load(tmp_path / "v7.pt", map_location="cpu", weights_only=False)["model"]   # (new was stepped)
+    assert torch.equal(saved["eff_enc.clause_ext.1.weight"], again.state_dict()["eff_enc.clause_ext.1.weight"])
