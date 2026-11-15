@@ -42,7 +42,7 @@ def _pre_fool(live: ModelSpec) -> dict:
 
 
 def test_library_publishes_the_fool_append(schema, live):
-    assert [b.name for b in schema.buffers][-3:] == list(FOOL_BUFFERS)
+    assert [b.name for b in schema.buffers][43:46] == list(FOOL_BUFFERS)     # inputs v3 appended 46-48 after them
     assert "CardTag" in schema.vocab.enums and "card_tags" in schema.raw
     assert not set(FOOL_BUFFERS) & set(USED_BUFFERS), "no trained model reads the appended buffers"
     # since --inputs-fool (2026-11-14) a spec records the Fool buffers (like the V2_BUFFERS); they are model inputs only

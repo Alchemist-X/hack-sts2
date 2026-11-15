@@ -40,11 +40,18 @@ V2_ONE_HOT_ENUMS = ("CardType", "CardRarity", "TargetType")    # sizes of the v2
 FOOL_BUFFERS = ("arrows", "enemy_arrows", "hand_calc")
 FOOL_ENUMS = ("CardTag",)
 
+# Inputs v3, package 1 (2026-11-15, `Policy(inputs_v3=True)`, train --inputs-v3; off by default; composable with every
+# other input set): the enemy move forecast (enemy_forecast, enemy_forecast_x) and the end-of-turn preview (combat_x)
+# appended as buffers 46-48 (sim/VEC.md), plus python-derived kill / turn-budget features (sts2train.derived). No enum
+# or vocabulary is added. docs/model-inputs-v3-2026-11-15.md.
+V3_BUFFERS = ("enemy_forecast", "enemy_forecast_x", "combat_x")
 
-def input_buffers(inputs_v2: bool = False, inputs_fool: bool = False) -> tuple[str, ...]:
+
+def input_buffers(inputs_v2: bool = False, inputs_fool: bool = False, inputs_v3: bool = False) -> tuple[str, ...]:
     """The observation buffers a model reads: USED_BUFFERS, + V2_BUFFERS for model inputs version 2, + FOOL_BUFFERS for
-    the inputs for the Fool."""
-    return USED_BUFFERS + (V2_BUFFERS if inputs_v2 else ()) + (FOOL_BUFFERS if inputs_fool else ())
+    the inputs for the Fool, + V3_BUFFERS for inputs v3."""
+    return (USED_BUFFERS + (V2_BUFFERS if inputs_v2 else ()) + (FOOL_BUFFERS if inputs_fool else ())
+            + (V3_BUFFERS if inputs_v3 else ()))
 
 
 # Buffers whose leading row axis is truncated (training stores at most this many rows; eval passes all of them).
@@ -95,11 +102,11 @@ class ModelSpec:
             if k in schema.vocab.enums:
                 names[k] = [schema.vocab.enums[k].name(i) for i in range(len(schema.vocab.enums[k]))]
         cols, shapes = {}, {}
-        for name in USED_BUFFERS + ("aux", "last_episode") + V2_BUFFERS + FOOL_BUFFERS:
+        for name in USED_BUFFERS + ("aux", "last_episode") + V2_BUFFERS + FOOL_BUFFERS + V3_BUFFERS:
             try:
                 b = schema[name]
             except KeyError:
-                if name in V2_BUFFERS + FOOL_BUFFERS:  # an older library: a v2 / Fool model refuses it in spec_diff
+                if name in V2_BUFFERS + FOOL_BUFFERS + V3_BUFFERS:  # an older library: a v2 / Fool / v3 model refuses it
                     continue
                 raise
             shapes[name] = list(b.shape)
@@ -217,7 +224,8 @@ def _enum_prefix_widening(o: dict, n: dict, key: str) -> dict | None:
 
 
 def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
-              inputs_v2: bool = False, inputs_fool: bool = False) -> tuple[list[str], dict[str, dict], list[str]]:
+              inputs_v2: bool = False, inputs_fool: bool = False,
+              inputs_v3: bool = False) -> tuple[list[str], dict[str, dict], list[str]]:
     """(model-input differences, widened enums, other differences) between a checkpoint's spec `old` and the
     library's `new`.
 
@@ -241,7 +249,10 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
 
     `inputs_fool` (inputs for the Fool): the FOOL_BUFFERS, the card tag table's columns and shape and the CardTag
     member names are model inputs in the same way (a checkpoint spec without them is refused: convert it with
-    `sts2train transplant-fool`); the table's values are read from the library and reported when they differ."""
+    `sts2train transplant-fool`); the table's values are read from the library and reported when they differ.
+
+    `inputs_v3` (inputs v3): the V3_BUFFERS' shapes and columns are model inputs in the same way (a checkpoint spec
+    without them is refused: convert it with `sts2train transplant-v3`; a library without them is refused too)."""
     o = old.to_json() if isinstance(old, ModelSpec) else dict(old)
     n = new.to_json() if isinstance(new, ModelSpec) else dict(new)
     block: list[str] = []
@@ -252,7 +263,7 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
     oshp, nshp, ocol, ncol = o.get("shapes", {}), n.get("shapes", {}), o.get("cols", {}), n.get("cols", {})
     vw = {k: w for k in MODEL_VOCABS + ("card_vars",) if (w := _vocab_widening(o, n, k)) is not None}
     for b in (USED_BUFFERS + ((V2_BUFFERS + ("card_static",)) if inputs_v2 else ())
-              + ((FOOL_BUFFERS + ("card_tags",)) if inputs_fool else ())):
+              + ((FOOL_BUFFERS + ("card_tags",)) if inputs_fool else ()) + (V3_BUFFERS if inputs_v3 else ())):
         if oshp.get(b) != nshp.get(b):
             if (b in CARD_COUNT_BUFFERS and "cards" in vw and oshp.get(b) == [2 * vw["cards"]["from"]]
                     and nshp.get(b) == [2 * vw["cards"]["to"]]):
@@ -345,17 +356,24 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
         elif oc != nc:
             ndiff = sum(1 for a, b in zip(oc, nc) if a != b) + abs(len(oc) - len(nc))
             other.append(f"card_tags: {ndiff} card rows differ (the model reads the library's table)")
+    if inputs_v3:
+        if any(b not in oshp for b in V3_BUFFERS):
+            block.append("inputs v3: the checkpoint's spec has no " + ", ".join(b for b in V3_BUFFERS if b not in oshp)
+                         + " (convert the checkpoint with `sts2train transplant-v3`)")
+        if any(b not in nshp for b in V3_BUFFERS):
+            block.append("inputs v3: the library has no " + ", ".join(b for b in V3_BUFFERS if b not in nshp)
+                         + " (a library from inputs v3, 2026-11-15, on)")
     return block, widened, other
 
 
 def check_spec_compat(old: "ModelSpec | dict", new: "ModelSpec | dict", *, what: str = "resume",
-                      inputs_v2: bool = False, inputs_fool: bool = False) -> dict:
+                      inputs_v2: bool = False, inputs_fool: bool = False, inputs_v3: bool = False) -> dict:
     """Accept a checkpoint spec `old` for the library spec `new` when the model's inputs are identical or only widened
     (`spec_diff`), else raise `SpecMismatch` listing every difference. Returns the record kept in config.json:
     ``{"checkpoint_encoder_version", "library_encoder_version", "model_inputs": "identical" | "widened",
     "widened_enums": {enum: {"from", "to", "added"}}, "other_differences"}``; with "widened" the model is built from
     `widen_spec(old, new, ...)` (= the library's sizes) and loads the checkpoint through `model.widen_state_dict`."""
-    block, widened, other = spec_diff(old, new, inputs_v2=inputs_v2, inputs_fool=inputs_fool)
+    block, widened, other = spec_diff(old, new, inputs_v2=inputs_v2, inputs_fool=inputs_fool, inputs_v3=inputs_v3)
     o = old.to_json() if isinstance(old, ModelSpec) else old
     n = new.to_json() if isinstance(new, ModelSpec) else new
     ov, nv = o.get("encoder_version"), n.get("encoder_version")

@@ -55,6 +55,16 @@ the schema's static card tag table (`card_tags`: Strike / Defend / Shiv / Wah / 
 every card-id read, like the static card table. Every path ends in a bias-free zero-initialised outlet (`FOOL_OUTLETS`),
 so a transplanted checkpoint (`transplant_fool_state_dict`, `sts2train transplant-fool`) computes exactly the old logits
 and values. docs/fool-training-readiness-2026-11-14.md.
+
+Inputs v3 (``inputs_v3``, 2026-11-15, train ``--inputs-v3``; off by default and then op for op the model above;
+composable with every other input set): the network also reads the enemy move forecast (`enemy_forecast`: the intents of
+each enemy's next two moves at current modifiers; `enemy_forecast_x`: known flags, intent counts, moves done, cycle
+length) and the end-of-turn preview (`combat_x`: damage at the end of this turn and the start of the next, HP left after
+the enemy turn), plus python-derived kill / turn-budget features (`sts2train.derived`). Forecast + per-enemy budget enter
+each enemy token's pre-activation (`v3_enemy`), combat_x + the global budget the global token's (`v3_global`), the
+per-candidate kill features the candidate pre-activation (`v3_pair`). All three are bias-free zero-initialised outlets
+(`V3_OUTLETS`), so a transplanted checkpoint (`transplant_v3_state_dict`, `sts2train transplant-v3`) computes exactly the
+old logits, values and aux heads. docs/model-inputs-v3-2026-11-15.md.
 """
 
 from __future__ import annotations
@@ -67,9 +77,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
+from . import derived
 from .effects import (D_E, EFFECT_KINDS, EffectEncoder, changed_items, extend_encoder, extend_layout, fit,
                       load_tables, same_layout, table_hash, vocab_hash)
-from .features import FOOL_BUFFERS, ROW_TRUNCATED, USED_BUFFERS, V2_BUFFERS, ModelSpec, input_buffers
+from .features import FOOL_BUFFERS, ROW_TRUNCATED, USED_BUFFERS, V2_BUFFERS, V3_BUFFERS, ModelSpec, input_buffers
 
 NEG = -1e9
 HASH_BUCKETS = 1021
@@ -93,7 +104,7 @@ ARCH_DEFAULTS = PRESETS["smoke"]
 # Optional parts of the architecture (bool, off = the model above): `aux_heads` = win-probability and combat-hp heads
 # on the state (sts2train.heads); `deck_counts` = count-aware deck / pile pooling (Policy._deck_bag). A checkpoint's
 # "arch" lists the ones that are on; `arch_of` defaults the rest to off.
-MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects", "inputs_fool")
+MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects", "inputs_fool", "inputs_v3")
 # --mask-drop-potion (wave 20; `Policy.drop_potion_masked`): the RunActionKind of a potion drop row, the RewardType of a
 # potion reward and the ShopCategory of a shop potion. Specs written before 2026-11-04 record no ShopCategory names:
 # its members are then Vocab.cs ShopCategoryIds behind the vocabulary convention ("" at 0, "?" at 1), checked by size.
@@ -132,6 +143,16 @@ FOOL_OUTLETS = ("fool_arrows", "fool_enemy", "fool_hand", "fool_tags")
 FOOL_ARROW_COLS = ("slots", "retrieved", "away", "destroyed", "melody_wah", "melody_cho", "melody_ki", "melody_n",
                    "encore_plays_left", "mythic_form_upgraded")
 FOOL_TAG_BITS = 16  # card_tags tag_mask bits read (the CardTag enum has 10 members; bits above its size are zero)
+# Inputs v3: the zero-initialised bias-free outlets: forecast + per-enemy budget -> enemy encoder pre-activation,
+# combat_x + global budget -> global encoder pre-activation, per-candidate kill features -> candidate pre-activation.
+V3_OUTLETS = ("v3_enemy", "v3_global", "v3_pair")
+V3_FORECAST_COLS = ("type", "damage", "times", "card_count")
+V3_FORECAST_X_COLS = ("known_1", "known_2", "intent_n_1", "intent_n_2", "moves_done", "cycle_len")
+V3_COMBAT_X_COLS = ("valid", "eot_blockable", "eot_unblockable", "turn_start_hp_loss", "hp_after_eot",
+                    "hp_after_enemy_turn", "eot_sources_n")
+V3_STEPS = 2        # enemy_forecast steps (the 1st and 2nd move after the shown one)
+V3_ENEMY_X = 2 + 3  # known_1, known_2 raw; symlog(moves_done), symlog(cycle_len), cycle_len > 0
+V3_COMBAT = 1 + 6 + 1   # valid raw, symlog of columns 1-6, dies
 PILE_STATS = 6      # deck_counts: distinct ids and upgraded copies of each combat pile (_piles)
 # Embedding tables sized by an enum the model embeds (features.ENUMS) -> their modules in `Policy`. A checkpoint whose
 # enum gained members appended at its end ("widened", features.check_spec_compat) keeps its rows in these tables and
@@ -232,7 +253,7 @@ class Block(nn.Module):
 class Policy(nn.Module):
     def __init__(self, spec: ModelSpec, d: int = 96, s: int = 256, depth: int = 0, heads: int = 4, ff_mult: int = 4,
                  aux_heads: bool = False, deck_counts: bool = False, inputs_v2: bool = False,
-                 inputs_effects: bool = False, inputs_fool: bool = False):
+                 inputs_effects: bool = False, inputs_fool: bool = False, inputs_v3: bool = False):
         super().__init__()
         self.spec = spec
         self.d, self.s = d, s
@@ -384,7 +405,9 @@ class Policy(nn.Module):
         # model inputs version 2: last of all, so every earlier parameter keeps its init draws
         self.inputs_v2 = bool(inputs_v2)
         self.inputs_fool = bool(inputs_fool)
-        self.input_buffers = input_buffers(self.inputs_v2, self.inputs_fool)   # the observation buffers forward reads
+        self.inputs_v3 = bool(inputs_v3)
+        # the observation buffers forward reads
+        self.input_buffers = input_buffers(self.inputs_v2, self.inputs_fool, self.inputs_v3)
         if self.inputs_v2:
             self._init_inputs_v2(spec, d)
         # effect descriptors: after version 2, so every earlier parameter keeps its init draws
@@ -394,6 +417,9 @@ class Policy(nn.Module):
         # inputs for the Fool: after the effect descriptors, so every earlier parameter keeps its init draws
         if self.inputs_fool:
             self._init_fool(spec, d)
+        # inputs v3: last of all, so every earlier parameter keeps its init draws (transplant_optimizer_state re-indexes)
+        if self.inputs_v3:
+            self._init_v3(spec, d)
 
     # ------------------------------------------------------------------------------------------------ effects
 
@@ -445,8 +471,10 @@ class Policy(nn.Module):
     @property
     def zero_outlets(self) -> tuple:
         """The zero-initialised residual input paths besides V2_OUTLETS (diagnostics.find_outlets): the effect
-        outlets when the model reads effect descriptors, the Fool outlets when it reads the Fool fields."""
-        return (EFFECT_OUTLETS if self.inputs_effects else ()) + (FOOL_OUTLETS if self.inputs_fool else ())
+        outlets when the model reads effect descriptors, the Fool outlets when it reads the Fool fields, the v3 outlets
+        with inputs v3."""
+        return ((EFFECT_OUTLETS if self.inputs_effects else ()) + (FOOL_OUTLETS if self.inputs_fool else ())
+                + (V3_OUTLETS if self.inputs_v3 else ()))
 
     def effects_record(self) -> dict:
         """The spec record of the tables this model holds (its buffers): the layout, and per kind rows and hash."""
@@ -810,9 +838,78 @@ class Policy(nn.Module):
         return self.fool_hand(f)
 
     @staticmethod
-    def _mlp_plus(mlp: RowMLP, x: torch.Tensor, extra: torch.Tensor) -> torch.Tensor:
-        """RowMLP with `extra` added to its first pre-activation (exactly the RowMLP when `extra` is zero)."""
-        return F.relu(mlp.l2(F.relu(mlp.l1(x) + extra)))
+    def _mlp_plus(mlp: RowMLP, x: torch.Tensor, *extras: torch.Tensor) -> torch.Tensor:
+        """RowMLP with each of `extras` added, in order, to its first pre-activation (exactly the RowMLP when they are
+        zero; with one extra the same ops as before inputs v3)."""
+        pre = mlp.l1(x)
+        for e in extras:
+            pre = pre + e
+        return F.relu(mlp.l2(F.relu(pre)))
+
+    # ------------------------------------------------------------------------------------------------ inputs v3
+
+    def _init_v3(self, spec: ModelSpec, d: int) -> None:
+        missing = [b for b in V3_BUFFERS if b not in spec.cols or b not in spec.shapes]
+        if missing:
+            raise ValueError(f"inputs v3 need a spec with {missing} (a library from inputs v3 on, 2026-11-15; an "
+                             "existing checkpoint's spec is extended by `sts2train transplant-v3`)")
+        C, S = spec.cols, spec.shapes
+        for b, want in (("enemy_forecast", V3_FORECAST_COLS), ("enemy_forecast_x", V3_FORECAST_X_COLS),
+                        ("combat_x", V3_COMBAT_X_COLS)):
+            if list(C[b]) != list(want):
+                raise ValueError(f"{b} columns {list(C[b])}: expected {list(want)}")
+        n_en, n_int = S["enemies"][0], S["enemy_intents"][1]
+        if list(S["enemy_forecast"]) != [n_en, V3_STEPS, n_int, len(V3_FORECAST_COLS)]:
+            raise ValueError(f"enemy_forecast shape {S['enemy_forecast']}: expected "
+                             f"{[n_en, V3_STEPS, n_int, len(V3_FORECAST_COLS)]} (rows follow the enemies rows)")
+        if list(S["enemy_forecast_x"]) != [n_en, len(V3_FORECAST_X_COLS)]:
+            raise ValueError(f"enemy_forecast_x shape {S['enemy_forecast_x']}: expected "
+                             f"{[n_en, len(V3_FORECAST_X_COLS)]} (rows follow the enemies rows)")
+        if list(S["combat_x"]) != [len(V3_COMBAT_X_COLS)]:
+            raise ValueError(f"combat_x shape {S['combat_x']}: expected {[len(V3_COMBAT_X_COLS)]}")
+        tt = (spec.enum_names or {}).get("TargetType") or []
+        if "AllEnemies" not in tt:
+            raise ValueError(f"inputs v3: the spec's TargetType members {tt} have no AllEnemies")
+        self._v3_target_all = tt.index("AllEnemies")
+        n_e = V3_STEPS * n_int * (self.intent_emb.embedding_dim + 3) + V3_ENEMY_X + derived.N_BUDGET_E   # 73
+        self.v3_enemy = nn.Linear(n_e, self.enemy_mlp.l1.out_features, bias=False)             # -> each enemy token
+        self.v3_global = nn.Linear(V3_COMBAT + derived.N_BUDGET_G, self.global_mlp.l1.out_features, bias=False)  # 12
+        self.v3_pair = nn.Linear(derived.N_PAIR, d, bias=False)                                 # -> each candidate
+        for name in V3_OUTLETS:
+            nn.init.zeros_(getattr(self, name).weight)
+
+    def _v3_forecast(self, x) -> torch.Tensor:
+        """enemy_forecast + enemy_forecast_x -> [B, E, 71]: per step and intent slot intent_emb(type) and
+        symlog(damage, times, card_count), zero past intent_n_k; known_1 / known_2; symlog(moves_done),
+        symlog(cycle_len), cycle_len > 0."""
+        fc, c = x["enemy_forecast"], self.spec.cols["enemy_forecast"]
+        fx, cx = x["enemy_forecast_x"], self.spec.cols["enemy_forecast_x"]
+        n_int = fc.shape[3]
+        n_k = torch.stack([fx[..., cx["intent_n_1"]], fx[..., cx["intent_n_2"]]], -1)        # [B, E, 2]
+        m = (torch.arange(n_int, device=fc.device).view(1, 1, 1, -1) < n_k.unsqueeze(-1)).float()   # [B, E, 2, I]
+        typ = fc[..., c["type"]].clamp(0, self.intent_emb.num_embeddings - 1)
+        num = symlog(torch.stack([fc[..., c[k]] for k in ("damage", "times", "card_count")], -1).float())
+        f = (torch.cat([self.intent_emb(typ), num], -1) * m.unsqueeze(-1)).flatten(2)      # [B, E, 66]
+        cl = fx[..., cx["cycle_len"]].float()
+        return torch.cat([f, fx[..., cx["known_1"]].float().unsqueeze(-1), fx[..., cx["known_2"]].float().unsqueeze(-1),
+                          symlog(fx[..., cx["moves_done"]].float()).unsqueeze(-1), symlog(cl).unsqueeze(-1),
+                          (cl > 0).float().unsqueeze(-1)], -1)
+
+    def _v3_combat(self, x) -> torch.Tensor:
+        """combat_x -> [B, 8]: valid raw, symlog of the six amounts, dies (valid and hp_after_enemy_turn <= 0)."""
+        cx, c = x["combat_x"], self.spec.cols["combat_x"]
+        valid = cx[..., c["valid"]].float()
+        amounts = torch.stack([cx[..., c[k]] for k in V3_COMBAT_X_COLS[1:]], -1).float()
+        dies = valid * (cx[..., c["hp_after_enemy_turn"]] <= 0).float()
+        return torch.cat([valid.unsqueeze(-1), symlog(amounts), dies.unsqueeze(-1)], -1)
+
+    def _v3_extras(self, x) -> tuple[torch.Tensor, torch.Tensor]:
+        """-> (the global encoder's extra pre-activation [B, d] (zero outlet v3_global), the enemy encoder's [B, E, d]
+        (zero outlet v3_enemy)). The budget features come from `derived.budget_features` (called through the module)."""
+        bg, be = derived.budget_features(x, self.spec.cols)
+        g = self.v3_global(torch.cat([self._v3_combat(x), bg.float()], -1).to(self.v3_global.weight.dtype))
+        e = self.v3_enemy(torch.cat([self._v3_forecast(x), be.float()], -1).to(self.v3_enemy.weight.dtype))
+        return g, e
 
     def _event_extra(self, x, T: dict, ev_m: torch.Tensor) -> torch.Tensor:
         """event_option_values rows -> the event encoder's extra pre-activation [B, 8, d] (zero outlet)."""
@@ -1001,11 +1098,12 @@ class Policy(nn.Module):
             self.prompt_kind_emb(gi[:, gc["prompt_kind"]].clamp_min(0)), self.event_emb(gi[:, gc["event_id"]]),
             self.pile_emb(gi[:, gc["prompt_pile"]].clamp_min(0)), self._emb("relics", gi[:, gc["treasure_relic_id"]], T),
         ], -1)
-        fool = self.inputs_fool
-        if fool:                        # the arrows row into the global (player / state) token (zero outlet fool_arrows)
-            glob = self._mlp_plus(self.global_mlp, glob_x, self._fool_global(x))
-        else:
-            glob = self.global_mlp(glob_x)
+        fool, v3 = self.inputs_fool, self.inputs_v3
+        v3_g, v3_e = self._v3_extras(x) if v3 else (None, None)
+        # extras of the global (player / state) token: the arrows row (zero outlet fool_arrows), then combat_x + the
+        # global budget (zero outlet v3_global)
+        g_extra = ((self._fool_global(x),) if fool else ()) + ((v3_g,) if v3 else ())
+        glob = self._mlp_plus(self.global_mlp, glob_x, *g_extra) if g_extra else self.global_mlp(glob_x)
 
         # hand (+ effective numbers)
         v2 = self.inputs_v2
@@ -1073,10 +1171,10 @@ class Policy(nn.Module):
         frac = (hpv[..., 0] / hpv[..., 1].clamp_min(1.0)).unsqueeze(-1)
         en_x = torch.cat([self.monster_emb(en[..., ec["monster_id"]]), symlog(hpv), frac,
                           self._cols("enemy_flags", en).float(), intents, epw], -1)
-        if fool:                        # enemy_arrows into each enemy token (zero outlet fool_enemy)
-            en_e = self._mlp_plus(self.enemy_mlp, en_x, self._fool_enemy(x))
-        else:
-            en_e = self.enemy_mlp(en_x)
+        # extras of each enemy token: enemy_arrows (zero outlet fool_enemy), then the forecast + the enemy's budget
+        # (zero outlet v3_enemy)
+        e_extra = ((self._fool_enemy(x),) if fool else ()) + ((v3_e,) if v3 else ())
+        en_e = self._mlp_plus(self.enemy_mlp, en_x, *e_extra) if e_extra else self.enemy_mlp(en_x)
         enemies = masked_mean(en_e, en_m)
 
         al, ac = x["allies"], C["allies"]
@@ -1284,6 +1382,8 @@ class Policy(nn.Module):
             pre = pre + self.c_copies(torch.log1p(tables["deck_counts"].gather(1, cid)).unsqueeze(-1))
         if self.inputs_v2:          # reward_choices / deck-row pointers (zero outlets)
             pre = pre + self._v2_cand(cand, kind, tables)
+        if self.inputs_v3:          # per (hand card, target) kill features (zero outlet v3_pair)
+            pre = pre + self.v3_pair(derived.pair_features(x, self.spec.cols, self._v3_target_all).to(pre.dtype))
         h1 = F.relu(pre)
         h2 = F.relu(self.c_l2(h1))
         logits = (h2 * self.q_state(state).unsqueeze(1)).sum(-1) / math.sqrt(self.d) + self.c_bias(h2).squeeze(-1)
@@ -1539,4 +1639,39 @@ def transplant_fool_state_dict(old_state: dict, model: Policy) -> tuple[dict, di
     out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
     rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new)),
            "outlets": list(FOOL_OUTLETS)}
+    return out, rec
+
+
+# ------------------------------------------------------------------------------------------------ transplant (+ v3)
+
+
+def v3_state_names(model: Policy) -> list[str]:
+    """state_dict keys inputs v3 add (the outlets)."""
+    return [k for k in model.state_dict() if k.split(".")[0] in V3_OUTLETS]
+
+
+def transplant_v3_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict]:
+    """A model state without inputs v3 (a checkpoint's "model") for `model` (inputs_v3 on, otherwise the same size knobs
+    and flags): every old tensor copied unchanged, the new ones (`v3_state_names`: the zero outlets `V3_OUTLETS`) taken
+    from `model` as built. Refused (ValueError) when the old state is not exactly `model` without its v3 part, or an
+    outlet is not zero. -> (state for `model.load_state_dict(strict=True)`, record)."""
+    if not getattr(model, "inputs_v3", False):
+        raise ValueError("transplant_v3_state_dict: the target model is not built with inputs_v3")
+    if any(k.split(".")[0] in V3_OUTLETS for k in old_state):
+        raise ValueError("transplant_v3_state_dict: the checkpoint already reads inputs v3")
+    want = model.state_dict()
+    new = v3_state_names(model)
+    extra = sorted(set(old_state) - set(want))
+    lacking = sorted(set(want) - set(old_state) - set(new))
+    shape = [k for k in old_state if k in want and tuple(old_state[k].shape) != tuple(want[k].shape)]
+    if extra or lacking or shape:
+        raise ValueError(f"transplant_v3_state_dict: the checkpoint is not this model without inputs v3 "
+                         f"(extra {extra[:6]}, missing {lacking[:6]}, shape differs {shape[:6]}); build the target with "
+                         "the checkpoint's size knobs and flags")
+    for name in V3_OUTLETS:
+        if bool(want[f"{name}.weight"].abs().max() != 0):
+            raise ValueError(f"transplant_v3_state_dict: outlet {name} is not zero")
+    out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
+    rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new)),
+           "outlets": list(V3_OUTLETS)}
     return out, rec

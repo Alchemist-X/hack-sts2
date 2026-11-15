@@ -121,7 +121,11 @@ public static class Buf
     public const int Arrows = 43;
     public const int EnemyArrows = 44;
     public const int HandCalc = 45;
-    public const int Count = 46;
+    // Appended with inputs v3 (2026-11-15; sim/VEC.md "Inputs v3 fields").
+    public const int EnemyForecast = 46;
+    public const int EnemyForecastX = 47;
+    public const int CombatX = 48;
+    public const int Count = 49;
 
     /// <summary>Buffers the observation encoder owns (zero-filled + written per encode). The rest are env signals.</summary>
     public static readonly int[] Observation =
@@ -131,6 +135,7 @@ public static class Buf
         CardRewardAlts, Shop, Rest, EventOptions, PromptOptions, Aux,
         GlobalX, HandX, DrawMarked, DiscardOrder, ExhaustOrder, EventOptionValues, RewardChoices, MapRoutes,
         Arrows, EnemyArrows, HandCalc,
+        EnemyForecast, EnemyForecastX, CombatX,
     };
 }
 
@@ -245,6 +250,36 @@ public static class Schema
     /// </summary>
     public static readonly string[] HandCalcFields = { "hits_preview", "calc_var_id", "calc_value" };
 
+    // ---- appended with inputs v3 (2026-11-15; sim/VEC.md "Inputs v3 fields") ----
+
+    /// <summary>Forecast steps of <c>enemy_forecast</c>: the 1st and 2nd move after the shown one.</summary>
+    public const int ForecastSteps = 2;
+
+    /// <summary>
+    /// <c>enemy_forecast</c> [enemy j][step k][intent i] (row j = <c>enemies</c> row j; step 0 = the 1st move after the
+    /// shown one, step 1 = the 2nd): the intents of that move as <c>PlayerView.Intent</c> computes them
+    /// at the current modifiers, the same four columns as <c>enemy_intents</c>. Zero where the step is not known
+    /// (<c>enemy_forecast_x</c> known_k = 0) and past intent_n_k.
+    /// </summary>
+    public static readonly string[] ForecastIntentFields = { "type", "damage", "times", "card_count" };
+
+    /// <summary>
+    /// <c>enemy_forecast_x</c> (row j = <c>enemies</c> row j): known_1 / known_2 (1 = the step is predicted from fixed
+    /// follow-ups and whitelisted visible conditions only), intent_n_1 / intent_n_2 (intent rows written per step),
+    /// moves_done (moves this enemy performed this combat), cycle_len (steps until the walk returns to the shown move,
+    /// 0 = no return within 8 known steps).
+    /// </summary>
+    public static readonly string[] EnemyForecastXFields = { "known_1", "known_2", "intent_n_1", "intent_n_2", "moves_done", "cycle_len" };
+
+    /// <summary>
+    /// <c>combat_x</c>: what ending the turn now costs the player, from rules on visible state (combat, player's side
+    /// only, then valid = 1; else the whole row is 0): blockable and unblockable damage at the end of this turn (status / curse cards in hand, the
+    /// player's own powers), HP lost at the start of the next turn, the HP left after the end of this turn and after
+    /// the enemy turn if nothing more is played, and the number of contributing sources.
+    /// </summary>
+    public static readonly string[] CombatXFields =
+        { "valid", "eot_blockable", "eot_unblockable", "turn_start_hp_loss", "hp_after_eot", "hp_after_enemy_turn", "eot_sources_n" };
+
     public static int GI => GlobalIFields.Length;
     public static int GF => GlobalFFields.Length;
     public static int HC => HandFields.Length;
@@ -355,6 +390,9 @@ public static class Schema
             new BufferSpec("arrows", "int32", new[] { ArrowFields.Length }, ArrowFields),
             new BufferSpec("enemy_arrows", "int32", new[] { Caps.Enemies, EnemyArrowFields.Length }, EnemyArrowFields),
             new BufferSpec("hand_calc", "int32", new[] { Caps.Hand, HandCalcFields.Length }, HandCalcFields),
+            new BufferSpec("enemy_forecast", "int32", new[] { Caps.Enemies, ForecastSteps, Caps.EnemyIntents, ForecastIntentFields.Length }, ForecastIntentFields),
+            new BufferSpec("enemy_forecast_x", "int32", new[] { Caps.Enemies, EnemyForecastXFields.Length }, EnemyForecastXFields),
+            new BufferSpec("combat_x", "int32", new[] { CombatXFields.Length }, CombatXFields),
         };
         if (list.Length != Buf.Count)
         {
@@ -671,4 +709,28 @@ public static class HcCol
 {
     private static int C(string n) => Schema.Col(Schema.HandCalcFields, n);
     public static readonly int HitsPreview = C("hits_preview"), CalcVarId = C("calc_var_id"), CalcValue = C("calc_value");
+}
+
+/// <summary>enemy_forecast intent columns (appended 2026-11-15, inputs v3; [enemy j][step k][intent i]).</summary>
+public static class EfCol
+{
+    private static int C(string n) => Schema.Col(Schema.ForecastIntentFields, n);
+    public static readonly int Type = C("type"), Damage = C("damage"), Times = C("times"), CardCount = C("card_count");
+}
+
+/// <summary>enemy_forecast_x columns (appended 2026-11-15, inputs v3; row j = <c>enemies</c> row j).</summary>
+public static class EfxCol
+{
+    private static int C(string n) => Schema.Col(Schema.EnemyForecastXFields, n);
+    public static readonly int Known1 = C("known_1"), Known2 = C("known_2"), IntentN1 = C("intent_n_1"),
+        IntentN2 = C("intent_n_2"), MovesDone = C("moves_done"), CycleLen = C("cycle_len");
+}
+
+/// <summary>combat_x columns (appended 2026-11-15, inputs v3).</summary>
+public static class CxCol
+{
+    private static int C(string n) => Schema.Col(Schema.CombatXFields, n);
+    public static readonly int Valid = C("valid"), EotBlockable = C("eot_blockable"), EotUnblockable = C("eot_unblockable"),
+        TurnStartHpLoss = C("turn_start_hp_loss"), HpAfterEot = C("hp_after_eot"),
+        HpAfterEnemyTurn = C("hp_after_enemy_turn"), EotSourcesN = C("eot_sources_n");
 }
