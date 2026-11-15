@@ -115,6 +115,14 @@ encoder decodes it correctly through `x.long() >> b & 1`. A 33rd member cannot b
   - Every unchanged item is bit-identical (0 exceptions over 1,390 rows).
   - Changed items: cards 122, relics 8, potions 4, powers 82. Not all of them move at upgrade time: items with values
     only in the new columns stay identical until the extensions learn.
+  - Upgrading the real checkpoint with the real v7 tables on raven gives weights 3242708ae78aaf0e. 10 embeddings grew;
+    4 parameters are new, 2 of them the zero extensions. All untouched encoder rows are identical.
+  - On real Fool A10 decisions, 690 of 694 show an item whose v7 row changed. The 4 that do not are identical.
+  - All 690 touched decisions differ, by up to 13.8 in a logit: shop up to 13.8, rewards up to 8.3, prompt up to 5.9,
+    combat up to 0.75.
+  - So the corrected rows (case a) move the trained policy a lot. Evaluate the upgraded checkpoint (and give it some
+    training) before relying on it.
+- **Full trainer suite** (raven, `scripts/test_remote.sh` equivalent, 4 CPUs, commit 5d50915): 492 passed, 1 skipped.
 
 ## Not verified
 
