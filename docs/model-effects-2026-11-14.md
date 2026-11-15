@@ -37,7 +37,8 @@ uv run --project sim/tools/train sts2train train --resume s-v2-eff.pt --out RUN 
 A fresh model: `sts2train train --inputs-v2 --inputs-effects ...`. The descriptor tables come from
 `sim/tools/effects/out/v0.113.0/` (regenerate with `python3 sim/tools/effects/gen_effects.py`) and are stored in the
 checkpoint; when the library's tables change later, a resumed run keeps its own and logs the difference;
-`sts2train refresh-effects CKPT --out NEW.pt` takes the new ones. On integ/v0113-all the tables are descriptor version 4 (460 columns); a checkpoint with the
+`sts2train refresh-effects CKPT --out NEW.pt` takes the new ones (a layout that only appends, e.g. descriptor version
+6 -> 7: `refresh-effects --extend`, which keeps everything learned; docs/model-effects-refresh-2026-11-15.md). On integ/v0113-all the tables are descriptor version 4 (460 columns); a checkpoint with the
 version-2 tables of this branch needs `--new-layout` (encoder rebuilt, outlets zeroed); see
 docs/status-v0113-2026-11-14.md. Evaluating an old checkpoint on the v0.111.0 rules
 path of this simulator: `STS2SIM_GAME_VERSION=0.111.0 sts2train eval ...` (see "End-to-end evidence" for what that

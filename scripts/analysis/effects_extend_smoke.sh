@@ -9,7 +9,7 @@
 set -uo pipefail
 THREADS="${THREADS:-4}"
 CK="${CK:-tmp/ck/pinned-0005700.pt}"
-O=tmp/effects-extend
+O="${O:-tmp/effects-extend}"     # a fresh directory per run (the arms resume from their own checkpoints)
 TR=(uv run --project sim/tools/train)
 say() { echo "== $(date -u +%FT%TZ) $*"; }
 test -s "$CK" || { echo "no checkpoint at $CK"; exit 10; }
@@ -20,6 +20,12 @@ say "check (upgrade, encoder rows, real decisions)"
 rc=$?
 tail -40 "$O/check.log"
 (( rc == 0 )) || { echo "check failed ($rc)"; exit 11; }
+say "check with rare touched items (most Fool decisions free of them)"
+"${TR[@]}" python scripts/analysis/effects_extend_check.py "$CK" --work "$O/rare" --out "$O/rare/check.json" \
+  --threads "$THREADS" --per-cat "${PER_CAT:-64}" --picks rare > "$O/check-rare.log" 2>&1
+rc=$?
+tail -25 "$O/check-rare.log"
+(( rc == 0 )) || { echo "rare check failed ($rc)"; exit 11; }
 U=$("${TR[@]}" python -c "import torch,sys; print(int(torch.load(sys.argv[1], map_location='cpu', weights_only=False)['updates']))" "$CK")
 N=$(printf '%07d' "$U")
 for arm in up base; do mkdir -p "$O/$arm/checkpoints"; done

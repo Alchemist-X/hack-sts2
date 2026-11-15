@@ -372,7 +372,8 @@ after all others, so a model with a flag on starts every other parameter from th
 every card / relic / potion / power id embedding gets a residual from its effect descriptor
 (`sim/tools/effects/out/v0.113.0`, one shared encoder, zero-initialised outlets). The tables are stored in the
 checkpoint; loading reports when they differ from the library's (`sts2train refresh-effects CKPT --out NEW.pt`
-replaces them). Convert an existing checkpoint with `sts2train transplant-effects CKPT --out NEW.pt` (same logits and
+replaces them; `--extend --old-tables DIR` upgrades a trained checkpoint to a layout that only appends, keeping what
+it learned: docs/model-effects-refresh-2026-11-15.md). Convert an existing checkpoint with `sts2train transplant-effects CKPT --out NEW.pt` (same logits and
 values; +120,008 parameters). Details and evidence: `docs/model-effects-2026-11-14.md`.
 
 ## Start modes, seeds and isolation (`--start-mode`, `--init-seed` / `--sample-seed` / `--env-seed`, blind sets)
