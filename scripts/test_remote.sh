@@ -174,7 +174,7 @@ echo "== uploaded in $((SECONDS - T0)) s"
 REMOTE_ARGS="$(printf '%q ' "$DIR" "$SUITES" "$@")"
 set +e
 # shellcheck disable=SC2029
-ssh "$HOST" "bash '$DIR/box/test_remote.sh' --remote-driver $REMOTE_ARGS"
+ssh "$HOST" "TESTBOX_CPUS=$(printf '%q' "${TESTBOX_CPUS:-6}") TESTBOX_MEM=$(printf '%q' "${TESTBOX_MEM:-12g}") bash '$DIR/box/test_remote.sh' --remote-driver $REMOTE_ARGS"
 RC=$?
 set -e
 echo "== $NAME: exit $RC, wall $((SECONDS - T0)) s"
