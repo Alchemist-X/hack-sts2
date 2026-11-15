@@ -28,6 +28,10 @@ public static partial class ObservationEncoder
         EncodeArrows(cs, player, b.Arrows);
         EncodeEnemyArrows(cs, player, b.EnemyArrows);
         EncodeHandCalc(cs, b.HandCalc);
+        // appended 2026-11-15 (inputs v3; ObservationEncoder.V3.cs): the enemy move forecast, then the end-of-turn sums
+        // (after EncodeEnemies: combat_x reads gi incoming_damage)
+        EncodeEnemyForecast(cs, b.EnemyForecast, b.EnemyForecastX);
+        EncodeCombatX(cs, gi, b.CombatX);
     }
 
     private static void EncodeHand(CombatState cs, Span<int> hand, Span<float> handF, Span<float> handDmg, Span<int> handX, ref bool overflow)

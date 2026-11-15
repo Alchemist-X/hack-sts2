@@ -540,11 +540,11 @@ integer the game UI shows.
 | H4/H5 | No odds and no grab bags. | Neither is read. |
 | H6 | The treasure relic is hidden until the chest opens. | `treasure_relic_id` is 0 until `ChestOpened`. |
 | H7 | Card-reward cards: hidden on the rewards screen until 2026-11-04; since the rewards-screen macros they are shown there (one free click away in the game: opening a card reward and closing it leaves it unclaimed). | `rewards` still names no card (`is_card_reward = 1`); `reward_choices` lists the unopened rewards' cards (and REROLL / SACRIFICE) in the Rewards loop phase; `card_reward` and `card_reward_alts` are written only in the `CardReward` loop phase (the open screen). |
-| H8 | No move ids. | Intents come from `NextMove.Intents` through `PlayerView.Intent` (type, damage, times, card_count). The move's identity and the AI state are never read; `Test_VecEncoder_NoMoveIds` greps the encoder source and checks the rows. |
+| H8 | No move ids. Current and forecast intents only (amended 2026-11-15, inputs v3). | Intents come from `NextMove.Intents` through `PlayerView.Intent` (type, damage, times, card_count). The move's identity and the AI state are never written; `Test_VecEncoder_NoMoveIds` greps the encoder source and checks the rows. Since inputs v3, `enemy_forecast` adds the intents of the next two moves, computed by the Core walker `MoveForecast` (not by the encoder): only through fixed follow-ups and conditional branches on the `ForecastWhitelist` (each with a written argument that its condition reads only state the player can see), only when the shown move's identity follows from what the player has seen (its intents and the enemy's last performed move), never through a random branch (written as unknown), never from an RNG. See "Inputs v3 fields". |
 | H9/H11 | No monster, encounter or event internals. | `Extra`, `EncounterExtra` and event RNG are not read. An event option is identified by `key_hash` and `ordinal`; `event_option_values` reads only the event members its option text names (the localisation placeholders, `EventOptionVars`), i.e. what the button shows. |
 | H10 | Powers are shown as the UI shows them. | Visibility uses `PlayerView.IsVisibleToPlayer` and amounts use `PlayerView.DisplayAmountToPlayer` (see below). |
 | H13 | No instance ids. | The only exception is the enemy `uid` (= `CombatId`, stable for the whole combat; the play server uses it as well). Prompt options are identified by (item_id, upgrade, ordinal). |
-| H12/H14/H15 | No profile, history or visited-event set. | None of these is read. |
+| H12/H14/H15 | No profile, history or visited-event set. | None of these is read. Exception (inputs v3, 2026-11-15): `enemy_forecast_x.moves_done` is the number of moves the player watched that enemy perform this combat (a count, never which moves), and `MoveForecast` reads the enemy's last performed move internally to decide whether the shown move's identity is visible; neither writes a move id. |
 
 `PlayerView` (`sim/Sts2Sim.Core/Combat/Pipeline/PlayerView.cs`, decision D9) holds the helpers that were moved from
 `SimProjector`, with their semantics unchanged:
@@ -928,6 +928,44 @@ bytes), `Test_VecFool_HandCalcHitsCalculatedVarAndAimInDamage`, `Test_VecFool_Ca
 `Test_VecFool_PreExistingBuffersUnchangedForNonFoolPlay` (a digest of buffers 0–42 — their specs and the bytes of 2,306
 states of 10 seeded random non-Fool runs — pinned on fool/base before the append; it also requires `arrows` /
 `enemy_arrows` to be zero at every one of those states). Python: `sim/tools/vec/tests/test_fool_fields.py`.
+
+### Inputs v3 fields (appended 2026-11-15; `ObservationEncoder.V3.cs`, `.Forecast.cs`, `.CombatX.cs`)
+
+What an expert predicts or adds up at the Act-2 bosses and that buffers 0–45 do not carry: the enemies' next two moves
+(`enemy_forecast`, `enemy_forecast_x`) and the cost of ending the turn now (`combat_x`). Binding specification:
+the inputs v3 SPEC (scratchpad `night/v3/SPEC.md`, folded into this section at integration). Both encoders are partial
+methods declared in `ObservationEncoder.V3.cs`; neither sets a status bit. The buffers 0–45 stay byte-identical
+(`Test_V3_PreExistingBuffersUnchanged`, digest `PreV3Digest`).
+
+<!-- v3:forecast:begin (owner F edits only between these markers) -->
+**Forecast** (`Sts2Sim.Core/Monsters/MoveForecast.cs`, whitelist `ForecastWhitelist.cs`). Row j = `enemies` row j;
+dead, absent and AI-less rows are zero. Step k (k = 1, 2) is the k-th move after the shown `NextMove`. The walk follows
+`MoveStateDef` follow-ups; a `ConditionalBranchStateDef` is evaluated only when (monster, branch) is whitelisted and no
+move on the walk before it is one of the entry's mutating moves; a `RandomBranchStateDef`, an unlisted or unsafe
+conditional, an unresolvable follow-up or a shown move whose identity the player cannot tell apart (same displayed
+intents as another possible outcome of the last roll, with a different forecast) makes the step unknown
+(`known_k = 0`, its rows zero). Intents of a known step are `PlayerView.Intent` of that move's intents at the current
+modifiers (Strength the enemy gains before that move is not added). Initial whitelist: KNOWLEDGE_DEMON
+`CurseOfKnowledgeBranch` (its counter = the number of curse choices the player was shown this combat; mutating move
+CURSE_OF_KNOWLEDGE_MOVE).
+<!-- v3:forecast:end -->
+
+The two subsections are owned by different people; keep this paragraph between them so that their edits merge
+without touching each other. Model side: `sts2train --inputs-v3` (docs/model-inputs-v3-2026-11-15.md); the derived
+pair and turn-budget features are computed in Python (`sts2train/derived.py`) and are not encoder output.
+
+<!-- v3:combatx:begin (owner X edits only between these markers) -->
+**combat_x** (`Sts2Sim.Core/Combat/Pipeline/EndTurnPreview.cs`). Written in combat while it is the player's side
+(`cs.CurrentSide == Player`; then `valid` = 1), else the whole row is zero. Sources (each as its hook applies it, no RNG): status / curse cards in hand
+(BURN, DECAY, INFECTION, TOXIC, WITHER: blockable, their Damage var; BECKON, BAD_LUCK: unblockable HpLoss var; REGRET:
+unblockable, the hand size), the player's CONSTRICT and DISINTEGRATION (blockable, amount) and DEMISE (unblockable,
+amount) at the end of the turn; POISON (the decaying sum over its trigger count), INFERNO and CRIMSON_MANTLE (self
+damage) at the start of the next turn; an enemy's SANDPIT on the player at amount 1 (the player dies at the enemy
+turn start: `hp_after_enemy_turn` = 0). `hp_after_eot` = hp − max(0, eot_blockable − block) − eot_unblockable;
+`hp_after_enemy_turn` = that − max(0, incoming_damage − max(0, block − eot_blockable)) − turn_start_hp_loss, both
+clamped at 0. Not modelled (documented estimate): block gained at the end of the turn, damage modifiers on the player
+(Intangible, Buffer, ...), effects of the enemy moves other than their shown attack damage.
+<!-- v3:combatx:end -->
 
 ### Encoder tests (`sim/Sts2Sim.Tests/VecTests.Encoder.cs`, class `VecEncoderTests`)
 

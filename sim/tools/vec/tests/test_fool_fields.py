@@ -14,7 +14,7 @@ TAGS = ["None", "Strike", "Defend", "Minion", "OstyAttack", "Shiv", "Wah", "Cho"
 
 def test_fool_buffers_are_appended_after_map_routes(schema):
     names = schema.names
-    assert names[-3:] == ["arrows", "enemy_arrows", "hand_calc"]
+    assert names[43:46] == ["arrows", "enemy_arrows", "hand_calc"]     # inputs v3 appended 46-48 after them (2026-11-15)
     assert names.index("map_routes") == 42, "every earlier buffer keeps its index"
     assert schema["arrows"].shape == (10,)
     assert schema["arrows"].fields == ("slots", "retrieved", "away", "destroyed", "melody_wah", "melody_cho",
