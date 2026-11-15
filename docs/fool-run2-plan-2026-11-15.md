@@ -171,3 +171,13 @@ Every subcommand has `--dry-run`.
   run's rows). `best.pt` is only used for the extra "selected" line of the report, never for the headline.
 - Bundle: `tmp/colab/sts2fool-666bc815f7.tar.gz` (6,709,724 bytes, sha256 39fc2922…, 53 files, `aot_present` true,
   GLIBC_2.34, library sha256 0f3f15cd…, includes `seedsets/fool-a10-ab-s512.json`). Not uploaded.
+- CPU smoke on the team server (4 cpus, run 1's u5400 checkpoint, the chain's stage-1 flags at Ascension 10, CPU
+  sizes appended, `--allow-big-local`): the resume from update 5400 works (all three input sets, the effect tables of
+  the checkpoint equal the library's, every monitor group incl. the Fool outlets, the reference policy loads); the
+  isolation guard skips 1,944 run seeds of 13 holdout sets including `fool-a10-ab-v1`; one update at A10
+  (checkpoint 5401 written); the periodic evaluation on fool-a10-dev: 0.4502 (run 1's GPU number for u5400: 0.4463);
+  the fixed-endpoint evaluation on fool-a0-dev: 0.7712 (GPU u5400: 0.7663); the evaluator on the first 16 games of
+  the new set: 16 games, 0 wins, mean 0.485. Not seen: the metrics row of that update (the ssh carrying the run
+  dropped after 50 minutes and the container ended before writing it), so the monitor fields of an A10 update were
+  not inspected on the CPU (the stub tests and run 1 cover the fields; stage 0 checks them on the GPU).
+- The resume also confirmed the `best_eval` carry-over named above ("best_eval from checkpoint" in a fresh directory).
