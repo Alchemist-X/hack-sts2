@@ -10,7 +10,7 @@
       against what then happens:
         forecast: for every enemy (by uid) and every move count n, the forecast of the LAST decision with
           moves_done = n is compared with the intents the enemy shows at the FIRST decision with moves_done = n + k
-          (k = 1, 2), for every row marked known_k. Structure (intent count, types, times, card counts) must agree;
+          (k = 1, 2), for every row marked known_k (player-side decisions only, combat_x.valid = 1). Structure (intent count, types, times, card counts) must agree;
           damage is compared too and a damage difference is split by whether the enemy's or the player's powers
           changed in between (forecast damage is at the current modifiers, SPEC §1.1).
         combat_x: at every EndTurn decision with valid = 1, hp_after_enemy_turn against the HP at the next decision
@@ -255,6 +255,31 @@ def analyse(recs: dict, lib) -> dict:
     share = {"boss": Counter(), "all": Counter()}
     x_diffs: Counter = Counter()
 
+    def live_uids(r):
+        e = r["enemies"]
+        return {int(e[j, en["uid"]]) for j in range(e.shape[0]) if e[j, en["present"]] and e[j, en["hp"]] > 0}
+
+    def events_between(cb, t, t2, uid) -> list[str]:
+        """Visible events between the forecast (decision t) and its realisation (t2) that the walker's 'if nothing
+        changes' cannot know: this enemy shown stunned, an enemy dying (e.g. CORPSE_SLUG's Ravenous stun), an enemy
+        joining (summons / respawns)."""
+        out = set()
+        u0 = live_uids(cb[t])
+        for q in cb[t + 1:t2 + 1]:
+            if not q["combat_x"][cx["valid"]]:
+                continue
+            for j in range(q["enemies"].shape[0]):
+                if int(q["enemies"][j, en["uid"]]) == uid and q["enemies"][j, en["present"]]:
+                    n, sh = shown(q, j)
+                    if any(it_names[int(sh[i, 0])] == "Stun" for i in range(n)):
+                        out.add("stun_shown")
+            u = live_uids(q)
+            if u0 - u:
+                out.add("enemy_died")
+            if u - u0:
+                out.add("enemy_joined")
+        return sorted(out)
+
     def shown(r, j):
         n = int(r["enemies"][j, en["intent_n"]])
         n = min(n, r["enemy_intents"].shape[1])
@@ -280,6 +305,8 @@ def analyse(recs: dict, lib) -> dict:
             first: dict = defaultdict(dict)
             last: dict = defaultdict(dict)
             for t, r in enumerate(cb):
+                if not r["combat_x"][cx["valid"]]:
+                    continue        # enemy-side prompts (e.g. a curse choice mid enemy turn): intents may be stale
                 for j in range(r["enemies"].shape[0]):
                     if not r["enemies"][j, en["present"]] or r["enemies"][j, en["hp"]] <= 0:
                         continue
@@ -311,11 +338,15 @@ def analyse(recs: dict, lib) -> dict:
                         stunned = n2 >= 1 and any(it_names[int(sh[q, 0])] == "Stun" for q in range(n2))
                         same_struct = (nk == n2 and np.array_equal(fc[:, [0, 2, 3]], sh[:, [0, 2, 3]]))
                         if not same_struct:
-                            cls = "stunned" if stunned else "structure"
-                            F["structure_disagree" if cls == "structure" else "stunned_after"] += 1
+                            ev = events_between(cb, t, t2, uid)
+                            cls = "stunned" if stunned else ("after_visible_event" if ev else "structure")
+                            F["structure_disagree" if cls == "structure" else f"{cls}_disagree"] += 1
                             F[f"{tag}_{cls}_disagree"] += 1
-                            if len(ex) < 40:
-                                ex.append({"game": key, "uid": uid, "md": md, "k": k, "class": cls,
+                            for e in ev:
+                                F[f"event_{e}"] += 1
+                            if len(ex) < 40 or (cls == "structure" and len(ex) < 80):
+                                ex.append({"game": key, "uid": uid, "md": md, "k": k, "class": cls, "events": ev,
+                                           "monster_id": int(r["enemies"][j, en["monster_id"]]),
                                            "forecast": fc.tolist(), "shown": sh.tolist(),
                                            "turns": [int(r["global_i"][gi["turn"]]), int(r2["global_i"][gi["turn"]])]})
                             continue
