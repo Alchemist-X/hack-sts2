@@ -23,6 +23,7 @@ enum_member, bits_member, new_num_column, new_cat_column).
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -136,7 +137,8 @@ ID_COLUMN_KINDS = {"card_id": "cards", "relic_id": "relics", "potion_id": "potio
 def shows_items(spec, x: dict, kind_ids: dict):
     """[B] bool tensor: the decision (a batch of model inputs `x`, torch) shows one of `kind_ids` ({kind: set of
     vocabulary ids}): a column named *card_id / *relic_id / *potion_id / *power_id of any integer buffer holding an id
-    of that kind, an item_id (reward / shop / prompt option) equal to an id of ANY of the kinds (conservative), a
+    of that kind, an item_id / item_id_<k> (reward / shop / prompt option / event option value) equal to an id of ANY
+    of the kinds (conservative), a
     reward-choice card, or a draw / discard / exhaust pile count of one of the card ids."""
     import torch
 
@@ -149,8 +151,9 @@ def shows_items(spec, x: dict, kind_ids: dict):
         if buf not in x or not isinstance(cols, dict) or x[buf].dtype.is_floating_point:
             continue
         for c, j in cols.items():
-            kind = next((k for suf, k in ID_COLUMN_KINDS.items() if c.endswith(suf)), None)
-            if c == "item_id":
+            base = re.sub(r"_\d+$", "", c)            # event_option_values: item_id_0 / item_id_1
+            kind = next((k for suf, k in ID_COLUMN_KINDS.items() if base.endswith(suf)), None)
+            if base == "item_id":
                 want = any_ids
             elif kind is not None:
                 want = ids.get(kind, none)
