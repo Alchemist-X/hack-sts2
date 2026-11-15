@@ -26,6 +26,14 @@ say "check with rare touched items (most Fool decisions free of them)"
 rc=$?
 tail -25 "$O/check-rare.log"
 (( rc == 0 )) || { echo "rare check failed ($rc)"; exit 11; }
+if [[ -n "${V7_TABLES:-}" ]]; then
+  say "check with the real next-version tables $V7_TABLES"
+  "${TR[@]}" python scripts/analysis/effects_extend_check.py "$CK" --work "$O/real" --out "$O/real/check.json" \
+    --threads "$THREADS" --per-cat "${PER_CAT:-64}" --tables "$V7_TABLES" > "$O/check-real.log" 2>&1
+  rc=$?
+  tail -25 "$O/check-real.log"
+  (( rc == 0 )) || { echo "real-tables check failed ($rc)"; exit 11; }
+fi
 U=$("${TR[@]}" python -c "import torch,sys; print(int(torch.load(sys.argv[1], map_location='cpu', weights_only=False)['updates']))" "$CK")
 N=$(printf '%07d' "$U")
 for arm in up base; do mkdir -p "$O/$arm/checkpoints"; done

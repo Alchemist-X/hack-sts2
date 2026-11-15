@@ -2,7 +2,7 @@
 (docs/model-effects-refresh-2026-11-15.md).
 
   python scripts/analysis/effects_extend_check.py CK.pt --work DIR --out OUT.json [--per-cat 64] [--threads 3]
-          [--character FOOL] [--ascension 10] [--picks fool|rare]
+          [--character FOOL] [--ascension 10] [--picks fool|rare] [--tables DIR]
 
 1. the library's current tables must be the checkpoint's (hash per kind); a "plus" version of them is written to
    DIR/plus (effects_synth.make_plus_tables: one corrected row, one appended enum member used by one row (with its
@@ -55,6 +55,7 @@ def main(argv=None) -> int:
     ap.add_argument("--character", default="FOOL")
     ap.add_argument("--ascension", type=int, default=10)
     ap.add_argument("--picks", choices=sorted(PICKS), default="fool")
+    ap.add_argument("--tables", default=None, help="real next-version descriptor tables instead of the synthetic ones")
     a = ap.parse_args(argv)
 
     import torch
@@ -76,10 +77,17 @@ def main(argv=None) -> int:
     hashes = {k: E.table_hash(*E.fit(v6, k, ck_rec["kinds"][k]["rows"])) for k in E.EFFECT_KINDS}
     res["checks"]["library_tables_are_the_checkpoint_s"] = all(hashes[k] == ck_rec["kinds"][k]["hash"]
                                                                for k in E.EFFECT_KINDS)
-    plus_dir = work / "plus"
-    info = make_plus_tables(v6.source, plus_dir, **PICKS[a.picks])
-    plus = E.load_tables(plus_dir)
-    res["plus"] = {"dir": str(plus_dir), **info, "descriptor_version": plus.layout["descriptor_version"],
+    if a.tables:                    # real next-version tables: the touched items are the ones whose row changed
+        plus_dir = Path(a.tables).resolve()
+        plus = E.load_tables(plus_dir)
+        info = {"touched": {k: [plus.vocab[k][i] for i in E.changed_items(*E.fit(v6, k, ck_rec["kinds"][k]["rows"]),
+                                                                          v6.layout["fields"], plus, k)]
+                            for k in E.EFFECT_KINDS}, "changes": ["real tables " + str(plus_dir)]}
+    else:
+        plus_dir = work / "plus"
+        info = make_plus_tables(v6.source, plus_dir, **PICKS[a.picks])
+        plus = E.load_tables(plus_dir)
+    res["plus"] = {"dir": str(plus_dir), **info, "touched_counts": {k: len(v) for k, v in info["touched"].items()}, "descriptor_version": plus.layout["descriptor_version"],
                    "columns": len(plus.layout["fields"])}
     up = work / "upgraded.pt"
     lines: list = []
