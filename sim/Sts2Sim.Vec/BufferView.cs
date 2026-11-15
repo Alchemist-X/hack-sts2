@@ -113,6 +113,12 @@ public readonly unsafe struct SlotBuffers
     public Span<int> EnemyArrows => Get<int>(Buf.EnemyArrows);
     /// <summary>[CAP_HAND * 3], row i = <c>hand</c> row i (appended 2026-11-14).</summary>
     public Span<int> HandCalc => Get<int>(Buf.HandCalc);
+    /// <summary>[CAP_ENEMIES * 2 * CAP_ENEMY_INTENTS * 4], [enemy j][step k][intent i] (appended 2026-11-15, inputs v3).</summary>
+    public Span<int> EnemyForecast => Get<int>(Buf.EnemyForecast);
+    /// <summary>[CAP_ENEMIES * 6], row j = <c>enemies</c> row j (appended 2026-11-15, inputs v3).</summary>
+    public Span<int> EnemyForecastX => Get<int>(Buf.EnemyForecastX);
+    /// <summary>[7] end-of-turn damage sums (appended 2026-11-15, inputs v3).</summary>
+    public Span<int> CombatX => Get<int>(Buf.CombatX);
 
     public ref int CandN => ref Get<int>(Buf.CandN)[0];
     public ref float Reward => ref Get<float>(Buf.Reward)[0];

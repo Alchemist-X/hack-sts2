@@ -19,6 +19,8 @@ BUFFER_ORDER = [
     "map_routes",
     # appended with the Fool observation fields (v0.113.0, 2026-11-14)
     "arrows", "enemy_arrows", "hand_calc",
+    # appended with inputs v3 (2026-11-15)
+    "enemy_forecast", "enemy_forecast_x", "combat_x",
 ]
 
 DTYPES = {  # §D3.1
@@ -172,8 +174,8 @@ def test_buffer_sizes_and_pointer_order(schema):
     # changes only with a schema change (26,710 + 4 aux columns in E3 train-smoke + 4,216 for the six appended buffers
     # + 1,600 for reward_choices + 2,520 for map_routes; + 1,452 for the v0.113.0 pinned vocabularies: 3 pile-count
     # buffers x 2 x 121 new card ids x int16; + 200 for the Fool fields: arrows 8, enemy_arrows 6 x 2, hand_calc 10 x 3,
-    # int32)
-    assert schema.bytes_per_env == 36_722  # fool/int: arrows +2 int32 columns (encore_plays_left, mythic_form_upgraded)
+    # int32; + 748 for inputs v3: enemy_forecast 6 x 2 x 3 x 4, enemy_forecast_x 6 x 6, combat_x 7, int32)
+    assert schema.bytes_per_env == 37_470  # fool/int: arrows +2 int32 columns (encore_plays_left, mythic_form_upgraded)
     with pytest.raises(ValueError):
         schema.allocate(0)
 
