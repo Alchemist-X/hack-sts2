@@ -13,7 +13,11 @@
 #   9 fool_go.sh dead-man: a chain hanging past the hard end is killed and the log still ends in ": done"
 #  10 run 2 (line.env only): checkpoint start, Ascension 10, swapped sets, one-update stage 0, two-phase plan, the A/B
 #     set in the final stage; 10b the paired drop-from-best rule on the primary set (fool-a10); 10c / 10d the stage-0
-#     tolerance BASE_TOL from line.env (0.10 passes a start 0.07 off its REF, the default 0.03 fails it)
+#     tolerance BASE_TOL from line.env (0.10 passes a start 0.07 off its REF, the default 0.03 fails it); 10e INPUTS_V3=1:
+#     --inputs-v3 in every trainer session (smoke and main) without EXTRA, the CUDA check called with --inputs-v3 and
+#     --expect-effect-columns 541, stage 0 passes with the v3 checks; 10f INPUTS_V3=1 and a CUDA check that does not
+#     assert v3: stage 0 fails, no main session; 10g INPUTS_V3=1 with START_MODE transplant is refused; 10h INPUTS_V3
+#     unset: no session carries --inputs-v3
 # Usage: bash scripts/colab/fool/tests/test_fool_chain.sh   (exit 0 = every check passed)
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -175,6 +179,37 @@ check "10d: stage 0 failed" test -f "$T/n10d/runs/r1/STAGE0_FAIL"
 check "10d: default tolerance 0.03" grep -q "tolerance 0.03)" "$T/n10d/runs/r1/stage0.json"
 check "10d: no main session" not grep -q "run=r1 " "$T/n10d/calls"
 check "10d: ends stage 0 failed, done" grep -q "stage 0 failed (smoke checks (see stage0.json)): done$" <(lastline n10d)
+
+echo "== 10e-10h inputs v3 (INPUTS_V3 in line.env)"
+V3SPEC=(START_MODE=checkpoint ASCENSION=10 EVAL_SET=fool-a10-dev-s128 EVAL_AT_SET=fool-a0-dev-s128 REF_A0=0.366
+        REF_A10=0.262 'SMOKE_PLAN="1"' SMOKE_EVERY=1 SMOKE_AT_EVERY=1 'LR_PLAN="5e-5:0.67 2.5e-5:0.33"' WARM_LR=5e-5
+        S_PER_UPDATE_REF=19.3 'EXTRA="--sample-seed 5"')
+mkspec n10e $((NOW - 600)) "${V3SPEC[@]}" INPUTS_V3=1 EFFECT_COLS=541
+runchain n10e STUB_CUDA_ARGS="$T/n10e/cuda_args"
+R=$T/n10e/runs/r1
+check "10e: ends with done" test "$(lastline n10e | sed 's/.*fool-t: //')" = "done"
+check "10e: stage 0 passed" test -f "$R/STAGE0_PASS"
+check "10e: inputs_v3 check ok in stage0.json" python3 -c 'import json,sys; c={x["check"]: x for x in json.load(open(sys.argv[1]))["checks"]}; sys.exit(0 if c["inputs_v3"]["ok"] and not c["inputs_v3"]["warn_only"] else 1)' "$R/stage0.json"
+check "10e: main sessions ran" grep -q "run=r1 " "$T/n10e/calls"
+check "10e: every trainer session has --inputs-v3" not grep -q "v3=0" "$T/n10e/calls"
+check "10e: smoke session has --inputs-v3" grep -q "run=r1-smoke .*v3=1" "$T/n10e/calls"
+check "10e: CUDA check got --inputs-v3 --expect-effect-columns 541" grep -q -- "--inputs-v3 --expect-effect-columns 541" "$T/n10e/cuda_args"
+(bash "$FD/fool_chain.sh" "$T/n10e/line.env" --dry-run > "$T/n10e/dry" 2>&1)
+check "10e: chain dry-run says inputs v3 ON" grep -q "inputs v3: ON" "$T/n10e/dry"
+check "10e: dry-run first main session has --inputs-v3" grep -q "first main session: .*--inputs-v3" "$T/n10e/dry"
+mkspec n10f $((NOW - 600)) "${V3SPEC[@]}" INPUTS_V3=1
+runchain n10f STUB_CUDA_V3=0
+check "10f: stage 0 failed (CUDA check without v3 assertions)" test -f "$T/n10f/runs/r1/STAGE0_FAIL"
+check "10f: inputs_v3 FAIL named" grep -q "FAIL inputs_v3" "$T/n10f/log"
+check "10f: no main session" not grep -q "run=r1 " "$T/n10f/calls"
+mkspec n10g $((NOW - 600)) INPUTS_V3=1
+runchain n10g
+check "10g: transplant start refused" grep -q "INPUTS_V3=1 needs START_MODE checkpoint.*: done$" <(lastline n10g)
+check "10g: nothing ran" test ! -f "$T/n10g/calls"
+mkspec n10h $((NOW - 600)) "${V3SPEC[@]}"
+runchain n10h
+check "10h: stage 0 passed without v3" test -f "$T/n10h/runs/r1/STAGE0_PASS"
+check "10h: no session has --inputs-v3" not grep -q "v3=1" "$T/n10h/calls"
 
 echo "== 8 dry-run"
 mkspec n8 $((NOW - 600))

@@ -7,7 +7,9 @@ Knobs (environment): STUB_N (updates per session without --max-updates, 40), STU
 STUB_SLOPE (eval progress per update, +0.0002), STUB_STEP (a constant
 shift of eval progress after update 4450, 0), STUB_NAN ("U1 U2": a non-finite loss at these updates, once each),
 STUB_COLLAPSE_AT (env steps/s drop to 20 % from this update on), STUB_CUDA_OK (1), STUB_EV_HANG (1 = transplant
-hangs), STUB_CALLS (file: one line per trainer session)."""
+hangs), STUB_CALLS (file: one line per trainer session), STUB_CUDA_V3 (1: with --inputs-v3 the CUDA check reports the
+inputs-v3 assertions; 0 = an old check that does not know them).
+With --inputs-v3 on its command line the trainer stub records v3=1, writes arch inputs_v3 and the v3 monitor keys."""
 import json
 import os
 import random
@@ -62,7 +64,8 @@ def train(argv):
     if calls:
         with open(calls, "a") as f:
             f.write(f"run={run.name} mu={mu} lr={lr} compile={flag(args, '--compile')} mh={flag(args, '--max-hours')} "
-                    f"asc={flag(args, '--ascension')} ev={flag(args, '--eval-seedset')} at={flag(args, '--eval-at-seedset')}\n")
+                    f"asc={flag(args, '--ascension')} ev={flag(args, '--eval-seedset')} at={flag(args, '--eval-at-seedset')} "
+                    f"v3={int('--inputs-v3' in args)}\n")
     st = {}
     try:
         st = json.load(open(run / "status.json"))
@@ -80,7 +83,8 @@ def train(argv):
             comp = args[k + 1]
     cfg["config"] = {"characters": ["FOOL"], "ascension": int(flag(args, "--ascension", "0")), "device": dev,
                      "compile": comp}
-    cfg["arch"] = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True}
+    v3 = "--inputs-v3" in args
+    cfg["arch"] = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True, "inputs_v3": v3}
     cfg["sessions"].append({"update_start": u0, "device": dev, "amp": True, "compile": comp})
     sess = len(cfg["sessions"])
     json.dump(cfg, open(cfgp, "w"))
@@ -106,6 +110,9 @@ def train(argv):
                "t_total_s": 17.0, "wall_s": 17.0 * u, "lr": float(lr or 0), "progress_mean": progress_for(u),
                "inputs.fool_hand.ablate_kl": 1e-7 * (u - 4440), "inputs.v2_static.ablate_kl": 1e-6,
                "upd.in.fool_hand.delta_norm": 1e-4, "by_type.combat.entropy": 0.3, "sys.load1": 1.0}
+        if v3:
+            for o in ("v3_enemy", "v3_global", "v3_pair"):
+                row[f"inputs.{o}.ablate_kl"], row[f"upd.in.{o}.grad_norm"] = 1e-7, 0.1
         with open(run / "metrics.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
         if u == u0 + 1 and "stage0_probe" in rules:
@@ -176,7 +183,15 @@ def ev(argv):
 def cuda(argv):
     out = flag(argv, "--out")
     ok = os.environ.get("STUB_CUDA_OK", "1") == "1"
-    Path(out).write_text(json.dumps({"ok": ok, "weights_hash": "stub", "checks": []}, indent=1))
+    checks = []
+    if "--inputs-v3" in argv and os.environ.get("STUB_CUDA_V3", "1") == "1":
+        checks = [{"check": n, "ok": True, "warn_only": False, "detail": "stub"} for n in (
+            "arch has inputs_v3", "inputs-v3 outlets v3_enemy / v3_global / v3_pair in the model",
+            "library has the inputs-v3 buffers (checkpoint shapes)")]
+    if os.environ.get("STUB_CUDA_ARGS"):
+        with open(os.environ["STUB_CUDA_ARGS"], "a") as f:
+            f.write(" ".join(argv) + "\n")
+    Path(out).write_text(json.dumps({"ok": ok, "weights_hash": "stub", "checks": checks}, indent=1))
     return 0 if ok else 1
 
 

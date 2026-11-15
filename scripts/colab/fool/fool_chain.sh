@@ -46,7 +46,12 @@
 # WARM_U (30) WARM_LR (1e-5) LR_PLAN ("5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20") EVAL_EVERY (100) EVAL_AT_EVERY (300)
 # ENVS (2048) ROLLOUT (64) MINIBATCH (4096) THREADS (12) EXTRA ("") REG_GRACE_U (150) DROP (0.03) COLLAPSE_FRAC (0.4)
 # BASE_TOL (0.03) MIN_UPDATES (300) ASCENSION (0) START_MODE (transplant|checkpoint) EVAL_SET (fool-a0-dev-s128)
-# EVAL_AT_SET (fool-a10-dev-s128) REF_A0 REF_A10 SMOKE_PLAN ("6 3") SMOKE_EVERY (3) SMOKE_AT_EVERY (6) AB_SET ("");
+# EVAL_AT_SET (fool-a10-dev-s128) REF_A0 REF_A10 SMOKE_PLAN ("6 3") SMOKE_EVERY (3) SMOKE_AT_EVERY (6) AB_SET ("")
+# INPUTS_V3 (0; 1 = the start checkpoint reads inputs v3: every trainer session (smoke and main) gets --inputs-v3 in its
+# fixed flag list, fool_cuda_check.py asserts the arch flag / outlets / library buffers, fool_smoke_check.py the smoke
+# run's arch and the three outlets in the monitor; needs START_MODE checkpoint, the start made by `sts2train
+# transplant-v3`) EFFECT_COLS ("": when set, fool_cuda_check.py asserts the start's effect layout has that many columns,
+# 541 = version-7 tables);
 # stand-ins for tests: TRAIN EV CUDA_CHECK UPLOAD SYNC=0 EXPECT_DEVICE
 # EXPECT_COMPILE ALERT_DRY=1 DEVICE COMPILE_MODE; timing knobs WD_POLL (60) WD_STALL_S (2700) WD_FIRST_S (3600)
 # WD_GRACE (60) STATUS_EVERY_S (300) START_MARGIN_S (300) MIN_H (0.05) RECONT_H (0.25) RETRY_SLEEPS ("60 300 900")
@@ -72,7 +77,7 @@ EVAL_AT_SET=fool-a10-dev-s128; SMOKE_PLAN="6 3"; SMOKE_EVERY=3; SMOKE_AT_EVERY=6
 ALERT_DRY=0
 WD_POLL=60; WD_STALL_S=2700; WD_FIRST_S=3600; WD_GRACE=60; STATUS_EVERY_S=300; START_MARGIN_S=300; MIN_H=0.05
 RECONT_H=0.25; RETRY_SLEEPS="60 300 900"; SESSION_MAX=8; SMOKE_SESSION_S=2400; EV_S=900; PREP_EV_S=900; AUX_TO_S=300
-UPLOAD_TO_S=600; PROGRESS_U=100; AB_EV_S=1200
+UPLOAD_TO_S=600; PROGRESS_U=100; AB_EV_S=1200; INPUTS_V3=0; EFFECT_COLS=""
 BUNDLE=""; RUN=""; STUDENT=""; CREATED=""; TRAIN=""; EV=""; CUDA_CHECK=""; UPLOAD=""
 # shellcheck disable=SC1090
 . "$SPEC"
@@ -100,6 +105,14 @@ SMOKE_TARGETS=""; acc=$START_UPDATE
 for k in $SMOKE_PLAN; do acc=$((acc + k)); SMOKE_TARGETS="$SMOKE_TARGETS $acc"; done
 SMOKE_TARGETS=${SMOKE_TARGETS# }; SMOKE_END=$acc
 case "$START_MODE" in transplant|checkpoint) ;; *) finish "START_MODE '$START_MODE' is not transplant / checkpoint"; exit 2 ;; esac
+case "$INPUTS_V3" in 0|1) ;; *) finish "INPUTS_V3 '$INPUTS_V3' is not 0 / 1"; exit 2 ;; esac
+if [ "$INPUTS_V3" = 1 ] && [ "$START_MODE" != checkpoint ]; then
+  finish "INPUTS_V3=1 needs START_MODE checkpoint (a start made by sts2train transplant-v3); the transplant path does not add inputs v3"; exit 2
+fi
+case "$EFFECT_COLS" in *[!0-9]*) finish "EFFECT_COLS '$EFFECT_COLS' is not a number"; exit 2 ;; esac
+CUDA_FLAGS=""
+[ "$INPUTS_V3" = 1 ] && CUDA_FLAGS="--inputs-v3"
+[ -n "$EFFECT_COLS" ] && CUDA_FLAGS="$CUDA_FLAGS --expect-effect-columns $EFFECT_COLS"
 tag_of() { case "$1" in *-a10-*) echo a10 ;; *) echo a0 ;; esac; }
 PRIM=$EVAL_SET; WATCH=$EVAL_AT_SET; PT=$(tag_of "$PRIM"); WT=$(tag_of "$WATCH")
 utc() { date -u -d "@$1" '+%F %T' 2>/dev/null || date -u -r "$1" '+%F %T'; }
@@ -117,6 +130,8 @@ COMMON=(--characters FOOL --ascension "$ASCENSION" --inputs-v2 --inputs-effects 
         --step-cap 3000 --floor-step-cap 80 --loop-breaker off --eval-threads "$THREADS" --eval-at ''
         --best --ckpt-every 50 --ckpt-every-min 20 --keep-ckpts 6 --log-every 1
         --diag-all --ref-checkpoint "$REF_CK" --alert-stop-on-nan)
+# inputs v3: part of the fixed flag list, so it reaches every trainer session (smoke and main) whatever EXTRA says
+[ "$INPUTS_V3" = 1 ] && COMMON+=(--inputs-v3)
 # shellcheck disable=SC2206
 EXTRA_A=($EXTRA)
 alert_cmd() {   # RUN_DIR: the trainer's --alert-cmd (an argument list; the trainer shlex-splits it, no shell)
@@ -132,6 +147,7 @@ main_flags() {   # the per-run part of a main session
 
 if [ "$DRY" = 1 ]; then
   log "dry-run: spec $SPEC (nothing is run, written or uploaded)"
+  log "inputs v3: $([ "$INPUTS_V3" = 1 ] && echo "ON (--inputs-v3 in every trainer session; CUDA check flags:$CUDA_FLAGS)" || echo "off")$([ -n "$EFFECT_COLS" ] && echo "; effect layout must have $EFFECT_COLS columns")"
   log "budget: $BUDGET_UNITS units at $UNITS_PER_HOUR/h from $(utc "$CREATED") UTC: money ends $(utc "$MONEY_END"), chain hard end $(utc "$HARD"), training deadline $(utc "$DL") UTC"
   log "character FOOL, ascension $ASCENSION; primary (periodic, every $EVAL_EVERY) $PRIM, watch (fixed-endpoint, every $EVAL_AT_EVERY) $WATCH"
   log "stage 0: $([ "$START_MODE" = transplant ] && echo "transplant $STUDENT" || echo "copy the checkpoint $STUDENT") -> $START_CK; baselines $PRIM / $WATCH -> $RUN/evals/baseline/{$PT,$WT} (reference ${REF_A0:-cpu}/${REF_A10:-cpu}, tolerance ${BASE_TOL:-0.03}); smoke $SMOKE to $SMOKE_TARGETS"
@@ -287,7 +303,7 @@ if [ ! -f "$RUN/STAGE0_PASS" ]; then
   [ -s "$REF_CK" ] || cp "$START_CK" "$REF_CK"
   if [ ! -f "$RUN/stage0-cuda.json" ] || ! grep -q '"ok": true' "$RUN/stage0-cuda.json"; then
     # shellcheck disable=SC2086
-    tlimit 600 $CUDA_CHECK "$START_CK" --out "$RUN/stage0-cuda.json" --device "$DEVICE" >> "$FLOG" 2>&1 < /dev/null \
+    tlimit 600 $CUDA_CHECK "$START_CK" --out "$RUN/stage0-cuda.json" --device "$DEVICE" $CUDA_FLAGS >> "$FLOG" 2>&1 < /dev/null \
       || log "P: CUDA load check failed (stage 0 will fail on it; see $FLOG)"
   fi
   run_eval "$RUN/evals/baseline/$PT" "$START_CK" "$PRIM" "$PREP_EV_S" || s0_fail "baseline evaluation on $PRIM"

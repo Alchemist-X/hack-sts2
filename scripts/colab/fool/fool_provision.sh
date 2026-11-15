@@ -38,7 +38,10 @@
 # line.env: LR_PLAN WARM_U WARM_LR EVAL_EVERY EVAL_AT_EVERY EXTRA STOP_MARGIN_S FINAL_S, plus (written only when set;
 # run 2) ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET
 # REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S BASE_TOL (stage-0
-# baseline tolerance of fool_smoke_check.py; 0.03 when unset).
+# baseline tolerance of fool_smoke_check.py; 0.03 when unset) INPUTS_V3 (1 = the start reads inputs v3: fool_chain.sh adds
+# --inputs-v3 to every trainer session, the stage-0 checks assert it; stage refuses a bundle that does not know the
+# knob, and INPUTS_V3=1 without START_MODE=checkpoint) EFFECT_COLS (the start's effect-layout column count, asserted by
+# fool_cuda_check.py; 541 = version-7 tables).
 set -u
 DRY=0; [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
 CMD=${1:-}; S=${2:-}
@@ -161,6 +164,17 @@ stage)
   if [ -n "${BASE_TOL:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_smoke_check.py" 2>/dev/null | grep -q BASE_TOL; then
     die "BASE_TOL is set but $BN's fool_smoke_check.py does not read it (the knob would be ignored silently)"
   fi
+  if [ -n "${INPUTS_V3:-}" ] && [ "${INPUTS_V3}" != 0 ]; then
+    [ "$INPUTS_V3" = 1 ] || die "INPUTS_V3 '$INPUTS_V3' is not 0 / 1"
+    [ "${START_MODE:-}" = checkpoint ] || die "INPUTS_V3=1 needs START_MODE=checkpoint (a start made by sts2train transplant-v3)"
+    tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q INPUTS_V3 \
+      && tar -xOzf "$BT" "$BD/fool/fool_cuda_check.py" 2>/dev/null | grep -q -- --inputs-v3 \
+      && tar -xOzf "$BT" "$BD/fool/fool_smoke_check.py" 2>/dev/null | grep -q INPUTS_V3 \
+      || die "INPUTS_V3=1 but $BN's fool_chain.sh / fool_cuda_check.py / fool_smoke_check.py do not read it (the run would not be checked as an inputs-v3 run)"
+  fi
+  if [ -n "${EFFECT_COLS:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q EFFECT_COLS; then
+    die "EFFECT_COLS is set but $BN's fool_chain.sh does not read it (the knob would be ignored silently)"
+  fi
   [ $DRY = 1 ] || [ -f "$KEY" ] || die "bucket key $KEY missing"
   C=$(created); [ -n "$C" ] || { [ $DRY = 1 ] && C=$(date +%s); } ; [ -n "$C" ] || die "no CREATED in $STATE (run new first)"
   guard; tokyo_check
@@ -188,7 +202,7 @@ EXTRA="${EXTRA:-}"
 EOF
   for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
            REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S \
-           ASCENSION_MIX BASE_TOL; do
+           ASCENSION_MIX BASE_TOL INPUTS_V3 EFFECT_COLS; do
     eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"
   done
   say "line.env:"; sed 's/^/    /' "$T/line.env"

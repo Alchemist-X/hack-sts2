@@ -18,5 +18,14 @@ Plan, budget, stop rules and commands: `docs/fool-run-plan-2026-11-14.md`. This 
 | `fool_common.py` | both | shared helpers (budget arithmetic, paired statistics, evaluation readers) |
 | `alert-rules.json` | VM | alert overrides for the main run (reference-KL alert off, approx_kl alert at 0.02) |
 
-Tests (no torch, no GPU, no network): `python3 -I scripts/colab/fool/tests/test_fool_py.py` (23 unit tests) and
-`bash scripts/colab/fool/tests/test_fool_chain.sh` (stub chain, 54 checks, about 30 s).
+Tests (no torch, no GPU, no network): `python3 -I scripts/colab/fool/tests/test_fool_py.py` (56 unit tests) and
+`bash scripts/colab/fool/tests/test_fool_chain.sh` (stub chain, 100 checks, about 90 s).
+
+Inputs v3 (2026-11-15, branch train/fool-v3): a start made by `sts2train transplant-v3` runs with `INPUTS_V3=1` (and
+`START_MODE=checkpoint`) in the arm env. `fool_provision.sh stage` writes it to line.env (and refuses a bundle whose
+scripts do not know it); `fool_chain.sh` then puts `--inputs-v3` into the fixed flag list of EVERY trainer session
+(stage-0 smoke and every main session; EXTRA is not needed for it), passes `--inputs-v3` to `fool_cuda_check.py`
+(asserts arch.inputs_v3, the outlets v3_enemy / v3_global / v3_pair, the library's inputs-v3 buffers), and
+`fool_smoke_check.py` requires the smoke run's arch flag and all three outlets in the monitor (`inputs.v3_*`,
+`upd.in.v3_*`). Evaluations read the architecture from the checkpoint. `EFFECT_COLS=541` additionally makes the CUDA
+check assert the start's effect layout (541 columns = version-7 tables).

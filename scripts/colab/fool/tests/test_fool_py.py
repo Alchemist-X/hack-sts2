@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import fool_alert_push  # noqa: E402
+import fool_cuda_check  # noqa: E402
 import fool_common as C  # noqa: E402
 import fool_guard  # noqa: E402
 import fool_report  # noqa: E402
@@ -448,6 +449,46 @@ class TestSmokeCheck(unittest.TestCase):
         self.assertTrue((r.run / "STAGE0_FAIL").exists())
         self.assertFalse((r.run / "STAGE0_PASS").exists())
 
+    def test_inputs_v3(self):
+        """INPUTS_V3=1: the CUDA check's v3 assertions, the smoke arch flag and all three outlets in the monitor are
+        required; without the knob a v3 smoke run is only a warning."""
+        r, sm = self.make()
+        env = env_for(created=NOW - 1800, INPUTS_V3="1")
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        self.assertIn("inputs_v3", [c["check"] for c in res["checks"] if not c["ok"]])
+        self.assertFalse(res["pass"])
+        names = ("arch has inputs_v3", "inputs-v3 outlets v3_enemy / v3_global / v3_pair in the model",
+                 "library has the inputs-v3 buffers (checkpoint shapes)")
+        (r.run / "stage0-cuda.json").write_text(json.dumps({"ok": True, "weights_hash": "x", "checks": [
+            {"check": n, "ok": True, "warn_only": False, "detail": ""} for n in names]}))
+        cfg = json.loads((sm / "config.json").read_text())
+        cfg["arch"]["inputs_v3"] = True
+        (sm / "config.json").write_text(json.dumps(cfg))
+        rows = [json.loads(l) for l in (sm / "metrics.jsonl").read_text().splitlines()]
+
+        def write_rows(outlets):
+            out = []
+            for row in rows:
+                row = dict(row)
+                for o in outlets:
+                    row[f"inputs.{o}.ablate_kl"], row[f"upd.in.{o}.grad_norm"] = 1e-7, 0.1
+                out.append(json.dumps(row))
+            (sm / "metrics.jsonl").write_text("\n".join(out) + "\n")
+        write_rows(("v3_enemy", "v3_global"))                      # v3_pair missing from the monitor
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        bad = [c for c in res["checks"] if not c["ok"]]
+        self.assertEqual([c["check"] for c in bad], ["inputs_v3"], bad)
+        self.assertIn("v3_pair inputs.NO", bad[0]["detail"])
+        write_rows(("v3_enemy", "v3_global", "v3_pair"))
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        self.assertTrue(res["pass"], [c for c in res["checks"] if not c["ok"]])
+        (r.run / "stage0-cuda.json").write_text(json.dumps({"ok": True, "weights_hash": "x", "checks": []}))
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)    # an old CUDA check
+        self.assertIn("inputs_v3", [c["check"] for c in res["checks"] if not c["ok"]])
+        res = fool_smoke_check.check(sm, r.run, env_for(created=NOW - 1800), NOW, "cuda", "default", False)
+        self.assertTrue(res["pass"])                               # knob unset: v3 run only warned about
+        self.assertTrue([c for c in res["checks"] if c["check"] == "inputs_v3"][0]["warn_only"])
+
     def test_fail_baseline_off(self):
         r, sm = self.make()
         write_eval(r.run / "evals" / "baseline" / "a0", C.A0_SET, 0.30)      # 0.066 off the CPU reference
@@ -634,6 +675,87 @@ class SecondSessionProvisionTests(unittest.TestCase):
         self.assertEqual(rc, 0, out); self.assertNotIn("BASE_TOL", out)
         rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(BASE_TOL="0.10"))
         self.assertNotEqual(rc, 0); self.assertIn("BASE_TOL is set", out)
+
+    def test_stage_inputs_v3_knob(self):
+        def bundle(name, knows):
+            b = self.d / f"{name}.tar.gz"
+            src = self.d / ("src-" + name) / name / "fool"; src.mkdir(parents=True)
+            (src / "fool_chain.sh").write_text("INPUTS_V3=0; EFFECT_COLS=\n" if knows else "echo chain\n")
+            (src / "fool_cuda_check.py").write_text("ap.add_argument('--inputs-v3')\n" if knows else "x = 1\n")
+            (src / "fool_smoke_check.py").write_text("env.get('INPUTS_V3')\n" if knows else "x = 1\n")
+            with tarfile.open(b, "w:gz") as tf:
+                tf.add(src.parent, arcname=name)
+            return b
+        good, old = bundle("sts2fool-v3", True), bundle("sts2fool-old3", False)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)],
+                           self.env(INPUTS_V3="1", START_MODE="checkpoint", EFFECT_COLS="541"))
+        self.assertEqual(rc, 0, out); self.assertIn('INPUTS_V3="1"', out); self.assertIn('EFFECT_COLS="541"', out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(INPUTS_V3="1", START_MODE="checkpoint"))
+        self.assertNotEqual(rc, 0); self.assertIn("INPUTS_V3=1 but", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)], self.env(INPUTS_V3="1", START_MODE="transplant"))
+        self.assertNotEqual(rc, 0); self.assertIn("needs START_MODE=checkpoint", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(EFFECT_COLS="541"))
+        self.assertNotEqual(rc, 0); self.assertIn("EFFECT_COLS is set", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env())
+        self.assertEqual(rc, 0, out); self.assertNotIn("INPUTS_V3", out)
+
+
+class CudaCheckV3Tests(unittest.TestCase):
+    """fool_cuda_check.v3_checks with fake model / library objects (no torch)."""
+    OUT = ("v3_enemy", "v3_global", "v3_pair")
+    BUF = ("enemy_forecast", "enemy_forecast_x", "combat_x")
+
+    class Lin:
+        def __init__(self, shape):
+            self.weight = type("W", (), {"shape": shape})()
+
+    class Spec:
+        def __init__(self, shapes):
+            self.shapes = shapes
+
+        def to_json(self):
+            return {"shapes": self.shapes}
+
+    def model(self, v3=True, outlets=OUT, shapes=None):
+        m = type("M", (), {})()
+        m.arch = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True, "inputs_v3": v3}
+        for o in outlets:
+            setattr(m, o, self.Lin((8, 4)))
+        m.named_parameters = lambda: [(f"{o}.weight", None) for o in outlets] + [("trunk.l1.weight", None)]
+        m.spec = self.Spec(shapes or {"enemy_forecast": [5, 30], "enemy_forecast_x": [5, 4], "combat_x": [8]})
+        return m
+
+    def check3(self, model, want=True, lib=None):
+        out = []
+        lib = lib or self.Spec({"enemy_forecast": [5, 30], "enemy_forecast_x": [5, 4], "combat_x": [8]})
+        fool_cuda_check.v3_checks(model, lib, want, lambda n, ok, d="", warn=False: out.append((n, ok, warn)),
+                                  outlets=self.OUT, buffers=self.BUF)
+        return out
+
+    def test_v3_ok(self):
+        out = self.check3(self.model())
+        self.assertEqual(len(out), 3)
+        self.assertTrue(all(ok for _, ok, _ in out), out)
+
+    def test_v3_missing(self):
+        self.assertFalse(dict((n, ok) for n, ok, _ in self.check3(self.model(v3=False)))["arch has inputs_v3"])
+        out = dict((n, ok) for n, ok, _ in self.check3(self.model(outlets=self.OUT[:2])))
+        self.assertFalse(out["inputs-v3 outlets v3_enemy / v3_global / v3_pair in the model"])
+        out = dict((n, ok) for n, ok, _ in self.check3(self.model(), lib=self.Spec({"combat_x": [8]})))
+        self.assertFalse(out["library has the inputs-v3 buffers (checkpoint shapes)"])
+
+    def test_not_required(self):
+        self.assertEqual(self.check3(self.model(v3=False), want=False), [])
+        out = self.check3(self.model(), want=False)               # a v3 checkpoint without the knob: warning only
+        self.assertEqual(len(out), 1); self.assertFalse(out[0][1]); self.assertTrue(out[0][2])
+
+    def test_dry_run_names_v3(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = fool_cuda_check.main(["ck.pt", "--out", "x.json", "--inputs-v3", "--expect-effect-columns", "541",
+                                       "--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertIn("inputs v3 REQUIRED", buf.getvalue()); self.assertIn("541 columns", buf.getvalue())
 
 
 class ArmEnvTests(unittest.TestCase):

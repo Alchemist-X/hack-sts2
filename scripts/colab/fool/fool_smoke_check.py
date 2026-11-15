@@ -18,6 +18,9 @@ The checks (what never ran on a GPU before):
                                fixed-endpoint (eval-at) one on fool-a10-dev-s128 with its pinned checkpoint
   alert                        the probe rule fired (alerts.jsonl) and fool_alert_push.py uploaded it (alerts-pushed.jsonl
                                "uploaded"; "dry-run" accepted with --alert-dry)
+  inputs_v3                    only with line.env INPUTS_V3=1: the CUDA check asserted inputs v3 (its "arch has
+                               inputs_v3" and outlet checks ok), the smoke run's arch has inputs_v3, and the monitor
+                               lists all three outlets (inputs.v3_{enemy,global,pair}.* and upd.in.v3_{...}.*)
   resume                       two sessions; the second starts at the update after the first one's last
   throughput                   seconds per update after the first row of each session, and the projected number of
                                updates until the training deadline; FAIL under MIN_UPDATES (300)
@@ -39,6 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fool_common as C  # noqa: E402
 
+V3_OUTLETS = ("v3_enemy", "v3_global", "v3_pair")      # = sts2train.model.V3_OUTLETS (this script imports no torch)
 FIELDS = ("loss", "policy_loss", "value_loss", "approx_kl", "grad_norm", "entropy")
 
 
@@ -66,7 +70,8 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
             f"tolerance {tol})")
     cj = C.read_json(main / "stage0-cuda.json", {}) or {}
     add("cuda_load", bool(cj.get("ok")), f"weights hash {cj.get('weights_hash')}, "
-        + "; ".join(f"{c['check']}: {'ok' if c['ok'] else 'no'}" for c in cj.get("checks", [])[:9]))
+        + "; ".join(f"{c['check']}: {'ok' if c['ok'] else 'no'}" for c in cj.get("checks", [])[:12]))
+    want_v3 = str(env.get("INPUTS_V3", "0")).strip() == "1"
 
     cfg = C.read_json(smoke / "config.json", {}) or {}
     cc, arch = cfg.get("config") or {}, cfg.get("arch") or {}
@@ -108,6 +113,20 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
             "sys.*": any(k.startswith("sys.") for k in keys),
             "inputs.v2_* / effects": any(k.startswith("inputs.") and not k.startswith("inputs.fool_") for k in keys)}
     add("monitor", all(want.values()), ", ".join(f"{k} {'yes' if v else 'NO'}" for k, v in want.items()))
+    if want_v3:
+        cuda_v3 = {c.get("check"): bool(c.get("ok")) for c in cj.get("checks", [])}
+        cv = [n for n in ("arch has inputs_v3", "inputs-v3 outlets v3_enemy / v3_global / v3_pair in the model",
+                          "library has the inputs-v3 buffers (checkpoint shapes)") if not cuda_v3.get(n)]
+        outl = {o: (any(k.startswith(f"inputs.{o}.") for k in keys), any(k.startswith(f"upd.in.{o}.") for k in keys))
+                for o in V3_OUTLETS}
+        mon_bad = [o for o, (i, u) in outl.items() if not (i and u)]
+        add("inputs_v3", bool(arch.get("inputs_v3")) and not cv and not mon_bad,
+            f"smoke arch inputs_v3 {bool(arch.get('inputs_v3'))}; CUDA check v3 assertions "
+            + (f"MISSING / failed {cv}" if cv else "ok")
+            + "; monitor " + ", ".join(f"{o} inputs.{'yes' if i else 'NO'} upd.in.{'yes' if u else 'NO'}"
+                                       for o, (i, u) in outl.items()))
+    elif arch.get("inputs_v3"):
+        add("inputs_v3", True, "the smoke run reads inputs v3 but line.env has no INPUTS_V3=1: not asserted", warn=True)
     if expect_device.startswith("cuda"):
         add("monitor_gpu", "sys.gpu_util" in keys, "sys.gpu_util present" if "sys.gpu_util" in keys else
             "no sys.gpu_util (pynvml / nvidia-smi reading failed)", warn=True)
