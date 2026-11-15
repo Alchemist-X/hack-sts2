@@ -203,5 +203,8 @@
     "clauses": [{"trigger": "combat_start", "effect": "summon", "scope": "ally", "amount": 1, "amount_kind": "flat", "monster": "WUPPY"},
                 {"trigger": "combat_start", "effect": "apply_power", "power": "WUPPYS_LOYALTY_POWER", "scope": "ally", "amount": 1, "amount_kind": "flat", "monster": "WUPPY"},
                 {"trigger": "combat_start", "effect": "max_hp", "scope": "ally", "amount": 60, "amount_kind": "set_to", "monster": "WUPPY"},
-                {"trigger": "rest_site", "effect": "heal", "scope": "ally", "amount": 0, "amount_kind": "until_full", "monster": "WUPPY"}]}
+                {"trigger": "rest_site", "effect": "heal", "scope": "ally", "amount": 0, "amount_kind": "until_full", "monster": "WUPPY"}]},
+  "relic:CONDUCTORS_BATON@v0.113.0": {"why": "v7: after a card play that leaves the owner with all 3 Melodies this turn (MelodiesNeeded 3), once per turn (_triggeredThisTurn, reset at the turn start): CONDUCTORS_BATON_POWER 1 = 25% less powered attack damage received until the start of the owner's next turn", "status": "full",
+    "clauses": [{"trigger": "card_played", "freq": "once_per_turn", "cond": "all_melodies", "effect": "damage_mod", "scope": "self", "amount": -25, "amount_kind": "percent", "duration": "until_own_turn_start", "flags": ["received", "powered_attacks"]},
+                {"trigger": "card_played", "freq": "once_per_turn", "cond": "all_melodies", "effect": "apply_power", "power": "CONDUCTORS_BATON_POWER", "scope": "self", "amount": 1, "amount_kind": "flat"}]}
 }

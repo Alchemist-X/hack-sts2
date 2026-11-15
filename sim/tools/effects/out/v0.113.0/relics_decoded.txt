@@ -1155,10 +1155,11 @@ BYRDINE [full] kw=[] slots=['pickup']
   # code-only dropped: WHEN combat_start DO summon TO self
 CONDUCTORS_BATON [full] kw=[] slots=['combat']
   TEXT: 'When you gain every Melody, receive 25% less attack damage until your next turn.'
-  - WHEN melody_gained FREQ next_turn IF all_melodies DO damage_mod -25% TO self FOR until_other  (src 2)
-  - WHEN card_played IF all_melodies DO apply_power CONDUCTORS_BATON_POWER 1 TO self  (src 1)
+  - WHEN card_played FREQ once_per_turn IF all_melodies DO damage_mod -25% TO self FLAGS received|powered_attacks FOR until_own_turn_start  (src 4)
+  - WHEN card_played FREQ once_per_turn IF all_melodies DO apply_power CONDUCTORS_BATON_POWER 1 TO self  (src 4)
   # v7: the status the play applies is named: CONDUCTORS_BATON_POWER
   # code-only dropped: WHEN card_played DO apply_power CONDUCTORS_BATON_POWER 1 TO self
+  # override: v7: after a card play that leaves the owner with all 3 Melodies this turn (MelodiesNeeded 3), once per turn (_triggeredThisTurn, reset at the turn start): CONDUCTORS_BATON_POWER 1 = 25% less powered attack damage received until the start of the owner's next turn
 EXERCISE_MAT [full] kw=[] slots=['combat']
   TEXT: 'Start each combat with {StretchPower} Stretch.'
   - WHEN combat_start DO apply_power STRETCH_POWER 6 TO self  (src 3)
