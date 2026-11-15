@@ -12,7 +12,8 @@
 #   8 --dry-run of the chain and of fool_go.sh: nothing written
 #   9 fool_go.sh dead-man: a chain hanging past the hard end is killed and the log still ends in ": done"
 #  10 run 2 (line.env only): checkpoint start, Ascension 10, swapped sets, one-update stage 0, two-phase plan, the A/B
-#     set in the final stage; 10b the paired drop-from-best rule on the primary set (fool-a10)
+#     set in the final stage; 10b the paired drop-from-best rule on the primary set (fool-a10); 10c / 10d the stage-0
+#     tolerance BASE_TOL from line.env (0.10 passes a start 0.07 off its REF, the default 0.03 fails it)
 # Usage: bash scripts/colab/fool/tests/test_fool_chain.sh   (exit 0 = every check passed)
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -157,6 +158,23 @@ mkspec n10b $((NOW - 600)) START_MODE=checkpoint ASCENSION=10 EVAL_SET=fool-a10-
 runchain n10b STUB_SLOPE=-0.0004
 check "10b: next phase on fool-a10" grep -q '"action": "next_phase", "rule": "drop_from_best", "reason": "fool-a10-dev-s128' "$T/n10b/runs/r1/guard.jsonl"
 check "10b: ends done" test "$(lastline n10b | sed 's/.*fool-t: //')" = "done"
+
+echo "== 10c/10d stage-0 tolerance from line.env: a start 0.07 off its REF passes with BASE_TOL=0.10, fails at the default"
+for n in n10c n10d; do
+  tol=; [ $n = n10c ] && tol=BASE_TOL=0.10
+  mkspec $n $((NOW - 600)) START_MODE=checkpoint ASCENSION=10 EVAL_SET=fool-a10-dev-s128 EVAL_AT_SET=fool-a0-dev-s128 \
+    REF_A0=0.366 REF_A10=0.332 'SMOKE_PLAN="1"' SMOKE_EVERY=1 SMOKE_AT_EVERY=1 \
+    'LR_PLAN="5e-5:0.67 2.5e-5:0.33"' WARM_LR=1.25e-5 S_PER_UPDATE_REF=19.3 $tol
+  runchain $n
+done
+check "10c: stage 0 passed" test -f "$T/n10c/runs/r1/STAGE0_PASS"
+check "10c: tolerance 0.1 used" grep -q "tolerance 0.1)" "$T/n10c/runs/r1/stage0.json"
+(bash "$FD/fool_chain.sh" "$T/n10c/line.env" --dry-run > "$T/n10c/dry" 2>&1)
+check "10c: chain dry-run names it" grep -q "tolerance 0.10)" "$T/n10c/dry"
+check "10d: stage 0 failed" test -f "$T/n10d/runs/r1/STAGE0_FAIL"
+check "10d: default tolerance 0.03" grep -q "tolerance 0.03)" "$T/n10d/runs/r1/stage0.json"
+check "10d: no main session" not grep -q "run=r1 " "$T/n10d/calls"
+check "10d: ends stage 0 failed, done" grep -q "stage 0 failed (smoke checks (see stage0.json)): done$" <(lastline n10d)
 
 echo "== 8 dry-run"
 mkspec n8 $((NOW - 600))

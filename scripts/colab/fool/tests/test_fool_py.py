@@ -455,6 +455,19 @@ class TestSmokeCheck(unittest.TestCase):
         self.assertFalse(res["pass"])
         self.assertIn("baseline_a0", [c["check"] for c in res["checks"] if not c["ok"]])
 
+    def test_base_tol_knob(self):
+        r, sm = self.make()
+        write_eval(r.run / "evals" / "baseline" / "a0", C.A0_SET, 0.30)      # 0.066 off the CPU reference
+        res = fool_smoke_check.check(sm, r.run, env_for(created=NOW - 1800, BASE_TOL="0.10"), NOW, "cuda", "default",
+                                     False)
+        self.assertTrue(res["pass"], [c for c in res["checks"] if not c["ok"]])
+        self.assertIn("tolerance 0.1)", [c["detail"] for c in res["checks"] if c["check"] == "baseline_a0"][0])
+        res = fool_smoke_check.check(sm, r.run, env_for(created=NOW - 1800, BASE_TOL="0.05"), NOW, "cuda", "default",
+                                     False)
+        self.assertIn("baseline_a0", [c["check"] for c in res["checks"] if not c["ok"]])
+        res = fool_smoke_check.check(sm, r.run, env_for(created=NOW - 1800), NOW, "cuda", "default", False)
+        self.assertIn("tolerance 0.03)", [c["detail"] for c in res["checks"] if c["check"] == "baseline_a0"][0])
+
     def test_fail_alert_not_uploaded(self):
         r, sm = self.make()
         (sm / "alerts-pushed.jsonl").write_text(json.dumps({"rule": "stage0_probe", "pushed": "failed: x"}) + "\n")
@@ -602,6 +615,25 @@ class SecondSessionProvisionTests(unittest.TestCase):
         self.assertNotEqual(rc, 0); self.assertIn("ASCENSION_MIX is set", out)
         rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(b)], self.env())
         self.assertEqual(rc, 0, out); self.assertNotIn("ASCENSION_MIX", out)
+
+
+    def test_stage_writes_base_tol_only_when_set(self):
+        def bundle(name, smoke_text):
+            b = self.d / f"{name}.tar.gz"
+            src = self.d / ("src-" + name) / name / "fool"; src.mkdir(parents=True)
+            (src / "fool_chain.sh").write_text("#!/bin/bash\\necho chain\\n")
+            (src / "fool_smoke_check.py").write_text(smoke_text)
+            with tarfile.open(b, "w:gz") as tf:
+                tf.add(src.parent, arcname=name)
+            return b
+        good = bundle("sts2fool-tol", "tol = float(env.get('BASE_TOL', 0.03))\n")
+        old = bundle("sts2fool-old", "tol = 0.03\n")
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)], self.env(BASE_TOL="0.10"))
+        self.assertEqual(rc, 0, out); self.assertIn('BASE_TOL="0.10"', out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)], self.env())
+        self.assertEqual(rc, 0, out); self.assertNotIn("BASE_TOL", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(BASE_TOL="0.10"))
+        self.assertNotEqual(rc, 0); self.assertIn("BASE_TOL is set", out)
 
 
 class ArmEnvTests(unittest.TestCase):

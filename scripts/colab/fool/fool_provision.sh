@@ -37,7 +37,8 @@
 # (student-k20-u4440.pt: the file name under /content/sts2/start), START_UPDATE (4440), and the plan knobs written to
 # line.env: LR_PLAN WARM_U WARM_LR EVAL_EVERY EVAL_AT_EVERY EXTRA STOP_MARGIN_S FINAL_S, plus (written only when set;
 # run 2) ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET
-# REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S.
+# REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S BASE_TOL (stage-0
+# baseline tolerance of fool_smoke_check.py; 0.03 when unset).
 set -u
 DRY=0; [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
 CMD=${1:-}; S=${2:-}
@@ -157,6 +158,9 @@ stage)
   if [ -n "${ASCENSION_MIX:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q ASCENSION_MIX; then
     die "ASCENSION_MIX is set but $BN's fool_chain.sh does not read it (the knob would be ignored silently)"
   fi
+  if [ -n "${BASE_TOL:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_smoke_check.py" 2>/dev/null | grep -q BASE_TOL; then
+    die "BASE_TOL is set but $BN's fool_smoke_check.py does not read it (the knob would be ignored silently)"
+  fi
   [ $DRY = 1 ] || [ -f "$KEY" ] || die "bucket key $KEY missing"
   C=$(created); [ -n "$C" ] || { [ $DRY = 1 ] && C=$(date +%s); } ; [ -n "$C" ] || die "no CREATED in $STATE (run new first)"
   guard; tokyo_check
@@ -184,7 +188,7 @@ EXTRA="${EXTRA:-}"
 EOF
   for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
            REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S \
-           ASCENSION_MIX; do
+           ASCENSION_MIX BASE_TOL; do
     eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"
   done
   say "line.env:"; sed 's/^/    /' "$T/line.env"
