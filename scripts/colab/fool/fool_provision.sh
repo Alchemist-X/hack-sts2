@@ -10,6 +10,9 @@
 #                          early) goes to the state file; adds `Host colab-SESSION` to the ssh config
 #   keepalive SESSION      register "SESSION <chain log>" with the Tokyo keepalive (pings the kernel every 5 min, stops
 #                          the runtime when the chain log ends in ": done"); must follow `new` at once
+#   backstop SESSION       (standard since run 2) start ~/sts2keep/backstop_SESSION.sh on the Tokyo VM: it runs
+#                          `colab stop -s SESSION` at CREATED + BUDGET_UNITS / UNITS_PER_HOUR h - BACKSTOP_MARGIN_S (120)
+#                          whatever the chain, the keepalive or the Mac do, removes the keepalive row, and exits
 #   stage SESSION BUNDLE   one scp of BUNDLE (sts2fool-<sha>.tar.gz; a -noaot bundle is refused) + the bucket key;
 #                          unpack under /content/sts2; copy start_line.sh and fool_go.sh to /content/sts2; fetch the
 #                          k20 student from the bucket (STUDENT_BLOB) and check its sha256; write /content/sts2/line.env
@@ -25,12 +28,15 @@
 # a billing CPU ghost session).
 # Env: RUN_NAME (fool-a0-01), BUDGET_UNITS (60), UNITS_PER_HOUR (6.7), COLAB (~/.local/bin/colab), FOOL_OPS_DIR
 # (~/.config/sts2train/fool: state + ssh config), KEY (~/.config/sts2train/gcs-sts2-ckpt.json: never printed, only
-# copied to the VM), BUCKET, STUDENT_BLOB (runs/k20-kick/checkpoints/ckpt-0004440.pt), STUDENT_SHA256, and the plan
-# knobs written to line.env: LR_PLAN WARM_U WARM_LR EVAL_EVERY EVAL_AT_EVERY EXTRA STOP_MARGIN_S FINAL_S.
+# copied to the VM), BUCKET, STUDENT_BLOB (runs/k20-kick/checkpoints/ckpt-0004440.pt), STUDENT_SHA256, STUDENT_NAME
+# (student-k20-u4440.pt: the file name under /content/sts2/start), START_UPDATE (4440), and the plan knobs written to
+# line.env: LR_PLAN WARM_U WARM_LR EVAL_EVERY EVAL_AT_EVERY EXTRA STOP_MARGIN_S FINAL_S, plus (written only when set;
+# run 2) ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET
+# REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S.
 set -u
 DRY=0; [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
 CMD=${1:-}; S=${2:-}
-[ -n "$CMD" ] && [ -n "$S" ] || { sed -n '2,30p' "$0"; exit 2; }
+[ -n "$CMD" ] && [ -n "$S" ] || { sed -n '2,36p' "$0"; exit 2; }
 shift 2
 RUN_NAME=${RUN_NAME:-fool-a0-01}
 COLAB=${COLAB:-$HOME/.local/bin/colab}
@@ -43,7 +49,7 @@ BUCKET=${BUCKET:-gomoku-zero-20260816-ai-sts2train}
 STUDENT_BLOB=${STUDENT_BLOB:-runs/k20-kick/checkpoints/ckpt-0004440.pt}
 STUDENT_SHA256=${STUDENT_SHA256:-834b2a3efee69c1ee5aa273225ff04578946ff374e80e1a4def2e817512ffc5b}
 VM=/content/sts2; H=colab-$S; RUN=$VM/runs/$RUN_NAME; LOG=$VM/runs/$RUN_NAME.chain.log
-STUDENT=$VM/start/student-k20-u4440.pt
+STUDENT=$VM/start/${STUDENT_NAME:-student-k20-u4440.pt}
 TVM=instance-tokyo-0701-predict-raven; TPROJ=(--project project-a1c77ca6-822b-4f49-916 --zone asia-northeast1-b)
 
 say() { echo "$(date '+%F %T') fool-provision[$CMD $S]$([ $DRY = 1 ] && echo ' DRY-RUN'): $*"; }
@@ -109,6 +115,28 @@ keepalive)
   A 180 gcloud compute scp "$HOME/.config/colab-cli/sessions.json" "$TVM:~/.config/colab-cli/sessions.json" "${TPROJ[@]}" < /dev/null
   A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "if grep -q '^$S ' ~/sts2keep/sessions.txt; then echo present; else echo '$S $LOG' >> ~/sts2keep/sessions.txt; echo added; fi; test -f ~/sts2keep/RUN && echo RUN-flag || echo 'WARNING: keepalive loop not running'; pgrep -af '[c]olab_keepalive' || echo 'WARNING: no colab_keepalive process'" < /dev/null
   ;;
+backstop)
+  C=$(created); [ -n "$C" ] || { [ $DRY = 1 ] && C=$(date +%s); }; [ -n "$C" ] || die "no CREATED in $STATE (run new first)"
+  BT_AT=$(python3 -I -c 'import sys; c, u, h, m = int(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]); print(c + int(u / h * 3600) - m)' \
+            "$C" "${BUDGET_UNITS:-60}" "${UNITS_PER_HOUR:-6.7}" "${BACKSTOP_MARGIN_S:-120}")
+  say "backstop: colab stop -s $S at epoch $BT_AT ($(date -u -r "$BT_AT" '+%F %T' 2>/dev/null || date -u -d "@$BT_AT" '+%F %T') UTC)"
+  BS=$(sed -e "s/@S@/$S/g" -e "s/@RUN@/$RUN_NAME/g" -e "s/@T@/$BT_AT/g" -e "s/@C@/$C/g" \
+           -e "s|@WHAT@|${BUDGET_UNITS:-60} units at ${UNITS_PER_HOUR:-6.7}/h minus ${BACKSTOP_MARGIN_S:-120} s|" <<'BSEOF'
+#!/bin/bash
+# independent hard stop of Colab session @S@ (@RUN@): @WHAT@, from creation @C@
+export PATH=$HOME/.local/bin:$PATH
+T=@T@
+while [ "$(date +%s)" -lt $T ]; do sleep 60; done
+echo "$(date -u +%FT%TZ) backstop: stopping @S@" >> ~/sts2keep/keepalive.log
+timeout -k 5 120 colab --auth=adc stop -s @S@ >> ~/sts2keep/keepalive.log 2>&1
+grep -v "^@S@ " ~/sts2keep/sessions.txt > ~/sts2keep/sessions.tmp; mv ~/sts2keep/sessions.tmp ~/sts2keep/sessions.txt
+echo "$(date -u +%FT%TZ) backstop: done" >> ~/sts2keep/keepalive.log
+BSEOF
+)
+  if [ $DRY = 1 ]; then echo "   the script that would be written to ~/sts2keep/backstop_$S.sh on $TVM:"; echo "$BS" | sed 's/^/     | /'; fi
+  B64=$(printf '%s\n' "$BS" | base64 | tr -d '\n')
+  A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "pgrep -f '[b]ackstop_$S[.]sh' > /dev/null && { echo 'backstop already running'; exit 0; }; echo $B64 | base64 -d > ~/sts2keep/backstop_$S.sh && chmod +x ~/sts2keep/backstop_$S.sh && cd ~/sts2keep && (setsid nohup bash ~/sts2keep/backstop_$S.sh > /dev/null 2>&1 < /dev/null &); sleep 2; pgrep -af '[b]ackstop_$S[.]sh' || echo 'WARNING: backstop not running'" < /dev/null
+  ;;
 stage)
   BT=${1:-}; [ -f "$BT" ] || die "usage: $0 stage $S BUNDLE.tar.gz (no file '$BT')"
   BN=$(basename "$BT"); BD=${BN%.tar.gz}
@@ -130,7 +158,7 @@ STOP_MARGIN_S=${STOP_MARGIN_S:-900}
 FINAL_S=${FINAL_S:-1800}
 TAG=${TAG:-fool}
 BUCKET=$BUCKET
-START_UPDATE=4440
+START_UPDATE=${START_UPDATE:-4440}
 WARM_U=${WARM_U:-30}
 WARM_LR=${WARM_LR:-1e-5}
 LR_PLAN="${LR_PLAN:-5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20}"
@@ -138,6 +166,10 @@ EVAL_EVERY=${EVAL_EVERY:-100}
 EVAL_AT_EVERY=${EVAL_AT_EVERY:-300}
 EXTRA="${EXTRA:-}"
 EOF
+  for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
+           REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S; do
+    eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"
+  done
   say "line.env:"; sed 's/^/    /' "$T/line.env"
   R 120 "if pgrep -f 'bash fool_go[.]sh' > /dev/null || pgrep -f 'fool/fool_chain[.]sh' > /dev/null; then echo CHAIN-RUNNING; exit 3; fi; mkdir -p $VM/runs $VM/start" \
     || die "the chain is running on $S (or the ssh failed)"
@@ -161,7 +193,7 @@ status)
   R 90 "tail -n 12 $LOG 2>/dev/null || echo 'no chain log'; F=\$(sed -n 's/^FOOL_DIR=//p' $VM/line.env); python3 -I \$F/fool_status.py $RUN --line-env $VM/line.env --print --dry-run; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader"
   C=$(created); [ -n "$C" ] && say "runtime age $(( ($(date +%s) - C) / 60 )) min"
   ;;
-*) sed -n '2,30p' "$0"; exit 2 ;;
+*) sed -n '2,36p' "$0"; exit 2 ;;
 esac
 [ $DRY = 1 ] && rm -rf "$OPS"
 exit 0

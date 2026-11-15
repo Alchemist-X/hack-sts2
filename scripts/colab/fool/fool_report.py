@@ -5,7 +5,10 @@ The result summary for the user, in plain Chinese: RUN/final/summary.md (to read
 numbers). Inputs, all optional (whatever is missing is reported as missing, never guessed):
   RUN/evals/baseline/{a0,a10}     the converted start (update 4440) on fool-a0-dev-s128 / fool-a10-dev-s128
   RUN/evals/final/{a0,a10}        the newest checkpoint on the same seeds, same bundle, same device
-  RUN/evals/final/best-a0         best.pt (selected on fool-a0 itself: shown, marked as selected, never the headline)
+  RUN/evals/final/best-<tag>      best.pt (selected on the periodic set itself: shown, marked as selected, never the
+                                  headline)
+  RUN/evals/final/ab-{start,final}  run 2: the start and the newest checkpoint on the frozen final-only A/B set
+                                  (fool-a10-ab-s512, 512 seeds), paired: the headline of run 2
   RUN/evals/final/checkpoint.txt  which checkpoint the final evaluations used
   RUN/phases.jsonl                the learning-rate phases the chain ran ({name, lr, start_update, end_update, why})
   RUN/guard.jsonl, RUN/alerts.jsonl, RUN/metrics.jsonl, RUN/evals.jsonl, RUN/stage0.json, RUN/final/stop_reason.txt
@@ -24,7 +27,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fool_common as C  # noqa: E402
 
-SETS = (("a0", C.A0_SET, "A0（基础难度）"), ("a10", C.A10_SET, "A10（进阶 10）"))
+NAMES = {"a0": "A0（基础难度）", "a10": "A10（进阶 10）"}
+SETS = (("a0", C.A0_SET, NAMES["a0"]), ("a10", C.A10_SET, NAMES["a10"]))     # display order (both runs)
 
 
 def f4(x):
@@ -79,16 +83,28 @@ def build(run: Path, env: dict) -> dict:
         bdir, fdir = run / "evals" / "baseline" / tag, run / "evals" / "final" / tag
         base, fin = C.eval_overview(bdir), C.eval_overview(fdir)
         p = C.paired(C.game_progress(fdir), C.game_progress(bdir)) if (base and fin) else None
+        at = {x["seedset"]: x["eval_at"] for x in C.run_sets(env)}.get(sset, tag == "a10")
         curve = [[r.get("update"), round(C.num(r["progress_mean"]), 4), r.get("wins")]
-                 for r in C.eval_rows(run, sset, eval_at=(tag == "a10"))]
+                 for r in C.eval_rows(run, sset, eval_at=at)]
         res["sets"][tag] = {"seedset": sset, "baseline": base, "final": fin, "paired": p, "verdict": verdict(p),
                             "curve": curve}
-    bd = run / "evals" / "final" / "best-a0"
+    ptag = C.run_sets(env)[0]["tag"]
+    res["primary"] = {"tag": ptag, "seedset": C.run_sets(env)[0]["seedset"]}
+    res["ascension"] = int(env.get("ASCENSION", 0) or 0)
+    res["start_desc"] = env.get("START_DESC") or "Silent 学生 u4440 转换后的模型（三组输入全开）"
+    bd = run / "evals" / "final" / f"best-{ptag}"
     best = C.eval_overview(bd)
     res["best_a0"] = None
     if best:
-        p = C.paired(C.game_progress(bd), C.game_progress(run / "evals" / "baseline" / "a0"))
-        res["best_a0"] = {"final": best, "paired": p}
+        p = C.paired(C.game_progress(bd), C.game_progress(run / "evals" / "baseline" / ptag))
+        res["best_a0"] = {"final": best, "paired": p, "tag": ptag}
+    res["ab"] = None
+    ab_s, ab_f = run / "evals" / "final" / "ab-start", run / "evals" / "final" / "ab-final"
+    os_, of_ = C.eval_overview(ab_s), C.eval_overview(ab_f)
+    if os_ or of_:
+        p = C.paired(C.game_progress(ab_f), C.game_progress(ab_s)) if (os_ and of_) else None
+        res["ab"] = {"seedset": env.get("AB_SET") or C.AB_SET, "start": os_, "final": of_, "paired": p,
+                     "verdict": verdict(p)}
     alerts = C.read_jsonl(run / "alerts.jsonl")
     by_rule = {}
     for a in alerts:
@@ -119,6 +135,17 @@ def markdown(r: dict) -> str:
     L = [f"# 愚者（FOOL）训练结果：{r['run']}", "", f"生成时间 {r['generated']}。", ""]
     a0, a10 = r["sets"]["a0"], r["sets"]["a10"]
     L += ["## 结论", ""]
+    ab = r.get("ab")
+    if ab:
+        p, so, fo = ab["paired"], ab["start"] or {}, ab["final"] or {}
+        if p:
+            L.append(f"- **主结论（只在最后用一次的 {ab['seedset']}，512 个冻结种子）**：最终 {f4(fo.get('mean'))}，起点 "
+                     f"{f4(so.get('mean'))}，配对差 {p['mean']:+.4f}（95% 区间 {p['lo']:+.4f} 到 {p['hi']:+.4f}）——"
+                     f"{ab['verdict']}；通关 起点 {so.get('wins', '—')}/{so.get('games', '—')}（"
+                     f"{pct(so.get('win_lo'))}–{pct(so.get('win_hi'))}），最终 {fo.get('wins', '—')}/{fo.get('games', '—')}（"
+                     f"{pct(fo.get('win_lo'))}–{pct(fo.get('win_hi'))}）。")
+        else:
+            L.append(f"- 主结论（{ab['seedset']}）：缺少起点或最终的评测，无法配对。")
     for tag, _, name in SETS:
         s = r["sets"][tag]
         p = s["paired"]
@@ -130,12 +157,14 @@ def markdown(r: dict) -> str:
     wins = [(r["sets"][t]["final"] or {}).get("wins") for t in ("a0", "a10")]
     L.append(f"- 通关局数：A0 {wins[0] if wins[0] is not None else '—'} / 128，A10 "
              f"{wins[1] if wins[1] is not None else '—'} / 128。")
-    L += ["", "这些数字只来自一次训练、每组 128 个固定种子；配对区间包含 0 时不能说训练有效。训练过程中用 A0 开发集做过"
-          "自动决策（降学习率、停止），所以 A0 开发集上的最终数字不是干净的留出测试。", ""]
+    pn = NAMES.get(r.get("primary", {}).get("tag", "a0"), "A0")
+    L += ["", "这些数字只来自一次训练、每组 128 个固定种子；配对区间包含 0 时不能说训练有效。训练过程中用 "
+          f"{pn} 开发集做过自动决策（降学习率、停止、best.pt），所以它上面的最终数字不是干净的留出测试"
+          + ("；512 局的 A/B 集训练中从未使用，是干净的。" if r.get("ab") else "。"), ""]
 
     L += ["## 运行概况", ""]
     u = r["updates"]
-    L.append(f"- 起点：Silent 学生 u4440 转换后的模型（三组输入全开），角色 FOOL，难度 A0，无老师。")
+    L.append(f"- 起点：{r.get('start_desc')}，角色 FOOL，训练难度 A{r.get('ascension', 0)}，无老师。")
     L.append(f"- 更新次数：{u['start']} → {u['end']}（训练 {u['trained']} 次更新），训练时长约 "
              f"{r['train_hours'] if r['train_hours'] is not None else '—'} 小时。")
     L.append(f"- 算力：按每小时 {r['units_per_hour_assumed']} 单位估算，约用 {r['units_est'] if r['units_est'] is not None else '—'}"
@@ -170,7 +199,8 @@ def markdown(r: dict) -> str:
     if r.get("best_a0"):
         b = r["best_a0"]
         p = b["paired"]
-        L += ["", f"另：训练中 A0 评测最好的检查点（best.pt，是在 A0 开发集上挑出来的，有选择偏差，只作参考）：{f4(b['final']['mean'])}"
+        bn = NAMES.get(b.get("tag", "a0"), "A0")
+        L += ["", f"另：训练中 {bn} 评测最好的检查点（best.pt，是在这个开发集上挑出来的，有选择偏差，只作参考）：{f4(b['final']['mean'])}"
               + (f"，配对差 {p['mean']:+.4f} [{p['lo']:+.4f}, {p['hi']:+.4f}]" if p else "") + "。"]
 
     L += ["", "## 训练中的评测", ""]

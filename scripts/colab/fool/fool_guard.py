@@ -12,21 +12,27 @@ Actions, checked in this order (the first that applies wins):
   next_phase     first non-finite loss (alerts.jsonl rule loss_not_finite, or a metrics row with a non-finite loss /
   stop_training  approx_kl / grad_norm): resume from the last checkpoint at the next, lower learning rate; the second one
                  ends training
-  stop_training  regression against the start: the last two periodic evaluations on fool-a0-dev-s128 (or the last two
-                 fixed-endpoint evaluations on fool-a10-dev-s128), both at least REG_GRACE_U updates after the start,
-                 each have a paired per-seed difference against the start's own evaluation (same seeds, same bundle,
-                 same device) whose 95 % t interval lies entirely below 0 and whose mean is at most -REG_MIN_DROP
+  stop_training  regression against the start: on either evaluation set (line.env EVAL_SET, periodic; EVAL_AT_SET,
+                 fixed-endpoint; run 1: fool-a0 / fool-a10, run 2 swaps them), the last two evaluations, both at least
+                 REG_GRACE_U updates after the start, each have a paired per-seed difference against the start's own
+                 evaluation (same seeds, same bundle, same device) whose 95 % t interval lies entirely below 0 and whose
+                 mean is at most -REG_MIN_DROP_<TAG> (else -REG_MIN_DROP, 0.01)
   restart        throughput collapse: the median env_steps_per_s of the last 10 rows of the current session is under
   stop_training  COLLAPSE_FRAC (0.4) of the reference (median of rows 15..45 of the first session that has 45 rows);
                  the first collapse restarts the session (fresh env pool), the second ends training
-  next_phase     drop from the best: the last two periodic fool-a0 evaluations of the current learning-rate phase are each
-                 more than DROP (0.03) below the best evaluation so far AND each is significantly below it paired on the
-                 same seeds (95 % interval entirely below 0): the learning rate goes down a step early (k20's lesson:
-                 the level only held and rose at lower rates); in the last phase this ends training
+  next_phase     drop from the best (paired, two in a row): the last two periodic evaluations on EVAL_SET, both inside
+  stop_training  the current learning-rate phase, each have a paired per-seed difference against the best periodic
+                 evaluation BEFORE them (same seeds) whose 95 % t interval lies entirely below 0 (and whose mean is at
+                 most -DROP; DROP defaults to 0, i.e. the interval alone decides); once per phase. Action: the next,
+                 lower phase of the plan early; in the last phase, end training.
+                 (Run 1's rule compared with the best over ALL rows, excluded the best from the two "latest" rows, and
+                 used a 0.03 raw-mean gap: when the newest evaluation was itself a new best it compared the two rows
+                 BEFORE it with it and fired on an improvement. Both of run 1's step-downs were that case.)
   ok             none of the above
 
 RUN/phase.json (written by the chain): {"name", "lr", "start_update", "index", "last"}. Thresholds come from line.env
-(REG_GRACE_U 150, REG_MIN_DROP 0.01, DROP 0.03, COLLAPSE_FRAC 0.4) and the baselines from RUN/evals/baseline/{a0,a10}.
+(REG_GRACE_U 150, REG_MIN_DROP 0.01, REG_MIN_DROP_A0 / _A10, DROP 0, COLLAPSE_FRAC 0.4) and the baselines from
+RUN/evals/baseline/<tag> (tag a0 / a10 of the set).
 --dry-run: the same decision, but nothing is written (guard.jsonl / guard_state.json untouched).
 """
 from __future__ import annotations
@@ -47,6 +53,34 @@ NONFINITE_FIELDS = ("loss", "policy_loss", "value_loss", "approx_kl", "grad_norm
 def _median(xs):
     xs = sorted(xs)
     return xs[len(xs) // 2] if xs else None
+
+
+def drop_from_best(run: Path, env: dict, p_start: int = 0, rows=None):
+    """The drop-from-best test on the periodic EVAL_SET rows (or `rows`, for replaying a sequence): None, or
+    {"updates": [u1, u2], "best": u_best, "paired": [p1, p2], "why": text} when the last two rows are both after
+    p_start and each is below the best earlier row with a paired 95 % interval entirely below 0 (mean <= -DROP)."""
+    sset = C.run_sets(env)[0]["seedset"]
+    rows = C.eval_rows(run, sset, eval_at=False) if rows is None else rows
+    if len(rows) < 3:
+        return None
+    last2, prior = rows[-2:], rows[:-2]
+    if int(last2[0].get("update") or 0) <= p_start:
+        return None
+    best = max(prior, key=lambda r: C.num(r["progress_mean"]))
+    bg = C.game_progress(C.eval_dir_of(run, best))
+    drop = float(env.get("DROP", 0) or 0)
+    prs = []
+    for r in last2:
+        p = C.paired(C.game_progress(C.eval_dir_of(run, r)), bg)
+        if p is None or p["n"] < 32 or p["hi"] >= 0 or p["mean"] > -drop:
+            return None
+        prs.append(p)
+    why = (f"{sset}: updates {last2[0]['update']} / {last2[1]['update']} at "
+           f"{C.num(last2[0]['progress_mean']):.4f} / {C.num(last2[1]['progress_mean']):.4f}, paired against the best "
+           f"earlier evaluation ({C.num(best['progress_mean']):.4f} at {best['update']}) "
+           f"{prs[0]['mean']:+.4f} [{prs[0]['lo']:+.4f}, {prs[0]['hi']:+.4f}] and "
+           f"{prs[1]['mean']:+.4f} [{prs[1]['lo']:+.4f}, {prs[1]['hi']:+.4f}]")
+    return {"updates": [last2[0]["update"], last2[1]["update"]], "best": best["update"], "paired": prs, "why": why}
 
 
 def decide(run: Path, env: dict, now: float, state: dict) -> dict:
@@ -95,16 +129,18 @@ def decide(run: Path, env: dict, now: float, state: dict) -> dict:
 
     # ---- regression against the start
     grace = int(env.get("REG_GRACE_U", 150))
-    for tag, sset, at in (("a0", C.A0_SET, False), ("a10", C.A10_SET, True)):
+    for st in C.run_sets(env):
+        tag, sset = st["tag"], st["seedset"]
         base = C.game_progress(run / "evals" / "baseline" / tag)
         if not base:
             continue
-        rows = [r for r in C.eval_rows(run, sset, eval_at=at) if int(r.get("update") or 0) >= start_u + grace]
+        rows = [r for r in C.eval_rows(run, sset, eval_at=st["eval_at"])
+                if int(r.get("update") or 0) >= start_u + grace]
         if len(rows) < 2:
             continue
         last2 = rows[-2:]
         prs = [C.paired(C.game_progress(C.eval_dir_of(run, r)), base) for r in last2]
-        min_drop = float(env.get("REG_MIN_DROP", 0.01))
+        min_drop = float(env.get(f"REG_MIN_DROP_{tag.upper()}", env.get("REG_MIN_DROP", 0.01)))
         if all(p is not None and p["n"] >= 32 and p["hi"] < 0 and p["mean"] <= -min_drop for p in prs):
             key = f"reg:{tag}:{last2[-1]['update']}"
             if key not in handled:
@@ -139,33 +175,17 @@ def decide(run: Path, env: dict, now: float, state: dict) -> dict:
                     return act("stop_training", "throughput_collapse", why + ": second collapse", key)
                 return act("restart", "throughput_collapse", why + ": restarting the session", key)
 
-    # ---- drop from the best (paired) inside the current phase
-    drop = float(env.get("DROP", 0.03))
-    rows = C.eval_rows(run, C.A0_SET, eval_at=False)
-    if len(rows) >= 3:
-        best = max(rows, key=lambda r: C.num(r["progress_mean"]))
-        cur = [r for r in rows if int(r.get("update") or 0) > p_start and r is not best]
-        if len(cur) >= 2:
-            last2 = cur[-2:]
-            bg = C.game_progress(C.eval_dir_of(run, best))
-            ok_drop = True
-            for r in last2:
-                if C.num(r["progress_mean"]) >= C.num(best["progress_mean"]) - drop:
-                    ok_drop = False
-                    break
-                p = C.paired(C.game_progress(C.eval_dir_of(run, r)), bg)
-                if p is None or p["n"] < 32 or p["hi"] >= 0:
-                    ok_drop = False
-                    break
-            key = f"drop:{phase.get('name', '?')}:{last2[-1]['update']}"
-            if ok_drop and key not in handled and not any(h.startswith(f"drop:{phase.get('name', '?')}:")
-                                                          for h in handled):
-                why = (f"{C.A0_SET}: updates {last2[0]['update']} / {last2[1]['update']} at "
-                       f"{C.num(last2[0]['progress_mean']):.4f} / {C.num(last2[1]['progress_mean']):.4f}, best "
-                       f"{C.num(best['progress_mean']):.4f} at {best['update']}")
-                if last_phase:
-                    return act("stop_training", "drop_from_best", why + " (last phase)", key)
-                return act("next_phase", "drop_from_best", why + ": next, lower learning rate", key)
+    # ---- drop from the best: the last two periodic evaluations, both in this phase, each paired-significantly below
+    # the best periodic evaluation before them
+    pname = phase.get("name", "?")
+    hit = drop_from_best(run, env, p_start)
+    if hit is not None:
+        key = f"drop:{pname}:{hit['updates'][-1]}"
+        if key not in handled and not any(h.startswith(f"drop:{pname}:") for h in handled):
+            why = hit["why"]
+            if last_phase:
+                return act("stop_training", "drop_from_best", why + " (last phase)", key)
+            return act("next_phase", "drop_from_best", why + ": next, lower learning rate", key)
 
     state["handled"] = sorted(handled)
     return {"action": "ok", "rule": "", "reason": ""}

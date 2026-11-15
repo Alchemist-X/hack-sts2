@@ -11,6 +11,8 @@
 #   6 training deadline already past: no main session, final stage; 7 hard end past: nothing runs, ends at once
 #   8 --dry-run of the chain and of fool_go.sh: nothing written
 #   9 fool_go.sh dead-man: a chain hanging past the hard end is killed and the log still ends in ": done"
+#  10 run 2 (line.env only): checkpoint start, Ascension 10, swapped sets, one-update stage 0, two-phase plan, the A/B
+#     set in the final stage; 10b the paired drop-from-best rule on the primary set (fool-a10)
 # Usage: bash scripts/colab/fool/tests/test_fool_chain.sh   (exit 0 = every check passed)
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -120,6 +122,39 @@ mkspec n7 $((NOW - BUDGET_S))
 runchain n7
 check "7: nothing ran" test ! -f "$T/n7/calls"
 check "7: budget exhausted" grep -q "budget exhausted before the start: done$" <(lastline n7)
+
+echo "== 10 run 2: a checkpoint start at Ascension 10, swapped sets, one-update stage 0, plan-only lr, A/B set at the end"
+mkspec n10 $((NOW - 600)) START_MODE=checkpoint ASCENSION=10 EVAL_SET=fool-a10-dev-s128 EVAL_AT_SET=fool-a0-dev-s128 \
+  REF_A0=0.366 REF_A10=0.262 'SMOKE_PLAN="1"' SMOKE_EVERY=1 SMOKE_AT_EVERY=1 AB_SET=fool-a10-ab-s512 \
+  'LR_PLAN="5e-5:0.67 2.5e-5:0.33"' WARM_LR=1.25e-5 REG_MIN_DROP_A0=0.05 S_PER_UPDATE_REF=19.3
+runchain n10
+R=$T/n10/runs/r1
+check "10: ends with done" test "$(lastline n10 | sed 's/.*fool-t: //')" = "done"
+check "10: exactly one done line" test "$(ndone n10)" = 1
+check "10: start copied, not converted" test "$(cat "$R/checkpoints/ckpt-0004440.pt")" = "student"
+check "10: no transplant" not grep -q "transplant" "$R/checkpoints/ckpt-0004440.pt"
+check "10: stage 0 passed" test -f "$R/STAGE0_PASS"
+check "10: smoke = one update" grep -q '"update": 4441' "$R-smoke/status.json"
+check "10: one smoke session" test "$(grep -c 'run=r1-smoke ' "$T/n10/calls")" = 1
+check "10: stage 0 baseline vs REF" grep -q "line.env REF_A10" "$R/stage0.json"
+check "10: every session at A10" not grep -q "asc=0" "$T/n10/calls"
+check "10: primary set a10, watch a0" grep -q "run=r1 .*ev=fool-a10-dev-s128 at=fool-a0-dev-s128" "$T/n10/calls"
+check "10: phases W M1 M2" test "$(python3 -c 'import json,sys; print(" ".join(json.loads(l)["name"] for l in open(sys.argv[1])))' "$R/phases.jsonl")" = "W M1 M2"
+check "10: lr plan" test "$(grep 'run=r1 ' "$T/n10/calls" | grep -o 'lr=[0-9e.-]*' | sort -u | tr '\n' ' ')" = "lr=1.25e-5 lr=2.5e-5 lr=5e-5 "
+check "10: A/B final + start" test -f "$R/evals/final/ab-final/report.json" -a -f "$R/evals/final/ab-start/report.json"
+check "10: A/B 512 games" test "$(ls "$R/evals/final/ab-final/games" | wc -l | tr -d ' ')" = 512
+check "10: A/B compare" test -f "$R/evals/final/compare-ab.json"
+check "10: final dev evals" test -f "$R/evals/final/a10/report.json" -a -f "$R/evals/final/a0/report.json"
+check "10: report headline A/B" grep -q "主结论" "$R/final/summary.md"
+check "10: report says A10 training" grep -q "训练难度 A10" "$R/final/summary.md"
+check "10: no guard step on a rising run" test ! -s "$R/guard.jsonl"
+echo "== 10b run 2 with a steady decline on the primary set: the paired rule steps down, then stops in the last phase"
+mkspec n10b $((NOW - 600)) START_MODE=checkpoint ASCENSION=10 EVAL_SET=fool-a10-dev-s128 EVAL_AT_SET=fool-a0-dev-s128 \
+  REF_A0=0.366 REF_A10=0.262 'SMOKE_PLAN="1"' SMOKE_EVERY=1 SMOKE_AT_EVERY=1 AB_SET=fool-a10-ab-s512 \
+  'LR_PLAN="5e-5:0.67 2.5e-5:0.33"' WARM_LR=1.25e-5 REG_MIN_DROP_A0=0.05 S_PER_UPDATE_REF=19.3
+runchain n10b STUB_SLOPE=-0.0004
+check "10b: next phase on fool-a10" grep -q '"action": "next_phase", "rule": "drop_from_best", "reason": "fool-a10-dev-s128' "$T/n10b/runs/r1/guard.jsonl"
+check "10b: ends done" test "$(lastline n10b | sed 's/.*fool-t: //')" = "done"
 
 echo "== 8 dry-run"
 mkspec n8 $((NOW - 600))

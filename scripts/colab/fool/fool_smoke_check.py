@@ -21,6 +21,11 @@ The checks (what never ran on a GPU before):
   resume                       two sessions; the second starts at the update after the first one's last
   throughput                   seconds per update after the first row of each session, and the projected number of
                                updates until the training deadline; FAIL under MIN_UPDATES (300)
+Run 2 (line.env): the sets come from EVAL_SET / EVAL_AT_SET, the references from REF_A0 / REF_A10 (run 1's own
+evaluations of the start checkpoint), the ascension from ASCENSION; a one-session smoke (SMOKE_PLAN="1") has no
+resume to check (resume passed on the GPU in run 1, and the main run's first session is itself a resume) and needs one
+periodic evaluation instead of two; its throughput comes from S_PER_UPDATE_REF (run 1's measured speed: the single
+row holds the compile, about 11 minutes in run 1), else from that row (errs slow).
 --dry-run: the same report, but no marker and no stage0.json is written.
 """
 from __future__ import annotations
@@ -47,14 +52,18 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
     start = int(env.get("START_UPDATE", C.START_UPDATE))
     end = int(env.get("SMOKE_END", start + 9))
     tol = float(env.get("BASE_TOL", 0.03))
-    for tag, sset in (("a0", C.A0_SET), ("a10", C.A10_SET)):
+    sets = C.run_sets(env)
+    for st_ in sets:
+        tag, sset = st_["tag"], st_["seedset"]
         ov = C.eval_overview(main / "evals" / "baseline" / tag)
         if not ov:
             add(f"baseline_{tag}", False, "no baseline evaluation")
             continue
-        ref = C.CPU_REF[sset]
-        add(f"baseline_{tag}", ov["games"] == 128 and abs(ov["mean"] - ref) <= tol,
-            f"{ov['games']} games, mean {ov['mean']:.4f} (CPU reference {ref:.4f}, tolerance {tol})")
+        ref = C.ref_score(env, sset)
+        src = "line.env REF_" + tag.upper() if C.num(env.get("REF_" + tag.upper())) is not None else "CPU reference"
+        add(f"baseline_{tag}", ov["games"] == 128 and ref is not None and abs(ov["mean"] - ref) <= tol,
+            f"{ov['games']} games, mean {ov['mean']:.4f} ({src} {ref if ref is None else round(ref, 4)}, "
+            f"tolerance {tol})")
     cj = C.read_json(main / "stage0-cuda.json", {}) or {}
     add("cuda_load", bool(cj.get("ok")), f"weights hash {cj.get('weights_hash')}, "
         + "; ".join(f"{c['check']}: {'ok' if c['ok'] else 'no'}" for c in cj.get("checks", [])[:9]))
@@ -67,7 +76,8 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
     amp_ok = (not expect_device.startswith("cuda")) or bool(last_s.get("amp"))
     comp_ok = (last_s.get("compile") or cc.get("compile")) == expect_compile
     inp_ok = all(arch.get(k) for k in ("inputs_v2", "inputs_effects", "inputs_fool"))
-    char_ok = list(cc.get("characters") or []) == ["FOOL"] and int(cc.get("ascension", -1)) == 0
+    asc = int(env.get("ASCENSION", 0) or 0)
+    char_ok = list(cc.get("characters") or []) == ["FOOL"] and int(cc.get("ascension", -1)) == asc
     add("config", dev_ok and amp_ok and comp_ok and inp_ok and char_ok,
         f"device {last_s.get('device')}, amp {last_s.get('amp')}, compile {last_s.get('compile')}, arch inputs "
         f"{[k for k in ('inputs_v2', 'inputs_effects', 'inputs_fool') if arch.get(k)]}, characters "
@@ -102,13 +112,19 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
         add("monitor_gpu", "sys.gpu_util" in keys, "sys.gpu_util present" if "sys.gpu_util" in keys else
             "no sys.gpu_util (pynvml / nvidia-smi reading failed)", warn=True)
 
-    a0 = C.eval_rows(smoke, C.A0_SET, eval_at=False)
-    add("eval_a0", len(a0) >= 2 and all(int(r.get("games") or 0) == 128 for r in a0),
-        "; ".join(f"u{r['update']} {C.num(r['progress_mean']):.4f} ({r.get('seconds')} s)" for r in a0) or "none")
-    a10 = C.eval_rows(smoke, C.A10_SET, eval_at=True)
+    n_sessions = len(str(env.get("SMOKE_PLAN", "6 3")).split())
+    pr, wa = sets
+    a0 = C.eval_rows(smoke, pr["seedset"], eval_at=False)
+    need = 2 if n_sessions >= 2 else 1
+    add(f"eval_{pr['tag']}", len(a0) >= need and all(int(r.get("games") or 0) == 128 for r in a0),
+        f"{pr['seedset']} (periodic): "
+        + ("; ".join(f"u{r['update']} {C.num(r['progress_mean']):.4f} ({r.get('seconds')} s)" for r in a0) or "none"))
+    a10 = C.eval_rows(smoke, wa["seedset"], eval_at=True)
     pinned = [r for r in a10 if (smoke / str(r.get("checkpoint") or "-")).is_file()]
-    add("eval_a10", len(a10) >= 1 and len(pinned) == len(a10),
-        "; ".join(f"u{r['update']} {C.num(r['progress_mean']):.4f} pinned {r.get('checkpoint')}" for r in a10) or "none")
+    add(f"eval_{wa['tag']}", len(a10) >= 1 and len(pinned) == len(a10),
+        f"{wa['seedset']} (fixed-endpoint): "
+        + ("; ".join(f"u{r['update']} {C.num(r['progress_mean']):.4f} pinned {r.get('checkpoint')}" for r in a10)
+           or "none"))
     errs = [r for r in C.read_jsonl(smoke / "evals.jsonl") if r.get("error")]
     if errs:
         add("eval_errors", False, "; ".join(f"u{r.get('update')} {r.get('seedset')}: {r.get('error')}" for r in errs[:3]))
@@ -123,22 +139,34 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
     for r in rows:
         by_s.setdefault(r.get("session"), []).append(int(r["update"]))
     ss = sorted(by_s, key=lambda x: (str(type(x)), x))
-    res_ok = len(ss) >= 2 and min(by_s[ss[1]]) == max(by_s[ss[0]]) + 1
     st = C.read_json(smoke / "status.json", {}) or {}
-    add("resume", res_ok and int(st.get("update") or 0) == end,
-        f"sessions {[(s, min(by_s[s]), max(by_s[s])) for s in ss]}, status update {st.get('update')}")
+    if n_sessions >= 2:
+        res_ok = len(ss) >= 2 and min(by_s[ss[1]]) == max(by_s[ss[0]]) + 1
+        add("resume", res_ok and int(st.get("update") or 0) == end,
+            f"sessions {[(s, min(by_s[s]), max(by_s[s])) for s in ss]}, status update {st.get('update')}")
+    else:
+        add("resume", int(st.get("update") or 0) == end,
+            f"one session (SMOKE_PLAN {env.get('SMOKE_PLAN')}): status update {st.get('update')} (want {end}); the "
+            "resume of a session passed on the GPU in run 1", warn=int(st.get("update") or 0) == end)
 
     # throughput: drop each session's first row (compile, env pool fill)
     first = {s: min(v) for s, v in by_s.items()}
     tt = [C.num(r.get("t_total_s")) for r in rows if int(r["update"]) != first.get(r.get("session"))
           and C.num(r.get("t_total_s"))]
     spu = sorted(tt)[len(tt) // 2] if tt else None
+    spu_src = "rows after each session's first"
+    if spu is None and C.num(env.get("S_PER_UPDATE_REF")):    # a one-update smoke: its only row holds the compile
+        spu, spu_src = C.num(env.get("S_PER_UPDATE_REF")), "line.env S_PER_UPDATE_REF (run 1's measured speed)"
+    if spu is None and rows:          # no reference either: the single row (compile + evals included: errs slow)
+        one = [C.num(r.get("t_total_s")) for r in rows if C.num(r.get("t_total_s"))]
+        if one:
+            spu, spu_src = max(one), "the single smoke row, compile and evaluations included"
     b = C.budget(env)
     left = max(0.0, b["train_deadline"] - now) if b["created"] else None
     proj = int(left / spu) if (spu and left is not None) else None
     min_u = int(env.get("MIN_UPDATES", 300))
     add("throughput", spu is not None and (proj is None or proj >= min_u),
-        f"median {spu if spu is None else round(spu, 1)} s/update (rows after each session's first); projected "
+        f"median {spu if spu is None else round(spu, 1)} s/update ({spu_src}); projected "
         f"{proj} updates until the training deadline (minimum {min_u})")
     ok = all(c["ok"] or c["warn_only"] for c in out)
     return {"pass": ok, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "s_per_update": spu,

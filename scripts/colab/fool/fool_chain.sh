@@ -31,6 +31,13 @@
 # Re-running the chain continues: the start and the baselines are kept, stage 0 is skipped once RUN/STAGE0_PASS
 # exists, finished phases are listed in RUN/phases_done.txt, RUN/TRAINING_OVER skips stage 1, finished evaluations
 # (report.json) are kept.
+# Run 2 (docs/fool-run2-plan-2026-11-15.md) uses the same chain through line.env parameters only: START_MODE=checkpoint
+# (STUDENT is already a full Fool checkpoint: copied, not converted), ASCENSION=10, EVAL_SET=fool-a10-dev-s128 /
+# EVAL_AT_SET=fool-a0-dev-s128 (the primary curve and the regression watch swap), REF_A0 / REF_A10 (stage 0 reproduces
+# run 1's evaluations of the start), SMOKE_PLAN="1" with SMOKE_EVERY=1 / SMOKE_AT_EVERY=1 (stage 0 = one update with
+# one in-training evaluation on each set), AB_SET=fool-a10-ab-s512 (stage 2 only: the newest checkpoint AND the start on
+# 512 frozen seeds, paired; first in the final stage so the headline fits), REG_MIN_DROP_A0 (a wider regression margin
+# on the watch set).
 # Log: "YYYY-MM-DD HH:MM:SS fool-<TAG>: ..." on stdout (redirected by start_line.sh to <RUN>.chain.log). Every terminal
 # path ends with a line ending in ": done" and no earlier line does (the Tokyo keepalive stops the runtime on it).
 #
@@ -38,7 +45,9 @@
 # UNITS_PER_HOUR (6.7) STOP_MARGIN_S (900) FINAL_S (1800) TAG (fool) BUCKET STS (/content/sts2) START_UPDATE (4440)
 # WARM_U (30) WARM_LR (1e-5) LR_PLAN ("5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20") EVAL_EVERY (100) EVAL_AT_EVERY (300)
 # ENVS (2048) ROLLOUT (64) MINIBATCH (4096) THREADS (12) EXTRA ("") REG_GRACE_U (150) DROP (0.03) COLLAPSE_FRAC (0.4)
-# BASE_TOL (0.03) MIN_UPDATES (300); stand-ins for tests: TRAIN EV CUDA_CHECK UPLOAD SYNC=0 EXPECT_DEVICE
+# BASE_TOL (0.03) MIN_UPDATES (300) ASCENSION (0) START_MODE (transplant|checkpoint) EVAL_SET (fool-a0-dev-s128)
+# EVAL_AT_SET (fool-a10-dev-s128) REF_A0 REF_A10 SMOKE_PLAN ("6 3") SMOKE_EVERY (3) SMOKE_AT_EVERY (6) AB_SET ("");
+# stand-ins for tests: TRAIN EV CUDA_CHECK UPLOAD SYNC=0 EXPECT_DEVICE
 # EXPECT_COMPILE ALERT_DRY=1 DEVICE COMPILE_MODE; timing knobs WD_POLL (60) WD_STALL_S (2700) WD_FIRST_S (3600)
 # WD_GRACE (60) STATUS_EVERY_S (300) START_MARGIN_S (300) MIN_H (0.05) RECONT_H (0.25) RETRY_SLEEPS ("60 300 900")
 # SESSION_MAX (8) SMOKE_SESSION_S (2400) EV_S (900) PREP_EV_S (900) AUX_TO_S (300) UPLOAD_TO_S (600).
@@ -58,11 +67,12 @@ if [ -z "$SPEC" ] || [ ! -f "$SPEC" ]; then finish "usage: fool_chain.sh LINE_EN
 BUDGET_UNITS=60; UNITS_PER_HOUR=6.7; STOP_MARGIN_S=900; FINAL_S=1800; STS=/content/sts2
 BUCKET=gomoku-zero-20260816-ai-sts2train; SYNC=1; START_UPDATE=4440; WARM_U=30; WARM_LR=1e-5
 LR_PLAN="5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20"; EVAL_EVERY=100; EVAL_AT_EVERY=300; ENVS=2048; ROLLOUT=64
-MINIBATCH=4096; THREADS=12; EXTRA=""; DEVICE=cuda; COMPILE_MODE=default; EXPECT_DEVICE=""; EXPECT_COMPILE=""
+MINIBATCH=4096; THREADS=12; EXTRA=""; ASCENSION=0; START_MODE=transplant; EVAL_SET=fool-a0-dev-s128
+EVAL_AT_SET=fool-a10-dev-s128; SMOKE_PLAN="6 3"; SMOKE_EVERY=3; SMOKE_AT_EVERY=6; AB_SET=""; DEVICE=cuda; COMPILE_MODE=default; EXPECT_DEVICE=""; EXPECT_COMPILE=""
 ALERT_DRY=0
 WD_POLL=60; WD_STALL_S=2700; WD_FIRST_S=3600; WD_GRACE=60; STATUS_EVERY_S=300; START_MARGIN_S=300; MIN_H=0.05
 RECONT_H=0.25; RETRY_SLEEPS="60 300 900"; SESSION_MAX=8; SMOKE_SESSION_S=2400; EV_S=900; PREP_EV_S=900; AUX_TO_S=300
-UPLOAD_TO_S=600; PROGRESS_U=100
+UPLOAD_TO_S=600; PROGRESS_U=100; AB_EV_S=1200
 BUNDLE=""; RUN=""; STUDENT=""; CREATED=""; TRAIN=""; EV=""; CUDA_CHECK=""; UPLOAD=""
 # shellcheck disable=SC1090
 . "$SPEC"
@@ -86,14 +96,18 @@ c, u, h, m, f = int(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), int(sy
 me = c + int(u / h * 3600); print(me, me - m, me - m - f)' "$CREATED" "$BUDGET_UNITS" "$UNITS_PER_HOUR" "$STOP_MARGIN_S" "$FINAL_S")
 START_CK=$RUN/checkpoints/ckpt-$(printf '%07d' "$START_UPDATE").pt
 REF_CK=$STS/start/s-fool-u$START_UPDATE.pt
-SMOKE_A=$((START_UPDATE + 6)); SMOKE_END=$((START_UPDATE + 9))
-A0=fool-a0-dev-s128; A10=fool-a10-dev-s128
+SMOKE_TARGETS=""; acc=$START_UPDATE
+for k in $SMOKE_PLAN; do acc=$((acc + k)); SMOKE_TARGETS="$SMOKE_TARGETS $acc"; done
+SMOKE_TARGETS=${SMOKE_TARGETS# }; SMOKE_END=$acc
+case "$START_MODE" in transplant|checkpoint) ;; *) finish "START_MODE '$START_MODE' is not transplant / checkpoint"; exit 2 ;; esac
+tag_of() { case "$1" in *-a10-*) echo a10 ;; *) echo a0 ;; esac; }
+PRIM=$EVAL_SET; WATCH=$EVAL_AT_SET; PT=$(tag_of "$PRIM"); WT=$(tag_of "$WATCH")
 utc() { date -u -d "@$1" '+%F %T' 2>/dev/null || date -u -r "$1" '+%F %T'; }
 now() { date +%s; }
 
 # the recipe: everything a resumed k20 checkpoint would otherwise inherit is given explicitly (readiness document)
 # shellcheck disable=SC2206
-COMMON=(--characters FOOL --ascension 0 --inputs-v2 --inputs-effects --inputs-fool
+COMMON=(--characters FOOL --ascension "$ASCENSION" --inputs-v2 --inputs-effects --inputs-fool
         --rollout "$ROLLOUT" --minibatch "$MINIBATCH" --epochs 1 --device "$DEVICE" --amp --compile "$COMPILE_MODE"
         --kick-coef 0 --kick-value-coef 0 --teacher none
         --start-mode stream --start-saves none --harvest off --macros all --overlap off
@@ -111,15 +125,16 @@ alert_cmd() {   # RUN_DIR: the trainer's --alert-cmd (an argument list; the trai
   else echo "python3 $HERE/fool_alert_push.py --run $1 --dry-run"; fi
 }
 main_flags() {   # the per-run part of a main session
-  echo --eval-every "$EVAL_EVERY" --eval-seedset "$A0" --eval-at-every "$EVAL_AT_EVERY" --eval-at-seedset "$A10" \
+  echo --eval-every "$EVAL_EVERY" --eval-seedset "$PRIM" --eval-at-every "$EVAL_AT_EVERY" --eval-at-seedset "$WATCH" \
        --eval-at-modes greedy-off --pin-every 100 --alert-rules "$HERE/alert-rules.json" \
-       --alert-baseline-eval "$RUN/evals/baseline/a0"
+       --alert-baseline-eval "$RUN/evals/baseline/$PT"
 }
 
 if [ "$DRY" = 1 ]; then
   log "dry-run: spec $SPEC (nothing is run, written or uploaded)"
   log "budget: $BUDGET_UNITS units at $UNITS_PER_HOUR/h from $(utc "$CREATED") UTC: money ends $(utc "$MONEY_END"), chain hard end $(utc "$HARD"), training deadline $(utc "$DL") UTC"
-  log "stage 0: transplant $STUDENT -> $START_CK; baselines $A0 / $A10 -> $RUN/evals/baseline/{a0,a10}; smoke $SMOKE to $SMOKE_A then $SMOKE_END"
+  log "character FOOL, ascension $ASCENSION; primary (periodic, every $EVAL_EVERY) $PRIM, watch (fixed-endpoint, every $EVAL_AT_EVERY) $WATCH"
+  log "stage 0: $([ "$START_MODE" = transplant ] && echo "transplant $STUDENT" || echo "copy the checkpoint $STUDENT") -> $START_CK; baselines $PRIM / $WATCH -> $RUN/evals/baseline/{$PT,$WT} (reference ${REF_A0:-cpu}/${REF_A10:-cpu}, tolerance ${BASE_TOL:-0.03}); smoke $SMOKE to $SMOKE_TARGETS"
   MS=$(( CREATED + 3600 )); log "stage 1 (main start assumed at creation + 1 h = $(utc "$MS") UTC): W to update $((START_UPDATE + WARM_U)) at lr $WARM_LR"
   cum=0
   for e in $LR_PLAN; do
@@ -129,7 +144,8 @@ if [ "$DRY" = 1 ]; then
     log "  phase lr $lr until $(utc "$end") UTC"
   done
   log "first main session: $TRAIN $RUN $THREADS $ENVS ${COMMON[*]} $(main_flags) --alert-cmd \"$(alert_cmd "$RUN")\" --max-updates $((START_UPDATE + WARM_U)) --lr $WARM_LR --max-hours H ${EXTRA_A[*]+${EXTRA_A[*]}}"
-  log "stage 2: final evals of the newest checkpoint on $A0 and $A10, compare with the baselines, fool_report.py, upload, final/DONE"
+  [ -n "$AB_SET" ] && log "stage 2 first: the newest checkpoint and the start on $AB_SET (paired, final only)"
+  log "stage 2: final evals of the newest checkpoint on $PRIM and $WATCH, compare with the baselines, fool_report.py, upload, final/DONE"
   finish "dry-run"; exit 0
 fi
 
@@ -184,6 +200,8 @@ trap 'exit 143' TERM INT HUP
 
 mkdir -p "$RUN/checkpoints" "$RUN/evals/baseline" "$STS/start" 2>/dev/null || mkdir -p "$RUN/checkpoints" "$RUN/evals/baseline"
 cp "$SPEC" "$RUN/line.env" 2>/dev/null || true
+# the derived values the VM-side checkers read from RUN/line.env (the spec itself does not need them)
+{ echo "SMOKE_END=$SMOKE_END"; echo "EVAL_SET=$PRIM"; echo "EVAL_AT_SET=$WATCH"; echo "ASCENSION=$ASCENSION"; } >> "$RUN/line.env" 2>/dev/null || true
 unset STS2_GAME_VERSION STS2SIM_GAME_VERSION STS2_FOOL_LOCKED     # v0.113.0 default rules, Fool unlocked
 export STS2VEC_AOT_LIB="$BUNDLE/lib/Sts2Sim.Vec.so" STS2VEC_SEEDSETS="$BUNDLE/seedsets" STS2_EFFECTS_DIR="$BUNDLE/effects/v0.113.0"
 LAST_STATUS=0
@@ -245,6 +263,12 @@ s0_fail() { log "STAGE 0 FAILED: $*"; echo "stage 0 failed: $*" > "$RUN/final_re
 if [ ! -f "$RUN/STAGE0_PASS" ]; then
   ensure_wheels || s0_fail "wheel install"
   # ---- P: the converted start
+  if [ ! -s "$START_CK" ] && [ "$START_MODE" = checkpoint ]; then
+    [ -s "$STUDENT" ] || s0_fail "start checkpoint $STUDENT missing"
+    log "P: start = the checkpoint $STUDENT as it is (no conversion; it has every input set)"
+    mkdir -p "$STS/start"; cp "$STUDENT" "$REF_CK" && cp "$REF_CK" "$START_CK" || s0_fail "copying $STUDENT"
+    log "P: start checkpoint $START_CK ($(fsize "$START_CK") bytes)"
+  fi
   if [ ! -s "$START_CK" ]; then
     [ -s "$STUDENT" ] || s0_fail "student checkpoint $STUDENT missing"
     T=$STS/start; mkdir -p "$T"
@@ -262,20 +286,21 @@ if [ ! -f "$RUN/STAGE0_PASS" ]; then
     tlimit 600 $CUDA_CHECK "$START_CK" --out "$RUN/stage0-cuda.json" --device "$DEVICE" >> "$FLOG" 2>&1 < /dev/null \
       || log "P: CUDA load check failed (stage 0 will fail on it; see $FLOG)"
   fi
-  run_eval "$RUN/evals/baseline/a0" "$START_CK" "$A0" "$PREP_EV_S" || s0_fail "baseline evaluation on $A0"
-  run_eval "$RUN/evals/baseline/a10" "$START_CK" "$A10" "$PREP_EV_S" || s0_fail "baseline evaluation on $A10"
+  run_eval "$RUN/evals/baseline/$PT" "$START_CK" "$PRIM" "$PREP_EV_S" || s0_fail "baseline evaluation on $PRIM"
+  run_eval "$RUN/evals/baseline/$WT" "$START_CK" "$WATCH" "$PREP_EV_S" || s0_fail "baseline evaluation on $WATCH"
   push_status force
   # ---- S: the GPU smoke (two sessions, the second a resume)
-  log "S: smoke $SMOKE: $START_UPDATE -> $SMOKE_A, then resume -> $SMOKE_END"
+  log "S: smoke $SMOKE: $START_UPDATE -> $SMOKE_TARGETS (one session per target, each a resume of the one before)"
   rm -rf "$SMOKE"; mkdir -p "$SMOKE/checkpoints"; cp "$START_CK" "$SMOKE/checkpoints/"
   PROBE='{"cooldown_s": 1800, "rules": [{"name": "ref_kl_high", "enabled": false}, {"name": "stage0_probe", "type": "above", "field": "update", "threshold": 0, "for": 1, "cooldown_s": 1000000000}]}'
-  for mu in $SMOKE_A $SMOKE_END; do
+  for mu in $SMOKE_TARGETS; do
     t=$(capped "$SMOKE_SESSION_S"); [ "$t" -ge 300 ] || s0_fail "no time left for the smoke"
     echo "=== $(date -u '+%F %T') smoke session to $mu" >> "$SLOG"
     # shellcheck disable=SC2086
-    tlimit "$t" $TRAIN "$SMOKE" "$THREADS" "$ENVS" "${COMMON[@]}" --eval-every 3 --eval-seedset "$A0" \
-      --eval-at-every 6 --eval-at-seedset "$A10" --eval-at-modes greedy-off --pin-every 3 --diag-every 3 \
-      --diag-probe-every 1 --ref-every 3 --alert-rules "$PROBE" --alert-baseline-eval "$RUN/evals/baseline/a0" \
+    tlimit "$t" $TRAIN "$SMOKE" "$THREADS" "$ENVS" "${COMMON[@]}" --eval-every "$SMOKE_EVERY" --eval-seedset "$PRIM" \
+      --eval-at-every "$SMOKE_AT_EVERY" --eval-at-seedset "$WATCH" --eval-at-modes greedy-off --pin-every "$SMOKE_EVERY" \
+      --diag-every "$SMOKE_EVERY" --diag-probe-every 1 --ref-every "$SMOKE_EVERY" --alert-rules "$PROBE" \
+      --alert-baseline-eval "$RUN/evals/baseline/$PT" \
       --alert-cmd "$(alert_cmd "$SMOKE")" --lr "$WARM_LR" --max-updates "$mu" --max-hours 1 \
       ${EXTRA_A[@]+"${EXTRA_A[@]}"} >> "$SLOG" 2>&1 < /dev/null
     rc=$?; log "S: session to $mu ended rc $rc at update $(status_update "$SMOKE")"
@@ -437,11 +462,20 @@ CK=$(newest_ckpt)
 if [ -n "$CK" ]; then
   ensure_wheels || true
   prev=$(cat "$F/checkpoint.txt" 2>/dev/null || true)
-  [ -n "$prev" ] && [ "$prev" != "$CK" ] && { log "newest checkpoint changed: redoing the final evals"; rm -rf "$F/a0" "$F/a10"; }
+  [ -n "$prev" ] && [ "$prev" != "$CK" ] && { log "newest checkpoint changed: redoing the final evals"; rm -rf "$F/a0" "$F/a10" "$F/ab-final"; }
   echo "$CK" > "$F/checkpoint.txt"
   log "stage 2: final evals of ${CK##*/} (update $(status_update)); $(left_to "$HARD") s to the hard end"
-  run_eval "$F/a0" "$CK" "$A0" "$EV_S"
-  run_eval "$F/a10" "$CK" "$A10" "$EV_S"
+  if [ -n "$AB_SET" ]; then      # the frozen final-only A/B set: newest vs start, paired on the same 512 seeds
+    run_eval "$F/ab-final" "$CK" "$AB_SET" "$AB_EV_S"
+    run_eval "$F/ab-start" "$REF_CK" "$AB_SET" "$AB_EV_S"     # REF_CK: the start's copy that pruning never touches
+    if [ -f "$F/ab-final/report.json" ] && [ -f "$F/ab-start/report.json" ]; then
+      # shellcheck disable=SC2086
+      tlimit "$(capped "$AUX_TO_S")" $EV compare "$F/ab-start" "$F/ab-final" --labels start,final --json "$F/compare-ab.json" \
+        > "$F/compare-ab.txt" 2>&1 < /dev/null || log "compare ab failed"
+    fi
+  fi
+  run_eval "$F/$PT" "$CK" "$PRIM" "$EV_S"
+  run_eval "$F/$WT" "$CK" "$WATCH" "$EV_S"
   for t in a0 a10; do
     [ -f "$F/$t/report.json" ] && [ -f "$RUN/evals/baseline/$t/report.json" ] || continue
     # shellcheck disable=SC2086
@@ -449,7 +483,7 @@ if [ -n "$CK" ]; then
       > "$F/compare-$t.txt" 2>&1 < /dev/null || log "compare $t failed"
   done
   if [ -f "$RUN/checkpoints/best.pt" ] && [ "$(capped 100000)" -gt 900 ] && ! cmp -s "$RUN/checkpoints/best.pt" "$CK"; then
-    run_eval "$F/best-a0" "$RUN/checkpoints/best.pt" "$A0" "$EV_S" || true
+    run_eval "$F/best-$PT" "$RUN/checkpoints/best.pt" "$PRIM" "$EV_S" || true
   fi
 else
   log "no checkpoint: no final evals"

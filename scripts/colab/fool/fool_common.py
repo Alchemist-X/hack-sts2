@@ -23,6 +23,31 @@ CPU_REF = {A0_SET: 0.3660286953125, A10_SET: 0.2618}
 START_UPDATE = 4440
 START_WEIGHTS_HASH = "9b8f84e976acea9a"      # transplanted student on the Mac (torch 2.15.0, CPU)
 STUDENT_SHA256 = "834b2a3efee69c1ee5aa273225ff04578946ff374e80e1a4def2e817512ffc5b"   # student-k20-u4440.pt
+# run 2 (docs/fool-run2-plan-2026-11-15.md): the frozen final-only A/B set, used by the final stage and nothing else
+AB_SET = "fool-a10-ab-s512"
+
+
+def set_tag(seedset: str) -> str:
+    """Short tag of a Fool seed set ("a0" / "a10"), the name of its baseline / final evaluation directory."""
+    return "a10" if "-a10-" in seedset else "a0"
+
+
+def run_sets(env: dict) -> list[dict]:
+    """The run's two in-training evaluation sets, from line.env: EVAL_SET (periodic, every EVAL_EVERY updates, the
+    primary curve that also selects best.pt; default fool-a0-dev-s128, run 1) and EVAL_AT_SET (fixed-endpoint, every
+    EVAL_AT_EVERY updates with a pinned checkpoint; default fool-a10-dev-s128). Run 2 swaps them. Each entry:
+    {"tag", "seedset", "eval_at", "primary"}; the primary one comes first."""
+    p = env.get("EVAL_SET") or A0_SET
+    w = env.get("EVAL_AT_SET") or A10_SET
+    return [{"tag": set_tag(p), "seedset": p, "eval_at": False, "primary": True},
+            {"tag": set_tag(w), "seedset": w, "eval_at": True, "primary": False}]
+
+
+def ref_score(env: dict, seedset: str):
+    """The reference mean the start must reproduce in stage 0: line.env REF_A0 / REF_A10 (run 2: run 1's evaluation of
+    the start checkpoint on the same GPU type), else the CPU reference of the converted Silent student (run 1)."""
+    v = num(env.get(f"REF_{set_tag(seedset).upper()}"))
+    return v if v is not None else CPU_REF.get(seedset)
 
 
 # ------------------------------------------------------------------------------------------------ files

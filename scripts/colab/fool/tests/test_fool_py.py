@@ -210,14 +210,124 @@ class TestGuard(unittest.TestCase):
         r.add_eval(5100, C.A0_SET, 0.40)
         self.assertEqual(r.decide(state=st)[0]["action"], "stop_training")
 
-    def test_small_drop_is_ok(self):
+    def test_small_drop_below_threshold_is_ok(self):
         r = Run()
         r.add_rows(4441, 5000)
         r.add_eval(4600, C.A0_SET, 0.45)
         r.phase("M1", 4650)
         r.add_eval(4700, C.A0_SET, 0.43)
         r.add_eval(4800, C.A0_SET, 0.43)
+        self.assertEqual(r.decide()[0]["action"], "next_phase")                  # DROP 0: the interval decides
+        self.assertEqual(r.decide(env=env_for(DROP=0.03))[0]["action"], "ok")    # an explicit minimum drop
+
+    def test_newest_new_best_never_fires(self):
+        # run 1's bug: the newest evaluation was a new best and the two rows before it were compared with it
+        r = Run()
+        r.add_rows(4441, 5000)
+        r.phase("M1", 4470)
+        for u, m in ((4500, 0.50), (4600, 0.60), (4700, 0.62), (4800, 0.63), (4900, 0.70)):
+            r.add_eval(u, C.A0_SET, m)
         self.assertEqual(r.decide()[0]["action"], "ok")
+
+    def test_needs_two_in_a_row(self):
+        r = Run()
+        r.add_rows(4441, 5000)
+        r.phase("M1", 4470)
+        for u, m in ((4500, 0.60), (4600, 0.50), (4700, 0.61), (4800, 0.50)):
+            r.add_eval(u, C.A0_SET, m)
+        self.assertEqual(r.decide()[0]["action"], "ok")     # 4700 is a new best: only one row below it
+        r.add_eval(4900, C.A0_SET, 0.50)
+        d, _ = r.decide()
+        self.assertEqual((d["action"], d["rule"]), ("next_phase", "drop_from_best"), d)
+        self.assertIn("at 4700", d["reason"])
+
+    def test_both_rows_inside_the_phase(self):
+        r = Run()
+        r.add_rows(4441, 5000)
+        for u, m in ((4500, 0.60), (4600, 0.50), (4700, 0.50)):
+            r.add_eval(u, C.A0_SET, m)
+        r.phase("M2", 4650)
+        self.assertEqual(r.decide()[0]["action"], "ok")     # 4600 belongs to the phase before
+
+    def test_primary_set_from_line_env(self):
+        # run 2: fool-a10 is the periodic (primary) set, fool-a0 the fixed-endpoint regression watch
+        r = Run()
+        env = env_for(EVAL_SET=C.A10_SET, EVAL_AT_SET=C.A0_SET)
+        r.add_rows(4441, 5000)
+        r.phase("M1", 4470)
+        for u, m in ((4500, 0.30), (4600, 0.40), (4700, 0.35), (4800, 0.35)):
+            r.add_eval(u, C.A10_SET, m)
+        d, _ = r.decide(env=env)
+        self.assertEqual((d["action"], d["rule"]), ("next_phase", "drop_from_best"), d)
+        self.assertIn(C.A10_SET, d["reason"])
+        self.assertEqual(r.decide()[0]["action"], "ok")     # run-1 sets: no fool-a0 rows, nothing to judge
+
+    def test_regression_min_drop_per_set(self):
+        r = Run()
+        env = env_for(EVAL_SET=C.A10_SET, EVAL_AT_SET=C.A0_SET, REG_MIN_DROP_A0=0.05)
+        r.add_rows(4441, 5200)
+        r.add_eval(4740, C.A0_SET, 0.34, at=True)            # 0.026 below the start: significant, under 0.05
+        r.add_eval(5040, C.A0_SET, 0.34, at=True)
+        self.assertEqual(r.decide(env=env)[0]["action"], "ok")
+        r.add_eval(5100, C.A0_SET, 0.30, at=True)
+        r.add_eval(5200, C.A0_SET, 0.30, at=True)
+        d, _ = r.decide(env=env)
+        self.assertEqual(d["rule"], "regression_vs_start", d)
+
+
+class TestGuardReplayRun1(unittest.TestCase):
+    """The new drop-from-best rule replayed on run 1's real evaluations (tests/data/run1-evals.json: per-seed progress
+    of every in-training evaluation of runs/fool-a0-01 and of its start)."""
+    DATA = Path(__file__).resolve().parent / "data" / "run1-evals.json"
+
+    def build(self, sset, k):
+        d = json.loads(self.DATA.read_text())["sets"][sset]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name)
+        tag = C.set_tag(sset)
+        rows = []
+        for name, games in [("baseline/" + tag, d["baseline"])] + [(f"u{e['update']:07d}", e["games"])
+                                                                   for e in d["evals"][:k]]:
+            g = run / "evals" / name / "games"
+            g.mkdir(parents=True)
+            for key, v in games.items():
+                (g / f"{key}.summary.json").write_text(json.dumps({"key": key, "progress": v}))
+        for e in d["evals"][:k]:
+            rows.append({"update": e["update"], "seedset": sset, "progress_mean": e["progress_mean"],
+                         "dir": f"evals/u{e['update']:07d}"})
+        return run, rows, d
+
+    def test_new_rule_on_run1(self):
+        data = json.loads(self.DATA.read_text())
+        a0 = data["sets"][C.A0_SET]["evals"]
+        self.assertGreaterEqual(len(a0), 13)
+        fired = []
+        for k in range(3, len(a0) + 1):
+            run, rows, _ = self.build(C.A0_SET, k)
+            # one phase over the whole run (the plan-only schedule of run 2) ...
+            if fool_guard.drop_from_best(run, env_for(), 4440, rows=rows):
+                fired.append(("one-phase", rows[-1]["update"]))
+            # ... and run 1's real phase starts (M1 4470, M2 4901, M3 5202)
+            ps = max([p["start_update"] for p in data["phases"] if p["start_update"] <= rows[-2]["update"]] + [4440])
+            if fool_guard.drop_from_best(run, env_for(), ps, rows=rows):
+                fired.append(("run1-phases", rows[-1]["update"]))
+        self.assertEqual(fired, [], fired)
+
+    def test_old_rule_fired_on_improvements(self):
+        # what run 1's guard did: both "drop" decisions came right after a NEW best
+        data = json.loads(self.DATA.read_text())
+        a0 = {e["update"]: e["progress_mean"] for e in data["sets"][C.A0_SET]["evals"]}
+        self.assertEqual(max(v for u, v in a0.items() if u <= 4900), a0[4900])
+        self.assertEqual(max(v for u, v in a0.items() if u <= 5200), a0[5200])
+
+    def test_new_rule_on_run1_a10(self):
+        data = json.loads(self.DATA.read_text())
+        ev = data["sets"][C.A10_SET]["evals"]
+        env = env_for(EVAL_SET=C.A10_SET, EVAL_AT_SET=C.A0_SET)
+        for k in range(3, len(ev) + 1):
+            run, rows, _ = self.build(C.A10_SET, k)
+            self.assertIsNone(fool_guard.drop_from_best(run, env, 4440, rows=rows), rows[-1]["update"])
 
     def test_cli_writes_guard_jsonl(self):
         r = Run()

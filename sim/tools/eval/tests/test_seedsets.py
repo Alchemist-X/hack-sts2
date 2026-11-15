@@ -29,7 +29,23 @@ FROZEN = {  # protocol v0.2 (docs/sts2-bench-protocol-v0.2-2026-11-01.md): never
     # the Fool development sets (2026-11-14; v0.113.0 rules; D1A0FO001..128 / D1A10FO001..128)
     "fool-a0-dev-v1": ("fool-a0-dev-s128", "bcb3228c9e498e126bf722ebadcdb8757cfb4f88ffaaeff990d9c32fa1b7a779"),
     "fool-a10-dev-v1": ("fool-a10-dev-s128", "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7"),
+    # the Fool A/B set (2026-11-15; Fool run 2's final-only comparison; E1A10FA001..512, role ab)
+    "fool-a10-ab-v1": ("fool-a10-ab-s512", "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40"),
 }
+
+
+def test_fool_ab_set_disjoint_from_every_other_set():
+    import glob
+    import os
+    ab = S.load("fool-a10-ab-v1")
+    assert ab["role"] == "ab" and ab["ascension"] == 10 and len(ab["games"]) == 512
+    assert ab["games"] == [{"seed": f"E1A10FA{i:03d}", "character": "FOOL"} for i in range(1, 513)]
+    here = os.path.join(os.path.dirname(S.__file__), "..", "seedsets")
+    others = [json.load(open(f)) for f in glob.glob(os.path.join(here, "*.json"))]
+    others = [d for d in others if d["name"] != ab["name"]]
+    assert len(others) >= 12
+    taken = {g["seed"] for d in others for g in d["games"]}
+    assert not taken & {g["seed"] for g in ab["games"]}
 
 
 @pytest.mark.parametrize("sid", sorted(FROZEN))

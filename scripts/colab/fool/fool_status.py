@@ -38,7 +38,8 @@ def build(run: Path, env: dict, now: float, stage: str | None = None) -> dict:
         if len(tail) >= 2 and w1 > C.num(tail[0]["wall_s"]):
             rate = (len(tail) - 1) / ((w1 - C.num(tail[0]["wall_s"])) / 3600)
     evals = {}
-    for tag, sset, at in (("a0", C.A0_SET, False), ("a10", C.A10_SET, True)):
+    for st_ in C.run_sets(env):
+        tag, sset, at = st_["tag"], st_["seedset"], st_["eval_at"]
         rows = C.eval_rows(run, sset, eval_at=at)
         base = C.game_progress(run / "evals" / "baseline" / tag)
         e = {"n": len(rows), "baseline": (C.eval_overview(run / "evals" / "baseline" / tag) or {}).get("mean")}

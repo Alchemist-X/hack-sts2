@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-A0, A10 = "fool-a0-dev-s128", "fool-a10-dev-s128"
+A0, A10, AB = "fool-a0-dev-s128", "fool-a10-dev-s128", "fool-a10-ab-s512"
 
 
 def progress_for(u: int) -> float:
@@ -28,18 +28,19 @@ def progress_for(u: int) -> float:
 
 
 def write_eval(d: Path, seedset: str, mean: float, seed: int):
-    tag = "D1A0FO" if seedset == A0 else "D1A10FO"
+    tag = "D1A0FO" if seedset == A0 else ("E1A10FA" if seedset == AB else "D1A10FO")
     base = mean if seedset == A0 else mean - 0.104
+    n = 512 if seedset == AB else 128
     (d / "games").mkdir(parents=True, exist_ok=True)
     rng = random.Random(seed)
-    raw = [random.Random(1000 + i).uniform(-0.15, 0.15) + rng.uniform(-0.03, 0.03) for i in range(128)]
-    c = sum(raw) / 128
-    for i in range(128):
+    raw = [random.Random(1000 + i).uniform(-0.15, 0.15) + rng.uniform(-0.03, 0.03) for i in range(n)]
+    c = sum(raw) / n
+    for i in range(n):
         p = max(0.0, min(1.0, base + raw[i] - c))
         (d / "games" / f"FOOL-{tag}{i + 1:03d}.summary.json").write_text(json.dumps(
             {"key": f"FOOL-{tag}{i + 1:03d}", "progress": p, "result": "loss", "act": 1 if p < 0.36 else 2,
              "boss_entry": [{"act": 1, "boss": "X", "floor": 17, "hp": 50, "max_hp": 70}], "fights": []}))
-    (d / "report.json").write_text(json.dumps({"headline": {"progress_mean": base, "games": 128}}))
+    (d / "report.json").write_text(json.dumps({"headline": {"progress_mean": base, "games": n}}))
     return base
 
 
@@ -60,7 +61,8 @@ def train(argv):
     lr = flag(args, "--lr")
     if calls:
         with open(calls, "a") as f:
-            f.write(f"run={run.name} mu={mu} lr={lr} compile={flag(args, '--compile')} mh={flag(args, '--max-hours')}\n")
+            f.write(f"run={run.name} mu={mu} lr={lr} compile={flag(args, '--compile')} mh={flag(args, '--max-hours')} "
+                    f"asc={flag(args, '--ascension')} ev={flag(args, '--eval-seedset')} at={flag(args, '--eval-at-seedset')}\n")
     st = {}
     try:
         st = json.load(open(run / "status.json"))
@@ -76,7 +78,8 @@ def train(argv):
     for k in range(len(args)):          # the last --compile wins
         if args[k] == "--compile":
             comp = args[k + 1]
-    cfg["config"] = {"characters": ["FOOL"], "ascension": 0, "device": dev, "compile": comp}
+    cfg["config"] = {"characters": ["FOOL"], "ascension": int(flag(args, "--ascension", "0")), "device": dev,
+                     "compile": comp}
     cfg["arch"] = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True}
     cfg["sessions"].append({"update_start": u0, "device": dev, "amp": True, "compile": comp})
     sess = len(cfg["sessions"])
