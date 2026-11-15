@@ -29,7 +29,7 @@ Outputs in `out/<version>/`:
 | file | content |
 |---|---|
 | `manifest.json` | descriptor version, column names, every enum list, source bits |
-| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 496]` (descriptor v6; v4 = 460 columns: the 394 v3 columns unchanged, 66 per-clause columns appended; v3 = the 349 v2 columns + 45; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
+| `<kind>.json` | `{vocab, fields, rows}`: int rows `[V_kind, 532]` (descriptor v7; v6 = 496 columns; v4 = 460 columns: the 394 v3 columns unchanged, 66 per-clause columns appended; v3 = the 349 v2 columns + 45; v2 = the 303 v1 columns + 46), rows 0 / 1 (none / unknown) zero |
 | `<kind>.bin` | the same rows, little-endian int32 (not committed; regenerate) |
 | `<kind>_text.json` | 64-d text vector per id (hashed uni+bigrams, fixed per-term random projection) |
 | `<kind>_decoded.txt` | every item: text, decoded clauses, parser notes (review aid) |
@@ -103,6 +103,25 @@ Contracts added in v6:
 - An item with text and no decoded clause carries one explicit `unknown` clause (trigger and effect unknown), never a
   zero row; its parse status stays `unparsed`.
 - `cond_n` of `few_cards_played` is the most cards ("3 or fewer": 3).
+
+Descriptor v7 (`rules_v7.py`, after the second independent Fool audit of 2026-11-15: all 229 cards and 132 powers
+of `review/review_set_fool.json` sampled in 9 batches): 532 columns. Appended per-clause columns `flags` (bits over
+`CLAUSE_FLAGS`: up_to, reduce_only, copy_of_chosen, other_characters, can_skip, unpowered, powered_attacks, non_minion,
+applier_only, removed_after, floor_zero, in_shot, dealt, received, turn_total, infinite_if_negative, restore_on_remove,
+multi_upgrade, cheapest), `cond_power` (powers vocab), `cond_n_upg`, `affliction` (`AFFLICTION_IDS`), then the v7
+summary block. Enum members appended: triggers opp_turn_start / opp_turn_end / ally_died; effects downgrade / orb_mod /
+negate_debuff / redirect_attacks / combat_continues / add_keyword / escape; scope other_enemies; condition
+enemy_has_power; amount kinds cap / cap_per_stack / random_upto; counts floors_traveled / gold / florescence_exhausted /
+plays_this_combat; durations until_opp_turn_end / until_own_turn_start. `CARD_FILTERS` is full (31 members = an int32
+mask). Contracts added in v7:
+- Shots: a clause carried by an Arrow shot (damage, extra hits, the statuses the shot applies) has flag in_shot and
+  cond has_arrow when it has no other condition; a multi-hit shot is ONE shoot clause (the hits stay on the damage).
+- dealt / received (damage_mod, hp_loss_mod) are relative to the holder; turn_start / turn_end are the holder's own
+  turn, opp_turn_start / opp_turn_end the other side's.
+- A power whose def counts its Amount down has its turn count as freq_n 1 x stacks (freq_n_kind per_stack).
+- A status a card applies is named by an apply_power clause even when the text describes its effect.
+- On a power row, amount_upg may be the value set by the upgraded applying card (The Bomb 40/50, Toric Toughness 5/7).
+- `overrides.json` keys `<kind>:<ID>@<version>` apply to that game version only and win over the plain key.
 
 After a game update: port lands, new ids pinned (scripts/vocab_pins.py) -> `python3 sim/tools/effects/gen_effects.py
 --version <new>`, `python3 scripts/analysis/effects_version_diff.py --old <prev> --new <new>` (old ids keep their rows;

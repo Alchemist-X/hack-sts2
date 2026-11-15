@@ -1,5 +1,5 @@
 {
- "descriptor_version": 6,
+ "descriptor_version": 7,
  "game_version": "v0.113.0",
  "max_clauses": 6,
  "clause_fields": [
@@ -52,6 +52,12 @@
   "obj_card",
   "choose_from",
   "choose_from_upg"
+ ],
+ "clause_fields_v7": [
+  "flags",
+  "cond_power",
+  "cond_n_upg",
+  "affliction"
  ],
  "fields": [
   "has_def",
@@ -549,7 +555,43 @@
   "c5.obj_card",
   "c5.choose_from",
   "c5.choose_from_upg",
-  "eff:destroy_arrow"
+  "eff:destroy_arrow",
+  "c0.flags",
+  "c0.cond_power",
+  "c0.cond_n_upg",
+  "c0.affliction",
+  "c1.flags",
+  "c1.cond_power",
+  "c1.cond_n_upg",
+  "c1.affliction",
+  "c2.flags",
+  "c2.cond_power",
+  "c2.cond_n_upg",
+  "c2.affliction",
+  "c3.flags",
+  "c3.cond_power",
+  "c3.cond_n_upg",
+  "c3.affliction",
+  "c4.flags",
+  "c4.cond_power",
+  "c4.cond_n_upg",
+  "c4.affliction",
+  "c5.flags",
+  "c5.cond_power",
+  "c5.cond_n_upg",
+  "c5.affliction",
+  "trig:opp_turn_start",
+  "trig:opp_turn_end",
+  "trig:ally_died",
+  "eff:downgrade",
+  "eff:orb_mod",
+  "eff:negate_debuff",
+  "eff:redirect_attacks",
+  "eff:combat_continues",
+  "eff:add_keyword",
+  "eff:escape",
+  "cond:enemy_has_power",
+  "scope:other_enemies"
  ],
  "text_dim": 64,
  "vocab_order": "pinned (sim/Sts2Sim.Vec/VocabPins.g.cs)",
@@ -597,7 +639,10 @@
    "arrow_shot",
    "impale",
    "dislodge",
-   "melody_gained"
+   "melody_gained",
+   "opp_turn_start",
+   "opp_turn_end",
+   "ally_died"
   ],
   "trig_filter": [
    "any",
@@ -713,7 +758,8 @@
    "has_melody",
    "dislodges_arrow",
    "all_melodies",
-   "first_play_this_turn"
+   "first_play_this_turn",
+   "enemy_has_power"
   ],
   "effect": [
    "none",
@@ -786,7 +832,14 @@
    "gain_melody",
    "extra_hits",
    "aim_mod",
-   "destroy_arrow"
+   "destroy_arrow",
+   "downgrade",
+   "orb_mod",
+   "negate_debuff",
+   "redirect_attacks",
+   "combat_continues",
+   "add_keyword",
+   "escape"
   ],
   "scope": [
    "none",
@@ -798,7 +851,8 @@
    "attacker",
    "ally",
    "cards",
-   "this_card"
+   "this_card",
+   "other_enemies"
   ],
   "family": [
    "none",
@@ -851,7 +905,10 @@
    "until_full",
    "percent_stack",
    "set_to",
-   "times_per_stack"
+   "times_per_stack",
+   "cap",
+   "cap_per_stack",
+   "random_upto"
   ],
   "count_of": [
    "none",
@@ -889,7 +946,11 @@
    "ethereal_cards_played_this_combat",
    "melodies",
    "sadness_created_this_combat",
-   "melody_cards_in_piles"
+   "melody_cards_in_piles",
+   "floors_traveled",
+   "gold",
+   "florescence_exhausted",
+   "plays_this_combat"
   ],
   "parse_status": [
    "empty",
@@ -923,7 +984,9 @@
    "this_combat",
    "until_played",
    "until_other",
-   "permanent"
+   "permanent",
+   "until_opp_turn_end",
+   "until_own_turn_start"
   ],
   "orb": [
    "",
@@ -968,6 +1031,39 @@
    "rest_site",
    "shop",
    "treasure"
+  ],
+  "flags": [
+   "none",
+   "up_to",
+   "reduce_only",
+   "copy_of_chosen",
+   "other_characters",
+   "can_skip",
+   "unpowered",
+   "powered_attacks",
+   "non_minion",
+   "applier_only",
+   "removed_after",
+   "floor_zero",
+   "in_shot",
+   "dealt",
+   "received",
+   "turn_total",
+   "infinite_if_negative",
+   "restore_on_remove",
+   "multi_upgrade",
+   "cheapest"
+  ],
+  "affliction": [
+   "",
+   "?",
+   "BOUND",
+   "ENTANGLED",
+   "GALVANIZED",
+   "HEXED",
+   "RINGING",
+   "SMOG",
+   "TAINTED"
   ]
  },
  "source_bits": {
@@ -1140,39 +1236,55 @@
   "choose_from_upg": [
    "num",
    null
+  ],
+  "flags": [
+   "bits",
+   "flags"
+  ],
+  "cond_power": [
+   "ref",
+   "powers"
+  ],
+  "cond_n_upg": [
+   "num",
+   null
+  ],
+  "affliction": [
+   "enum",
+   "affliction"
   ]
  },
  "tables": {
   "cards": {
    "rows": 719,
-   "cols": 496,
+   "cols": 532,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [719, 496], row = vocab id",
+   "bin_format": "little-endian int32 [719, 532], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
    "rows": 316,
-   "cols": 496,
+   "cols": 532,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [316, 496], row = vocab id",
+   "bin_format": "little-endian int32 [316, 532], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
    "rows": 69,
-   "cols": 496,
+   "cols": 532,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [69, 496], row = vocab id",
+   "bin_format": "little-endian int32 [69, 532], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
    "rows": 286,
-   "cols": 496,
+   "cols": 532,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [286, 496], row = vocab id",
+   "bin_format": "little-endian int32 [286, 532], row = vocab id",
    "text": "powers_text.json"
   }
  }

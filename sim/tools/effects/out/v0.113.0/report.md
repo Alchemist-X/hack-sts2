@@ -2,16 +2,16 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 717 | 717 | 626 | 76 | 1 | 14 | 1261 | 0 |
+| cards | 717 | 717 | 629 | 73 | 1 | 14 | 1340 | 0 |
 | relics | 314 | 311 | 304 | 10 | 0 | 0 | 378 | 0 |
 | potions | 67 | 67 | 65 | 2 | 0 | 0 | 90 | 0 |
-| powers | 284 | 284 | 260 | 23 | 1 | 0 | 331 | 0 |
+| powers | 284 | 284 | 261 | 22 | 1 | 0 | 348 | 0 |
 
 ## Code view vs text view
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 650 | 392 | 0.744 | 846 | 819 | 157 |
+| cards | 650 | 392 | 0.744 | 847 | 820 | 156 |
 | relics | 301 | 207 | 0.735 | 270 | 212 | 119 |
 | potions | 65 | 43 | 0.787 | 71 | 66 | 14 |
 | powers | 225 | 155 | 0.732 | 185 | 144 | 77 |
@@ -25,10 +25,10 @@
 
 ## Partial
 
-- cards (76): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BYRDONIS_EGG, CACOPHONY, CHARGE, CONCOCT, CONSTELLATION, COORDINATE, DEATHS_DOOR, DEBILITATE, DEMONIC_SHIELD, DEPRECATED_CARD, DISMANTLE, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, FADE, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, KNOCKOUT_BLOW, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPITE, SPOILS_MAP, SPUR, TAG_TEAM, TEAR_ASUNDER, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR, AMNESIA, CHO_CHORUS, CHO_FIRM, CHO_KI, COMPOST, COVERING_FIRE, DINGY_DAGGER, ENRAPTURE, HEAVY_SHOT, KI_CHANT, MELODIC_SHOT, QUIVER, RHYTHM_STRIKE, SELF_DEPRECATE, SIMPLETON, THE_HERMIT, WAH_BLAST, YOGA
+- cards (73): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BYRDONIS_EGG, CACOPHONY, CHARGE, CONCOCT, CONSTELLATION, COORDINATE, DEATHS_DOOR, DEBILITATE, DEMONIC_SHIELD, DEPRECATED_CARD, DISMANTLE, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, FADE, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HIDDEN_GEM, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, KNOCKOUT_BLOW, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPITE, SPOILS_MAP, SPUR, TAG_TEAM, TEAR_ASUNDER, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR, AMNESIA, CHO_CHORUS, CHO_FIRM, CHO_KI, COMPOST, COVERING_FIRE, ENRAPTURE, HEAVY_SHOT, MELODIC_SHOT, QUIVER, RHYTHM_STRIKE, SELF_DEPRECATE, SIMPLETON, YOGA
 - relics (10): BING_BONG, BYRDPIP, FUR_COAT, PAELS_TOOTH, PAELS_WING, SEA_GLASS, TOUCH_OF_OROBAS, TOY_BOX, THUMBSCREW, WUPPY
 - potions (2): FOUL_POTION, RADIANT_TINCTURE
-- powers (23): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRAB_RAGE_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HIBERNATE_POWER, INFERNO_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, REFLECT_POWER, SURPRISE_POWER, TORIC_TOUGHNESS_POWER, AEONGLASS_DOMINION_POWER, AIM_POWER, AMNESIA_POWER, ENCORE_POWER, EXPLOSIVE_POWER, IMPALED_POWER, INSATIABLE_DOMINION_POWER, LOST_LUTE_POWER, QUIETUS_POWER, SIMPLETON_POWER, WUPPYS_LOYALTY_POWER
+- powers (22): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HIBERNATE_POWER, INFERNO_POWER, INFESTED_POWER, MAYHEM_POWER, MINION_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, RAMPART_POWER, REFLECT_POWER, STOCK_POWER, SURPRISE_POWER, AEONGLASS_DOMINION_POWER, AIM_POWER, AMNESIA_POWER, EXPLOSIVE_POWER, INSATIABLE_DOMINION_POWER, LOST_LUTE_POWER, MYTHIC_FORM_POWER, QUIETUS_POWER
 
 ## Hand check sample
 
@@ -119,17 +119,19 @@
 
 ### power SLUMBER_POWER [full]
 - text: 'Awakens upon taking turns or losing HP {Amount} times.'
-- `WHEN passive DO other`
+- `WHEN hp_lost IF unblocked DO apply_power SLUMBER_POWER -1 TO self`
+- `WHEN turn_end DO apply_power SLUMBER_POWER -1 TO self`
+- `WHEN hp_lost FREQ every_n(1xStacks) IF unblocked DO stun TO self FLAGS removed_after`
 - verdict: TODO
 
-### power SIMPLETON_POWER [partial]
+### power SIMPLETON_POWER [full]
 - text: 'At the end of your turn, play the {Amount} least expensive cards in your Hand.'
-- `WHEN turn_end DO autoplay 0xCount TO cards`
+- `WHEN turn_end DO autoplay->hand 1xStacks TO cards OBJ random FLAGS cheapest`
 - verdict: TODO
 
 ### power CALCIFY_POWER [full]
 - text: "Osty's attacks deal {Amount} additional damage."
-- `WHEN passive[attack] DO damage_mod 1xStacks TO self`
+- `WHEN passive[attack] DO damage_mod 1xStacks TO self FLAGS powered_attacks`
 - verdict: TODO
 
 ### relic EMOTION_CHIP [full]
@@ -150,6 +152,7 @@
 ### card SHADOWMELD [full]
 - text: 'Double your Block gain this turn.'
 - `WHEN on_play FREQ this_turn DO block_mod x2 TO self FOR this_turn`
+- `WHEN on_play DO apply_power SHADOWMELD_POWER 1 TO self`
 - verdict: TODO
 
 ### card SPUR [partial]
@@ -176,7 +179,7 @@
 
 ### potion SKILL_POTION [full]
 - text: "Choose 1 of 3 random Skill cards to add into your Hand. It's free to play this turn."
-- `WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ skill|random`
+- `WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ skill|random FLAGS can_skip`
 - `WHEN on_play FREQ this_turn DO cost_change =0 TO cards OBJ skill|random FOR this_turn`
 - verdict: TODO
 
@@ -193,7 +196,7 @@
 
 ### relic CLAWS [full]
 - text: 'Upon pickup, Transform up to {Cards} cards into Maul.'
-- `WHEN pickup FREQ one_shot DO transform MAUL 6 TO cards`
+- `WHEN pickup FREQ one_shot DO transform MAUL 6 TO cards FLAGS up_to`
 - verdict: TODO
 
 ### card PROTECTOR [full]

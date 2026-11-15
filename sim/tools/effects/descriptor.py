@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-DESCRIPTOR_VERSION = 6   # 6: the Fool audit fixes (rules_v6.py): enum members destroy_arrow / times_per_stack /
+DESCRIPTOR_VERSION = 7   # 7: the second independent Fool audit (rules_v7.py): enum members appended (see each list),
+                         #    per-clause flags / cond_power / cond_n_upg / affliction appended, summary v7 block
+                         # 6: the Fool audit fixes (rules_v6.py): enum members destroy_arrow / times_per_stack /
                          #    melody_cards_in_piles appended, per-clause obj_card appended, summary v6 block
                          # 5: the Fool (v0.113.0): enum members appended (arrows, impale / dislodge, melodies, Aim, tarots);
                          #    their summary columns appended after the v4 summary block; no per-clause column added
@@ -63,6 +65,10 @@ TRIGGERS = [
     'impale',             # whenever you Impale an enemy (an arrow shot lodges in it)
     'dislodge',           # whenever you Dislodge an Arrow (the first time each turn: freq once_per_turn)
     'melody_gained',      # whenever you gain a Melody (filter_mask wah / cho / ki: that Melody only)
+    # v7 (appended; rules_v7.py). turn_start / turn_end are the HOLDER's own turn; these are the other side's
+    'opp_turn_start',     # start of the holder's opponents' turn (an enemy-held power acting at the player's turn start)
+    'opp_turn_end',       # end of the holder's opponents' turn
+    'ally_died',          # another creature on the holder's side dies (Crab Rage)
 ]
 
 EFFECTS = [
@@ -96,11 +102,21 @@ EFFECTS = [
     'aim_mod',            # changes how Aim applies to this card (amount_kind times: "Aim affects this card 2 times")
     # v6 (appended; rules_v6.py)
     'destroy_arrow',      # the Arrow of the shot is destroyed (it never comes back: Quietus)
+    # v7 (appended; rules_v7.py)
+    'downgrade',          # the object cards lose their upgrade (Dampen; flag restore_on_remove: re-upgraded on removal)
+    'orb_mod',            # changes the passive / evoke values of the holder's orbs (Focus)
+    'negate_debuff',      # cancels the next incoming debuff application(s) (Artifact)
+    'redirect_attacks',   # attacks aimed at the holder hit another creature instead (Wuppy's Loyalty)
+    'combat_continues',   # the combat does not end while this holds (a dead creature that still acts / summons)
+    'add_keyword',        # the object cards gain the keyword named in obj_mask (ethereal / retained)
+    'escape',             # the holder leaves the combat (flees: Escape Artist, Minion without its leader)
 ]
 
 SCOPES = ['none', 'self', 'one_enemy', 'all_enemies', 'random_enemy', 'everyone', 'attacker', 'ally', 'cards',
           # v3 (appended)
           'this_card',      # the card itself ("Costs 1 less energy for each Skill played this turn": a property in hand)
+          # v7 (appended)
+          'other_enemies',  # every enemy except the clause's target ("Damage ALL other enemies")
           ]
 
 PILES = ['none', 'hand', 'draw', 'discard', 'deck', 'exhaust', 'reward']
@@ -114,6 +130,7 @@ CARD_FILTERS = ['any', 'attack', 'skill', 'power', 'status', 'curse', 'shiv', 's
                 'uncommon',
                 # v5 (appended; the Fool): cards that can Shoot (CardTag.Shoot), the melody tags, tarot tokens
                 'shoot', 'wah', 'cho', 'ki', 'tarot']
+# (31 members: bit 30 is the last one an int32 mask column can hold. A new card filter needs a second mask column.)
 
 FREQS = ['none', 'once_per_turn', 'once_per_combat', 'every_n', 'one_shot', 'first_n_turns', 'limited_uses',
          'next_n_combats', 'this_turn', 'next_turn', 'nth_turn', 'every_n_turns', 'every_other_combat', 'per_count',
@@ -160,6 +177,8 @@ CONDITIONS = [
     'dislodges_arrow',     # this attack Dislodges an Arrow ("If this Dislodges an Arrow")
     'all_melodies',        # you have every Melody (Wah, Cho and Ki) this turn
     'first_play_this_turn',  # the first card with this card's melody tag you play this turn (lights the Melody)
+    # v7 (appended)
+    'enemy_has_power',     # an enemy holds the status cond_power (Frantic Escape: an enemy has Sandpit)
 ]
 
 AMOUNT_KINDS = ['none', 'flat', 'per_stack', 'percent', 'x_cost', 'per_count', 'equal_to', 'times',
@@ -171,6 +190,10 @@ AMOUNT_KINDS = ['none', 'flat', 'per_stack', 'percent', 'x_cost', 'per_count', '
                 'set_to',          # the value becomes amount ("increase it to 5", "reduce its cost to 0", "HP loss to 1")
                 # v6 (appended)
                 'times_per_stack',  # a multiplier equal to amount x the power's stacks ("deals {Amount} times more damage")
+                # v7 (appended)
+                'cap',             # at most amount (a limit, not a reduction: "cannot lose more than N")
+                'cap_per_stack',   # at most amount x the power's stacks (Hard to Kill: each hit capped at the stacks)
+                'random_upto',     # a random value from 0 to amount (Confused: costs randomized 0..3)
                 ]
 
 # what a per_count / equal_to amount counts (v2, appended per-clause column c{k}.count_of)
@@ -186,7 +209,12 @@ COUNTS = ['none', 'cards_in_hand', 'other_cards_in_hand', 'skills_in_hand', 'att
           'melodies',                     # Melodies you have this turn (0..3)
           'sadness_created_this_combat',
           # v6 (appended)
-          'melody_cards_in_piles']        # your cards with a Wah / Cho / Ki tag in all your combat piles (Wah Symphony)
+          'melody_cards_in_piles',        # your cards with a Wah / Cho / Ki tag in all your combat piles (Wah Symphony)
+          # v7 (appended)
+          'floors_traveled',              # floors traveled this run (The Tower)
+          'gold',                         # your current Gold (My Shinies: one hit per freq_n Gold)
+          'florescence_exhausted',        # the cards Florescence exhausted when it created this card (The Shot)
+          'plays_this_combat']            # how many times the item's source card was played this combat (Ennui)
 
 FAMILIES = ['none', 'poison', 'weak', 'vulnerable', 'frail', 'strength', 'dexterity', 'vigor', 'thorns', 'artifact',
             'intangible', 'plating', 'regen', 'focus', 'doom', 'buffer', 'ritual', 'confused', 'block_next_turn',
@@ -216,6 +244,9 @@ DURATIONS = ['none',
              'until_played',   # until this card is played ("reduce this card's cost by 1 until played")
              'until_other',    # "until <an event the parser does not decode>" (Soar: "until it lands")
              'permanent',      # "permanently" (outlasts the combat)
+             # v7 (appended)
+             'until_opp_turn_end',    # until the end of the holder's opponents' next turn (covers their attacks)
+             'until_own_turn_start',  # until the start of the holder's next turn
              ]
 
 # v4: the kind of room a trigger or effect is limited to (c{k}.room); append-only
@@ -235,6 +266,33 @@ ORB_IDS = ['', '?', 'DARK_ORB', 'FROST_ORB', 'GLASS_ORB', 'LIGHTNING_ORB', 'PLAS
 ENCHANT_IDS = ['', '?', 'ADROIT', 'CLONE', 'CORRUPTED', 'GLAM', 'GOOPY', 'IMBUED', 'INKY', 'INSTINCT', 'MOMENTUM',
                'NIMBLE', 'PERFECT_FIT', 'ROYALLY_APPROVED', 'SHARP', 'SLITHER', 'SOULS_POWER', 'SOWN', 'SPIRAL',
                'STEADY', 'SWIFT', 'TEZCATARAS_EMBER', 'VIGOROUS']
+
+# v7: affliction ids in the binding's afflictions vocabulary order (AfflictionRegistry ids, sorted; append-only)
+AFFLICTION_IDS = ['', '?', 'BOUND', 'ENTANGLED', 'GALVANIZED', 'HEXED', 'RINGING', 'SMOG', 'TAINTED']
+
+# v7: qualifiers of a clause (c{k}.flags, a bit mask over this list; append-only; index 0 is never set)
+CLAUSE_FLAGS = ['none',
+                'up_to',             # the amount is a maximum: the player may pick fewer, or none ("up to N")
+                'reduce_only',       # a set_to cost never raises a cost (Enlightenment: 0-cost cards stay 0)
+                'copy_of_chosen',    # the created cards are copies of a card the player chooses (obj_mask: its type)
+                'other_characters',  # the cards come from other characters' card pools (Splash, The Lovers)
+                'can_skip',          # the choice may be skipped
+                'unpowered',         # damage not changed by Strength / Vulnerable / Weak and other powered modifiers
+                'powered_attacks',   # only powered attack damage counts / is changed (not HP loss, Thorns, poison)
+                'non_minion',        # the creature must not be a minion (Show Off: a non-minion enemy dies)
+                'applier_only',      # only hits by the creature that applied this power (Impaled: the arrow's owner)
+                'removed_after',     # the power is removed after this clause fires once
+                'floor_zero',        # the changed value never goes below 0 (Focus on orb values)
+                'in_shot',           # the clause happens only inside an Arrow shot (needs an available Arrow, the
+                                     # target alive): no Arrow, nothing happens
+                'dealt',             # damage_mod / hp_loss_mod: changes damage the scope creature DEALS
+                'received',          # damage_mod / hp_loss_mod: changes damage the scope creature RECEIVES
+                'turn_total',        # a cap on the total over each turn (Hardened Shell), not per hit
+                'infinite_if_negative',  # a negative stack count never counts down (Shrink)
+                'restore_on_remove', # undone when the power is removed (Dampen re-upgrades the cards)
+                'multi_upgrade',     # the card can be upgraded any number of times (amount_upg = the +1 value)
+                'cheapest',          # the object cards are the least expensive of the pile (Simpleton)
+                ]
 
 SLOTS = ['combat', 'rest_site', 'shop', 'rewards', 'map', 'events', 'pickup']
 
@@ -281,13 +339,21 @@ CLAUSE_FIELDS_V4 = ['freq_n_kind', 'freq_upg', 'freq_n_upg', 'amount_kind_upg', 
 #   choose_from, choose_from_upg   how many offered cards the clause's amount is chosen from ("Choose 1 of 3 random
 #              cards", "Look at the top 3 cards ... Choose 1": 3; the upgraded card's number); 0 = no choice from a set
 CLAUSE_FIELDS_V6 = ['obj_card', 'choose_from', 'choose_from_upg']
+# v7: appended after the v6 summary block
+#   flags        bits over CLAUSE_FLAGS (qualifiers: up_to, in_shot, dealt / received, powered_attacks, ...)
+#   cond_power   powers-vocab id of the status a condition names (enemy_has_power: Sandpit); 0 = none
+#   cond_n_upg   the upgraded card's cond_n (Judgement 30 -> 40); equal to cond_n unless the upgrade changes it
+#   affliction   AFFLICTION_IDS index of the affliction an afflict clause applies (Bound, Hexed, Tainted ...)
+CLAUSE_FIELDS_V7 = ['flags', 'cond_power', 'cond_n_upg', 'affliction']
 
 ENUM_OF_FIELD = {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                  'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES, 'amount_kind': AMOUNT_KINDS,
                  'count_of': COUNTS, 'duration': DURATIONS,
                  # v4
                  'freq_n_kind': AMOUNT_KINDS, 'freq_upg': FREQS, 'amount_kind_upg': AMOUNT_KINDS,
-                 'duration_upg': DURATIONS, 'pile_to': PILES, 'room': ROOMS}
+                 'duration_upg': DURATIONS, 'pile_to': PILES, 'room': ROOMS,
+                 # v7
+                 'affliction': AFFLICTION_IDS}
 
 # How a model reads each clause column (written to manifest.json as "clause_columns"; sts2train.effects reads every
 # column by this record): [how, arg] with how = enum (arg = the manifest enum list; embedding size = its length),
@@ -300,8 +366,12 @@ _MANIFEST_ENUM = {id(v): k for k, v in (('trigger', TRIGGERS), ('trig_filter', C
 
 def clause_columns() -> dict:
     out = {}
-    for f in CLAUSE_FIELDS + CLAUSE_FIELDS_V2 + CLAUSE_FIELDS_V3 + CLAUSE_FIELDS_V4 + CLAUSE_FIELDS_V6:
-        if f in ('power_id', 'trig_power'):
+    for f in CLAUSE_FIELDS + CLAUSE_FIELDS_V2 + CLAUSE_FIELDS_V3 + CLAUSE_FIELDS_V4 + CLAUSE_FIELDS_V6 + CLAUSE_FIELDS_V7:
+        if f == 'flags':
+            out[f] = ['bits', 'flags']
+        elif f == 'affliction':
+            out[f] = ['enum', 'affliction']
+        elif f in ('power_id', 'trig_power', 'cond_power'):
             out[f] = ['ref', 'powers']
         elif f in ('card_id', 'trig_card', 'obj_card'):
             out[f] = ['ref', 'cards']
@@ -375,10 +445,20 @@ def summary_fields_v5() -> list[str]:
     return _summary({k: (V4_LEN[k] - 1, V5_LEN[k] - 1) for k in V4_LEN})
 
 
+# enum lengths of descriptor v6: the v6 summary block keeps exactly these columns (frozen in v7)
+V6_LEN = {'trigger': 43, 'effect': 71, 'cond': 60, 'family': 27, 'scope': 10, 'freq': 19, 'trig_filter': 31,
+          'amount_kind': 13}
+
+
 def summary_fields_v6() -> list[str]:
-    """Summary columns of enum members appended after v5 (v6: destroy_arrow). The open end: a later version freezes
-    V6_LEN and appends its own block."""
-    return _summary({k: (V5_LEN[k] - 1, None) for k in V5_LEN})
+    """Summary columns of enum members appended in v6 (destroy_arrow)."""
+    return _summary({k: (V5_LEN[k] - 1, V6_LEN[k] - 1) for k in V5_LEN})
+
+
+def summary_fields_v7() -> list[str]:
+    """Summary columns of enum members appended after v6. The open end: a later version freezes V7_LEN and appends its
+    own block."""
+    return _summary({k: (V6_LEN[k] - 1, None) for k in V6_LEN})
 
 
 def row_fields() -> list[str]:
@@ -408,6 +488,10 @@ def row_fields() -> list[str]:
     for k in range(MAX_CLAUSES):
         cols += [f'c{k}.{f}' for f in CLAUSE_FIELDS_V6]
     cols += summary_fields_v6()
+    # v7 (appended): per-clause flags / cond_power / cond_n_upg / affliction, then the summary of the v7 enum members
+    for k in range(MAX_CLAUSES):
+        cols += [f'c{k}.{f}' for f in CLAUSE_FIELDS_V7]
+    cols += summary_fields_v7()
     return cols
 
 
@@ -458,6 +542,11 @@ class Clause:
     obj_card: str = ''          # card id the clause acts on (cards vocab)
     choose_from: int = 0        # the K of the clause are chosen from this many offered cards
     choose_from_upg: int = None
+    # v7
+    flags: tuple = ()           # CLAUSE_FLAGS members
+    cond_power: str = ''        # power id a condition names (powers vocab)
+    cond_n_upg: int = None      # upgraded cond_n (None = the same)
+    affliction: str = ''        # AFFLICTION_IDS member
     sent: int = -1              # index of the text sentence the clause came from (not encoded; IfUpgraded pairing)
 
     def key(self):
@@ -485,7 +574,10 @@ class Clause:
                 fn += f'/{fu}'
             parts.append(f'FREQ {self.freq}' + (f'({fn})' if fn else ''))
         if self.cond != 'none':
-            parts.append(f'IF {self.cond}' + (f'({self.cond_n})' if self.cond_n else ''))
+            cn = f'{self.cond_n}' if self.cond_n else ''
+            if self.cond_n_upg is not None and self.cond_n_upg != self.cond_n:
+                cn += f'/{self.cond_n_upg}'
+            parts.append(f'IF {self.cond}' + (f'<{self.cond_power}>' if self.cond_power else '') + (f'({cn})' if cn else ''))
         eff = self.effect
         if self.power:
             eff += f' {self.power}'
@@ -509,7 +601,8 @@ class Clause:
                    'per_count': f'{a}xCount', 'equal_to': 'equal-to', 'times': f'x{a}',
                    'all': '-ALL' if self.amount < 0 else 'ALL',
                    'until_full': 'until-full', 'percent_stack': f'{a}%xStacks', 'set_to': f'={a}',
-                   'times_per_stack': f'x{a}xStacks'}.get(self.amount_kind, a)
+                   'times_per_stack': f'x{a}xStacks', 'cap': f'<={a}', 'cap_per_stack': f'<={a}xStacks',
+                   'random_upto': f'rand0..{a}'}.get(self.amount_kind, a)
             if self.count_of != 'none':
                 amt += f'({self.count_of})'
         parts.append(f'DO {eff}' + (f' {amt}' if amt else '') + (f' x{self.repeat}' if self.repeat > 1 else ' xX' if self.repeat < 0 else '')
@@ -521,6 +614,10 @@ class Clause:
             parts.append('ORB ' + self.orb)
         if self.enchant:
             parts.append('ENCHANT ' + self.enchant)
+        if self.affliction:
+            parts.append('AFFLICTION ' + self.affliction)
+        if self.flags:
+            parts.append('FLAGS ' + '|'.join(self.flags))
         if self.duration != 'none':
             parts.append('FOR ' + self.duration + (f'({self.duration_n})' if self.duration_n else ''))
         up = []
@@ -595,3 +692,12 @@ def encode_clause_v6(row: dict, p: str, c: Clause, cidx: dict) -> None:
     row[p + 'obj_card'] = cidx.get(c.obj_card, 1) if c.obj_card else 0
     row[p + 'choose_from'] = int(c.choose_from)
     row[p + 'choose_from_upg'] = int(c.choose_from if c.choose_from_upg is None else c.choose_from_upg)
+
+
+def encode_clause_v7(row: dict, p: str, c: Clause, pidx: dict) -> None:
+    """The v7 per-clause columns of clause c into row (prefix p = 'c{k}.')."""
+    row[p + 'flags'] = sum(1 << CLAUSE_FLAGS.index(f) for f in set(c.flags) if f in CLAUSE_FLAGS and f != 'none')
+    row[p + 'cond_power'] = pidx.get(c.cond_power, 1) if c.cond_power else 0
+    row[p + 'cond_n_upg'] = int(c.cond_n if c.cond_n_upg is None else c.cond_n_upg)
+    row[p + 'affliction'] = (AFFLICTION_IDS.index(c.affliction) if c.affliction in AFFLICTION_IDS else 1) \
+        if c.affliction else 0

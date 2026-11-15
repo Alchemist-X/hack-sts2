@@ -63,6 +63,8 @@ ANOINTED [full] kw=['exhaust'] slots=['combat']
 ANTICIPATE [full] kw=[] slots=['combat']
   TEXT: 'Gain {DexterityPower} Dexterity this turn.'
   - WHEN on_play FREQ this_turn DO apply_power DEXTERITY_POWER 2/4 TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power ANTICIPATE_POWER 2/4 TO self  (src 1)
+  # v7: the status the play applies is named: ANTICIPATE_POWER
   # code-only dropped: WHEN on_play DO apply_power ANTICIPATE_POWER 2/4 TO self
 APOTHEOSIS [full] kw=['exhaust', 'innate'] slots=['combat']
   TEXT: 'Upgrade ALL your cards.'
@@ -129,6 +131,8 @@ BATTLE_TRANCE [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.\nYou cannot draw additional cards this turn.'
   - WHEN on_play DO draw 3/4 TO self  (src 3)
   - WHEN on_play FREQ this_turn DO play_restriction TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: NO_DRAW_POWER
   # code-only dropped: WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self
 BEACON_OF_HOPE [unparsed] kw=[] slots=[]
   TEXT: 'Whenever you gain Block on your turn, other players gain half that much Block.'
@@ -208,6 +212,8 @@ BLUR [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nBlock is not removed at the start of your next turn.'
   - WHEN on_play DO block 5/8 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO retain_block TO self  (src 2)
+  - WHEN on_play DO apply_power BLUR_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: BLUR_POWER
   # code-only dropped: WHEN on_play DO apply_power BLUR_POWER 1 TO self
 BODYGUARD [full] kw=[] slots=['combat']
   TEXT: 'Summon {Summon}.'
@@ -240,6 +246,8 @@ BORROWED_TIME [full] kw=[] slots=['combat']
   TEXT: 'Gain {Energy} energy.\nCards cost an additional {ExtraCost} energy this turn.'
   - WHEN on_play DO energy 4/6 TO self  (src 3)
   - WHEN on_play FREQ this_turn DO cost_change 1 TO cards FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power BORROWED_TIME_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: BORROWED_TIME_POWER
   # code-only dropped: WHEN on_play DO apply_power BORROWED_TIME_POWER 1 TO self
 BOUNCING_FLASK [full] kw=[] slots=['combat']
   TEXT: 'Apply {PoisonPower} Poison to a random enemy {Repeat} times.'
@@ -278,6 +286,8 @@ BULLET_TIME [full] kw=[] slots=['combat']
   TEXT: 'You cannot draw additional cards this turn. ALL cards in your Hand are free to play this turn.'
   - WHEN on_play FREQ this_turn DO play_restriction TO self FOR this_turn  (src 2)
   - WHEN on_play FREQ this_turn DO cost_change->hand =0 TO cards FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: NO_DRAW_POWER
   # code-only dropped: WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self
 BULLY [full] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage.\nDeals {ExtraDamage} additional damage for each Vulnerable on the enemy.'
@@ -300,6 +310,8 @@ BURNING_PACT [full] kw=[] slots=['combat']
 BURST [full] kw=[] slots=['combat']
   TEXT: 'This turn, your next {Skills} Skills are played an extra time.'
   - WHEN on_play[skill] FREQ limited_uses(1/2) DO autoplay 1/2 TO cards OBJ skill FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power BURST_POWER 1/2 TO self  (src 1)
+  # v7: the status the play applies is named: BURST_POWER
   # code-only dropped: WHEN on_play DO apply_power BURST_POWER 1/2 TO self
 BURY [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.'
@@ -367,6 +379,8 @@ CHARGE_BATTERY [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nNext turn, gain {Energy} energy.'
   - WHEN on_play DO block 7/10 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO energy 1 TO self  (src 2)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1 TO self
 CHILD_OF_THE_STARS [full] kw=[] slots=['combat']
   TEXT: 'Whenever you spend star, gain {BlockForStars} Block for each star spent.'
@@ -411,6 +425,8 @@ COLOSSUS [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nYou receive 50% less damage from Vulnerable enemies this turn.'
   - WHEN on_play DO block 4/7 TO self  (src 3)
   - WHEN on_play FREQ this_turn IF enemy_has_vulnerable DO damage_mod -50% TO all_enemies FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power COLOSSUS_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: COLOSSUS_POWER
   # code-only dropped: WHEN on_play DO apply_power COLOSSUS_POWER 1 TO self
 COMET [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nApply {WeakPower} Weak.\nApply {VulnerablePower} Vulnerable.'
@@ -439,6 +455,8 @@ CONQUEROR [full] kw=[] slots=['combat']
   TEXT: 'Forge {Forge}.\nSovereign Blade deals double damage to the enemy this turn.'
   - WHEN on_play DO forge 3/5 TO self  (src 3)
   - WHEN on_play FREQ this_turn DO damage_mod SOVEREIGN_BLADE x2 TO one_enemy FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power CONQUEROR_POWER 1 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: CONQUEROR_POWER
   # code-only dropped: WHEN on_play DO apply_power CONQUEROR_POWER 1 TO one_enemy
 CONSTELLATION [partial] kw=[] slots=['combat']
   TEXT: 'Another player draws {Cards} cards, gains {Energy} energy, and gains {Block} Block.'
@@ -455,6 +473,12 @@ CONVERGENCE [full] kw=[] slots=['combat']
   TEXT: 'Next turn,\ngain {Energy} energy and {Stars} stars.\nRetain your Hand this turn.'
   - WHEN turn_start FREQ next_turn DO energy 1 TO self  (src 2)
   - WHEN on_play FREQ this_turn DO retain->hand ALL TO cards FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self  (src 1)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1 TO self  (src 1)
+  - WHEN on_play DO apply_power STAR_NEXT_TURN_POWER 1/2 TO self  (src 1)
+  # v7: the status the play applies is named: RETAIN_HAND_POWER
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
+  # v7: the status the play applies is named: STAR_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1 TO self
   # code-only dropped: WHEN on_play DO apply_power STAR_NEXT_TURN_POWER 1/2 TO self
@@ -473,6 +497,8 @@ COORDINATE [partial] kw=[] slots=['combat']
 CORROSIVE_WAVE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you draw a card this turn, apply {CorrosiveWave} Poison to ALL enemies.'
   - WHEN card_drawn FREQ this_turn DO apply_power POISON_POWER 2/3 TO all_enemies  (src 2)
+  - WHEN on_play DO apply_power CORROSIVE_WAVE_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: CORROSIVE_WAVE_POWER
   # code-only dropped: WHEN on_play DO apply_power CORROSIVE_WAVE_POWER 2/3 TO self
 CORRUPTION [full] kw=[] slots=['combat']
   TEXT: 'Skills cost 0 energy.\nWhenever you play a Skill, Exhaust it.'
@@ -514,6 +540,8 @@ CRUSH_UNDER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies. All enemies lose {StrengthLoss} Strength this turn.'
   - WHEN on_play DO damage 8/9 TO all_enemies  (src 3)
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -1/-2 TO all_enemies FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power CRUSH_UNDER_POWER 1/2 TO all_enemies  (src 1)
+  # v7: the status the play applies is named: CRUSH_UNDER_POWER
   # code-only dropped: WHEN on_play DO apply_power CRUSH_UNDER_POWER 1/2 TO all_enemies
 CURSE_OF_THE_BELL [empty] kw=['eternal', 'unplayable'] slots=[]
   TEXT: ''
@@ -541,6 +569,8 @@ DARK_EMBRACE [full] kw=[] slots=['combat']
 DARK_SHACKLES [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Enemy loses {StrengthLoss} Strength this turn.'
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -9/-15 TO one_enemy FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power DARK_SHACKLES_POWER 9/15 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: DARK_SHACKLES_POWER
   # code-only dropped: WHEN on_play DO apply_power DARK_SHACKLES_POWER 9/15 TO one_enemy
 DASH [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nDeal {Damage} damage.'
@@ -613,6 +643,8 @@ DELAY [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nNext turn,\ngain {Energy} energy.'
   - WHEN on_play DO block 11/13 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO energy 1/2 TO self  (src 2)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1/2 TO self  (src 1)
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1/2 TO self
 DEMESNE [full] kw=['ethereal'] slots=['combat']
   TEXT: 'At the start of your turn, gain {Energy} energy and draw {Cards} additional cards.'
@@ -650,7 +682,7 @@ DIRGE [full] kw=['exhaust'] slots=['combat']
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 DISCOVERY [full] kw=['exhaust'] slots=['combat']
   TEXT: "Choose 1 of 3 random cards to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ random  (src 3)
+  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ random FLAGS can_skip  (src 3)
   - WHEN on_play FREQ this_turn DO cost_change->hand =0 TO cards OBJ random FOR this_turn  (src 2)
   # v3: a sentence referring back takes the previous clause's object type
 DISINTEGRATION [full] kw=[] slots=['combat']
@@ -704,11 +736,14 @@ DUALCAST [full] kw=[] slots=['combat']
   - WHEN on_play DO evoke_orb x2 TO self  (src 3)
 DUAL_WIELD [full] kw=[] slots=['combat']
   TEXT: 'Choose an Attack or Power card. Add a copy of that card into your Hand.'
-  - WHEN on_play DO create_card->hand 1/2 TO cards OBJ attack|power  (src 3)
+  - WHEN on_play DO create_card->hand 1/2 TO cards OBJ attack|power FLAGS copy_of_chosen  (src 4)
+  # override: v7: 'Choose an Attack or Power card. Add a copy of that card into your Hand' (CardSelectCmd.FromHand, CreateClone; Cards 1/2 copies)
 DYING_STAR [full] kw=['ethereal'] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies. ALL enemies lose {StrengthLoss} Strength this turn.'
   - WHEN on_play DO damage 9/11 TO all_enemies  (src 3)
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -9/-11 TO all_enemies FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power DYING_STAR_POWER 9/11 TO all_enemies  (src 1)
+  # v7: the status the play applies is named: DYING_STAR_POWER
   # code-only dropped: WHEN on_play DO apply_power DYING_STAR_POWER 9/11 TO all_enemies
 ECHOING_SLASH [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nRepeat this effect for each enemy killed.'
@@ -734,10 +769,12 @@ ENERGY_SURGE [partial] kw=[] slots=['combat']
 ENFEEBLING_TOUCH [full] kw=['ethereal'] slots=['combat']
   TEXT: 'Enemy loses {StrengthLoss} Strength this turn.'
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -8/-11 TO one_enemy FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power ENFEEBLING_TOUCH_POWER 8/11 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: ENFEEBLING_TOUCH_POWER
   # code-only dropped: WHEN on_play DO apply_power ENFEEBLING_TOUCH_POWER 8/11 TO one_enemy
 ENLIGHTENMENT [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Reduce the cost of ALL cards in your Hand to 1 this turn.'
-  - WHEN on_play FREQ this_turn DO cost_change->hand =1 TO cards FOR this_turn UPG{freq=none, for=this_combat}  (src 2)
+  - WHEN on_play FREQ this_turn DO cost_change->hand =1 TO cards FLAGS reduce_only FOR this_turn UPG{freq=none, for=this_combat}  (src 2)
 ENTHRALLED [full] kw=['eternal'] slots=['combat']
   TEXT: 'If this is in your Hand, it must be played before other cards.'
   - WHEN passive IF in_hand DO play_restriction TO cards  (src 3)
@@ -756,6 +793,8 @@ EQUILIBRIUM [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nRetain your Hand this turn.'
   - WHEN on_play DO block 13/16 TO self  (src 3)
   - WHEN on_play FREQ this_turn DO retain->hand ALL TO cards FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: RETAIN_HAND_POWER
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self
 ERADICATE [full] kw=['retain'] slots=['combat']
   TEXT: 'Deal {Damage} damage X times.'
@@ -780,6 +819,8 @@ EXPERTISE [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.\nThey gain Retain this turn.'
   - WHEN on_play DO draw 2/3 TO self  (src 3)
   - WHEN on_play FREQ this_turn DO retain TO cards FOR this_turn  (src 3)
+  - WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: RETAIN_HAND_POWER
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self
 EXPOSE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Remove all Artifact and Block from the enemy.\nApply {Power} Vulnerable.'
@@ -819,6 +860,8 @@ FEED [full] kw=['exhaust'] slots=['combat']
 FEEDING_FRENZY [full] kw=[] slots=['combat']
   TEXT: 'Gain {StrengthPower} Strength this turn.'
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER 5/7 TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power FEEDING_FRENZY_POWER 5/7 TO self  (src 1)
+  # v7: the status the play applies is named: FEEDING_FRENZY_POWER
   # code-only dropped: WHEN on_play DO apply_power FEEDING_FRENZY_POWER 5/7 TO self
 FEEL_NO_PAIN [full] kw=[] slots=['combat']
   TEXT: 'Whenever a card is Exhausted, gain {Power} Block.'
@@ -865,6 +908,8 @@ FLAME_BARRIER [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nWhenever you are attacked this turn, deal {DamageBack} damage back.'
   - WHEN on_play DO block 12/16 TO self  (src 3)
   - WHEN attacked FREQ this_turn DO damage 4/6 TO attacker  (src 2)
+  - WHEN on_play DO apply_power FLAME_BARRIER_POWER 4/6 TO self  (src 1)
+  # v7: the status the play applies is named: FLAME_BARRIER_POWER
   # code-only dropped: WHEN on_play DO apply_power FLAME_BARRIER_POWER 4/6 TO self
 FLANKING [full] kw=[] slots=['combat']
   TEXT: 'The enemy takes double attack damage from other players this turn.'
@@ -888,6 +933,8 @@ FOCUSED_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nGain {FocusPower} Focus this turn.'
   - WHEN on_play DO damage 9/11 TO one_enemy  (src 3)
   - WHEN on_play FREQ this_turn DO apply_power FOCUS_POWER 1/2 TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power FOCUSED_STRIKE_POWER 1/2 TO self  (src 1)
+  # v7: the status the play applies is named: FOCUSED_STRIKE_POWER
   # code-only dropped: WHEN on_play DO apply_power FOCUSED_STRIKE_POWER 1/2 TO self
 FOLLY [empty] kw=['eternal', 'ethereal', 'innate', 'unplayable'] slots=[]
   TEXT: ''
@@ -901,15 +948,18 @@ FORBIDDEN_GRIMOIRE [full] kw=['eternal'] slots=['combat']
 FOREGONE_CONCLUSION [full] kw=[] slots=['combat']
   TEXT: 'Next turn, put {Cards} cards from your Draw Pile into your Hand.'
   - WHEN turn_start FREQ next_turn DO select_to_hand->draw=>hand 2/3 TO cards  (src 2)
+  - WHEN on_play DO apply_power FOREGONE_CONCLUSION_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: FOREGONE_CONCLUSION_POWER
   # code-only dropped: WHEN on_play DO apply_power FOREGONE_CONCLUSION_POWER 2/3 TO self
 FORGOTTEN_RITUAL [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {Energy} energy.'
   - WHEN on_play DO energy 3/4 TO self  (src 3)
 FRANTIC_ESCAPE [full] kw=[] slots=['combat']
   TEXT: 'Get farther away.\nIncrease Sandpit by 1.\nIncrease the cost of this card by 1.'
-  - WHEN on_play DO apply_power SANDPIT_POWER 1  (src 2)
-  - WHEN on_play DO cost_change 1 TO this_card  (src 2)
+  - WHEN on_play IF enemy_has_power<SANDPIT_POWER> DO apply_power SANDPIT_POWER 1 TO one_enemy  (src 4)
+  - WHEN on_play DO cost_change 1 TO this_card FOR this_combat  (src 4)
   # code-only dropped: WHEN on_play DO power_mod TO self
+  # override: v7: the enemy holding Sandpit (targeting this player) gets +1 Sandpit (PowerCmd.ModifyAmount), only if such an enemy exists; this card costs 1 more this combat (EnergyCost.AddThisCombat)
 FRIENDSHIP [full] kw=[] slots=['combat']
   TEXT: 'Lose {StrengthPower} Strength.\nGain {Energy} energy at the start of each turn.'
   - WHEN on_play DO apply_power STRENGTH_POWER -2/-1 TO self  (src 3)
@@ -981,6 +1031,8 @@ GLOW [full] kw=[] slots=['combat']
   - WHEN on_play DO stars 1/2 TO self  (src 3)
   - WHEN on_play DO draw 1 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO draw 1 TO self  (src 2)
+  - WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: DRAW_CARDS_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 1 TO self
 GOLD_AXE [full] kw=[] slots=['combat']
   TEXT: 'Deal damage equal to the number of cards played this combat.'
@@ -1010,6 +1062,8 @@ GUIDING_STAR [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nNext turn, draw {Cards} cards.'
   - WHEN on_play DO damage 12/13 TO one_enemy  (src 3)
   - WHEN turn_start FREQ next_turn DO draw 2/3 TO self  (src 2)
+  - WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: DRAW_CARDS_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 2/3 TO self
 GUILTY [full] kw=['unplayable'] slots=['combat']
   TEXT: 'Removed from your Deck after {Combats} combats.'
@@ -1064,6 +1118,8 @@ HEGEMONY [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nNext turn, gain {Energy} energy.'
   - WHEN on_play DO damage 15/18 TO one_enemy  (src 3)
   - WHEN turn_start FREQ next_turn DO energy 2/3 TO self  (src 2)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self
 HEIRLOOM_HAMMER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nChoose a Colorless card in your Hand. Add a copy of that card into your Hand.'
@@ -1093,15 +1149,18 @@ HIDDEN_CACHE [full] kw=[] slots=['combat']
   TEXT: 'Gain {Stars} stars.\nNext turn, gain {StarNextTurnPower} stars.'
   - WHEN on_play DO stars 1 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO stars 3/4 TO self  (src 2)
+  - WHEN on_play DO apply_power STAR_NEXT_TURN_POWER 3/4 TO self  (src 1)
+  # v7: the status the play applies is named: STAR_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power STAR_NEXT_TURN_POWER 3/4 TO self
 HIDDEN_DAGGERS [full] kw=[] slots=['combat']
   TEXT: 'Discard {Cards} cards.\nAdd {Shivs} Shivs into your Hand.'
   - WHEN on_play DO discard 2 TO cards  (src 3)
   - WHEN on_play DO create_card SHIV->hand 2 TO cards UPG{obj=upgraded}  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
-HIDDEN_GEM [full] kw=[] slots=['combat']
+HIDDEN_GEM [partial] kw=[] slots=['combat']
   TEXT: 'A random card without Replay in your Draw Pile gains Replay {Replay}.'
-  - WHEN on_play DO replay->draw 2/3 TO cards  (src 2)
+  - WHEN on_play DO replay->draw 2/3 TO cards OBJ random [UNKNOWN PART]  (src 4)
+  # override: v7: one random draw-pile card without Replay (not Unplayable / Curse / Quest; Attack / Skill / Power preferred) gains Replay 2/3; the count of affected cards (1) and the filter have no column (explicit unknown)
 HIGH_FIVE [full] kw=[] slots=['combat']
   TEXT: 'Osty deals {OstyDamage} damage\nand applies {VulnerablePower} Vulnerable\nto ALL enemies.'
   - WHEN on_play DO damage 11/13 TO all_enemies  (src 3)
@@ -1113,6 +1172,8 @@ HOLOGRAM [full] kw=['exhaust'] slots=['combat']
 HOTFIX [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {FocusPower} Focus this turn.'
   - WHEN on_play FREQ this_turn DO apply_power FOCUS_POWER 2 TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power HOTFIX_POWER 2 TO self  (src 1)
+  # v7: the status the play applies is named: HOTFIX_POWER
   # code-only dropped: WHEN on_play DO apply_power HOTFIX_POWER 2 TO self
 HOWL_FROM_BEYOND [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nAt the end of your turn, if this is in your Exhaust Pile, play it.'
@@ -1126,6 +1187,8 @@ HYPERBEAM [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies.\nLose {FocusPower} Focus this turn.'
   - WHEN on_play DO damage 24/30 TO all_enemies  (src 3)
   - WHEN on_play FREQ this_turn DO apply_power FOCUS_POWER -3 TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power HYPERBEAM_FOCUS_DOWN_POWER 3 TO self  (src 1)
+  # v7: the status the play applies is named: HYPERBEAM_FOCUS_DOWN_POWER
   # code-only dropped: WHEN on_play DO apply_power HYPERBEAM_FOCUS_DOWN_POWER 3 TO self
 ICE_LANCE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nChannel {Repeat} Frost.'
@@ -1179,6 +1242,10 @@ INVOKE [full] kw=[] slots=['combat']
   TEXT: 'Next turn, Summon {Summon} and gain {Energy} energy.'
   - WHEN turn_start FREQ next_turn DO summon 2/3 TO self  (src 2)
   - WHEN turn_start FREQ next_turn DO energy 2/3 TO self  (src 2)
+  - WHEN on_play DO apply_power SUMMON_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: SUMMON_NEXT_TURN_POWER
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power SUMMON_NEXT_TURN_POWER 2/3 TO self
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self
 IRON_WAVE [full] kw=[] slots=['combat']
@@ -1196,7 +1263,8 @@ I_AM_INVINCIBLE [full] kw=[] slots=['combat']
 JACKPOT [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nAdd {Cards} random 0energy cards into your Hand.'
   - WHEN on_play DO damage 25/30 TO one_enemy  (src 3)
-  - WHEN on_play DO create_card->hand 3 TO cards OBJ zero_cost|random  (src 3)
+  - WHEN on_play DO create_card->hand 3 TO cards OBJ zero_cost|random UPG{obj=zero_cost|random|upgraded}  (src 3)
+  # v7: the created cards are upgraded when this card is (code: IsUpgraded -> Upgrade)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 JACK_OF_ALL_TRADES [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Add {Cards} random Colorless cards into your Hand.'
@@ -1273,6 +1341,8 @@ LIGHTNING_ROD [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nAt the start of the next {LightningRodPower} turns, Channel 1 Lightning.'
   - WHEN on_play DO block 4/7 TO self  (src 3)
   - WHEN turn_start FREQ next_n_turns(2) DO channel_orb 1 TO self ORB LIGHTNING_ORB  (src 2)
+  - WHEN on_play DO apply_power LIGHTNING_ROD_POWER 2 TO self  (src 1)
+  # v7: the status the play applies is named: LIGHTNING_ROD_POWER
   # code-only dropped: WHEN on_play DO apply_power LIGHTNING_ROD_POWER 2 TO self
 LOOP [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, trigger the passive ability of your rightmost Orb.'
@@ -1312,11 +1382,14 @@ MANGLE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nEnemy loses {StrengthLoss} Strength this turn.'
   - WHEN on_play DO damage 20/26 TO one_enemy  (src 3)
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -10/-15 TO one_enemy FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power MANGLE_POWER 10/15 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: MANGLE_POWER
   # code-only dropped: WHEN on_play DO apply_power MANGLE_POWER 10/15 TO one_enemy
 MANIFEST_AUTHORITY [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nAdd 1 random Colorless card into your Hand.'
   - WHEN on_play DO block 7/8 TO self  (src 3)
-  - WHEN on_play DO create_card->hand 1 TO cards OBJ colorless|random  (src 3)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ colorless|random UPG{obj=colorless|random|upgraded}  (src 3)
+  # v7: the created cards are upgraded when this card is (code: IsUpgraded -> Upgrade)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 MASTER_OF_STRATEGY [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Draw {Cards} cards.'
@@ -1438,7 +1511,7 @@ NEGATIVE_PULSE [full] kw=[] slots=['combat']
 NEOWS_FURY [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nPut up to {Cards} cards from your Discard Pile into your Hand.'
   - WHEN on_play DO damage 10/14 TO one_enemy  (src 3)
-  - WHEN on_play DO select_to_hand->discard=>hand 2/3 TO cards  (src 3)
+  - WHEN on_play DO select_to_hand->discard=>hand 2/3 TO cards FLAGS up_to  (src 3)
 NEUROSURGE [full] kw=[] slots=['combat']
   TEXT: 'Gain {Energy} energy.\nDraw {Cards} cards.\nAt the start of your turn, apply {NeurosurgePower} Doom to yourself.'
   - WHEN on_play DO energy 3/4 TO self  (src 3)
@@ -1455,10 +1528,13 @@ NEUTRON_AEGIS [full] kw=[] slots=['combat']
 NIGHTMARE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Choose a card.\nNext turn, add 3 copies of that card into your Hand.'
   - WHEN turn_start FREQ next_turn DO create_card->hand 3 TO cards  (src 2)
+  - WHEN on_play DO apply_power NIGHTMARE_POWER 3 TO self  (src 1)
+  # v7: the status the play applies is named: NIGHTMARE_POWER
   # code-only dropped: WHEN on_play DO apply_power NIGHTMARE_POWER 3 TO self
 NORMALITY [full] kw=['unplayable'] slots=['combat']
   TEXT: 'You cannot play more than 3 cards this turn.'
-  - WHEN passive FREQ this_turn DO play_restriction 3 TO cards FOR this_turn  (src 3)
+  - WHEN passive FREQ this_turn IF in_hand DO play_restriction 3 TO cards FOR this_turn  (src 4)
+  # override: v7: ShouldPlay blocks a 4th card this turn only while Normality is in the Hand
 NOSTALGIA [full] kw=[] slots=['combat']
   TEXT: 'The first Attack or Skill you play each turn is placed on top of your Draw Pile.'
   - WHEN card_played[attack|skill] FREQ once_per_turn DO select_to_hand=>draw TO cards OBJ attack|skill  (src 2)
@@ -1482,6 +1558,8 @@ NULL [full] kw=[] slots=['combat']
 OBLIVION [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a card this turn, apply {DoomPower} Doom to the enemy.'
   - WHEN card_played FREQ this_turn DO apply_power DOOM_POWER 3/4 TO one_enemy  (src 2)
+  - WHEN on_play DO apply_power OBLIVION_POWER 3/4 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: OBLIVION_POWER
   # code-only dropped: WHEN on_play DO apply_power OBLIVION_POWER 3/4 TO one_enemy
 OFFERING [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Lose {HpLoss} HP.\nGain {Energy} energy.\nDraw {Cards} cards.'
@@ -1491,7 +1569,7 @@ OFFERING [full] kw=['exhaust'] slots=['combat']
 OMNISLICE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nDamage ALL other enemies equal to the damage dealt.'
   - WHEN on_play DO damage 8/11 TO one_enemy  (src 3)
-  - WHEN on_play DO damage equal-to(damage_dealt) TO all_enemies  (src 3)
+  - WHEN on_play DO damage equal-to(damage_dealt) TO other_enemies  (src 3)
 ONE_FOR_ALL [partial] kw=[] slots=['combat']
   TEXT: "EVERYONE'S 0 energy Attacks deal {OneForAllPower} additional damage."
   - WHEN passive[attack] DO damage_mod 0 TO self [UNKNOWN PART]  (src 2)
@@ -1499,6 +1577,8 @@ ONE_FOR_ALL [partial] kw=[] slots=['combat']
 ONE_TWO_PUNCH [full] kw=[] slots=['combat']
   TEXT: 'This turn, your next Attack is played an extra time.'
   - WHEN on_play[attack] FREQ limited_uses(1) DO autoplay TO cards OBJ attack FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power ONE_TWO_PUNCH_POWER 1/2 TO self  (src 1)
+  # v7: the status the play applies is named: ONE_TWO_PUNCH_POWER
   # code-only dropped: WHEN on_play DO apply_power ONE_TWO_PUNCH_POWER 1/2 TO self
 ORBIT [full] kw=[] slots=['combat']
   TEXT: 'Every energy you spend,\ngain {Energy} energy.'
@@ -1511,6 +1591,8 @@ OUTBREAK [full] kw=[] slots=['combat']
 OUTMANEUVER [full] kw=[] slots=['combat']
   TEXT: 'Next turn, gain {Energy} energy.'
   - WHEN turn_start FREQ next_turn DO energy 2/3 TO self  (src 2)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self
 OUTRAGE [partial] kw=[] slots=['combat']
   TEXT: "Deal {Damage} damage.\nAdd a copy of this card into EVERYONE'S Discard Pile."
@@ -1536,13 +1618,16 @@ PALE_BLUE_DOT [full] kw=[] slots=['combat']
   # code-only dropped: WHEN card_played DO apply_power DRAW_CARDS_NEXT_TURN_POWER 1/2 TO self
 PANACHE [full] kw=[] slots=['combat']
   TEXT: 'Every time you play 5 cards in a single turn, deal {PanacheDamage} damage to ALL enemies.'
-  - WHEN card_played FREQ every_n_in_turn(5) DO damage 10/14 TO all_enemies  (src 10)
+  - WHEN card_played FREQ every_n_in_turn(5) DO damage 10/14 TO all_enemies FLAGS unpowered  (src 10)
   - WHEN on_play DO apply_power PANACHE_POWER 10/14 TO self  (src 1)
 PANIC_BUTTON [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Gain {Block} Block.\nYou cannot gain Block from cards for {Turns} turns.'
-  - WHEN on_play DO block 30/40 TO self  (src 3)
-  - WHEN on_play FREQ next_n_turns(2) DO play_restriction TO self FOR n_turns(2)  (src 2)
+  - WHEN on_play DO block 30/40 TO self  (src 4)
+  - WHEN passive FREQ next_n_turns(2) DO block_mod x0 TO self FOR n_turns(2)  (src 4)
+  - WHEN on_play DO apply_power NO_BLOCK_POWER 2 TO self  (src 1)
+  # v7: the status the play applies is named: NO_BLOCK_POWER
   # code-only dropped: WHEN on_play DO apply_power NO_BLOCK_POWER 2 TO self
+  # override: v7: NO_BLOCK_POWER 2 multiplies Block from cards by 0 (ModifyBlockMultiplicative), cards stay playable: block_mod x0 for 2 turns, plus the status itself
 PARRY [full] kw=[] slots=['combat']
   TEXT: 'Sovereign Blade now gains {ParryPower} Block.'
   - WHEN card_played<SOVEREIGN_BLADE> DO block 10/14 TO self  (src 2)
@@ -1580,6 +1665,8 @@ PHOTON_CUT [full] kw=[] slots=['combat']
 PIERCING_WAIL [full] kw=['exhaust'] slots=['combat']
   TEXT: 'ALL enemies lose {StrengthLoss} Strength this turn.'
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -6/-8 TO all_enemies FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power PIERCING_WAIL_POWER 6/8 TO all_enemies  (src 1)
+  # v7: the status the play applies is named: PIERCING_WAIL_POWER
   # code-only dropped: WHEN on_play DO apply_power PIERCING_WAIL_POWER 6/8 TO all_enemies
 PILLAGE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nDraw cards until you draw a non-Attack card.'
@@ -1614,6 +1701,8 @@ POUNCE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe next Skill you play costs 0 energy.'
   - WHEN on_play DO damage 14/20 TO one_enemy  (src 3)
   - WHEN on_play[skill] FREQ limited_uses(1) DO cost_change =0 TO cards FOR until_played  (src 2)
+  - WHEN on_play DO apply_power FREE_SKILL_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: FREE_SKILL_POWER
   # code-only dropped: WHEN on_play DO apply_power FREE_SKILL_POWER 1 TO self
 PRECISE_CUT [full] kw=[] slots=['combat']
   TEXT: 'Deal {CalculatedDamage} damage.\nDeals {ExtraDamage} less damage for each other card in your Hand.'
@@ -1623,6 +1712,8 @@ PREDATOR [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nNext turn, draw 2 cards.'
   - WHEN on_play DO damage 15/20 TO one_enemy  (src 3)
   - WHEN turn_start FREQ next_turn DO draw 2 TO self  (src 2)
+  - WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 2 TO self  (src 1)
+  # v7: the status the play applies is named: DRAW_CARDS_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 2 TO self
 PREPARED [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.\nDiscard {Cards} cards.'
@@ -1663,7 +1754,7 @@ PULL_FROM_BELOW [full] kw=[] slots=['combat']
   - WHEN on_play DO damage 5/7xCount(ethereal_cards_played_this_combat) TO one_enemy  (src 3)
 PURITY [full] kw=['exhaust', 'retain'] slots=['combat']
   TEXT: 'Exhaust up to {Cards} cards in your Hand.'
-  - WHEN on_play DO exhaust->hand 3/5 TO cards  (src 3)
+  - WHEN on_play DO exhaust->hand 3/5 TO cards FLAGS up_to  (src 3)
 PUTREFY [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Apply {Power} Weak.\nApply {Power} Vulnerable.'
   - WHEN on_play DO apply_power WEAK_POWER 2/3 TO one_enemy  (src 3)
@@ -1678,7 +1769,7 @@ QUADCAST [full] kw=[] slots=['combat']
   - WHEN on_play DO evoke_orb x4 TO self  (src 3)
 QUASAR [full] kw=[] slots=['combat']
   TEXT: 'Choose 1 of 3 random Colorless cards to add into your Hand.'
-  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ colorless|random UPG{obj=upgraded|colorless|random}  (src 3)
+  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ colorless|random FLAGS can_skip UPG{obj=upgraded|colorless|random}  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 RADIATE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies for each {Stars} stars gained this turn.'
@@ -1686,6 +1777,8 @@ RADIATE [full] kw=[] slots=['combat']
 RAGE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play an Attack this turn, gain {Power} Block.'
   - WHEN card_played[attack] FREQ this_turn DO block 3/5 TO self  (src 2)
+  - WHEN on_play DO apply_power RAGE_POWER 3/5 TO self  (src 1)
+  # v7: the status the play applies is named: RAGE_POWER
   # code-only dropped: WHEN on_play DO apply_power RAGE_POWER 3/5 TO self
 RAINBOW [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Channel 1 Lightning.\nChannel 1 Frost.\nChannel 1 Dark.'
@@ -1728,11 +1821,15 @@ REBOUND [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nPut the next card you play this turn on top of your Draw Pile.'
   - WHEN on_play DO damage 9/12 TO one_enemy  (src 3)
   - WHEN on_play FREQ limited_uses(1) DO select_to_hand=>draw TO cards FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power REBOUND_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: REBOUND_POWER
   # code-only dropped: WHEN on_play DO apply_power REBOUND_POWER 1 TO self
 REFINE_BLADE [full] kw=[] slots=['combat']
   TEXT: 'Forge {Forge}.\nNext turn, gain {Energy} energy.'
   - WHEN on_play DO forge 8/12 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO energy 1 TO self  (src 2)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1 TO self
 REFLECT [partial] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nBlocked attack damage is reflected to your attacker this turn.'
@@ -1755,6 +1852,10 @@ RELAX [full] kw=['exhaust'] slots=['combat']
   - WHEN on_play DO block 16/18 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO draw 2/3 TO self  (src 2)
   - WHEN turn_start FREQ next_turn DO energy 2/3 TO self  (src 2)
+  - WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: DRAW_CARDS_NEXT_TURN_POWER
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power DRAW_CARDS_NEXT_TURN_POWER 2/3 TO self
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self
 REND [full] kw=[] slots=['combat']
@@ -1788,8 +1889,9 @@ ROCKET_PUNCH [full] kw=[] slots=['combat']
 ROLLING_BOULDER [full] kw=[] slots=['combat']
   TEXT: 'At the start of your turn, deal {RollingBoulderPower} damage to ALL enemies and increase this damage by {IncrementAmount}.'
   - WHEN turn_start DO damage 5/10 TO all_enemies  (src 10)
-  - WHEN turn_start DO damage_mod 5 TO cards  (src 2)
+  - WHEN turn_start DO apply_power ROLLING_BOULDER_POWER 5 TO self  (src 2)
   - WHEN on_play DO apply_power ROLLING_BOULDER_POWER 5/10 TO self  (src 1)
+  # v7: "increase this damage": the power ROLLING_BOULDER_POWER grows by 5 (its own stacks)
 ROYALTIES [full] kw=[] slots=['combat']
   TEXT: 'At the end of combat, gain {Gold} Gold.'
   - WHEN combat_end DO gold 30/40 TO self  (src 2)
@@ -1811,11 +1913,15 @@ SALVO [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nRetain your Hand this turn.'
   - WHEN on_play DO damage 12/16 TO one_enemy  (src 3)
   - WHEN on_play FREQ this_turn DO retain->hand ALL TO cards FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: RETAIN_HAND_POWER
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 1 TO self
 SCAVENGE [full] kw=[] slots=['combat']
   TEXT: 'Exhaust a card.\nNext turn, gain {Energy} energy.'
   - WHEN on_play DO exhaust 1 TO cards  (src 3)
   - WHEN turn_start FREQ next_turn DO energy 2/3 TO self  (src 2)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self  (src 1)
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 2/3 TO self
 SCOURGE [full] kw=[] slots=['combat']
   TEXT: 'Apply {DoomPower} Doom.\nDraw {Cards} cards.'
@@ -1868,6 +1974,8 @@ SETUP_STRIKE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nGain {StrengthPower} Strength this turn.'
   - WHEN on_play DO damage 7/9 TO one_enemy  (src 3)
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER 3/4 TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power SETUP_STRIKE_POWER 3/4 TO self  (src 1)
+  # v7: the status the play applies is named: SETUP_STRIKE_POWER
   # code-only dropped: WHEN on_play DO apply_power SETUP_STRIKE_POWER 3/4 TO self
 SEVEN_STARS [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage to ALL enemies {Repeat} times.'
@@ -1879,6 +1987,8 @@ SEVERANCE [full] kw=[] slots=['combat']
 SHADOWMELD [full] kw=[] slots=['combat']
   TEXT: 'Double your Block gain this turn.'
   - WHEN on_play FREQ this_turn DO block_mod x2 TO self FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power SHADOWMELD_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: SHADOWMELD_POWER
   # code-only dropped: WHEN on_play DO apply_power SHADOWMELD_POWER 1 TO self
 SHADOW_SHIELD [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nChannel 1 Dark.'
@@ -1888,6 +1998,8 @@ SHADOW_STEP [full] kw=[] slots=['combat']
   TEXT: 'Discard your Hand.\nNext turn, Attacks deal double damage.'
   - WHEN on_play DO discard ALL TO cards  (src 3)
   - WHEN turn_start[attack] FREQ next_turn DO damage_mod x2 TO self  (src 2)
+  - WHEN on_play DO apply_power SHADOW_STEP_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: SHADOW_STEP_POWER
   # code-only dropped: WHEN on_play DO apply_power SHADOW_STEP_POWER 1 TO self
 SHAME [full] kw=['unplayable'] slots=['combat']
   TEXT: 'At the end of your turn, if this is in your Hand, gain {Frail} Frail.'
@@ -1924,14 +2036,20 @@ SIC_EM [full] kw=[] slots=['combat']
   TEXT: 'Osty deals {OstyDamage} damage.\nWhenever Osty hits this enemy this turn, Summon {SicEmPower}.'
   - WHEN on_play DO damage 5/6 TO one_enemy  (src 3)
   - WHEN on_play FREQ this_turn DO summon 3/4 TO self  (src 2)
+  - WHEN on_play DO apply_power SIC_EM_POWER 3/4 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: SIC_EM_POWER
   # code-only dropped: WHEN on_play DO apply_power SIC_EM_POWER 3/4 TO one_enemy
 SIDESTEP [full] kw=[] slots=['combat']
   TEXT: 'Next turn, gain {Energy} energy.'
   - WHEN turn_start FREQ next_turn DO energy 1/2 TO self  (src 2)
+  - WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1/2 TO self  (src 1)
+  # v7: the status the play applies is named: ENERGY_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1/2 TO self
 SIGNAL_BOOST [full] kw=['exhaust'] slots=['combat']
   TEXT: 'The next Power you play is played an additional time.'
   - WHEN on_play[power] FREQ limited_uses(1) DO autoplay TO cards OBJ power FOR until_played  (src 2)
+  - WHEN on_play DO apply_power SIGNAL_BOOST_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: SIGNAL_BOOST_POWER
   # code-only dropped: WHEN on_play DO apply_power SIGNAL_BOOST_POWER 1 TO self
 SKEWER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage X times.'
@@ -2020,9 +2138,10 @@ SPITE [partial] kw=[] slots=['combat']
   # text sentences parsed 1/2
 SPLASH [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Attacks from another character to add into your Hand. It's free to play this turn."
-  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ attack|random  (src 3)
+  - WHEN on_play DO create_card CHOOSE-OF 3->hand 1 TO cards OBJ attack|random FLAGS other_characters|can_skip UPG{obj=attack|random|upgraded}  (src 3)
   - WHEN on_play FREQ this_turn DO cost_change =0 TO cards OBJ attack|random FOR this_turn  (src 2)
   # v3: a sentence referring back takes the previous clause's object type
+  # v7: the created cards are upgraded when this card is (code: IsUpgraded -> Upgrade)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
 SPOILS_MAP [partial] kw=['unplayable'] slots=['combat']
   TEXT: 'Marks a site of {Gold} extra Gold in the next Act.'
@@ -2085,6 +2204,8 @@ STRANGLE [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nWhenever you play a card this turn, the enemy loses {StranglePower} HP.'
   - WHEN on_play DO damage 8/10 TO one_enemy  (src 3)
   - WHEN card_played FREQ this_turn DO lose_hp 2/3 TO one_enemy  (src 2)
+  - WHEN on_play DO apply_power STRANGLE_POWER 2/3 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: STRANGLE_POWER
   # code-only dropped: WHEN on_play DO apply_power STRANGLE_POWER 2/3 TO one_enemy
 STRATAGEM [full] kw=[] slots=['combat']
   TEXT: 'Whenever you shuffle your Draw Pile, choose a card from it to put into your Hand.'
@@ -2158,6 +2279,8 @@ SYNTHESIS [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe next Power you play costs 0 energy.'
   - WHEN on_play DO damage 14/20 TO one_enemy  (src 3)
   - WHEN on_play[power] FREQ limited_uses(1) DO cost_change =0 TO cards FOR until_played  (src 2)
+  - WHEN on_play DO apply_power FREE_POWER_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: FREE_POWER_POWER
   # code-only dropped: WHEN on_play DO apply_power FREE_POWER_POWER 1 TO self
 TACTICIAN [full] kw=['sly'] slots=['combat']
   TEXT: 'Gain {Energy} energy.'
@@ -2200,16 +2323,22 @@ THE_BALL [partial] kw=[] slots=['combat']
 THE_BOMB [full] kw=[] slots=['combat']
   TEXT: 'At the end of {Turns} turns, deal {BombDamage} damage to ALL enemies.'
   - WHEN turn_end FREQ after_n_turns(3) DO damage 40/50 TO all_enemies  (src 2)
+  - WHEN on_play DO apply_power THE_BOMB_POWER 3 TO self  (src 1)
+  # v7: the status the play applies is named: THE_BOMB_POWER
   # code-only dropped: WHEN on_play DO apply_power THE_BOMB_POWER 3 TO self
 THE_GAMBIT [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nIf you take unblocked attack damage this combat, die.'
   - WHEN on_play DO block 50/75 TO self  (src 3)
-  - WHEN hp_lost IF unblocked DO die TO self  (src 2)
+  - WHEN hp_lost IF unblocked DO die TO self FLAGS powered_attacks  (src 2)
+  - WHEN on_play DO apply_power THE_GAMBIT_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: THE_GAMBIT_POWER
   # code-only dropped: WHEN on_play DO apply_power THE_GAMBIT_POWER 1 TO self
 THE_HUNT [full] kw=['exhaust'] slots=['combat', 'rewards']
   TEXT: 'Deal {Damage} damage.\nIf Fatal, gain an additional card reward.'
   - WHEN on_play DO damage 10/15 TO one_enemy  (src 3)
   - WHEN rewards IF kills DO card_reward TO self  (src 2)
+  - WHEN on_play DO apply_power THE_HUNT_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: THE_HUNT_POWER
   # code-only dropped: WHEN on_play DO apply_power THE_HUNT_POWER 1 TO self
 THE_SCYTHE [full] kw=['exhaust'] slots=['combat']
   TEXT: "Deal {Damage} damage.\nPermanently increase this card's damage by {Increase}."
@@ -2256,6 +2385,8 @@ TORIC_TOUGHNESS [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block.\nGain {Block} Block at the start of the next {Turns} turns.'
   - WHEN on_play DO block 5/7 TO self  (src 3)
   - WHEN turn_start FREQ next_n_turns(2) DO block 5/7 TO self  (src 2)
+  - WHEN on_play DO apply_power TORIC_TOUGHNESS_POWER 2 TO self  (src 1)
+  # v7: the status the play applies is named: TORIC_TOUGHNESS_POWER
   # code-only dropped: WHEN on_play DO apply_power TORIC_TOUGHNESS_POWER 2 TO self
 TOXIC [full] kw=['exhaust'] slots=['combat']
   TEXT: 'At the end of your turn, if this is in your Hand, take {Damage} damage.'
@@ -2324,6 +2455,8 @@ UNRELENTING [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe next Attack you play costs 0 energy.'
   - WHEN on_play DO damage 14/20 TO one_enemy  (src 3)
   - WHEN on_play[attack] FREQ limited_uses(1) DO cost_change =0 TO cards FOR until_played  (src 2)
+  - WHEN on_play DO apply_power FREE_ATTACK_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: FREE_ATTACK_POWER
   # code-only dropped: WHEN on_play DO apply_power FREE_ATTACK_POWER 1 TO self
 UNTOUCHABLE [full] kw=['sly'] slots=['combat']
   TEXT: 'Gain {Block} Block.'
@@ -2347,6 +2480,8 @@ VEILPIERCER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nThe next Ethereal card you play costs 0 energy.'
   - WHEN on_play DO damage 10/13 TO one_enemy  (src 3)
   - WHEN on_play[ethereal] FREQ limited_uses(1) DO cost_change =0 TO cards FOR until_played  (src 2)
+  - WHEN on_play DO apply_power VEILPIERCER_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: VEILPIERCER_POWER
   # code-only dropped: WHEN on_play DO apply_power VEILPIERCER_POWER 1 TO self
 VENERATE [full] kw=[] slots=['combat']
   TEXT: 'Gain {Stars} stars.'

@@ -38,11 +38,13 @@ from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CLAUSE_FIELDS
 from descriptor import CLAUSE_FIELDS_V3, DURATIONS, ENCHANT_IDS, ORB_IDS, encode_clause_v3  # noqa: E402
 from descriptor import CLAUSE_FIELDS_V4, ROOMS, encode_clause_v4  # noqa: E402
 from descriptor import CLAUSE_FIELDS_V6, encode_clause_v6  # noqa: E402
+from descriptor import AFFLICTION_IDS, CLAUSE_FIELDS_V7, CLAUSE_FLAGS, encode_clause_v7  # noqa: E402
 import descriptor  # noqa: E402
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
 import rules_v3  # noqa: E402
 import rules_fool  # noqa: E402
 import rules_v6  # noqa: E402
+import rules_v7  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 KINDS = ['cards', 'relics', 'potions', 'powers']
@@ -383,6 +385,7 @@ def describe(kind, iid, cb, cd, rec, lex, catalog_entry, power_desc_cache):
     item.clauses = rules_v3.post_rules(item, cb, cd, meta, code, tmpl)
     item.clauses = rules_fool.post_rules(item, get, cd.text if cd is not None else '')   # v5: the Fool's mechanics
     item.clauses = rules_v6.post_rules(item, get, lex, tmpl)                             # v6: the Fool audit's rules
+    item.clauses = rules_v7.post_rules(item, get, lex, tmpl, cd.text if cd is not None else '', dropped, code)  # v7
     item.notes += [f'code-only dropped: {c.words()}' for c in dropped]
     if kind == 'cards':
         kb, ku = keywords_both(cb, cd) if cd is not None else (set(), set())
@@ -481,6 +484,7 @@ def encode_item(item: ItemDesc, vocabs) -> list[int]:
         encode_clause_v3(row, p, c)
         encode_clause_v4(row, p, c, pidx, cidx)
         encode_clause_v6(row, p, c, cidx)
+        encode_clause_v7(row, p, c, pidx)
     for c in item.clauses:
         row['trig:' + c.trigger] = 1 if c.trigger != 'none' else 0
         if c.effect != 'none':
@@ -665,7 +669,7 @@ def build(args):
     for pid, cd in defs['powers'].items():
         vt = read_vars(cb, cd)
         power_cache[pid] = code_clauses(cb, cd, 'power', vt)[0]
-        ov = overrides.get(f'power:{pid}')
+        ov = overrides.get(f'power:{pid}@{args.version}') or overrides.get(f'power:{pid}')   # v7: a versioned key wins
         if ov and ov.get('clauses'):        # a reviewed power override is also what its Power card inherits
             tmp = ItemDesc(kind='power', id=pid)
             apply_override(tmp, ov)
@@ -679,7 +683,7 @@ def build(args):
             rec = know[kind].get(iid)
             item, info, vt = describe(kind, iid, cb, cd, rec, lex, catalog.get(iid) if kind == 'cards' else None, power_cache)
             item.vars = vt
-            ov = overrides.get(f'{SINGULAR[kind]}:{iid}')
+            ov = overrides.get(f'{SINGULAR[kind]}:{iid}@{args.version}') or overrides.get(f'{SINGULAR[kind]}:{iid}')
             if ov:
                 apply_override(item, ov)
                 for c in item.clauses:
@@ -696,13 +700,15 @@ def write_tables(results, vocabs, args, out_dir):
     manifest = {'descriptor_version': DESCRIPTOR_VERSION, 'game_version': args.version, 'max_clauses': MAX_CLAUSES,
                 'clause_fields': CLAUSE_FIELDS, 'clause_fields_v2': CLAUSE_FIELDS_V2, 'clause_fields_v3': CLAUSE_FIELDS_V3,
                 'clause_fields_v4': CLAUSE_FIELDS_V4, 'clause_fields_v6': CLAUSE_FIELDS_V6,
+                'clause_fields_v7': CLAUSE_FIELDS_V7,
                 'fields': fields,
                 'text_dim': args.text_dim, 'vocab_order': getattr(args, 'vocab_order', 'sorted'),
                 'enums': {'trigger': TRIGGERS, 'trig_filter': CARD_FILTERS, 'freq': FREQS, 'cond': CONDITIONS,
                           'effect': EFFECTS, 'scope': SCOPES, 'family': FAMILIES, 'pile': PILES,
                           'amount_kind': AMOUNT_KINDS, 'count_of': COUNTS, 'parse_status': PARSE_STATUS,
                           'slots': SLOTS, 'keywords': KEYWORDS, 'duration': DURATIONS, 'orb': ORB_IDS,
-                          'enchant': ENCHANT_IDS, 'room': ROOMS},
+                          'enchant': ENCHANT_IDS, 'room': ROOMS,
+                          'flags': CLAUSE_FLAGS, 'affliction': AFFLICTION_IDS},
                 'source_bits': {'code': 1, 'text': 2, 'override': 4, 'inherited_from_power': 8},
                 'clause_columns': descriptor.clause_columns(),
                 'tables': {}}

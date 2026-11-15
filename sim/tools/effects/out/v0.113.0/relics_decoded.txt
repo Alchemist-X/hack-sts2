@@ -191,7 +191,7 @@ CIRCLET [full] kw=[] slots=[]
   # override: no effect ('It's a circlet.')
 CLAWS [full] kw=[] slots=['pickup']
   TEXT: 'Upon pickup, Transform up to {Cards} cards into Maul.'
-  - WHEN pickup FREQ one_shot DO transform MAUL 6 TO cards  (src 3)
+  - WHEN pickup FREQ one_shot DO transform MAUL 6 TO cards FLAGS up_to  (src 3)
   # code-only dropped: WHEN pickup DO upgrade 1 TO cards
   # code-only dropped: WHEN pickup DO enchant TO cards
 CLOAK_CLASP [full] kw=[] slots=['combat']
@@ -981,7 +981,7 @@ THE_ABACUS [full] kw=[] slots=['combat']
   - WHEN shuffle DO block 6 TO self  (src 3)
 THE_BOOT [full] kw=[] slots=['combat']
   TEXT: 'Whenever you would deal {DamageThreshold} or less unblocked attack damage, increase it to {DamageMinimum}.'
-  - WHEN attack_dealt IF unblocked DO damage_mod =5 TO one_enemy  (src 2)
+  - WHEN attack_dealt IF unblocked DO damage_mod =5 TO one_enemy FLAGS powered_attacks  (src 2)
   # code-only dropped: WHEN passive DO hp_loss_mod 5 TO self
 THE_COURIER [full] kw=[] slots=['shop']
   TEXT: 'The merchant no longer runs out of cards, relics, or potions and his prices are reduced by {Discount}%.'

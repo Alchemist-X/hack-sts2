@@ -573,7 +573,8 @@ class StrictPassRules(unittest.TestCase):
         c = self.one('relics', 'SCROLL_BOXES', effect='create_card')            # a pack: count unknown, not 1 card
         self.assertEqual((c.amount_kind, c.unknown), ('none', 1))
         self.assertEqual(self.one('powers', 'STRATAGEM_POWER', effect='select_to_hand').amount_kind, 'per_stack')
-        self.assertEqual(self.one('powers', 'CONFUSED_POWER', effect='cost_change').unknown, 1)
+        c = self.one('powers', 'CONFUSED_POWER', effect='cost_change')                 # v7: a random 0..3 cost
+        self.assertEqual((c.unknown, c.amount, c.amount_kind, c.duration), (0, 3, 'random_upto', 'this_combat'))
 
     def test_set_to_amounts(self):
         c = self.one('relics', 'THE_BOOT', effect='damage_mod')
@@ -780,13 +781,14 @@ class V5FoolRules(unittest.TestCase):
                     'enchant': d.ENCHANT_IDS})
         for k, v in man['enums'].items():
             self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
-        self.assertEqual(d.DESCRIPTOR_VERSION, 6)                                  # v6 appends after these
+        self.assertGreaterEqual(d.DESCRIPTOR_VERSION, 6)                           # v6 appends after these
 
     def test_shoot_marks_the_damage_clause(self):
         c = self.one('cards', 'FOOLISH_SHOT', effect='shoot')
         self.assertEqual((c.trigger, c.scope, c.amount), ('on_play', 'one_enemy', 1))
         self.assertEqual(self.one('cards', 'FOOLISH_SHOT', effect='damage').amount, 15)
-        self.assertEqual(self.one('cards', 'RAPID_SHOT', effect='shoot').repeat, 3)
+        self.assertEqual(self.one('cards', 'RAPID_SHOT', effect='shoot').repeat, 0)       # v7: one arrow per shot
+        self.assertEqual(self.one('cards', 'RAPID_SHOT', effect='damage').repeat, 3)      # ... whose attack hits 3 times
         self.none_('cards', 'BOW_SMACK', effect='shoot')                       # a plain attack is no shot
 
     def test_conditions_and_triggers(self):
@@ -803,8 +805,8 @@ class V5FoolRules(unittest.TestCase):
         self.assertEqual((c.amount, c.amount_upg, c.unknown), (1, 2, 0))
         c = self.one('powers', 'AIM_POWER', effect='damage_mod')
         self.assertEqual((tuple(c.obj), c.freq, c.freq_n), (('shoot',), 'limited_uses', 1))
-        c = self.one('powers', 'IMPALED_POWER', effect='dislodge')
-        self.assertEqual((c.trigger, c.unknown), ('attacked', 1))              # the hit count is not encoded
+        c = self.one('powers', 'IMPALED_POWER', effect='dislodge', trigger='attacked')
+        self.assertEqual((c.freq, c.freq_n, c.unknown), ('every_n', 3, 0))     # v7: HitCounter 3 (was unknown)
 
     def test_melody_tag_rule(self):
         c = self.one('cards', 'WAH_CHO_KI', effect='gain_melody')
@@ -849,8 +851,7 @@ class V6AuditRules(unittest.TestCase):
         man = _json(os.path.join(HERE, 'fixtures', 'manifest_v5_layout.json'))
         fields = row_fields()
         self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v5 column keeps its place
-        self.assertEqual((len(man['fields']), len(fields), fields[477], fields[-1]),
-                         (477, 496, 'c0.obj_card', 'eff:destroy_arrow'))
+        self.assertEqual((len(man['fields']), fields[477], fields[495]), (477, 'c0.obj_card', 'eff:destroy_arrow'))
         import descriptor as d
         cur = dict(d.ENUM_OF_FIELD)
         cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
@@ -858,7 +859,7 @@ class V6AuditRules(unittest.TestCase):
         for k, v in man['enums'].items():
             self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
         self.assertEqual(d.summary_fields_v5(), [f for f in man['fields'] if f in d.summary_fields_v5()])
-        self.assertEqual(d.DESCRIPTOR_VERSION, 6)
+        self.assertGreaterEqual(d.DESCRIPTOR_VERSION, 6)
 
     def test_text_gain_never_replaces_a_code_modifier(self):
         c = self.one('powers', 'STRETCH_POWER', effect='block_mod')                 # not "gain Block"
@@ -938,6 +939,94 @@ class V6AuditRules(unittest.TestCase):
             self.assertEqual((c.card, c.obj_card), ('JOY', 'SADNESS'), iid)
         c = self.one('potions', 'BOTTLED_SONG', effect='cost_change')
         self.assertEqual((set(c.obj) - {'random'}, c.pile), ({'wah', 'cho', 'ki'}, 'hand'))
+
+
+class V7AuditRules(unittest.TestCase):
+    """Descriptor v7 (rules_v7.py, the second independent Fool audit): schema and one test per rule family."""
+
+    one = V4Rules.one
+    none_ = V4Rules.none_
+
+    def test_v7_columns_are_appended(self):
+        man = _json(os.path.join(HERE, 'fixtures', 'manifest_v6_layout.json'))
+        fields = row_fields()
+        self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v6 column keeps its place
+        self.assertEqual((len(man['fields']), fields[496], fields[499], fields[520]),
+                         (496, 'c0.flags', 'c0.affliction', 'trig:opp_turn_start'))
+        import descriptor as d
+        cur = dict(d.ENUM_OF_FIELD)
+        cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
+                    'enchant': d.ENCHANT_IDS})
+        for k, v in man['enums'].items():
+            self.assertEqual(cur[k][:len(v)], v, k)                                   # enums only grow at the end
+        self.assertEqual(d.summary_fields_v6(), ['eff:destroy_arrow'])                # frozen in v7
+        self.assertEqual(d.DESCRIPTOR_VERSION, 7)
+        self.assertLessEqual(len(d.CARD_FILTERS), 31)                                 # an int32 mask column
+        self.assertLessEqual(len(d.CLAUSE_FLAGS), 31)
+
+    def test_shot_gate(self):
+        for iid in ('QUICK_SHOT', 'SKY_SHOT', 'HEAVY_SHOT', 'THE_SHOT', 'REPEAT_SHOT'):
+            c = self.one('cards', iid, effect='damage')
+            self.assertEqual((c.cond, 'in_shot' in c.flags), ('has_arrow', True), iid)
+        for c in item('cards', 'HOBBLING_SHOT').clauses:
+            if c.effect in ('damage', 'apply_power'):
+                self.assertEqual(c.cond, 'has_arrow')
+        self.assertEqual(self.one('cards', 'REPEAT_SHOT', effect='shoot').repeat, 0)
+        self.assertEqual(self.one('cards', 'RAIN_SHOT', amount_kind='equal_to').scope, 'other_enemies')
+        self.assertEqual(self.one('cards', 'OMNISLICE', amount_kind='equal_to').scope, 'other_enemies')
+        self.assertEqual(self.one('cards', 'BOW_SMACK', effect='damage').cond, 'none')    # not a shot
+
+    def test_dislodge_all_and_named_status(self):
+        for iid in ('UPROOT', 'WREST', 'RECALL'):
+            self.assertEqual(self.one('cards', iid, effect='dislodge').amount_kind, 'all', iid)
+        for iid, pid, a in (('DISLIKE_YOU', 'DISLIKE_YOU_POWER', (50, 75)), ('GOD_BYRD', 'GOD_BYRD_POWER', (30, 40)),
+                            ('FEEDING_FRENZY', 'FEEDING_FRENZY_POWER', (5, 7))):
+            c = self.one('cards', iid, power=pid)
+            self.assertEqual((c.amount, c.amount_upg), a, iid)
+        self.assertEqual([c.effect for c in item('cards', 'MAD_SCIENCE').clauses], ['unknown'])   # no rider union
+
+    def test_amount_kinds_counts_thresholds(self):
+        self.assertEqual(self.one('cards', 'BRACE', effect='apply_power').amount_kind, 'x_cost')
+        c = self.one('cards', 'MY_SHINIES', effect='damage')
+        self.assertEqual((c.freq_n, c.freq_n_upg, c.count_of), (20, 10, 'gold'))
+        self.assertEqual(self.one('cards', 'THE_TOWER', effect='damage').count_of, 'floors_traveled')
+        self.assertEqual(self.one('cards', 'THE_SHOT', effect='damage').count_of, 'florescence_exhausted')
+        c = self.one('cards', 'JUDGEMENT', effect='kill')
+        self.assertEqual((c.cond_n, c.cond_n_upg), (30, 40))
+        self.assertEqual(self.one('powers', 'HARD_TO_KILL_POWER', effect='hp_loss_mod').amount_kind, 'cap_per_stack')
+
+    def test_flags_and_directions(self):
+        self.assertIn('up_to', self.one('cards', 'PURITY', effect='exhaust').flags)
+        self.assertIn('reduce_only', self.one('cards', 'ENLIGHTENMENT', effect='cost_change').flags)
+        self.assertEqual(set(self.one('cards', 'SPLASH', effect='create_card').flags), {'other_characters', 'can_skip'})
+        self.assertIn('upgraded', self.one('cards', 'JACKPOT', effect='create_card').obj_upg)
+        self.assertEqual(set(self.one('cards', 'MYTHIC_FORM', effect='create_card').obj_upg),
+                         {'random', 'tarot', 'upgraded'})
+        self.assertEqual(set(self.one('powers', 'VULNERABLE_POWER', effect='damage_mod').flags),
+                         {'received', 'powered_attacks'})
+        self.assertEqual(set(self.one('powers', 'WEAK_POWER', effect='damage_mod').flags), {'dealt', 'powered_attacks'})
+        self.assertEqual(set(self.one('powers', 'STRENGTH_POWER', effect='damage_mod').flags),
+                         {'dealt', 'powered_attacks'})
+        c = self.one('powers', 'VULNERABLE_POWER', effect='damage_mod')
+        self.assertEqual((c.freq, c.freq_n, c.freq_n_kind), ('next_n_turns', 1, 'per_stack'))
+        self.assertEqual(self.one('powers', 'SHADOW_STEP_POWER', effect='damage_mod').freq_n, 0)   # removed, not counted
+
+    def test_afflictions_and_overrides(self):
+        self.assertEqual(self.one('powers', 'CHAINS_OF_BINDING_POWER', effect='afflict').affliction, 'BOUND')
+        self.assertEqual(self.one('powers', 'HEX_POWER', effect='add_keyword').obj, ['ethereal'])
+        c = self.one('powers', 'CHO_BARBS_POWER', trigger='opp_turn_end')
+        self.assertEqual((c.power, c.amount, c.amount_kind), ('THORNS_POWER', -1, 'per_stack'))
+        c = self.one('powers', 'SANDPIT_POWER', effect='die')
+        self.assertEqual((c.trigger, c.scope, c.freq_n_kind), ('turn_start', 'one_enemy', 'per_stack'))
+        self.assertEqual(self.one('cards', 'ROLLING_BOULDER', trigger='turn_start', effect='apply_power').power,
+                         'ROLLING_BOULDER_POWER')
+
+    def test_v7_overrides_are_version_scoped(self):
+        ov = _json(os.path.join(HERE, '..', 'overrides.json'))
+        v7 = [k for k, v in ov.items() if k != '_doc' and v.get('why', '').startswith('v7')]
+        self.assertTrue(v7)
+        self.assertIn('card:DOWSING@v0.113.0', v7)                                  # MaxRooms 4 (v0.111.0: 5)
+        self.assertNotIn('card:DOWSING', ov)
 
 
 if __name__ == '__main__':
