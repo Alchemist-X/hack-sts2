@@ -799,8 +799,9 @@ def main(argv=None) -> int:
                         help="replace an effect-descriptor checkpoint's tables by the library's current ones",
                         description="A checkpoint keeps the descriptor tables it was trained with (they are in its "
                                     "state dict); `sts2train eval` / resume report when they differ from the "
-                                    "library's. This writes OUT with the current tables (same column layout "
-                                    "required); everything else is kept.")
+                                    "library's. This writes OUT with the current tables (same column layout, or "
+                                    "--extend for an appended one, or --new-layout); everything else is kept. "
+                                    "docs/model-effects-refresh-2026-11-15.md.")
     rf.add_argument("checkpoint")
     rf.add_argument("--out", required=True, help="output checkpoint path")
     rf.add_argument("--tables", default=None, help="descriptor directory (default: the library's, "
@@ -808,8 +809,19 @@ def main(argv=None) -> int:
     rf.add_argument("--new-layout", dest="new_layout", action="store_true",
                     help="accept another column layout (e.g. descriptor version 2 -> 4): the encoder is rebuilt and "
                          "the outlets are zeroed (the model then computes exactly the model without descriptors)")
+    rf.add_argument("--extend", action="store_true",
+                    help="accept a column layout that only APPENDS to the checkpoint's (enum members appended at the "
+                         "end, columns added, max_clauses grown; descriptor version 6 -> 7) and keep everything the "
+                         "model learned: grown embeddings keep their rows (new rows zero), the new columns enter "
+                         "through zero-initialised first-layer extensions, so every item whose row did not change "
+                         "gets bit-identical encoder output; Adam state kept for every old parameter")
+    rf.add_argument("--old-tables", dest="old_tables", default=None,
+                    help="--extend: the descriptor directory the checkpoint was trained with (its hashes must match "
+                         "the checkpoint's); needed when the checkpoint's record lacks the enum member names, so that "
+                         "appended members can be told from reordered ones")
     rf.add_argument("--init-seed", dest="init_seed", type=int, default=0,
-                    help="seed of the rebuilt encoder's init (--new-layout only; default 0)")
+                    help="seed of the rebuilt encoder's init (--new-layout) or of the modules of new columns "
+                         "(--extend); default 0")
     _bench_parser(sub)
     _card_parsers(sub)
     a = ap.parse_args(argv)
@@ -846,7 +858,7 @@ def main(argv=None) -> int:
 
         try:
             refresh_effects_checkpoint(a.checkpoint, a.out, tables_dir=a.tables, new_layout=a.new_layout,
-                                       init_seed=a.init_seed)
+                                       init_seed=a.init_seed, extend=a.extend, old_tables_dir=a.old_tables)
         except ValueError as e:
             print(f"error: {e}", flush=True)
             return 2

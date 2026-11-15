@@ -59,6 +59,7 @@ and values. docs/fool-training-readiness-2026-11-14.md.
 
 from __future__ import annotations
 
+import copy
 import math
 
 import torch
@@ -66,7 +67,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
-from .effects import D_E, EFFECT_KINDS, EffectEncoder, fit, load_tables, same_layout, table_hash, vocab_hash
+from .effects import (D_E, EFFECT_KINDS, EffectEncoder, changed_items, extend_encoder, extend_layout, fit,
+                      load_tables, same_layout, table_hash, vocab_hash)
 from .features import FOOL_BUFFERS, ROW_TRUNCATED, USED_BUFFERS, V2_BUFFERS, ModelSpec, input_buffers
 
 NEG = -1e9
@@ -488,10 +490,56 @@ class Policy(nn.Module):
             b.copy_(torch.as_tensor(r.copy(), dtype=torch.int32))
             getattr(self, f"eff_text_{k}").copy_(torch.as_tensor(t.copy(), dtype=torch.float32))
             self._eff_lib_vocab[k] = vocab_hash(tables.vocab[k][: b.shape[0]])
+        parts = (self.spec.effects or {}).get("encoder_parts")      # an upgraded encoder keeps its input parts
         self.spec.effects = dict(tables.layout, source=tables.source, kinds={})     # vocab hashes: the new tables'
+        if parts:
+            self.spec.effects["encoder_parts"] = parts
+        if tables.enum_names:
+            self.spec.effects["enum_names"] = {k: list(v) for k, v in tables.enum_names.items()}
         self.sync_effects_spec()
         self.invalidate_effect_cache()
         return info
+
+    def extend_effect_tables(self, tables, *, old_enum_names: dict | None = None, init_seed: int = 0) -> dict:
+        """Upgrade the model to `tables` whose column layout only APPENDS to the model's (`effects.extend_layout`:
+        enum members appended, columns appended, row values corrected), keeping everything the model learned:
+        `sts2train refresh-effects --extend`.
+
+        Every old encoder tensor is kept; an embedding whose enum grew keeps its rows and gets zero rows for the new
+        members; the new columns (and the new bit positions of a grown bits enum) are read by a new input part whose
+        first-layer extensions (`eff_enc.clause_ext.<i>` / `eff_enc.item_ext.<i>`) start at zero; a module for a new
+        column (an embedding of a new categorical column, a projection of a new id column) is drawn from `init_seed`
+        (its output only reaches the model through the zero extension). The outlets and every other weight are
+        untouched. So the encoder output of every item whose row did not change is bit-identical, and so is every
+        output of the policy on a decision that shows only such items.
+
+        Returns {"summary" (extend_layout's), "changed" {kind: [ids]}, "grown" [param names whose rows grew],
+        "new" [param names that are new], "zero" [the zero extensions]}."""
+        rec_old = copy.deepcopy(self.spec.effects or {})
+        rec_new, summary = extend_layout(rec_old, tables, old_enum_names)
+        old_fields = list(rec_old["fields"])
+        changed = {}
+        for k in EFFECT_KINDS:
+            r = getattr(self, f"eff_rows_{k}").cpu().numpy()
+            t = getattr(self, f"eff_text_{k}").cpu().numpy()
+            changed[k] = [int(i) for i in changed_items(r, t, old_fields, tables, k)]
+        dev = self.eff_rows_cards.device
+        dt = next(self.eff_enc.parameters()).dtype
+        enc, grown, new, zero = extend_encoder(self.eff_enc, rec_new, {"cards": self.card_emb.embedding_dim,
+                                                                       "powers": self.power_emb.embedding_dim},
+                                               init_seed=init_seed)
+        for k in EFFECT_KINDS:
+            n = getattr(self, f"eff_rows_{k}").shape[0]
+            r, t = fit(tables, k, n)
+            self.register_buffer(f"eff_rows_{k}", torch.as_tensor(r.copy(), dtype=torch.int32, device=dev))
+            self.register_buffer(f"eff_text_{k}", torch.as_tensor(t.copy(), dtype=torch.float32, device=dev))
+            self._eff_lib_vocab[k] = vocab_hash(tables.vocab[k][:n])
+        self.eff_enc = enc.to(device=dev, dtype=dt)
+        self.spec.effects = dict(rec_new, source=tables.source, kinds={})
+        self.sync_effects_spec()
+        self.invalidate_effect_cache()
+        pre = lambda names: [f"eff_enc.{n}" for n in names]  # noqa: E731
+        return {"summary": summary, "changed": changed, "grown": pre(grown), "new": pre(new), "zero": pre(zero)}
 
     def _rebuild_effect_encoder(self, tables, init_seed: int) -> None:
         """New table buffers (the new layout's widths), a new encoder for that layout, zero outlets (set_effect_tables
@@ -513,6 +561,8 @@ class Policy(nn.Module):
             for name in EFFECT_OUTLETS:
                 getattr(self, name).weight.zero_()
         self.spec.effects = dict(tables.layout, source=tables.source, kinds={})
+        if tables.enum_names:
+            self.spec.effects["enum_names"] = {k: list(v) for k, v in tables.enum_names.items()}
         self.sync_effects_spec()
 
     # -------------------------------------------------------------------------- residual cache (effect descriptors)
