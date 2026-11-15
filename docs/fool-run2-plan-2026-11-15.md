@@ -156,3 +156,18 @@ Every subcommand has `--dry-run`.
 - The paired rule's false-alarm rate on A10 noise (it never fired on run 1's A0 or A10 sequences; the comparison with a
   best-so-far is still biased toward firing when many evaluations are taken).
 - Ascension 10 rules in the simulator above Ascension 1 are ported from source, not checked against the real game.
+
+## Status at hand-over (2026-11-15 ~05:00 UTC)
+
+- Run 1 ended normally (final/DONE 04:03:18; runtime stopped by the keep-alive at 04:05:53; no session listed at
+  04:08); balance 114.95 units (run 1 cost 54.74). Run 2 at 60 units leaves about 55.
+- Tests: `test_fool_py.py` 31 OK (incl. the run-1 replay on all 15 A0 and 5 A10 evaluations); `test_fool_chain.sh`
+  77 passed / 0 failed; seed-set tests 17 passed (Mac). Team server at 8c24414 (4 cpus): train 479 passed / 1
+  skipped, vec 136 passed, eval 88 passed, build ok. Commits after 8c24414 touch only `scripts/colab/fool/`
+  (run2.env, the chain's empty-evals.jsonl line, the test fixture) and this document.
+- Found on the way: a run-1 checkpoint carries run 1's `best_eval` (fool-a0, 0.785); resumed in a fresh run
+  directory the trainer would keep it, so no A10 evaluation could ever write `best.pt`. The chain now creates an
+  empty `evals.jsonl` before the first session in checkpoint mode (the trainer then recomputes the best from this
+  run's rows). `best.pt` is only used for the extra "selected" line of the report, never for the headline.
+- Bundle: `tmp/colab/sts2fool-666bc815f7.tar.gz` (6,709,724 bytes, sha256 39fc2922…, 53 files, `aot_present` true,
+  GLIBC_2.34, library sha256 0f3f15cd…, includes `seedsets/fool-a10-ab-s512.json`). Not uploaded.
