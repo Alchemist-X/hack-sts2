@@ -133,6 +133,8 @@ check "10: ends with done" test "$(lastline n10 | sed 's/.*fool-t: //')" = "done
 check "10: exactly one done line" test "$(ndone n10)" = 1
 check "10: start copied, not converted" test "$(cat "$R/checkpoints/ckpt-0004440.pt")" = "student"
 check "10: no transplant" not grep -q "transplant" "$R/checkpoints/ckpt-0004440.pt"
+check "10: run-1 best_eval not carried (evals.jsonl made before the first session)" test -f "$R/evals.jsonl"
+check "10: best.pt written in run 2" test -f "$R/checkpoints/best.pt"
 check "10: stage 0 passed" test -f "$R/STAGE0_PASS"
 check "10: smoke = one update" grep -q '"update": 4441' "$R-smoke/status.json"
 check "10: one smoke session" test "$(grep -c 'run=r1-smoke ' "$T/n10/calls")" = 1

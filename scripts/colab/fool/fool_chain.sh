@@ -269,6 +269,10 @@ if [ ! -f "$RUN/STAGE0_PASS" ]; then
     mkdir -p "$STS/start"; cp "$STUDENT" "$REF_CK" && cp "$REF_CK" "$START_CK" || s0_fail "copying $STUDENT"
     log "P: start checkpoint $START_CK ($(fsize "$START_CK") bytes)"
   fi
+  # a run-1 checkpoint carries run 1's best_eval (fool-a0, 0.78): the trainer keeps it on a resume unless the run
+  # directory has an evals.jsonl, and an A10 evaluation would then never beat it (no best.pt). An empty file makes the
+  # resume recompute the best from this run's own rows (none yet).
+  [ "$START_MODE" = checkpoint ] && [ ! -e "$RUN/evals.jsonl" ] && : > "$RUN/evals.jsonl"
   if [ ! -s "$START_CK" ]; then
     [ -s "$STUDENT" ] || s0_fail "student checkpoint $STUDENT missing"
     T=$STS/start; mkdir -p "$T"
