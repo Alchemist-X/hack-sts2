@@ -241,6 +241,12 @@ def _train_parser(sub) -> argparse.ArgumentParser:
                         "the static card tag table (docs/fool-training-readiness-2026-11-14.md); composable with "
                         "--inputs-v2 / --inputs-effects; part of the architecture: an existing checkpoint continues on "
                         "it only through `sts2train transplant-fool` (default off)")
+    g.add_argument("--inputs-v3", dest="inputs_v3", action=argparse.BooleanOptionalAction,
+                   help="inputs v3: also read the enemy move forecast (enemy_forecast, enemy_forecast_x: each enemy's "
+                        "next two moves when the rules fix them), the end-of-turn preview (combat_x) and derived kill / "
+                        "turn-budget features (docs/model-inputs-v3-2026-11-15.md); composable with every other input "
+                        "set; part of the architecture: an existing checkpoint continues on it only through "
+                        "`sts2train transplant-v3` (default off)")
     g.add_argument("--aux-heads", dest="aux_heads", action=argparse.BooleanOptionalAction,
                    help="auxiliary heads on the state: win_prob (BCE to the episode outcome) and combat_hp_pred (hp "
                         "fraction at the end of the current combat, squared error), trained with the PPO loss; part "
@@ -560,6 +566,8 @@ def _bench_parser(sub) -> argparse.ArgumentParser:
                    help="the --inputs-effects model (effect descriptors; the library's tables)")
     b.add_argument("--inputs-fool", dest="inputs_fool", action="store_true",
                    help="the --inputs-fool model (inputs for the Fool; zero Fool buffers)")
+    b.add_argument("--inputs-v3", dest="inputs_v3", action="store_true",
+                   help="the --inputs-v3 model (inputs v3; random v3 buffers)")
     b.add_argument("--minibatch", type=int, default=2048, help="(default 2048)")
     b.add_argument("--envs", type=int, default=None, help="rollout inference batch (default = --minibatch)")
     b.add_argument("--max-rows", dest="max_rows", type=int, default=64, help="(default 64)")
@@ -795,6 +803,17 @@ def main(argv=None) -> int:
                                      "docs/fool-training-readiness-2026-11-14.md.")
     tfo.add_argument("checkpoint")
     tfo.add_argument("--out", required=True, help="output checkpoint path")
+    tv3 = sub.add_parser("transplant-v3",
+                         help="convert a checkpoint to read inputs v3 (same logits, values and aux heads; the forecast, "
+                              "combat_x and derived features enter through zero-initialised outlets)",
+                         description="Loads a checkpoint without inputs v3 (it must pass the model-input check against "
+                                     "the sts2vec library, as --resume; a pinned-vocabulary checkpoint is widened "
+                                     "first), builds the same architecture with --inputs-v3, copies every weight, "
+                                     "leaves the three outlets at zero and writes OUT (positional or --out). "
+                                     "docs/model-inputs-v3-2026-11-15.md.")
+    tv3.add_argument("checkpoint")
+    tv3.add_argument("out", nargs="?", default=None, help="output checkpoint path")
+    tv3.add_argument("--out", dest="out_opt", default=None, help="output checkpoint path (same as the positional OUT)")
     rf = sub.add_parser("refresh-effects",
                         help="replace an effect-descriptor checkpoint's tables by the library's current ones",
                         description="A checkpoint keeps the descriptor tables it was trained with (they are in its "
@@ -837,6 +856,22 @@ def main(argv=None) -> int:
 
         try:
             transplant_fool_checkpoint(a.checkpoint, a.out, ModelSpec.from_schema(schema_of(load())))
+        except (SpecMismatch, ValueError) as e:
+            print(f"error: {e}", flush=True)
+            return 2
+        return 0
+    if a.cmd == "transplant-v3":
+        out = a.out or a.out_opt
+        if not out or (a.out and a.out_opt and a.out != a.out_opt):
+            print("error: transplant-v3 needs exactly one output path (OUT or --out)", flush=True)
+            return 2
+        from sts2vec import load, schema_of
+
+        from .features import ModelSpec, SpecMismatch
+        from .ppo import transplant_v3_checkpoint
+
+        try:
+            transplant_v3_checkpoint(a.checkpoint, out, ModelSpec.from_schema(schema_of(load())))
         except (SpecMismatch, ValueError) as e:
             print(f"error: {e}", flush=True)
             return 2

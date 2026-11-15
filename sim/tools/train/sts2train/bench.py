@@ -26,7 +26,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .features import USED_BUFFERS, V2_BUFFERS, ModelSpec, RolloutStore, bind_spec, obs_to_device
+from .features import (FOOL_BUFFERS, USED_BUFFERS, V2_BUFFERS, V3_BUFFERS, ModelSpec, RolloutStore, bind_spec,
+                       obs_to_device)
 
 # Column value ranges for random observations: [lo, hi) per field name (vocab / enum sizes resolved from the spec).
 _VOCAB_COLS = {"card_id": "cards", "relic_id": "relics", "potion_id": "potions", "power_id": "powers",
@@ -55,7 +56,7 @@ _ROW_TABLES = ("hand", "deck", "relics", "potions", "powers_player", "orbs", "en
 FLOAT_BUFFERS = ("global_f", "hand_f", "hand_dmg")
 DEFAULT_DTYPES = {name: np.dtype(np.float32) if name in FLOAT_BUFFERS else
                   np.dtype(np.int16) if name.endswith("_counts") else np.dtype(np.int32)
-                  for name in USED_BUFFERS + V2_BUFFERS}
+                  for name in USED_BUFFERS + V2_BUFFERS + FOOL_BUFFERS + V3_BUFFERS}
 
 
 def _col_range(spec: ModelSpec, buf: str, col: str) -> tuple[int, int]:
@@ -150,7 +151,8 @@ def load_spec(path: str | None = None) -> tuple[ModelSpec, dict]:
     from sts2vec import load, schema_of
 
     schema = schema_of(load())
-    return ModelSpec.from_schema(schema), {k: schema[k].dtype for k in USED_BUFFERS + V2_BUFFERS if k in schema}
+    return ModelSpec.from_schema(schema), {k: schema[k].dtype for k in USED_BUFFERS + V2_BUFFERS + FOOL_BUFFERS + V3_BUFFERS
+                                           if k in schema}
 
 
 def _sync(device: torch.device) -> None:
@@ -212,7 +214,8 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
                  deck_counts=bool(getattr(a, "deck_counts", False)), aux_heads=bool(getattr(a, "aux_heads", False)),
                  inputs_v2=bool(getattr(a, "inputs_v2", False)),
                  inputs_effects=bool(getattr(a, "inputs_effects", False)),
-                 inputs_fool=bool(getattr(a, "inputs_fool", False)))
+                 inputs_fool=bool(getattr(a, "inputs_fool", False)),
+                 inputs_v3=bool(getattr(a, "inputs_v3", False)))
     if a.static_rows is not None:
         given["static_rows"] = a.static_rows
     cfg = resolve_config(given)
@@ -241,7 +244,8 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     label = f"compile={mode}" + (" static-rows" if static else " dynamic-rows") + (" amp" if amp else "") + \
         (" grad-ckpt" if cfg.grad_ckpt else "") + (" deck-counts" if cfg.deck_counts else "") + \
         (" aux-heads" if cfg.aux_heads else "") + (" inputs-v2" if cfg.inputs_v2 else "") + \
-        (" inputs-effects" if cfg.inputs_effects else "") + (" inputs-fool" if cfg.inputs_fool else "")
+        (" inputs-effects" if cfg.inputs_effects else "") + (" inputs-fool" if cfg.inputs_fool else "") + \
+        (" inputs-v3" if cfg.inputs_v3 else "")
     log(f"== {label}: {n_params:,} parameters ({', '.join(f'{k}={v}' for k, v in arch.items())}), minibatch {B}, "
         f"max_rows {R}, device {device}")
 
