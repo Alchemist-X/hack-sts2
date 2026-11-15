@@ -27,6 +27,8 @@ public static unsafe partial class VecTests
         "map_routes",
         // appended with the Fool observation fields (v0.113.0, 2026-11-14)
         "arrows", "enemy_arrows", "hand_calc",
+        // appended with inputs v3 (2026-11-15)
+        "enemy_forecast", "enemy_forecast_x", "combat_x",
     };
 
     public static void Test_Vec_SchemaJsonRoundTrips()
@@ -47,7 +49,7 @@ public static unsafe partial class VecTests
 
         var buffers = root.GetProperty("buffers").EnumerateArray().ToList();
         Assert.Equal(Buf.Count, buffers.Count);
-        Assert.Equal(BufferOrder.Length, buffers.Count, "buffer count (34 numbered rows of D3.1 + card_reward_alts + 6 + 2 + 3 appended)");
+        Assert.Equal(BufferOrder.Length, buffers.Count, "buffer count (34 numbered rows of D3.1 + card_reward_alts + 6 + 2 + 3 + 3 appended)");
         int vCards = root.GetProperty("vocab").GetProperty("cards").GetArrayLength();
         for (int k = 0; k < buffers.Count; k++)
         {
@@ -322,14 +324,20 @@ public static unsafe partial class VecTests
         Assert.Equal(7, LastEpCol.LastEncounterId);
         Assert.Equal(9, AuxCol.IsCombat);
         Assert.Equal(13, AuxCol.ActRooms);
-        Assert.Equal(Buf.Count - 11, Buf.GlobalX);
-        Assert.Equal(Buf.Count - 6, Buf.EventOptionValues);
-        Assert.Equal(Buf.Count - 5, Buf.RewardChoices);
-        Assert.Equal(Buf.Count - 4, Buf.MapRoutes);
+        Assert.Equal(35, Buf.GlobalX);
+        Assert.Equal(40, Buf.EventOptionValues);
+        Assert.Equal(41, Buf.RewardChoices);
+        Assert.Equal(42, Buf.MapRoutes);
         Assert.Equal(43, Buf.Arrows);
         Assert.Equal(44, Buf.EnemyArrows);
         Assert.Equal(45, Buf.HandCalc);
-        Assert.Equal(46, Buf.Count);
+        Assert.Equal(46, Buf.EnemyForecast);
+        Assert.Equal(47, Buf.EnemyForecastX);
+        Assert.Equal(48, Buf.CombatX);
+        Assert.Equal(49, Buf.Count);
+        Assert.Equal(Caps.Enemies, Schema.Buffers[Buf.EnemyForecast].Shape[0], "enemy_forecast rows = enemies rows");
+        Assert.Equal(Caps.Enemies, Schema.Buffers[Buf.EnemyForecastX].Shape[0], "enemy_forecast_x rows = enemies rows");
+        Assert.SequenceEqual(Schema.IntentFields, Schema.ForecastIntentFields, "forecast intent columns = enemy_intents columns");
         Assert.Equal(Caps.Enemies, Schema.Buffers[Buf.EnemyArrows].Shape[0], "enemy_arrows rows = enemies rows");
         Assert.Equal(Caps.Hand, Schema.Buffers[Buf.HandCalc].Shape[0], "hand_calc rows = hand rows");
         Assert.Equal(7, ArrowCol.MelodyN);

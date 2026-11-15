@@ -253,6 +253,18 @@ DESCR: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
         ("hits_preview, calc_var_id, calc_value", ">= 0; {cv}, int",
          "hits per play with the global hooks (e.g. THUMBSCREW; MELODIC_SHOT 1 + melodies; `hits` stays unhooked); the first plain calculated var (e.g. STEADY_CADENCE `CalculatedCards`) and its value (0 = none)"),
     ]),
+    # appended with inputs v3 (2026-11-15; sim/VEC.md "Inputs v3 fields")
+    "enemy_forecast": ("[enemy j][step k][intent i]: intents of the k-th move after the shown one (k = 0, 1), at the current modifiers; 0 where `enemy_forecast_x` known_k = 0 or i >= intent_n_k", [
+        ("type, damage, times, card_count", "{e:IntentType}, >= 0", "as `enemy_intents` (mask rows by intent_n_k: Attack = 0)"),
+    ]),
+    "enemy_forecast_x": ("row j = `enemies` row j (0 row = no live enemy)", [
+        ("known_1, known_2, intent_n_1, intent_n_2, moves_done, cycle_len", "0/1, 0..3, >= 0, 0..8",
+         "step known (fixed follow-ups and whitelisted visible conditions only); intent rows per step; moves this enemy performed this combat; steps until the walk returns to the shown move (0 = none within 8)"),
+    ]),
+    "combat_x": ("combat, player's side only (else all 0): what ending the turn now costs, from visible state and the rules", [
+        ("valid, eot_blockable, eot_unblockable, turn_start_hp_loss, hp_after_eot, hp_after_enemy_turn, eot_sources_n", "0/1, >= 0",
+         "row written; damage at this turn's end that block absorbs / does not (status / curse cards in hand, the player's powers); HP lost at the next turn start; HP after this turn's end and after the enemy turn if nothing more is played; sources counted"),
+    ]),
 }
 
 

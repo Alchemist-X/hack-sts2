@@ -16,7 +16,14 @@ public abstract class AttackIntent : AbstractIntent
     protected AttackIntent(Func<CombatState, MonsterState, decimal> damageCalc)
     {
         DamageCalc = damageCalc;
+        HasComputedDamage = true;
     }
+
+    /// <summary>
+    /// True when the damage comes from a calculation (the <c>Func</c> constructor) rather than a constant: such a
+    /// lambda may read hidden monster state, so the move forecast (MoveForecast) treats a future step with it as unknown.
+    /// </summary>
+    public bool HasComputedDamage { get; }
 
     public override IntentType IntentType => IntentType.Attack;
 
@@ -84,6 +91,9 @@ public sealed class MultiAttackIntent : AttackIntent
     {
         _repeatCalc = repeatCalc;
     }
+
+    /// <summary>True when the hit count comes from a calculation (<c>repeatCalc</c>); see <see cref="AttackIntent.HasComputedDamage"/>.</summary>
+    public bool HasComputedRepeats => _repeatCalc != null;
 
     public override int GetRepeats(CombatState cs, MonsterState owner) => _repeatCalc?.Invoke(cs, owner) ?? _repeat;
 

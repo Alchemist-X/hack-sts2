@@ -44,7 +44,7 @@ def test_render_rejects_drift(gen, schema, monkeypatch):
 
 
 def test_page_budget(gen):
-    assert len(gen.SPEC.read_text(encoding="utf-8").splitlines()) <= 400
+    assert len(gen.SPEC.read_text(encoding="utf-8").splitlines()) <= 405     # 400 + 3 rows of inputs v3 (2026-11-15)
 
 
 def test_check_cli(gen, capsys):
