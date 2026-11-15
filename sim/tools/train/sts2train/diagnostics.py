@@ -60,14 +60,18 @@ OUTLET_BASE = {"v2_route": ("node_mlp.l1", "out"), "v2_event": ("event_mlp.l1", 
                "v2_deck_cand": ("c_state", "out"),
                # inputs for the Fool: each adds to the first pre-activation of the encoder it feeds
                "fool_arrows": ("global_mlp.l1", "out"), "fool_enemy": ("enemy_mlp.l1", "out"),
-               "fool_hand": ("card_mlp.l1", "out")}
+               "fool_hand": ("card_mlp.l1", "out"),
+               # inputs v3: the enemy / global encoders' first pre-activation, and the candidate pre-activation
+               "v3_enemy": ("enemy_mlp.l1", "out"), "v3_global": ("global_mlp.l1", "out"),
+               "v3_pair": ("c_state", "out")}
 # outlets that act on id tables (rows = vocabulary ids, not samples): no forward-hook probe; their ratios come from
 # static_outlet_ratio / effect_outlet_ratios / fool_tags_ratio
 TABLE_OUTLETS = ("v2_static", "fool_tags")
 PROXY_BASE = {"v2_rc_pool": "the global table token (the pooled card-reward token it is added to is not a module "
                             "output)",
               "v2_rc_cand": "the state's term c_state(state) of every candidate's pre-activation",
-              "v2_deck_cand": "the state's term c_state(state) of every candidate's pre-activation"}
+              "v2_deck_cand": "the state's term c_state(state) of every candidate's pre-activation",
+              "v3_pair": "the state's term c_state(state) of every candidate's pre-activation"}
 
 
 def _f(x) -> float | None:
