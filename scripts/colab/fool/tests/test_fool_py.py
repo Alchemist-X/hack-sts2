@@ -628,6 +628,172 @@ class ArmEnvTests(unittest.TestCase):
         self.assertEqual(b["STUDENT_SHA256"], a["STUDENT_SHA256"])
 
 
+import fool_arms_compare as AC  # noqa: E402
+
+# run 1's collected files (scratchpad, not in the repository): the --local tests on real data skip when absent
+R1_DIR = Path(os.environ.get("FOOL_R1_DIR") or "/private/tmp/claude-501/-Users-Aincrad-dev-proj-hack-sts2--claude-"
+              "worktrees-ml-training-progress-eval-761de3/a52a0893-3d05-4b8f-870b-d96b6d4af287/scratchpad/night/"
+              "foolrun2/data/r1")
+
+
+def arms_cli(argv):
+    buf, err = io.StringIO(), io.StringIO()
+    from contextlib import redirect_stderr
+    with redirect_stdout(buf), redirect_stderr(err):
+        rc = AC.main(argv)
+    return rc, buf.getvalue()
+
+
+class ArmsCompareSyntheticTests(unittest.TestCase):
+    """fool_arms_compare on synthetic arms through --local (no bucket): known per-game shifts give known differences."""
+
+    def setUp(self):
+        self.a, self.c = Run(), Run()          # reference (arm A) and arm C, same games, same per-seed noise
+        for u, m in ((5720, 0.44), (5800, 0.45), (5900, 0.46), (6000, 0.47)):
+            self.a.add_eval(u, C.A10_SET, m)
+            self.c.add_eval(u, C.A10_SET, m, shift=(lambda i: 0.06) if u == 5800 else (lambda i: 0.02))
+        self.a.add_eval(6000, C.A0_SET, 0.75, at=True)
+        self.c.add_eval(6000, C.A0_SET, 0.75, at=True, shift=lambda i: -0.01)
+        self.a.add_eval(5720, C.A0_SET, 0.75, at=True)          # watch row on arm A only
+        # arm C's u6100 is still uploading: 100 of 128 games
+        write_eval(self.c.run / "evals" / "u0006100", C.A10_SET, 0.5, seed=6100, n=100)
+        with open(self.c.run / "evals.jsonl", "a") as f:
+            f.write(json.dumps({"update": 6100, "seedset": C.A10_SET, "progress_mean": 0.5, "dir": "evals/u0006100",
+                                "games": 128, "wins": 0}) + "\n")
+        self.a.add_eval(6100, C.A10_SET, 0.48)
+        for r, lr in ((self.a, "5e-5"), (self.c, "1e-4")):
+            C.write_json(r.run / "fool-status.json", {"time": "t", "update": 6123, "updates_per_hour": 190.0,
+                                                      "phase": {"name": "M1", "lr": lr}, "units_used_est": 12.5,
+                                                      "budget_units": 108.0, "last_row": {"update": 6123, "approx_kl": 0.003,
+                                                      "entropy": 0.25, "progress_mean": 0.46, "env_steps_per_s": 7400.0}})
+        with open(self.c.run / "alerts.jsonl", "w") as f:
+            for rule in ("entropy_floor", "entropy_floor", "approx_kl"):
+                f.write(json.dumps({"rule": rule, "update": 6000}) + "\n")
+        (self.c.run / "guard.jsonl").write_text(json.dumps({"action": "next_phase", "rule": "drop_from_best",
+                                                            "update": 6001}) + "\n")
+        self.runs = {"A": self.a.run, "C": self.c.run}
+
+    def test_rows_pooled_best_watch(self):
+        r = AC.build(self.runs, "A", last_k=3)
+        P = r["primary"]
+        self.assertEqual(r["primary_set"], C.A10_SET)
+        self.assertEqual([x["update"] for x in P["rows"]], [5720, 5800, 5900, 6000, 6100])
+        want = {5720: 0.02, 5800: 0.06, 5900: 0.02, 6000: 0.02}
+        for x in P["rows"]:
+            p = x["paired_vs_ref"]["C"]
+            if x["update"] == 6100:                    # incomplete on C: shown, never paired
+                self.assertIsNone(p); self.assertFalse(x["runs"]["C"]["complete"])
+                continue
+            self.assertAlmostEqual(p["mean"], want[x["update"]], places=6)
+            self.assertEqual((p["n"], p["better"]), (128, 128))
+            self.assertAlmostEqual(p["lo"], p["hi"], places=5)      # constant shift: zero spread
+        q = P["pooled"]["C"]
+        self.assertEqual(q["updates"], [5800, 5900, 6000])          # the last 3 COMPLETE common updates
+        self.assertAlmostEqual(q["paired"]["mean"], (0.06 + 0.02 + 0.02) / 3, places=6)
+        self.assertEqual(AC.build(self.runs, "A", last_k=2)["primary"]["pooled"]["C"]["updates"], [5900, 6000])
+        b = P["best_so_far"]
+        self.assertEqual((b["A"]["update"], b["C"]["update"]), (6100, 6000))   # C's incomplete u6100 not eligible
+        self.assertIn("selection-biased", P["best_note"])
+        W = r["watch"][C.A0_SET]
+        self.assertEqual([x["update"] for x in W["rows"]], [6000])          # u5720 only on A: no row
+        self.assertEqual(r["watch_updates"][C.A0_SET], {"A": [5720, 6000], "C": [6000]})
+        self.assertAlmostEqual(W["rows"][0]["paired_vs_ref"]["C"]["mean"], -0.01, places=6)
+        s = r["status"]["C"]
+        self.assertEqual(s["alerts_by_rule"], {"entropy_floor": 2, "approx_kl": 1})
+        self.assertEqual((len(s["guard"]), s["lr_phase"], s["units_used_est"]), (1, "1e-4", 12.5))
+        self.assertTrue(any("u6100" in w for w in r["warnings"]))
+        # vs own start: same per-seed noise as the baseline written by Run() (seed 0) is not assumed; just paired n
+        self.assertEqual(s["vs_start"]["update"], 6000); self.assertEqual(s["vs_start"]["paired"]["n"], 128)
+
+    def test_cli_json_and_text(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "cmp.json"
+            rc, txt = arms_cli(["A", "C", "--local", f"A={self.a.run}", "--local", f"C={self.c.run}", "--json", str(out),
+                                "--cache", str(Path(t) / "cache")])
+            self.assertEqual(rc, 0)
+            self.assertFalse((Path(t) / "cache").exists())          # --local never touches the cache or the bucket
+            j = json.loads(out.read_text())
+            self.assertEqual(j["reference"], "A"); self.assertEqual(j["fetch"], [])
+            for k in ("a. per update", "b. pooled over the last 3", "c. newest state", "watch set fool-a0-dev-s128",
+                      "+0.0333", "selection-biased", "entropy_floor 2", "M1 (lr 1e-4)"):
+                self.assertIn(k, txt)
+
+    def test_cli_errors(self):
+        with self.assertRaises(SystemExit):
+            arms_cli(["A"])
+        with self.assertRaises(SystemExit):
+            arms_cli(["A", "C", "--local", "A"])
+
+    def test_fetch_is_read_only(self):
+        """The gsutil commands: rsync from gs://.../runs/<RUN> into the local cache, never -d, never a gs:// target."""
+        calls = []
+        orig = AC.gsutil
+        AC.gsutil = lambda args, timeout=900: calls.append(args) or 0
+        try:
+            with tempfile.TemporaryDirectory() as t:
+                AC.fetch("fool-a10-02", Path(t))
+        finally:
+            AC.gsutil = orig
+        self.assertEqual(len(calls), 3)                            # top files, metrics fallback (no status), evals
+        for a in calls:
+            self.assertIn("rsync", a); self.assertNotIn("-d", a)
+            self.assertTrue(a[-2].startswith("gs://") and "/runs/fool-a10-02" in a[-2])
+            self.assertFalse(a[-1].startswith("gs://"))
+        import re
+        x = re.compile(AC.EVAL_EXCLUDE)
+        for p in ("u0005800/games/FOOL-D1A10FO001.summary.json", "u0005700/greedy-off/games/FOOL-X.summary.json",
+                  "baseline/a10/games/FOOL-X.summary.json"):
+            self.assertIsNone(x.match(p), p)
+        for p in ("u0005800/report.json", "final/ab-final/games/FOOL-X.summary.json", "u0005800/games/x.jsonl"):
+            self.assertIsNotNone(x.match(p), p)
+
+
+@unittest.skipUnless((R1_DIR / "evals.jsonl").is_file(), f"run 1's files not at {R1_DIR}")
+class ArmsCompareRun1Tests(unittest.TestCase):
+    """Run 1's real files through --local: itself gives exactly 0; a copy with one evaluation perturbed gives the
+    expected difference; the vs-start number equals run 1's own fool-status.json."""
+
+    def test_self_zero(self):
+        r = AC.build({"r1": R1_DIR, "r1b": R1_DIR}, "r1", last_k=3)
+        rows = r["primary"]["rows"]
+        self.assertEqual(r["primary_set"], C.A0_SET); self.assertEqual(len(rows), 15)
+        for x in rows + r["watch"][C.A10_SET]["rows"]:
+            p = x["paired_vs_ref"]["r1b"]
+            self.assertEqual((p["mean"], p["lo"], p["hi"], p["n"], p["same"]), (0.0, 0.0, 0.0, 128, 128))
+        self.assertEqual(r["primary"]["pooled"]["r1b"]["paired"]["mean"], 0.0)
+        self.assertEqual(r["primary"]["pooled"]["r1b"]["updates"], [5600, 5700, 5800])
+        own = C.read_json(R1_DIR / "fool-status.json")["evals"]["a0"]["paired_vs_start"]
+        mine = r["status"]["r1"]["vs_start"]["paired"]
+        for k in ("mean", "lo", "hi"):
+            self.assertAlmostEqual(mine[k], own[k], places=6)
+
+    def test_perturbed_copy(self):
+        with tempfile.TemporaryDirectory() as t:
+            cp = Path(t) / "r1p"
+            (cp / "evals").mkdir(parents=True)
+            shutil.copy(R1_DIR / "evals.jsonl", cp / "evals.jsonl")
+            for d in (R1_DIR / "evals").iterdir():
+                if d.name != "u0005800":
+                    os.symlink(d, cp / "evals" / d.name)
+            src, dst = R1_DIR / "evals" / "u0005800" / "games", cp / "evals" / "u0005800" / "games"
+            dst.mkdir(parents=True)
+            tot = 0.0
+            for f in sorted(src.glob("*.summary.json")):
+                s = json.loads(f.read_text())
+                if s["progress"] >= 0.05:
+                    s["progress"] -= 0.05
+                    tot -= 0.05
+                (dst / f.name).write_text(json.dumps(s))
+            exp = tot / 128
+            self.assertLess(exp, -0.04)
+            r = AC.build({"r1": R1_DIR, "r1p": cp}, "r1", last_k=3)
+            by_u = {x["update"]: x["paired_vs_ref"]["r1p"] for x in r["primary"]["rows"]}
+            self.assertAlmostEqual(by_u[5800]["mean"], exp, places=9)
+            self.assertEqual(by_u[5700]["mean"], 0.0)
+            self.assertAlmostEqual(r["primary"]["pooled"]["r1p"]["paired"]["mean"], exp / 3, places=9)
+            self.assertEqual(r["primary"]["best_so_far"]["r1p"]["update"], 5200)
+
+
 if __name__ == "__main__":
     warnings.simplefilter("ignore", ResourceWarning)
     unittest.main(verbosity=1)
