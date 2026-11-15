@@ -17,6 +17,8 @@
           of the next player turn of the same combat (overall, and on turns where every live enemy's shown intents
           are attacks only).
       Reports the share of live enemy rows whose step 1 / step 2 are known, for boss fights and for all fights.
+  python scripts/analysis/inputs_v3_check.py timing ORIG.pt V3.pt --out OUT.json [--batch 256] [--reps 15]
+      CPU forward time, flag off (ORIG) against on (its transplant), on the same real Fool A10 batches.
 """
 
 from __future__ import annotations
@@ -136,6 +138,61 @@ def cmd_equal(a) -> int:
     print("totals", json.dumps(dict(tot)))
     print("ALL BIT-EQUAL" if all_equal else "DIFFERENCES FOUND", flush=True)
     return 0 if all_equal else 1
+
+
+def cmd_timing(a) -> int:
+    """CPU forward time of ORIG and its v3 transplant on the same real batches (combat only, and every decision type
+    mixed), `reps` alternating timed calls each; median ms."""
+    import torch
+
+    from sts2vec import PoolSpec, VecEnv, random_actions
+
+    from sts2train.features import input_buffers, obs_to_torch
+    from sts2train.ppo import load_checkpoint
+
+    torch.set_num_threads(a.threads)
+    lib = _lib()
+    m1, _, ck1 = load_checkpoint(a.orig, library=lib)
+    m2, _, _ = load_checkpoint(a.v3, library=lib)
+    bufs = input_buffers(True, True, True)
+    gi = lib.cols["global_i"]["is_combat"]
+    rows = {"combat": [], "mixed": []}
+    env = VecEnv(128, threads=a.threads, pool=PoolSpec(characters=("FOOL",), ascension=10, count=128,
+                                                       seed_prefix="IV3TIME"), seed_text="IV3TIME",
+                 macros=(ck1.get("config") or {}).get("macros") or None)
+    try:
+        env.pool.warm()
+        rng = np.random.default_rng(5)
+        obs = env.reset()
+        while len(rows["combat"]) < a.batch or len(rows["mixed"]) < a.batch:
+            for i in range(len(obs["cand_n"])):
+                if obs["cand_n"][i] <= 0:
+                    continue
+                r = {b: np.array(obs[b][i]) for b in bufs}
+                if len(rows["mixed"]) < a.batch:
+                    rows["mixed"].append(r)
+                if obs["global_i"][i, gi] and len(rows["combat"]) < a.batch:
+                    rows["combat"].append(r)
+            obs, *_ = env.step(random_actions(rng, obs["cand_n"]))
+    finally:
+        env.close()
+    res = {"threads": a.threads, "batch": a.batch, "reps": a.reps}
+    for name, rs in rows.items():
+        b = {k: np.stack([r[k] for r in rs]) for k in bufs}
+        x1 = obs_to_torch(b, "cpu", buffers=m1.input_buffers)
+        x2 = obs_to_torch(b, "cpu", buffers=m2.input_buffers)
+        t1, t2 = [], []
+        with torch.no_grad():
+            m1(x1), m2(x2)                     # warm-up
+            for _ in range(a.reps):
+                s = time.perf_counter(); m1(x1); t1.append(time.perf_counter() - s)
+                s = time.perf_counter(); m2(x2); t2.append(time.perf_counter() - s)
+        res[name] = {"off_ms_median": round(1000 * float(np.median(t1)), 2),
+                     "on_ms_median": round(1000 * float(np.median(t2)), 2),
+                     "ratio": round(float(np.median(t2) / np.median(t1)), 4)}
+        print(name, res[name], flush=True)
+    Path(a.out).write_text(json.dumps(res, indent=1))
+    return 0
 
 
 # ----------------------------------------------------------------------------------------------------------- sanity
@@ -333,8 +390,15 @@ def main(argv=None) -> int:
     s.add_argument("--threads", type=int, default=3)
     s.add_argument("--run-dir", required=True)
     s.add_argument("--out", required=True)
+    t = sub.add_parser("timing")
+    t.add_argument("orig")
+    t.add_argument("v3")
+    t.add_argument("--out", required=True)
+    t.add_argument("--batch", type=int, default=256)
+    t.add_argument("--reps", type=int, default=15)
+    t.add_argument("--threads", type=int, default=2)
     a = ap.parse_args(argv)
-    return cmd_equal(a) if a.cmd == "equal" else cmd_sanity(a)
+    return {"equal": cmd_equal, "sanity": cmd_sanity, "timing": cmd_timing}[a.cmd](a)
 
 
 if __name__ == "__main__":
