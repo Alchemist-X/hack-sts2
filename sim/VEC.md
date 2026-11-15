@@ -961,10 +961,22 @@ pair and turn-budget features are computed in Python (`sts2train/derived.py`) an
 unblockable, the hand size), the player's CONSTRICT and DISINTEGRATION (blockable, amount) and DEMISE (unblockable,
 amount) at the end of the turn; POISON (the decaying sum over its trigger count), INFERNO and CRIMSON_MANTLE (self
 damage) at the start of the next turn; an enemy's SANDPIT on the player at amount 1 (the player dies at the enemy
-turn start: `hp_after_enemy_turn` = 0). `hp_after_eot` = hp − max(0, eot_blockable − block) − eot_unblockable;
+turn start: `hp_after_enemy_turn` = 0; `PowerCmd.ModifyAmount` removes a power at amount 0 and `SandpitPower.AfterRemoved`
+kills); DOOM on the player (NEUROSURGE applies it to its own player) when the HP after the hand cards, CONSTRICT and
+DEMISE is <= its amount (DOOM kills at the end of the player's turn: `hp_after_eot` = 0, one source).
+`hp_after_eot` = hp − max(0, eot_blockable − block) − eot_unblockable;
 `hp_after_enemy_turn` = that − max(0, incoming_damage − max(0, block − eot_blockable)) − turn_start_hp_loss, both
-clamped at 0. Not modelled (documented estimate): block gained at the end of the turn, damage modifiers on the player
-(Intangible, Buffer, ...), effects of the enemy moves other than their shown attack damage.
+clamped at 0. `eot_sources_n` counts every hand card and player power with a contribution > 0, plus one per lethal
+SANDPIT / DOOM. BURN-type cards deal `DamageVar.BaseValue` (`CreatureCmd.Damage(…, DamageVar, …)`). Not modelled
+(documented estimate): block gained at the end of the turn (orbs, PLATED_ARMOR-type powers, relics), damage / HP-loss
+modifiers on the player (Intangible, Buffer, Tungsten Rod, Vulnerable on unpowered hits ...), effects of the enemy
+moves other than their shown attack damage (a debuff or buff before a later enemy's hit), powers changed during the
+enemy turn, the order of same-phase listeners. Tests: `EndTurnPreviewTests` (one hand-built KD / Insatiable combat per
+source, each checked against a clone that ends the turn), `Test_V3CombatX_TurnEndCardSetPinned`,
+`Test_V3CombatX_Encoder`, `Test_V3CombatX_OracleEndTurn` (statistic; 2026-11-15: 580/600 = 96.7 % exact overall,
+229/235 = 97.4 % on attack-only states, 46/46 with an end-of-turn source; every mismatch lost LESS HP than predicted:
+end-of-turn block from PLATING_POWER and Defect orbs), `Test_V3_PreExistingBuffersUnchanged` (`PreV3Digest`
+0f0fa04f70d5c665, measured on 509d552 and on the skeleton commit).
 <!-- v3:combatx:end -->
 
 ### Encoder tests (`sim/Sts2Sim.Tests/VecTests.Encoder.cs`, class `VecEncoderTests`)
