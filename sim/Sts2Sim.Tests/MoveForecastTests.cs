@@ -594,7 +594,7 @@ public static class MoveForecastTests
                 }
                 else
                 {
-                    o = machine.States.Values.OfType<MoveStateDef>().ToHashSet(ReferenceEqualityComparer.Instance);
+                    o = new HashSet<MoveStateDef>(machine.States.Values.OfType<MoveStateDef>(), ReferenceEqualityComparer.Instance);
                 }
                 if (!o.Contains(shown))
                 {
