@@ -978,7 +978,9 @@ amount) at the end of the turn; POISON (the decaying sum over its trigger count)
 damage) at the start of the next turn; an enemy's SANDPIT on the player at amount 1 (the player dies at the enemy
 turn start: `hp_after_enemy_turn` = 0; `PowerCmd.ModifyAmount` removes a power at amount 0 and `SandpitPower.AfterRemoved`
 kills); DOOM on the player (NEUROSURGE applies it to its own player) when the HP after the hand cards, CONSTRICT and
-DEMISE is <= its amount (DOOM kills at the end of the player's turn: `hp_after_eot` = 0, one source).
+DEMISE is <= its amount (DOOM kills at the end of the player's turn: `hp_after_eot` = 0, one source). Added at integration (2026-11-15, from the real-play check): the player's REGEN heals first
+(BeforeSideTurnEndEarly, capped at max HP; not a source), and with EXTRA_TURN_POWER > 0 no enemy turn follows (no
+incoming damage, no SANDPIT decrement; next-turn-start losses still count).
 `hp_after_eot` = hp − max(0, eot_blockable − block) − eot_unblockable;
 `hp_after_enemy_turn` = that − max(0, incoming_damage − max(0, block − eot_blockable)) − turn_start_hp_loss, both
 clamped at 0. `eot_sources_n` counts every hand card and player power with a contribution > 0, plus one per lethal

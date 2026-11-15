@@ -277,6 +277,38 @@ public static class EndTurnPreviewTests
         Expect(sim, 2, 0, 0, 0, 0, 2, "DOOM 79 at 80 HP with BURN 2 first: 78 <= 79, dead at the end of the turn");
     }
 
+    public static void Test_EndTurnPreview_RegenHealsFirstCappedAtMaxHp()
+    {
+        // Integration 2026-11-15 (real-play sanity: Fool turns with REGEN lost less than predicted). REGEN heals Amount
+        // in BeforeSideTurnEndEarly, before every damage source, capped at max HP; not a damage source.
+        var sim = CombatSim.Create(7, Deck(), KnowledgeDemonBoss.EncounterIdEntry, 10, 60, Hp);
+        ResolvePrompts(sim);
+        var cs = sim.State;
+        Assert.Equal(60, cs.Player.CurrentHp);
+        PowerCmd.Apply<RegenPower>(cs, cs.Player, 5m, cs.Player, null);
+        Expect(sim, 0, 0, 0, 65, 65, 0, "REGEN 5 at 60 / 80 HP");
+        ToHand(sim, Burn.CardId);
+        Expect(sim, 2, 0, 0, 63, 63, 1, "REGEN 5 then BURN 2");
+        PowerCmd.Apply<RegenPower>(cs, cs.Player, 20m, cs.Player, null);
+        Expect(sim, 2, 0, 0, 78, 78, 1, "REGEN 25 capped at 80, then BURN 2");
+    }
+
+    public static void Test_EndTurnPreview_ExtraTurnSkipsTheEnemyTurn()
+    {
+        // Integration 2026-11-15 (real-play sanity: turns with EXTRA_TURN_POWER lost far less than predicted). With
+        // EXTRA_TURN_POWER > 0 the sides do not switch: the shown attacks do not happen before the next decision; the
+        // end-of-turn damage and the next turn start's losses still do.
+        var sim = Start();
+        EndTurn(sim);                      // KD turn 2: SLAP attacks, DISINTEGRATION 6 from the first curse
+        var cs = sim.State;
+        int incoming = Incoming(cs);
+        Assert.True(incoming > 0, "SLAP attacks");
+        int hp = cs.Player.CurrentHp;
+        PowerCmd.Apply<ExtraTurnPower>(cs, cs.Player, 1m, cs.Player, null);
+        PowerCmd.Apply<PoisonPower>(cs, cs.Player, 3m, cs.Monsters[0], null);
+        Expect(sim, 6, 0, 3, hp - 6, hp - 6 - 3, 2, $"EXTRA_TURN 1, DISINTEGRATION 6, POISON 3, SLAP {incoming} skipped");
+    }
+
     public static void Test_EndTurnPreview_FalseOffPlayerSide()
     {
         // KD's curse prompt arrives during the enemy turn: there the preview is not written.

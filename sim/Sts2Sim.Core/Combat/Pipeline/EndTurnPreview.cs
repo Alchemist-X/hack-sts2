@@ -18,6 +18,8 @@ public readonly record struct EndTurnPreviewResult(int EotBlockable, int EotUnbl
 /// reaches 0) → enemy moves (<paramref name="incomingDamage"/> of <see cref="TryCompute"/>) → player turn start
 /// (POISON, INFERNO, CRIMSON_MANTLE).
 /// <para>
+/// Also (integration, 2026-11-15, from the real-play sanity check): the player's REGEN heal (first, capped at max HP) and
+/// EXTRA_TURN_POWER (no enemy turn: no incoming damage, no SANDPIT decrement; next-turn-start losses still apply).
 /// Not modelled (an estimate): block gained at the end of the turn (orbs, powers, relics), damage / HP-loss modifiers on
 /// the player (Intangible, Buffer, Tungsten Rod, ...), effects of enemy moves other than their shown attack damage,
 /// powers applied or changed during the enemy turn, the order of same-phase listeners.
@@ -102,6 +104,8 @@ public static class EndTurnPreview
         // The player's own powers.
         int constrictDemise = 0;     // AfterSideTurnEnd damage, before DOOM's check in the same phase (an estimate)
         int doom = 0;
+        int regen = 0;               // integration 2026-11-15: REGEN heals first (BeforeSideTurnEndEarly)
+        bool extraTurn = false;      // integration 2026-11-15: EXTRA_TURN_POWER > 0: no enemy turn before the next decision
         var powers = player.Powers;
         for (int i = 0; i < powers.Count; i++)
         {
@@ -143,6 +147,14 @@ public static class EndTurnPreview
                     amount = Math.Max(0, (int)((CrimsonMantlePower)p).SelfDamage);
                     turnStart += amount;
                     break;
+                case RegenPower.PowerId:              // BeforeSideTurnEndEarly: Heal(Owner, Amount), before every damage source
+                    regen += Math.Max(0, p.Amount);
+                    amount = 0;                       // a heal, not a damage source
+                    break;
+                case ExtraTurnPower.PowerId:          // ShouldTakeExtraTurn while Amount > 0 (v0.113.0; visible): the sides do
+                    extraTurn |= p.Amount > 0;        // not switch, so no enemy turn (and no enemy turn start) follows
+                    amount = 0;
+                    break;
                 case DoomPower.PowerId:               // AfterSideTurnEnd (player side): kills when CurrentHp <= Amount
                     doom = Math.Max(doom, p.Amount);
                     amount = 0;                       // counted below only when lethal
@@ -154,7 +166,9 @@ public static class EndTurnPreview
             sources += amount > 0 ? 1 : 0;
         }
 
-        int afterEot = Math.Max(0, hp - Math.Max(0, blockable - block) - unblockable);
+        // REGEN's heal comes first and is capped at max HP (heal modifiers are not modelled).
+        int hpStart = Math.Min(Math.Max(hp, player.MaxHp), hp + regen);
+        int afterEot = Math.Max(0, hpStart - Math.Max(0, blockable - block) - unblockable);
         if (doom > 0 && afterEot > 0)
         {
             // DOOM (Neurosurge applies it to its player) checks CurrentHp <= Amount in AfterSideTurnEnd: after the hand
@@ -169,7 +183,7 @@ public static class EndTurnPreview
                 }
             }
             int earlyBlockable = blockable - lateBlockable;
-            int hpAtDoom = Math.Max(0, hp - Math.Max(0, earlyBlockable - block) - unblockable);
+            int hpAtDoom = Math.Max(0, hpStart - Math.Max(0, earlyBlockable - block) - unblockable);
             if (hpAtDoom <= doom)
             {
                 afterEot = 0;
@@ -178,12 +192,14 @@ public static class EndTurnPreview
         }
 
         int leftBlock = Math.Max(0, block - blockable);
-        int afterEnemy = Math.Max(0, afterEot - Math.Max(0, incomingDamage - leftBlock) - turnStart);
+        int afterEnemy = extraTurn
+            ? Math.Max(0, afterEot - turnStart)
+            : Math.Max(0, afterEot - Math.Max(0, incomingDamage - leftBlock) - turnStart);
 
         // SANDPIT (an enemy's power targeting the player) at 1 is removed at the enemy side's turn start and kills its
         // target (SandpitPower.AfterRemoved; PowerCmd.ModifyAmount removes a power whose amount reaches 0).
         var monsters = cs.Monsters;
-        for (int j = 0; j < monsters.Count; j++)
+        for (int j = 0; !extraTurn && j < monsters.Count; j++)
         {
             var m = monsters[j];
             if (!m.IsEnemy || !m.IsAlive)

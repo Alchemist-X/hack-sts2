@@ -196,7 +196,7 @@ def cmd_timing(a) -> int:
 
 
 # ----------------------------------------------------------------------------------------------------------- sanity
-KEEP = ("global_i", "enemies", "enemy_intents", "enemy_powers", "powers_player", "enemy_forecast", "enemy_forecast_x",
+KEEP = ("global_i", "relics", "enemies", "enemy_intents", "enemy_powers", "powers_player", "enemy_forecast", "enemy_forecast_x",
         "combat_x", "map_nodes", "cand", "cand_n")
 
 
@@ -229,17 +229,20 @@ def cmd_sanity(a) -> int:
     t0 = time.time()
     rep = vec_evaluate(ss, policy, a.run_dir, threads=a.threads, policy_name=f"nn:{Path(a.ckpt).name}:v3sanity",
                        policy_hash=f"weights:{ck.get('weights_hash')}", log=lambda s: None, macros=macros)
-    res = analyse(recs, lib)
+    from sts2vec import load, schema_of
+
+    voc = schema_of(load()).vocab
+    res = analyse(recs, lib, names={"power": voc.powers.name, "relic": voc.relics.name})
     res.update(checkpoint=a.ckpt, games=a.games, seedset=ss["name"], progress_mean=rep["headline"].get("progress_mean"),
                wall_s=round(time.time() - t0, 1), decisions=sum(len(v) for v in recs.values()))
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, indent=1, default=str))
     print(json.dumps({k: v for k, v in res.items() if k != "examples"}, indent=1, default=str))
-    bad = res["forecast"]["structure_disagree"] + res["forecast"]["damage_disagree_same_powers"]
+    bad = res["forecast"].get("structure_disagree", 0) + res["forecast"].get("damage_disagree_same_powers", 0)
     return 0 if bad == 0 else 1
 
 
-def analyse(recs: dict, lib) -> dict:
+def analyse(recs: dict, lib, names: dict | None = None) -> dict:
     C = lib.cols
     gi, en, ei, fx_c, cx = C["global_i"], C["enemies"], C["enemy_intents"], C["enemy_forecast_x"], C["combat_x"]
     it_names = lib.enum_names["IntentType"]
@@ -254,6 +257,13 @@ def analyse(recs: dict, lib) -> dict:
     ex: list = []
     share = {"boss": Counter(), "all": Counter()}
     x_diffs: Counter = Counter()
+
+    pp = C["powers_player"]
+
+    def pnames(r):
+        rows = r["powers_player"]
+        nm = (names or {}).get("power", str)
+        return [f"{nm(int(x[pp['power_id']]))}:{int(x[pp['amount']])}" for x in rows if x[pp["power_id"]] != 0]
 
     def live_uids(r):
         e = r["enemies"]
@@ -397,7 +407,12 @@ def analyse(recs: dict, lib) -> dict:
                     if attack_only and len(ex) < 60:
                         ex.append({"game": key, "class": "combat_x", "turn": turn, "pred": pred, "actual": actual,
                                    "row": row.tolist(), "hp": int(r["global_i"][gi["hp"]]),
-                                   "block": int(r["global_i"][gi["block"]])})
+                                   "block": int(r["global_i"][gi["block"]]),
+                                   "next_hp": actual, "next_block": int(nxt["global_i"][gi["block"]]),
+                                   "player_powers": pnames(r), "next_player_powers": pnames(nxt),
+                                   "relics": [(names or {}).get("relic", str)(int(x[0])) for x in r["relics"] if x[0]],
+                                   "intents": [shown(r, j)[1].tolist() for j in range(r["enemies"].shape[0])
+                                               if r["enemies"][j, en["present"]] and r["enemies"][j, en["hp"]] > 0]})
     out_share = {f: {"rows": s["rows"], "known_1_share": round(s["known_1"] / max(1, s["rows"]), 4),
                      "known_2_share": round(s["known_2"] / max(1, s["rows"]), 4)} for f, s in share.items()}
     X_rates = {s: f"{X[f'{s}_exact']}/{X[f'{s}_checks']}" for s in ("all", "attack_only", "other")}
