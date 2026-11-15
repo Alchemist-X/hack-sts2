@@ -2,19 +2,19 @@
 
 | kind | ids | non-empty | full | partial | unparsed | empty (no text, no effect) | clauses | >6 clauses |
 |---|---|---|---|---|---|---|---|---|
-| cards | 717 | 596 | 523 | 59 | 1 | 134 | 1075 | 0 |
-| relics | 314 | 299 | 295 | 7 | 0 | 12 | 361 | 0 |
-| potions | 67 | 64 | 62 | 2 | 0 | 3 | 85 | 0 |
-| powers | 284 | 244 | 229 | 14 | 1 | 40 | 300 | 0 |
+| cards | 717 | 596 | 524 | 58 | 1 | 134 | 1077 | 0 |
+| relics | 314 | 299 | 295 | 7 | 0 | 12 | 367 | 0 |
+| potions | 67 | 64 | 62 | 2 | 0 | 3 | 95 | 0 |
+| powers | 284 | 244 | 234 | 9 | 1 | 40 | 308 | 0 |
 
 ## Code view vs text view
 
 | kind | items with both views | effect sets equal | mean effect Jaccard | text effects matched in code | of those, same trigger | code-only clauses dropped |
 |---|---|---|---|---|---|---|
-| cards | 538 | 329 | 0.75 | 705 | 684 | 130 |
-| relics | 286 | 195 | 0.73 | 254 | 203 | 111 |
+| cards | 538 | 329 | 0.751 | 706 | 685 | 130 |
+| relics | 286 | 196 | 0.733 | 255 | 204 | 111 |
 | potions | 62 | 41 | 0.785 | 67 | 62 | 14 |
-| powers | 198 | 138 | 0.742 | 165 | 129 | 69 |
+| powers | 198 | 143 | 0.767 | 170 | 130 | 69 |
 
 ## Unparsed (text present, no clause)
 
@@ -25,10 +25,10 @@
 
 ## Partial
 
-- cards (59): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BYRDONIS_EGG, CACOPHONY, CHARGE, CONCOCT, CONSTELLATION, COORDINATE, DEATHS_DOOR, DEBILITATE, DEMONIC_SHIELD, DEPRECATED_CARD, DISMANTLE, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, EXPECT_A_FIGHT, FADE, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HIDDEN_GEM, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPITE, SPOILS_MAP, SPUR, TAG_TEAM, TEAR_ASUNDER, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR
+- cards (58): ACCELERANT, BEAT_INTO_SHAPE, BELIEVE_IN_YOU, BLADE_SYMPHONY, BLAZE, BYRDONIS_EGG, CACOPHONY, CHARGE, CONCOCT, CONSTELLATION, COORDINATE, DEATHS_DOOR, DEBILITATE, DEMONIC_SHIELD, DEPRECATED_CARD, DISMANTLE, DOUBLE_ENERGY, EIDOLON, ENERGY_SURGE, EXPECT_A_FIGHT, FADE, GANG_UP, GLIMPSE_BEYOND, HAMMER_TIME, HIBERNATE, HUDDLE_UP, IGNITION, IMITATION_LEARNING, INTERCEPT, KINGLY_PUNCH, KNOCKDOWN, LANTERN_KEY, LARGESSE, LEGION_OF_BONE, LIFT, MAD_SCIENCE, MIDNIGHT, MISERY, NECRO_MASTERY, ONE_FOR_ALL, OUTRAGE, PLOT, RALLY, RATTLE, REFLECT, SNEAKY, SOULBOUND, SPITE, SPOILS_MAP, SPUR, TAG_TEAM, TEAR_ASUNDER, THE_BALL, THE_SEALED_THRONE, TRANSFIGURE, TUTOR, UNDERWORLD, UPROAR
 - relics (7): BING_BONG, FUR_COAT, PAELS_TOOTH, PAELS_WING, SEA_GLASS, TOUCH_OF_OROBAS, TOY_BOX
 - potions (2): FOUL_POTION, RADIANT_TINCTURE
-- powers (14): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, HIBERNATE_POWER, INFERNO_POWER, INFESTED_POWER, MAYHEM_POWER, MINION_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, RAMPART_POWER, REFLECT_POWER, STOCK_POWER, SURPRISE_POWER
+- powers (9): BATTLEWORN_DUMMY_TIME_LIMIT_POWER, CRIMSON_MANTLE_POWER, HANG_POWER, INFERNO_POWER, MAYHEM_POWER, MONOLOGUE_POWER, NECRO_MASTERY_POWER, REFLECT_POWER, SURPRISE_POWER
 
 ## Hand check sample
 
@@ -57,9 +57,9 @@
 
 ### power HEX_POWER [full]
 - text: 'While Spectral Knight is alive, ALL your cards are Ethereal.'
-- `WHEN on_play DO afflict 1xStacks TO cards AFFLICTION HEXED FLAGS restore_on_remove FOR until_other`
-- `WHEN card_created DO afflict 1xStacks TO cards AFFLICTION HEXED`
-- `WHEN passive DO add_keyword TO cards OBJ ethereal AFFLICTION HEXED`
+- `WHEN on_play DO afflict 1xStacks TO cards AFFLICTION HEXED FLAGS restore_on_remove|until_applier_dies FOR until_other`
+- `WHEN card_created DO afflict 1xStacks TO cards AFFLICTION HEXED FLAGS until_applier_dies`
+- `WHEN passive DO add_keyword TO cards OBJ ethereal AFFLICTION HEXED FLAGS until_applier_dies`
 - verdict: TODO
 
 ### card HIBERNATE [partial]
@@ -118,6 +118,7 @@
 ### power SHADOW_STEP_POWER [full]
 - text: 'For the next {Amount} turns after this one, Attacks deal double damage.'
 - `WHEN passive[attack] FREQ next_n_turns DO damage_mod x2 TO self FOR n_turns`
+- `WHEN turn_start DO apply_power DOUBLE_DAMAGE_POWER 1xStacks TO self`
 - verdict: TODO
 
 ### relic PERMAFROST [full]
@@ -127,7 +128,7 @@
 
 ### relic SCREAMING_FLAGON [full]
 - text: 'If you end your turn with no cards in your Hand, deal {Damage} damage to ALL enemies.'
-- `WHEN turn_end IF hand_empty DO damage 20 TO all_enemies`
+- `WHEN turn_end IF hand_empty DO damage 20 TO all_enemies FLAGS unpowered`
 - verdict: TODO
 
 ### card ULTIMATE_STRIKE [full]
@@ -152,6 +153,7 @@
 - text: 'Gain {Block} Block. Next turn, gain {Block} Block.'
 - `WHEN on_play DO block 10 TO self`
 - `WHEN turn_start FREQ next_turn DO block 10 TO self`
+- `WHEN on_play DO apply_power BLOCK_NEXT_TURN_POWER 10 TO self`
 - verdict: TODO
 
 ### card LIFT [partial]
@@ -234,6 +236,7 @@
 - text: 'Gain {DexterityPower} Dexterity. At the end of your turn, lose {DexterityPower} Dexterity.'
 - `WHEN on_play DO apply_power DEXTERITY_POWER 5 TO self`
 - `WHEN turn_end DO apply_power DEXTERITY_POWER -5 TO self`
+- `WHEN on_play DO apply_power SPEED_POTION_POWER 5 TO self`
 - verdict: TODO
 
 ### relic UNCEASING_TOP [full]

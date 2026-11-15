@@ -189,8 +189,9 @@ def test_encoder_layout_comes_from_the_manifest(tables):
     man = json.loads((Path(tables.source) / "manifest.json").read_text())
     # descriptor v5 (the Fool, 2026-11-14) appended 17 summary columns after the 460 of v4; v6 (the Fool audit) appended
     # 3 clause columns x 6 clauses + 1 summary column after the 477 of v5; v7 (the second Fool audit) appended 4 clause
-    # columns x 6 clauses + 12 summary columns after the 496 of v6
-    assert man["descriptor_version"] >= 7 and len(man["fields"]) == 532
+    # columns x 6 clauses + 12 summary columns after the 496 of v6; its round 2 (the re-check) one more clause column
+    # (monster) x 6 + 3 summary columns: 541
+    assert man["descriptor_version"] >= 7 and len(man["fields"]) == 541
     enc = E.EffectEncoder(tables.layout, {"cards": 48, "powers": 32})
     clause = [f for k in ("clause_fields", "clause_fields_v2", "clause_fields_v3", "clause_fields_v4", "clause_fields_v6",
                           "clause_fields_v7") for f in man[k]]
@@ -203,7 +204,7 @@ def test_encoder_layout_comes_from_the_manifest(tables):
     for name, emb in enc.cat_emb.items():
         assert emb.num_embeddings == max(1, len(man["enums"][how[name][1]])), name
     for name in ("orb", "enchant", "duration", "room", "freq_upg", "amount_kind_upg", "duration_upg", "pile_to",
-                 "freq_n_kind", "affliction"):
+                 "freq_n_kind", "affliction", "monster"):
         assert name in enc.cat_emb, name
     for name in ("filter_mask", "obj_mask", "obj_mask_upg"):
         assert enc.bit_w[name] == len(man["enums"]["trig_filter"]), name
@@ -504,7 +505,7 @@ def test_v2_table_checkpoint_is_reported_and_refreshed(lib, tables, names, tmp_p
     refresh_effects_checkpoint(tmp_path / "v2t.pt", tmp_path / "v4.pt", new_layout=True, log=lines.append)
     assert any("NON-ZERO" in s for s in lines), lines
     m4, spec4, ck4 = load_checkpoint(tmp_path / "v4.pt", library=lib)
-    assert ck4["effects_report"] == [] and m4.eff_rows_cards.shape[1] == 532      # the library's layout (v7)
+    assert ck4["effects_report"] == [] and m4.eff_rows_cards.shape[1] == 541      # the library's layout (v7)
     assert spec4.effects["descriptor_version"] == tables.layout["descriptor_version"]
     assert ck4["effects_refresh"][-1]["layout_changed"] and not ck4["effects_refresh"][-1]["outlets_were_zero"]
     assert all(not getattr(m4, n).weight.any() for n in EFFECT_OUTLETS)

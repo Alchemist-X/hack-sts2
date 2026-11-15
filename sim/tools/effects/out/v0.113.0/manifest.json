@@ -57,7 +57,8 @@
   "flags",
   "cond_power",
   "cond_n_upg",
-  "affliction"
+  "affliction",
+  "monster"
  ],
  "fields": [
   "has_def",
@@ -560,26 +561,32 @@
   "c0.cond_power",
   "c0.cond_n_upg",
   "c0.affliction",
+  "c0.monster",
   "c1.flags",
   "c1.cond_power",
   "c1.cond_n_upg",
   "c1.affliction",
+  "c1.monster",
   "c2.flags",
   "c2.cond_power",
   "c2.cond_n_upg",
   "c2.affliction",
+  "c2.monster",
   "c3.flags",
   "c3.cond_power",
   "c3.cond_n_upg",
   "c3.affliction",
+  "c3.monster",
   "c4.flags",
   "c4.cond_power",
   "c4.cond_n_upg",
   "c4.affliction",
+  "c4.monster",
   "c5.flags",
   "c5.cond_power",
   "c5.cond_n_upg",
   "c5.affliction",
+  "c5.monster",
   "trig:opp_turn_start",
   "trig:opp_turn_end",
   "trig:ally_died",
@@ -590,7 +597,10 @@
   "eff:combat_continues",
   "eff:add_keyword",
   "eff:escape",
+  "eff:secondary_enemy",
   "cond:enemy_has_power",
+  "cond:not_first_turn",
+  "cond:question_rooms_entered_at_least",
   "scope:other_enemies"
  ],
  "text_dim": 64,
@@ -759,7 +769,9 @@
    "dislodges_arrow",
    "all_melodies",
    "first_play_this_turn",
-   "enemy_has_power"
+   "enemy_has_power",
+   "not_first_turn",
+   "question_rooms_entered_at_least"
   ],
   "effect": [
    "none",
@@ -839,7 +851,8 @@
    "redirect_attacks",
    "combat_continues",
    "add_keyword",
-   "escape"
+   "escape",
+   "secondary_enemy"
   ],
   "scope": [
    "none",
@@ -908,7 +921,8 @@
    "times_per_stack",
    "cap",
    "cap_per_stack",
-   "random_upto"
+   "random_upto",
+   "at_least"
   ],
   "count_of": [
    "none",
@@ -950,7 +964,8 @@
    "floors_traveled",
    "gold",
    "florescence_exhausted",
-   "plays_this_combat"
+   "plays_this_combat",
+   "item_counter"
   ],
   "parse_status": [
    "empty",
@@ -1052,7 +1067,17 @@
    "infinite_if_negative",
    "restore_on_remove",
    "multi_upgrade",
-   "cheapest"
+   "cheapest",
+   "until_applier_dies",
+   "starts_stunned",
+   "skip_turn_applied",
+   "except_trig_card",
+   "fixed_cost_only",
+   "step_grows",
+   "fake_upgrade",
+   "lacks_granted",
+   "playable_only",
+   "prefer_typed"
   ],
   "affliction": [
    "",
@@ -1064,6 +1089,14 @@
    "RINGING",
    "SMOG",
    "TAINTED"
+  ],
+  "monster": [
+   "",
+   "?",
+   "AXEBOT",
+   "TURRET_OPERATOR",
+   "WRIGGLER",
+   "WUPPY"
   ]
  },
  "source_bits": {
@@ -1252,39 +1285,43 @@
   "affliction": [
    "enum",
    "affliction"
+  ],
+  "monster": [
+   "enum",
+   "monster"
   ]
  },
  "tables": {
   "cards": {
    "rows": 719,
-   "cols": 532,
+   "cols": 541,
    "json": "cards.json",
    "bin": "cards.bin",
-   "bin_format": "little-endian int32 [719, 532], row = vocab id",
+   "bin_format": "little-endian int32 [719, 541], row = vocab id",
    "text": "cards_text.json"
   },
   "relics": {
    "rows": 316,
-   "cols": 532,
+   "cols": 541,
    "json": "relics.json",
    "bin": "relics.bin",
-   "bin_format": "little-endian int32 [316, 532], row = vocab id",
+   "bin_format": "little-endian int32 [316, 541], row = vocab id",
    "text": "relics_text.json"
   },
   "potions": {
    "rows": 69,
-   "cols": 532,
+   "cols": 541,
    "json": "potions.json",
    "bin": "potions.bin",
-   "bin_format": "little-endian int32 [69, 532], row = vocab id",
+   "bin_format": "little-endian int32 [69, 541], row = vocab id",
    "text": "potions_text.json"
   },
   "powers": {
    "rows": 286,
-   "cols": 532,
+   "cols": 541,
    "json": "powers.json",
    "bin": "powers.bin",
-   "bin_format": "little-endian int32 [286, 532], row = vocab id",
+   "bin_format": "little-endian int32 [286, 541], row = vocab id",
    "text": "powers_text.json"
   }
  }

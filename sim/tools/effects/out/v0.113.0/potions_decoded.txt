@@ -14,6 +14,8 @@ ATTACK_POTION [full] kw=[] slots=['combat']
 BEETLE_JUICE [full] kw=[] slots=['combat']
   TEXT: "Enemy's attacks deal {DamageDecrease}% less damage for the next {Repeat} turns."
   - WHEN on_play FREQ next_n_turns(4) DO damage_mod -30% TO one_enemy FOR n_turns(4)  (src 2)
+  - WHEN on_play DO apply_power SHRINK_POWER 4 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: SHRINK_POWER
   # code-only dropped: WHEN on_play DO apply_power SHRINK_POWER 4 TO one_enemy
 BLESSING_OF_THE_FORGE [full] kw=[] slots=['combat']
   TEXT: 'Upgrade all cards in your Hand for the rest of combat.'
@@ -36,6 +38,8 @@ CLARITY [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards. At the start of your next {ClarityPower} turns, draw 1 additional card.'
   - WHEN on_play DO draw 1 TO self  (src 3)
   - WHEN turn_start FREQ next_n_turns(3) DO draw 1 TO self  (src 2)
+  - WHEN on_play DO apply_power CLARITY_POWER 3 TO self  (src 1)
+  # v7: the status the play applies is named: CLARITY_POWER
   # code-only dropped: WHEN on_play DO apply_power CLARITY_POWER 3 TO self
 COLORLESS_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Colorless cards to add into your Hand. It's free to play this turn."
@@ -65,7 +69,10 @@ DROPLET_OF_PRECOGNITION [full] kw=[] slots=['combat']
   - WHEN on_play DO select_to_hand->draw=>hand 1 TO cards  (src 3)
 DUPLICATOR [full] kw=[] slots=['combat']
   TEXT: 'This turn, your next card is played an extra time.'
-  - WHEN on_play FREQ limited_uses(1) DO autoplay TO cards FOR this_turn  (src 2)
+  - WHEN on_play FREQ limited_uses(1) DO replay TO cards FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power DUPLICATION_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: DUPLICATION_POWER
+  # v7: played an extra time (ModifyCardPlayCount): replay
   # code-only dropped: WHEN on_play DO apply_power DUPLICATION_POWER 1 TO self
 ENERGY_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {Energy} energy.'
@@ -91,6 +98,8 @@ FLEX_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {StrengthPower} Strength. At the end of your turn, lose {StrengthPower} Strength.'
   - WHEN on_play DO apply_power STRENGTH_POWER 5 TO self  (src 2)
   - WHEN turn_end DO apply_power STRENGTH_POWER -5 TO self  (src 2)
+  - WHEN on_play DO apply_power FLEX_POTION_POWER 5 TO self  (src 1)
+  # v7: the status the play applies is named: FLEX_POTION_POWER
   # code-only dropped: WHEN on_play DO apply_power FLEX_POTION_POWER 5 TO self
 FOCUS_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {FocusPower} Focus.'
@@ -120,6 +129,8 @@ GHOST_IN_A_JAR [full] kw=[] slots=['combat']
 GIGANTIFICATION_POTION [full] kw=[] slots=['combat']
   TEXT: 'The next Attack you play deals triple damage.'
   - WHEN on_play[attack] FREQ limited_uses(1) DO damage_mod x3 TO self FOR until_played  (src 2)
+  - WHEN on_play DO apply_power GIGANTIFICATION_POWER 1 TO self  (src 1)
+  # v7: the status the play applies is named: GIGANTIFICATION_POWER
   # code-only dropped: WHEN on_play DO apply_power GIGANTIFICATION_POWER 1 TO self
 GLOWWATER_POTION [full] kw=[] slots=['combat']
   TEXT: 'Exhaust your Hand. Draw {Cards} cards.'
@@ -164,13 +175,15 @@ POTION_OF_DOOM [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power DOOM_POWER 33 TO one_enemy  (src 3)
 POTION_SHAPED_ROCK [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.'
-  - WHEN on_play DO damage 15 TO one_enemy  (src 3)
+  - WHEN on_play DO damage 15 TO one_enemy FLAGS unpowered  (src 3)
 POT_OF_GHOULS [full] kw=[] slots=['combat']
   TEXT: 'Add {Cards} Souls into your Hand.'
   - WHEN on_play DO create_card SOUL->hand 2 TO cards  (src 3)
 POWDERED_DEMISE [full] kw=[] slots=['combat']
   TEXT: 'Enemy loses {Demise} HP at the end of each of its turns.'
   - WHEN turn_end DO lose_hp 9 TO one_enemy  (src 2)
+  - WHEN on_play DO apply_power DEMISE_POWER 9 TO one_enemy  (src 1)
+  # v7: the status the play applies is named: DEMISE_POWER
   # code-only dropped: WHEN on_play DO apply_power DEMISE_POWER 9 TO one_enemy
 POWER_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Power cards to add into your Hand. It's free to play this turn."
@@ -188,11 +201,15 @@ REGEN_POTION [full] kw=[] slots=['combat']
 SHACKLING_POTION [full] kw=[] slots=['combat']
   TEXT: 'ALL enemies lose {StrengthPower} Strength this turn.'
   - WHEN on_play FREQ this_turn DO apply_power STRENGTH_POWER -7 TO all_enemies FOR this_turn  (src 2)
+  - WHEN on_play DO apply_power SHACKLING_POTION_POWER 7 TO all_enemies  (src 1)
+  # v7: the status the play applies is named: SHACKLING_POTION_POWER
   # code-only dropped: WHEN on_play DO apply_power SHACKLING_POTION_POWER 0xCount TO all_enemies
 SHIP_IN_A_BOTTLE [full] kw=[] slots=['combat']
   TEXT: 'Gain {Block} Block. Next turn, gain {Block} Block.'
   - WHEN on_play DO block 10 TO self  (src 3)
   - WHEN turn_start FREQ next_turn DO block 10 TO self  (src 2)
+  - WHEN on_play DO apply_power BLOCK_NEXT_TURN_POWER 10 TO self  (src 1)
+  # v7: the status the play applies is named: BLOCK_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power BLOCK_NEXT_TURN_POWER 0xCount TO self
 SKILL_POTION [full] kw=[] slots=['combat']
   TEXT: "Choose 1 of 3 random Skill cards to add into your Hand. It's free to play this turn."
@@ -210,10 +227,14 @@ SPEED_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {DexterityPower} Dexterity. At the end of your turn, lose {DexterityPower} Dexterity.'
   - WHEN on_play DO apply_power DEXTERITY_POWER 5 TO self  (src 2)
   - WHEN turn_end DO apply_power DEXTERITY_POWER -5 TO self  (src 2)
+  - WHEN on_play DO apply_power SPEED_POTION_POWER 5 TO self  (src 1)
+  # v7: the status the play applies is named: SPEED_POTION_POWER
   # code-only dropped: WHEN on_play DO apply_power SPEED_POTION_POWER 5 TO self
 STABLE_SERUM [full] kw=[] slots=['combat']
   TEXT: 'Retain your Hand for {Repeat} turns.'
   - WHEN on_play FREQ next_n_turns(2) DO retain->hand ALL TO cards FOR n_turns(2)  (src 2)
+  - WHEN on_play DO apply_power RETAIN_HAND_POWER 2 TO self  (src 1)
+  # v7: the status the play applies is named: RETAIN_HAND_POWER
   # code-only dropped: WHEN on_play DO apply_power RETAIN_HAND_POWER 2 TO self
 STAR_POTION [full] kw=[] slots=['combat']
   TEXT: 'Gain {Stars} stars.'

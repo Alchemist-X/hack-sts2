@@ -130,7 +130,7 @@ BASH [full] kw=[] slots=['combat']
 BATTLE_TRANCE [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.\nYou cannot draw additional cards this turn.'
   - WHEN on_play DO draw 3/4 TO self  (src 3)
-  - WHEN on_play FREQ this_turn DO play_restriction TO self FOR this_turn  (src 2)
+  - WHEN passive FREQ this_turn DO draw_mod x0 TO self FOR this_turn  (src 2)
   - WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self  (src 1)
   # v7: the status the play applies is named: NO_DRAW_POWER
   # code-only dropped: WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self
@@ -284,7 +284,7 @@ BULK_UP [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power DEXTERITY_POWER 2/3 TO self  (src 3)
 BULLET_TIME [full] kw=[] slots=['combat']
   TEXT: 'You cannot draw additional cards this turn. ALL cards in your Hand are free to play this turn.'
-  - WHEN on_play FREQ this_turn DO play_restriction TO self FOR this_turn  (src 2)
+  - WHEN passive FREQ this_turn DO draw_mod x0 TO self FOR this_turn  (src 2)
   - WHEN on_play FREQ this_turn DO cost_change->hand =0 TO cards FOR this_turn  (src 2)
   - WHEN on_play DO apply_power NO_DRAW_POWER 1 TO self  (src 1)
   # v7: the status the play applies is named: NO_DRAW_POWER
@@ -302,16 +302,17 @@ BUNDLE_OF_JOY [full] kw=['exhaust'] slots=['combat']
   - WHEN on_play DO create_card->hand 3/4 TO cards OBJ colorless|random  (src 3)
 BURN [full] kw=['unplayable'] slots=['combat']
   TEXT: 'At the end of your turn, if this is in your Hand, take {Damage} damage.'
-  - WHEN turn_end_in_hand IF in_hand DO self_damage 2 TO self  (src 3)
+  - WHEN turn_end_in_hand IF in_hand DO self_damage 2 TO self FLAGS unpowered  (src 3)
 BURNING_PACT [full] kw=[] slots=['combat']
   TEXT: 'Exhaust 1 card.\nDraw {Cards} cards.'
   - WHEN on_play DO exhaust 1 TO cards  (src 3)
   - WHEN on_play DO draw 2/3 TO self  (src 3)
 BURST [full] kw=[] slots=['combat']
   TEXT: 'This turn, your next {Skills} Skills are played an extra time.'
-  - WHEN on_play[skill] FREQ limited_uses(1/2) DO autoplay 1/2 TO cards OBJ skill FOR this_turn  (src 2)
+  - WHEN on_play[skill] FREQ limited_uses(1/2) DO replay 1/2 TO cards OBJ skill FOR this_turn  (src 2)
   - WHEN on_play DO apply_power BURST_POWER 1/2 TO self  (src 1)
   # v7: the status the play applies is named: BURST_POWER
+  # v7: played an extra time (ModifyCardPlayCount): replay
   # code-only dropped: WHEN on_play DO apply_power BURST_POWER 1/2 TO self
 BURY [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.'
@@ -606,7 +607,7 @@ DEBT [full] kw=['unplayable'] slots=['combat']
   - WHEN turn_end_in_hand IF in_hand DO lose_gold 10 TO self  (src 3)
 DECAY [full] kw=['unplayable'] slots=['combat']
   TEXT: 'At the end of your turn, if this is in your Hand, take {Damage} damage.'
-  - WHEN turn_end_in_hand IF in_hand DO self_damage 2 TO self  (src 3)
+  - WHEN turn_end_in_hand IF in_hand DO self_damage 2 TO self FLAGS unpowered  (src 3)
 DECISIONS_DECISIONS [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Draw {Cards} cards.\nChoose a Skill in your Hand and play it {Repeat} times.'
   - WHEN on_play DO draw 3/5 TO self  (src 3)
@@ -751,8 +752,9 @@ ECHOING_SLASH [full] kw=[] slots=['combat']
   - WHEN on_play DO damage 10/13xCount(enemies_killed) TO all_enemies  (src 2)
 ECHO_FORM [full] kw=['ethereal'] slots=['combat']
   TEXT: 'The first card you play each turn is played an extra time.'
-  - WHEN card_played FREQ once_per_turn DO autoplay TO cards  (src 2)
+  - WHEN card_played FREQ once_per_turn DO replay TO cards  (src 2)
   - WHEN on_play DO apply_power ECHO_FORM_POWER 1 TO self  (src 1)
+  # v7: played an extra time (ModifyCardPlayCount): replay
   # code-only dropped: WHEN card_played DO replay 1 TO cards
 EIDOLON [partial] kw=['exhaust'] slots=['combat']
   TEXT: 'Play ALL Ethereal cards in your Exhaust Pile.'
@@ -1124,7 +1126,7 @@ HEGEMONY [full] kw=[] slots=['combat']
 HEIRLOOM_HAMMER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage.\nChoose a Colorless card in your Hand. Add a copy of that card into your Hand.'
   - WHEN on_play DO damage 20/25 TO one_enemy  (src 3)
-  - WHEN on_play DO create_card->hand 1 TO cards OBJ colorless  (src 3)
+  - WHEN on_play DO create_card->hand 1 TO cards OBJ colorless FLAGS copy_of_chosen  (src 3)
 HELIX_DRILL [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage for each energy spent on other cards this turn.'
   - WHEN on_play DO damage 3/5xCount TO one_enemy  (src 3)
@@ -1157,10 +1159,10 @@ HIDDEN_DAGGERS [full] kw=[] slots=['combat']
   - WHEN on_play DO discard 2 TO cards  (src 3)
   - WHEN on_play DO create_card SHIV->hand 2 TO cards UPG{obj=upgraded}  (src 3)
   # code-only dropped: WHEN on_play DO upgrade 1 TO cards
-HIDDEN_GEM [partial] kw=[] slots=['combat']
+HIDDEN_GEM [full] kw=[] slots=['combat']
   TEXT: 'A random card without Replay in your Draw Pile gains Replay {Replay}.'
-  - WHEN on_play DO replay->draw 2/3 TO cards OBJ random [UNKNOWN PART]  (src 4)
-  # override: v7: one random draw-pile card without Replay (not Unplayable / Curse / Quest; Attack / Skill / Power preferred) gains Replay 2/3; the count of affected cards (1) and the filter have no column (explicit unknown)
+  - WHEN on_play DO replay->draw 2/3 TO cards OBJ random FLAGS lacks_granted|playable_only|prefer_typed  (src 4)
+  # override: v7: one random Draw Pile card (obj random: a single card; amount = the Replay it gains, 2/3) that has no Replay yet (lacks_granted), is not Unplayable / a Curse / a Quest (playable_only), Attack / Skill / Power preferred when any exists (prefer_typed)
 HIGH_FIVE [full] kw=[] slots=['combat']
   TEXT: 'Osty deals {OstyDamage} damage\nand applies {VulnerablePower} Vulnerable\nto ALL enemies.'
   - WHEN on_play DO damage 11/13 TO all_enemies  (src 3)
@@ -1211,7 +1213,7 @@ IMPERVIOUS [full] kw=['exhaust'] slots=['combat']
   - WHEN on_play DO block 30/40 TO self  (src 3)
 INFECTION [full] kw=['unplayable'] slots=['combat']
   TEXT: 'At the end of your turn, if this is in your Hand, take {Damage} damage.'
-  - WHEN turn_end_in_hand IF in_hand DO self_damage 3 TO self  (src 3)
+  - WHEN turn_end_in_hand IF in_hand DO self_damage 3 TO self FLAGS unpowered  (src 3)
 INFERNAL_BLADE [full] kw=['exhaust'] slots=['combat']
   TEXT: "Add a random Attack into your Hand. It's free to play this turn."
   - WHEN on_play DO create_card->hand 1 TO cards OBJ attack|random  (src 3)
@@ -1482,6 +1484,8 @@ MONARCHS_GAZE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you attack an enemy, it loses {StrengthLoss} Strength this turn.'
   - WHEN attack_dealt FREQ this_turn DO apply_power STRENGTH_POWER -1 TO one_enemy FOR this_turn  (src 2)
   - WHEN on_play DO apply_power MONARCHS_GAZE_POWER 1 TO self  (src 1)
+  - WHEN attack_dealt DO apply_power MONARCHS_GAZE_STRENGTH_DOWN_POWER 1 TO one_enemy  (src 8)
+  # v7: the status the play applies is named: MONARCHS_GAZE_STRENGTH_DOWN_POWER
   # code-only dropped: WHEN attack_dealt DO apply_power MONARCHS_GAZE_STRENGTH_DOWN_POWER 1 TO one_enemy
 MONOLOGUE [full] kw=[] slots=['combat']
   TEXT: 'Whenever you play a card this turn, gain {Power} Strength this turn.'
@@ -1527,7 +1531,7 @@ NEUTRON_AEGIS [full] kw=[] slots=['combat']
   - WHEN on_play DO apply_power PLATING_POWER 8/11 TO self  (src 3)
 NIGHTMARE [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Choose a card.\nNext turn, add 3 copies of that card into your Hand.'
-  - WHEN turn_start FREQ next_turn DO create_card->hand 3 TO cards  (src 2)
+  - WHEN turn_start FREQ next_turn DO create_card->hand 3 TO cards FLAGS copy_of_chosen  (src 2)
   - WHEN on_play DO apply_power NIGHTMARE_POWER 3 TO self  (src 1)
   # v7: the status the play applies is named: NIGHTMARE_POWER
   # code-only dropped: WHEN on_play DO apply_power NIGHTMARE_POWER 3 TO self
@@ -1576,9 +1580,10 @@ ONE_FOR_ALL [partial] kw=[] slots=['combat']
   # unresolved placeholders: oneforallpower
 ONE_TWO_PUNCH [full] kw=[] slots=['combat']
   TEXT: 'This turn, your next Attack is played an extra time.'
-  - WHEN on_play[attack] FREQ limited_uses(1) DO autoplay TO cards OBJ attack FOR this_turn  (src 2)
+  - WHEN on_play[attack] FREQ limited_uses(1) DO replay TO cards OBJ attack FOR this_turn  (src 2)
   - WHEN on_play DO apply_power ONE_TWO_PUNCH_POWER 1/2 TO self  (src 1)
   # v7: the status the play applies is named: ONE_TWO_PUNCH_POWER
+  # v7: played an extra time (ModifyCardPlayCount): replay
   # code-only dropped: WHEN on_play DO apply_power ONE_TWO_PUNCH_POWER 1/2 TO self
 ORBIT [full] kw=[] slots=['combat']
   TEXT: 'Every energy you spend,\ngain {Energy} energy.'
@@ -1615,6 +1620,7 @@ PALE_BLUE_DOT [full] kw=[] slots=['combat']
   TEXT: 'If you play {CardPlay} or more cards in a turn, draw {Cards} cards at the start of your next turn.'
   - WHEN turn_start FREQ next_turn IF unknown DO draw 1/2 TO self [UNKNOWN PART]  (src 2)
   - WHEN on_play DO apply_power PALE_BLUE_DOT_POWER 1/2 TO self  (src 1)
+  # v7: DRAW_CARDS_NEXT_TURN_POWER not restored: its condition is not decoded
   # code-only dropped: WHEN card_played DO apply_power DRAW_CARDS_NEXT_TURN_POWER 1/2 TO self
 PANACHE [full] kw=[] slots=['combat']
   TEXT: 'Every time you play 5 cards in a single turn, deal {PanacheDamage} damage to ALL enemies.'
@@ -1733,6 +1739,8 @@ PRODUCTION [full] kw=['exhaust'] slots=['combat']
 PROLONG [full] kw=['exhaust'] slots=['combat']
   TEXT: 'Next turn, gain Block equal to your current Block.'
   - WHEN turn_start FREQ next_turn DO block equal-to(current_block) TO self  (src 2)
+  - WHEN on_play DO apply_power BLOCK_NEXT_TURN_POWER equal-to(current_block) TO self  (src 1)
+  # v7: the status the play applies is named: BLOCK_NEXT_TURN_POWER
   # code-only dropped: WHEN on_play DO apply_power BLOCK_NEXT_TURN_POWER 0xCount TO self
 PROPHESIZE [full] kw=[] slots=['combat']
   TEXT: 'Draw {Cards} cards.'
@@ -2047,9 +2055,10 @@ SIDESTEP [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power ENERGY_NEXT_TURN_POWER 1/2 TO self
 SIGNAL_BOOST [full] kw=['exhaust'] slots=['combat']
   TEXT: 'The next Power you play is played an additional time.'
-  - WHEN on_play[power] FREQ limited_uses(1) DO autoplay TO cards OBJ power FOR until_played  (src 2)
+  - WHEN on_play[power] FREQ limited_uses(1) DO replay TO cards OBJ power FOR until_played  (src 2)
   - WHEN on_play DO apply_power SIGNAL_BOOST_POWER 1 TO self  (src 1)
   # v7: the status the play applies is named: SIGNAL_BOOST_POWER
+  # v7: played an extra time (ModifyCardPlayCount): replay
   # code-only dropped: WHEN on_play DO apply_power SIGNAL_BOOST_POWER 1 TO self
 SKEWER [full] kw=[] slots=['combat']
   TEXT: 'Deal {Damage} damage X times.'
@@ -2337,7 +2346,7 @@ THE_HUNT [full] kw=['exhaust'] slots=['combat', 'rewards']
   TEXT: 'Deal {Damage} damage.\nIf Fatal, gain an additional card reward.'
   - WHEN on_play DO damage 10/15 TO one_enemy  (src 3)
   - WHEN rewards IF kills DO card_reward TO self  (src 2)
-  - WHEN on_play DO apply_power THE_HUNT_POWER 1 TO self  (src 1)
+  - WHEN on_play IF kills DO apply_power THE_HUNT_POWER 1 TO self  (src 1)
   # v7: the status the play applies is named: THE_HUNT_POWER
   # code-only dropped: WHEN on_play DO apply_power THE_HUNT_POWER 1 TO self
 THE_SCYTHE [full] kw=['exhaust'] slots=['combat']
@@ -2390,7 +2399,7 @@ TORIC_TOUGHNESS [full] kw=[] slots=['combat']
   # code-only dropped: WHEN on_play DO apply_power TORIC_TOUGHNESS_POWER 2 TO self
 TOXIC [full] kw=['exhaust'] slots=['combat']
   TEXT: 'At the end of your turn, if this is in your Hand, take {Damage} damage.'
-  - WHEN turn_end_in_hand IF in_hand DO self_damage 5 TO self  (src 3)
+  - WHEN turn_end_in_hand IF in_hand DO self_damage 5 TO self FLAGS unpowered  (src 3)
 TRACKING [full] kw=[] slots=['combat']
   TEXT: 'Weak enemies take 50% more damage from Attacks.'
   - WHEN passive IF enemy_has_weak DO damage_mod 50% TO all_enemies  (src 10)
@@ -2532,7 +2541,8 @@ WISP [full] kw=['exhaust'] slots=['combat']
   - WHEN on_play DO energy 1 TO self  (src 3)
 WITHER [full] kw=['unplayable'] slots=['combat']
   TEXT: 'At the end of your turn, if this is in your Hand, take {Damage} damage.'
-  - WHEN turn_end_in_hand IF in_hand DO self_damage 3 TO self  (src 3)
+  - WHEN turn_end_in_hand IF in_hand DO self_damage 3/6 TO self FLAGS unpowered|fake_upgrade  (src 4)
+  # override: v7: at the end of the turn in the Hand, the owner takes 3 unpowered damage (DamageVar Unpowered); MaxUpgradeLevel 0, but each FakeUpgrade (Aeonglass) adds 3 (amount_upg = after one fake upgrade; flag fake_upgrade)
 WOUND [empty] kw=['unplayable'] slots=[]
   TEXT: ''
 WRAITH_FORM [full] kw=[] slots=['combat']

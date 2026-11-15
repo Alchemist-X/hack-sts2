@@ -38,7 +38,7 @@ from descriptor import (AMOUNT_KINDS, CARD_FILTERS, CLAUSE_FIELDS, CLAUSE_FIELDS
 from descriptor import CLAUSE_FIELDS_V3, DURATIONS, ENCHANT_IDS, ORB_IDS, encode_clause_v3  # noqa: E402
 from descriptor import CLAUSE_FIELDS_V4, ROOMS, encode_clause_v4  # noqa: E402
 from descriptor import CLAUSE_FIELDS_V6, encode_clause_v6  # noqa: E402
-from descriptor import AFFLICTION_IDS, CLAUSE_FIELDS_V7, CLAUSE_FLAGS, encode_clause_v7  # noqa: E402
+from descriptor import AFFLICTION_IDS, CLAUSE_FIELDS_V7, CLAUSE_FLAGS, MONSTER_IDS, encode_clause_v7  # noqa: E402
 import descriptor  # noqa: E402
 from text_effects import Lexicon, render_template, sentences, text_clauses  # noqa: E402
 import rules_v3  # noqa: E402
@@ -664,6 +664,7 @@ def build(args):
         card_titles.pop(t)
     lex = Lexicon(power_titles, card_titles)
 
+    rules_v7.POWER_SRC = {pid: cd.text for pid, cd in defs['powers'].items()}   # v7 round 2 (rules 19, 22)
     # powers first: power cards inherit their power's code clauses
     power_cache = {'__types__': {pid: power_type(cd) for pid, cd in defs['powers'].items()}}
     for pid, cd in defs['powers'].items():
@@ -708,7 +709,7 @@ def write_tables(results, vocabs, args, out_dir):
                           'amount_kind': AMOUNT_KINDS, 'count_of': COUNTS, 'parse_status': PARSE_STATUS,
                           'slots': SLOTS, 'keywords': KEYWORDS, 'duration': DURATIONS, 'orb': ORB_IDS,
                           'enchant': ENCHANT_IDS, 'room': ROOMS,
-                          'flags': CLAUSE_FLAGS, 'affliction': AFFLICTION_IDS},
+                          'flags': CLAUSE_FLAGS, 'affliction': AFFLICTION_IDS, 'monster': MONSTER_IDS},
                 'source_bits': {'code': 1, 'text': 2, 'override': 4, 'inherited_from_power': 8},
                 'clause_columns': descriptor.clause_columns(),
                 'tables': {}}

@@ -577,8 +577,8 @@ class StrictPassRules(unittest.TestCase):
         self.assertEqual((c.unknown, c.amount, c.amount_kind, c.duration), (0, 3, 'random_upto', 'this_combat'))
 
     def test_set_to_amounts(self):
-        c = self.one('relics', 'THE_BOOT', effect='damage_mod')
-        self.assertEqual((c.amount, c.amount_kind), (5, 'set_to'))
+        c = self.one('relics', 'THE_BOOT', effect='damage_mod')         # v7 round 2: only a 1..4 hit becomes 5
+        self.assertEqual((c.amount, c.amount_kind), (5, 'at_least'))
         self.assertEqual(self.one('powers', 'INTANGIBLE_POWER', effect='hp_loss_mod').amount_kind, 'set_to')
         self.assertEqual(self.one('cards', 'ENLIGHTENMENT', effect='cost_change').amount_kind, 'set_to')
 
@@ -623,13 +623,13 @@ class V4Rules(unittest.TestCase):
         self.assertEqual(self.one('powers', 'VOID_FORM_POWER', effect='cost_change').freq_n_kind, 'per_stack')
         c = self.one('cards', 'FERAL', effect='select_to_hand')
         self.assertEqual((c.trigger, set(c.filters), c.freq_n), ('card_played', {'zero_cost', 'attack'}, 1))
-        self.assertEqual(self.one('powers', 'ECHO_FORM_POWER', effect='autoplay').trigger, 'card_played')
+        self.assertEqual(self.one('powers', 'ECHO_FORM_POWER', effect='replay').trigger, 'card_played')   # v7 r2
         for kind, iid, n_kind in (('cards', 'POUNCE', 'flat'), ('cards', 'UNRELENTING', 'flat'),
                                   ('powers', 'FREE_SKILL_POWER', 'per_stack')):
             c = self.one(kind, iid, effect='cost_change')
             self.assertEqual((c.freq, c.freq_n, c.freq_n_kind, c.duration, c.amount, c.amount_kind),
                              ('limited_uses', 1, n_kind, 'until_played', 0, 'set_to'), iid)
-        c = self.one('cards', 'BURST', effect='autoplay')
+        c = self.one('cards', 'BURST', effect='replay')   # v7 r2: ModifyCardPlayCount
         self.assertEqual((c.freq, c.duration), ('limited_uses', 'this_turn'))
         c = self.one('cards', 'BUFFER', effect='hp_loss_mod')
         self.assertEqual((c.freq_n, c.freq_n_upg), (1, 2))
@@ -951,8 +951,8 @@ class V7AuditRules(unittest.TestCase):
         man = _json(os.path.join(HERE, 'fixtures', 'manifest_v6_layout.json'))
         fields = row_fields()
         self.assertEqual(fields[:len(man['fields'])], man['fields'])                # every v6 column keeps its place
-        self.assertEqual((len(man['fields']), fields[496], fields[499], fields[520]),
-                         (496, 'c0.flags', 'c0.affliction', 'trig:opp_turn_start'))
+        self.assertEqual((len(man['fields']), fields[496], fields[499], fields[500], fields[526], len(fields)),
+                         (496, 'c0.flags', 'c0.affliction', 'c0.monster', 'trig:opp_turn_start', 541))
         import descriptor as d
         cur = dict(d.ENUM_OF_FIELD)
         cur.update({'parse_status': d.PARSE_STATUS, 'slots': d.SLOTS, 'keywords': d.KEYWORDS, 'orb': d.ORB_IDS,
@@ -1027,6 +1027,44 @@ class V7AuditRules(unittest.TestCase):
         self.assertTrue(v7)
         self.assertIn('card:DOWSING@v0.113.0', v7)                                  # MaxRooms 4 (v0.111.0: 5)
         self.assertNotIn('card:DOWSING', ov)
+
+    # ---- round 2 (the independent re-check of round 1)
+    def test_r2_named_status_keeps_its_condition(self):
+        c = self.one('cards', 'KI_REST', power='RETAIN_HAND_POWER')
+        self.assertEqual((c.cond, set(c.filters) or {c.trig_filter}), ('has_melody', {'wah', 'cho'}))
+        self.assertEqual(self.one('cards', 'THE_HUNT', power='THE_HUNT_POWER').cond, 'kills')
+        self.assertEqual(self.one('cards', 'NIGHTMARE', power='NIGHTMARE_POWER').cond, 'none')   # a null check only
+        c = self.one('cards', 'TUNE', power='FREE_CARD_POWER')
+        self.assertEqual((c.trigger, c.cond), ('turn_end', 'has_melody'))
+        for kind, iid, pid, amt in (('potions', 'SHIP_IN_A_BOTTLE', 'BLOCK_NEXT_TURN_POWER', 10),
+                                    ('potions', 'SHACKLING_POTION', 'SHACKLING_POTION_POWER', 7),
+                                    ('relics', 'REPTILE_TRINKET', 'REPTILE_TRINKET_POWER', 3)):
+            self.assertEqual(self.one(kind, iid, power=pid).amount, amt, iid)
+        self.assertEqual(self.one('cards', 'PROLONG', power='BLOCK_NEXT_TURN_POWER').count_of, 'current_block')
+        self.assertEqual(self.one('relics', 'HELICAL_DART', power='HELICAL_DART_POWER').trig_filter, 'shiv')
+        self.none_('powers', 'REAPER_FORM_POWER', power='DOOM_POWER')        # damage x stacks: not read, not guessed
+
+    def test_r2_replay_no_draw_copies_unpowered(self):
+        for kind, iid in (('cards', 'KI_VERSE'), ('powers', 'KI_VERSE_POWER'), ('cards', 'BURST'),
+                          ('relics', 'THROWING_AXE'), ('potions', 'DUPLICATOR')):
+            self.assertTrue(self.one(kind, iid, effect='replay'), iid)
+            self.none_(kind, iid, effect='autoplay')
+        for iid in ('BATTLE_TRANCE', 'BULLET_TIME'):
+            c = self.one('cards', iid, effect='draw_mod')
+            self.assertEqual((c.amount, c.amount_kind, c.duration), (0, 'times', 'this_turn'))
+        self.assertIn('copy_of_chosen', self.one('cards', 'NIGHTMARE', effect='create_card').flags)
+        self.assertIn('unpowered', self.one('powers', 'GOD_BYRD_POWER', effect='damage').flags)
+        self.assertEqual(set(self.one('powers', 'THORNS_POWER', effect='damage').flags), {'unpowered', 'powered_attacks'})
+        self.assertNotIn('unpowered', self.one('cards', 'STRIKE_IRONCLAD', effect='damage').flags)
+        self.assertIn('skip_turn_applied', self.one('powers', 'RITUAL_POWER', power='STRENGTH_POWER').flags)
+
+    def test_r2_overrides(self):
+        self.assertEqual(self.one('powers', 'INFESTED_POWER', effect='summon').monster, 'WRIGGLER')
+        self.assertEqual(self.one('powers', 'RAMPART_POWER', effect='block').monster, 'TURRET_OPERATOR')
+        self.assertEqual(self.one('powers', 'PLATING_POWER', power='PLATING_POWER').cond, 'not_first_turn')
+        self.assertIn('until_applier_dies', self.one('powers', 'DAMPEN_POWER', effect='downgrade').flags)
+        self.assertEqual(self.one('powers', 'MINION_POWER', trigger='passive').effect, 'secondary_enemy')
+        self.assertEqual(self.one('cards', 'DOWSING', room='monster').cond, 'question_rooms_entered_at_least')
 
 
 if __name__ == '__main__':

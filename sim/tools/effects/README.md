@@ -123,6 +123,21 @@ mask). Contracts added in v7:
 - On a power row, amount_upg may be the value set by the upgraded applying card (The Bomb 40/50, Toric Toughness 5/7).
 - `overrides.json` keys `<kind>:<ID>@<version>` apply to that game version only and win over the plain key.
 
+Descriptor v7, round 2 (the independent re-check of round 1, same day): 541 columns. One more per-clause column
+`monster` (`MONSTER_IDS`: the monster a clause summons or alone acts on), appended to each clause's v7 group (positions
+inside the v7 region moved; the v6 prefix did not). Appended: effect secondary_enemy; conditions not_first_turn /
+question_rooms_entered_at_least; amount kind at_least; count item_counter; flags until_applier_dies, starts_stunned,
+skip_turn_applied, except_trig_card, fixed_cost_only, step_grows, fake_upgrade, lacks_granted, playable_only,
+prefer_typed. Rules (rules_v7.py, round 2 block):
+- A restored status (rule 5) keeps the condition under which the def applies it (an `if` around the Apply, not a null
+  check: the condition of the text clause of the same trigger); it now covers relics, potions and powers, and an amount
+  the scan left unresolved is read from the Apply call (a literal, a const, a var, `owner.Block`); an amount the scan
+  cannot have read (damage x stacks) is never guessed.
+- 'Played an extra time' (ModifyCardPlayCount) is replay, never autoplay; No Draw is draw_mod x0 this turn.
+- Unpowered damage (every CreatureCmd.Damage with ValueProp.Unpowered, no DamageCmd.Attack) carries flag unpowered; a
+  hit reaction limited to powered attacks carries powered_attacks; a power removed when its applier dies carries
+  until_applier_dies; Ritual's first-turn skip carries skip_turn_applied.
+
 After a game update: port lands, new ids pinned (scripts/vocab_pins.py) -> `python3 sim/tools/effects/gen_effects.py
 --version <new>`, `python3 scripts/analysis/effects_version_diff.py --old <prev> --new <new>` (old ids keep their rows;
 every changed row must have a changed text or source), read `report.md`
