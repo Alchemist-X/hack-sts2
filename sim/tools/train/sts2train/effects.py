@@ -62,6 +62,8 @@ CLAUSE_COLUMN_FALLBACK = {
     "trig_power": ("ref", "powers"), "trig_card": ("ref", "cards"),
     # descriptor version 6: the card a clause acts on is an id
     "obj_card": ("ref", "cards"),
+    # descriptor version 7: qualifier bits, the condition's status, the affliction (named like its enum: read by name)
+    "flags": ("bits", "flags"), "cond_power": ("ref", "powers"),
 }
 COLUMN_HOW = ("enum", "bits", "source_bits", "ref", "num")
 # kept for readers of the old names
