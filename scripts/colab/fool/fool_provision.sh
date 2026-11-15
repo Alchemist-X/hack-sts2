@@ -13,6 +13,8 @@
 #   backstop SESSION       (standard since run 2) start ~/sts2keep/backstop_SESSION.sh on the Tokyo VM: it runs
 #                          `colab stop -s SESSION` at CREATED + BUDGET_UNITS / UNITS_PER_HOUR h - BACKSTOP_MARGIN_S (120)
 #                          whatever the chain, the keepalive or the Mac do, removes the keepalive row, and exits
+#                          (the running check is anchored on '^bash /...': an unanchored pattern matched this very ssh
+#                          command line, which contains the script name, and skipped the start - seen live 2026-11-15)
 #   stage SESSION BUNDLE   one scp of BUNDLE (sts2fool-<sha>.tar.gz; a -noaot bundle is refused) + the bucket key;
 #                          unpack under /content/sts2; copy start_line.sh and fool_go.sh to /content/sts2; fetch the
 #                          k20 student from the bucket (STUDENT_BLOB) and check its sha256; write /content/sts2/line.env
@@ -135,7 +137,7 @@ BSEOF
 )
   if [ $DRY = 1 ]; then echo "   the script that would be written to ~/sts2keep/backstop_$S.sh on $TVM:"; echo "$BS" | sed 's/^/     | /'; fi
   B64=$(printf '%s\n' "$BS" | base64 | tr -d '\n')
-  A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "pgrep -f '[b]ackstop_$S[.]sh' > /dev/null && { echo 'backstop already running'; exit 0; }; echo $B64 | base64 -d > ~/sts2keep/backstop_$S.sh && chmod +x ~/sts2keep/backstop_$S.sh && cd ~/sts2keep && (setsid nohup bash ~/sts2keep/backstop_$S.sh > /dev/null 2>&1 < /dev/null &); sleep 2; pgrep -af '[b]ackstop_$S[.]sh' || echo 'WARNING: backstop not running'" < /dev/null
+  A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "pgrep -f '^bash /[^ ]*/backstop_$S[.]sh' > /dev/null && { echo 'backstop already running'; exit 0; }; echo $B64 | base64 -d > ~/sts2keep/backstop_$S.sh && chmod +x ~/sts2keep/backstop_$S.sh && cd ~/sts2keep && (setsid nohup bash ~/sts2keep/backstop_$S.sh > /dev/null 2>&1 < /dev/null &); sleep 2; pgrep -af '^bash /[^ ]*/backstop_$S[.]sh' || echo 'WARNING: backstop not running'" < /dev/null
   ;;
 stage)
   BT=${1:-}; [ -f "$BT" ] || die "usage: $0 stage $S BUNDLE.tar.gz (no file '$BT')"
