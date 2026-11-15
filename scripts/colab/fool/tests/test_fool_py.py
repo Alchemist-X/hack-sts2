@@ -2,15 +2,21 @@
 """Unit tests of the Fool run's Python helpers (standard library only, no torch):
     python3 -I scripts/colab/fool/tests/test_fool_py.py
 Covers fool_common (budget, paired, Wilson, eval overview), fool_guard (every rule and its order, state across calls),
-fool_alert_push (dry-run path), fool_status, fool_smoke_check (pass and typical failures) and fool_report (Chinese
-summary on synthetic data and on missing data)."""
+fool_alert_push (dry-run path), fool_status, fool_smoke_check (pass and typical failures), fool_report (Chinese
+summary on synthetic data and on missing data), and a second session next to a live one (fool_sessions_merge, and
+fool_provision.sh new / keepalive / backstop / stage with a stub colab CLI or --dry-run: nothing of the live session's
+state, ssh config entry or VM sessions.json entry may change)."""
 from __future__ import annotations
 
 import io
 import json
 import math
+import os
 import random
+import shutil
+import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import warnings
@@ -22,6 +28,7 @@ import fool_alert_push  # noqa: E402
 import fool_common as C  # noqa: E402
 import fool_guard  # noqa: E402
 import fool_report  # noqa: E402
+import fool_sessions_merge  # noqa: E402
 import fool_smoke_check  # noqa: E402
 import fool_status  # noqa: E402
 
@@ -458,6 +465,167 @@ class TestSmokeCheck(unittest.TestCase):
         r, sm = self.make()
         res = fool_smoke_check.check(sm, r.run, env_for(created=NOW - 1800), NOW + 8 * 3600, "cuda", "default", False)
         self.assertIn("throughput", [c["check"] for c in res["checks"] if not c["ok"]])
+
+
+FD = Path(__file__).resolve().parents[1]
+PROV = FD / "fool_provision.sh"
+LIVE_CFG = """Host colab-sts2f2
+  User root
+  ProxyCommand /x/colab --auth=adc ssh --proxy-mode -s sts2f2
+"""
+STUB_COLAB = """#!/usr/bin/env python3
+import sys, pathlib
+f = pathlib.Path(sys.argv[0]).with_name("listed")
+names = f.read_text().split() if f.exists() else []
+a = [x for x in sys.argv[1:] if x != "--auth=adc"]
+if a[0] == "sessions":
+    for n in names: print(f"[{n}] gpu-a100-{n} | Hardware: A100 | Shape: Standard | Variant: GPU")
+elif a[0] == "new":
+    names.append(a[a.index("-s") + 1]); f.write_text(" ".join(names))
+else:
+    sys.exit(9)
+"""
+
+
+def run_prov(args, env_extra, cwd=None):
+    env = {k: v for k, v in os.environ.items() if k not in ("RUN_NAME", "ASCENSION_MIX", "FOOL_OPS_DIR", "COLAB")}
+    env.update(env_extra)
+    p = subprocess.run(["bash", str(PROV)] + args, capture_output=True, text=True, env=env, cwd=cwd, timeout=120)
+    return p.returncode, p.stdout + p.stderr
+
+
+def arm_env(*names):
+    """the KEY=VALUE pairs of run2.env followed by the given env files (later wins), as the shell would source them"""
+    out = subprocess.run(["bash", "-c", "set -a; " + "; ".join(f". {FD / n}" for n in ("run2.env",) + names)
+                          + "; env -0"], capture_output=True, text=True, env={"PATH": os.environ["PATH"]}).stdout
+    keep = ("RUN_NAME", "LR_PLAN", "BUDGET_UNITS", "UNITS_PER_HOUR", "STOP_MARGIN_S", "FINAL_S", "BACKSTOP_MARGIN_S",
+            "START_DESC", "STUDENT_BLOB", "STUDENT_SHA256", "ASCENSION", "WARM_U", "WARM_LR", "EVAL_SET",
+            "EVAL_AT_SET", "ASCENSION_MIX", "START_UPDATE", "STUDENT_NAME", "START_MODE")
+    return {k: v for k, v in (kv.split("=", 1) for kv in out.split("\0") if "=" in kv) if k in keep}
+
+
+class SessionsMergeTests(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.d, True)
+        self.t, self.i = self.d / "sessions.json", self.d / "sessions.json.incoming-sts2f3"
+
+    def test_merges_only_the_new_entry(self):
+        self.t.write_text(json.dumps({"sts2f2": {"token": "vm-refreshed"}}))
+        self.i.write_text(json.dumps({"sts2f2": {"token": "mac-older"}, "sts2f3": {"token": "new"}}))
+        with redirect_stdout(io.StringIO()) as out:
+            rc = fool_sessions_merge.main([str(self.t), str(self.i), "sts2f3", "--keep", "sts2f2"])
+        self.assertEqual(rc, 0)
+        d = json.loads(self.t.read_text())
+        self.assertEqual(d, {"sts2f2": {"token": "vm-refreshed"}, "sts2f3": {"token": "new"}})
+        self.assertFalse(self.i.exists())
+        self.assertEqual(self.t.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("token", out.getvalue())
+
+    def test_session_missing_from_incoming_leaves_target(self):
+        self.t.write_text(json.dumps({"sts2f2": {"token": "x"}}))
+        self.i.write_text(json.dumps({"sts2f2": {"token": "y"}}))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(fool_sessions_merge.main([str(self.t), str(self.i), "sts2f3"]), 3)
+        self.assertEqual(json.loads(self.t.read_text()), {"sts2f2": {"token": "x"}})
+
+    def test_keep_names_must_survive(self):
+        self.t.write_text("{}")
+        self.i.write_text(json.dumps({"sts2f3": {}}))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(fool_sessions_merge.main([str(self.t), str(self.i), "sts2f3", "--keep", "sts2f2"]), 4)
+        self.assertEqual(self.t.read_text(), "{}")
+
+    def test_absent_target_is_created(self):
+        self.i.write_text(json.dumps({"sts2f3": {"a": 1}}))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(fool_sessions_merge.main([str(self.t), str(self.i), "sts2f3"]), 0)
+        self.assertEqual(json.loads(self.t.read_text()), {"sts2f3": {"a": 1}})
+
+
+class SecondSessionProvisionTests(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.d, True)
+        self.ops = self.d / "ops"; self.ops.mkdir()
+        (self.ops / "ssh_config").write_text(LIVE_CFG)
+        (self.ops / "sts2f2.state").write_text("SESSION=sts2f2\nCREATED=1794720806\nRUN_NAME=fool-a10-02\n")
+        self.colab = self.d / "bin" / "colab"; self.colab.parent.mkdir()
+        self.colab.write_text(STUB_COLAB); self.colab.chmod(0o755)
+        (self.d / "bin" / "listed").write_text("sts2f2")
+
+    def env(self, **kw):
+        e = arm_env("arm-c.env"); e.update({"FOOL_OPS_DIR": str(self.ops), "COLAB": str(self.colab)}); e.update(kw)
+        return e
+
+    def test_new_second_session_keeps_the_live_entry(self):
+        rc, out = run_prov(["new", "sts2f3"], self.env())
+        self.assertEqual(rc, 0, out)
+        cfg = (self.ops / "ssh_config").read_text()
+        self.assertTrue(cfg.startswith(LIVE_CFG), cfg)            # the live block is untouched, the new one appended
+        self.assertIn("Host colab-sts2f3\n", cfg)
+        self.assertIn("ssh --proxy-mode -s sts2f3\n", cfg)
+        self.assertEqual(cfg.count("Host "), 2)
+        self.assertEqual((self.ops / "sts2f2.state").read_text(),
+                         "SESSION=sts2f2\nCREATED=1794720806\nRUN_NAME=fool-a10-02\n")
+        st = (self.ops / "sts2f3.state").read_text()
+        self.assertIn("SESSION=sts2f3\n", st); self.assertIn("RUN_NAME=fool-a10-03\n", st)
+
+    def test_new_refuses_the_live_name(self):
+        before = (self.ops / "ssh_config").read_text()
+        rc, out = run_prov(["new", "sts2f2"], self.env())
+        self.assertNotEqual(rc, 0); self.assertIn("already exists", out)
+        self.assertEqual((self.ops / "ssh_config").read_text(), before)
+        self.assertIn("RUN_NAME=fool-a10-02", (self.ops / "sts2f2.state").read_text())
+
+    def test_dry_keepalive_merges_never_overwrites(self):
+        rc, out = run_prov(["--dry-run", "keepalive", "sts2f3"], self.env())
+        self.assertEqual(rc, 0, out)
+        self.assertIn("sessions.json.incoming-sts2f3", out)
+        self.assertIn("sessions_merge_sts2f3.py", out)
+        self.assertNotIn(":~/.config/colab-cli/sessions.json ", out)   # no whole-file copy onto the VM's file
+        self.assertNotIn("sts2f2", out)
+
+    def test_dry_backstop_is_per_session(self):
+        rc, out = run_prov(["--dry-run", "backstop", "sts2f3"], self.env())
+        self.assertEqual(rc, 0, out)
+        self.assertIn("stop -s sts2f3", out); self.assertIn("sessions.bs-sts2f3.tmp", out)
+        self.assertIn("backstop_sts2f3", out); self.assertNotIn("sts2f2", out); self.assertNotIn("fool-a10-02", out)
+        self.assertIn("108 units at 6.75/h minus 120 s", out)
+
+    def test_stage_refuses_a_mix_knob_the_chain_does_not_read(self):
+        b = self.d / "sts2fool-abc.tar.gz"
+        src = self.d / "src" / "sts2fool-abc" / "fool"; src.mkdir(parents=True)
+        (src / "fool_chain.sh").write_text("#!/bin/bash\\necho no knob here\\n")
+        with tarfile.open(b, "w:gz") as tf:
+            tf.add(self.d / "src" / "sts2fool-abc", arcname="sts2fool-abc")
+        rc, out = run_prov(["--dry-run", "stage", "sts2f4", str(b)], dict(arm_env("arm-b.env"),
+                           FOOL_OPS_DIR=str(self.ops), COLAB=str(self.colab)))
+        self.assertNotEqual(rc, 0); self.assertIn("ASCENSION_MIX is set", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(b)], self.env())
+        self.assertEqual(rc, 0, out); self.assertNotIn("ASCENSION_MIX", out)
+
+
+class ArmEnvTests(unittest.TestCase):
+    def test_arm_c(self):
+        a, c = arm_env(), arm_env("arm-c.env")
+        self.assertEqual(c["RUN_NAME"], "fool-a10-03"); self.assertEqual(c["LR_PLAN"], "1e-4:0.67 5e-5:0.33")
+        self.assertEqual(float(c["BUDGET_UNITS"]) / float(c["UNITS_PER_HOUR"]), 16.0)
+        self.assertEqual((c["STOP_MARGIN_S"], c["FINAL_S"], c["BACKSTOP_MARGIN_S"]), ("1067", "2133", "120"))
+        for k in ("STUDENT_BLOB", "STUDENT_SHA256", "ASCENSION", "WARM_U", "WARM_LR", "EVAL_SET", "EVAL_AT_SET",
+                  "START_UPDATE", "STUDENT_NAME", "START_MODE"):
+            self.assertEqual(c[k], a[k], k)
+        self.assertEqual(c["STUDENT_BLOB"], "runs/fool-a0-01/checkpoints/pinned-0005700.pt")
+        self.assertEqual((c["ASCENSION"], c["WARM_U"], c["WARM_LR"]), ("10", "20", "1.25e-5"))
+        self.assertIn("arm C", c["START_DESC"])
+        # every arm-A plan rate doubled
+        ra = [float(x.split(":")[0]) for x in a["LR_PLAN"].split()]
+        rc = [float(x.split(":")[0]) for x in c["LR_PLAN"].split()]
+        self.assertEqual(rc, [2 * r for r in ra])
+
+    def test_arm_b(self):
+        a, b = arm_env(), arm_env("arm-b.env")
+        self.assertEqual(b["RUN_NAME"], "fool-mix-04"); self.assertEqual(b["ASCENSION_MIX"], "10:0.5,5:0.25,0:0.25")
+        self.assertEqual(b["LR_PLAN"], a["LR_PLAN"]); self.assertEqual(float(b["BUDGET_UNITS"]) / 6.75, 12.0)
+        self.assertEqual(b["STUDENT_SHA256"], a["STUDENT_SHA256"])
 
 
 if __name__ == "__main__":

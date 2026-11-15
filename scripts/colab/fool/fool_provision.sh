@@ -9,7 +9,10 @@
 #                          tries); its creation time (taken just BEFORE the successful call, so every deadline errs
 #                          early) goes to the state file; adds `Host colab-SESSION` to the ssh config
 #   keepalive SESSION      register "SESSION <chain log>" with the Tokyo keepalive (pings the kernel every 5 min, stops
-#                          the runtime when the chain log ends in ": done"); must follow `new` at once
+#                          the runtime when the chain log ends in ": done"); must follow `new` at once. Only SESSION's
+#                          entry of the Mac's colab-cli sessions.json is merged into the VM's (fool_sessions_merge.py,
+#                          atomic; every session already in sessions.txt must survive), never a whole-file overwrite:
+#                          safe next to a live session (2026-11-15)
 #   backstop SESSION       (standard since run 2) start ~/sts2keep/backstop_SESSION.sh on the Tokyo VM: it runs
 #                          `colab stop -s SESSION` at CREATED + BUDGET_UNITS / UNITS_PER_HOUR h - BACKSTOP_MARGIN_S (120)
 #                          whatever the chain, the keepalive or the Mac do, removes the keepalive row, and exits
@@ -38,10 +41,11 @@
 set -u
 DRY=0; [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
 CMD=${1:-}; S=${2:-}
-[ -n "$CMD" ] && [ -n "$S" ] || { sed -n '2,36p' "$0"; exit 2; }
+[ -n "$CMD" ] && [ -n "$S" ] || { sed -n '2,40p' "$0"; exit 2; }
 shift 2
 RUN_NAME=${RUN_NAME:-fool-a0-01}
 COLAB=${COLAB:-$HOME/.local/bin/colab}
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OPS=${FOOL_OPS_DIR:-$HOME/.config/sts2train/fool}
 [ $DRY = 1 ] && OPS=$(mktemp -d "${TMPDIR:-/tmp}/fool-prov-dry.XXXXXX")
 mkdir -p "$OPS"
@@ -114,7 +118,14 @@ EOF
   ;;
 keepalive)
   line_of > /dev/null || die "$S is not listed: not registering it"
-  A 180 gcloud compute scp "$HOME/.config/colab-cli/sessions.json" "$TVM:~/.config/colab-cli/sessions.json" "${TPROJ[@]}" < /dev/null
+  # the Mac's sessions.json goes NEXT to the VM's (…incoming-SESSION) and only SESSION's entry is merged in
+  # (fool_sessions_merge.py): an overwrite would replace / drop the entry of a session the VM already pings
+  INC="~/.config/colab-cli/sessions.json.incoming-$S"
+  A 180 gcloud compute scp "$HOME/.config/colab-cli/sessions.json" "$TVM:$INC" "${TPROJ[@]}" < /dev/null \
+    || die "scp of sessions.json to $TVM failed: not registering $S"
+  MB64=$(base64 < "$HERE/fool_sessions_merge.py" | tr -d '\n')
+  A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "echo $MB64 | base64 -d > ~/sts2keep/sessions_merge_$S.py && K= && while read -r n x; do [ -n \"\$n\" ] && K=\"\$K --keep \$n\"; done < ~/sts2keep/sessions.txt; python3 ~/sts2keep/sessions_merge_$S.py ~/.config/colab-cli/sessions.json $INC $S \$K && echo MERGE-OK" < /dev/null \
+    | tee /dev/stderr | grep -q MERGE-OK || [ $DRY = 1 ] || die "merging $S into the VM's sessions.json failed: not registering $S (the VM's file is unchanged)"
   A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "if grep -q '^$S ' ~/sts2keep/sessions.txt; then echo present; else echo '$S $LOG' >> ~/sts2keep/sessions.txt; echo added; fi; test -f ~/sts2keep/RUN && echo RUN-flag || echo 'WARNING: keepalive loop not running'; pgrep -af '[c]olab_keepalive' || echo 'WARNING: no colab_keepalive process'" < /dev/null
   ;;
 backstop)
@@ -131,7 +142,7 @@ T=@T@
 while [ "$(date +%s)" -lt $T ]; do sleep 60; done
 echo "$(date -u +%FT%TZ) backstop: stopping @S@" >> ~/sts2keep/keepalive.log
 timeout -k 5 120 colab --auth=adc stop -s @S@ >> ~/sts2keep/keepalive.log 2>&1
-grep -v "^@S@ " ~/sts2keep/sessions.txt > ~/sts2keep/sessions.tmp; mv ~/sts2keep/sessions.tmp ~/sts2keep/sessions.txt
+grep -v "^@S@ " ~/sts2keep/sessions.txt > ~/sts2keep/sessions.bs-@S@.tmp; mv ~/sts2keep/sessions.bs-@S@.tmp ~/sts2keep/sessions.txt
 echo "$(date -u +%FT%TZ) backstop: done" >> ~/sts2keep/keepalive.log
 BSEOF
 )
@@ -143,6 +154,9 @@ stage)
   BT=${1:-}; [ -f "$BT" ] || die "usage: $0 stage $S BUNDLE.tar.gz (no file '$BT')"
   BN=$(basename "$BT"); BD=${BN%.tar.gz}
   case "$BD" in *-noaot) die "$BN has no linux-x64 library (an inspection-only build): build the .so first" ;; esac
+  if [ -n "${ASCENSION_MIX:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q ASCENSION_MIX; then
+    die "ASCENSION_MIX is set but $BN's fool_chain.sh does not read it (the knob would be ignored silently)"
+  fi
   [ $DRY = 1 ] || [ -f "$KEY" ] || die "bucket key $KEY missing"
   C=$(created); [ -n "$C" ] || { [ $DRY = 1 ] && C=$(date +%s); } ; [ -n "$C" ] || die "no CREATED in $STATE (run new first)"
   guard; tokyo_check
@@ -169,7 +183,8 @@ EVAL_AT_EVERY=${EVAL_AT_EVERY:-300}
 EXTRA="${EXTRA:-}"
 EOF
   for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
-           REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S; do
+           REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S \
+           ASCENSION_MIX; do
     eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"
   done
   say "line.env:"; sed 's/^/    /' "$T/line.env"
@@ -195,7 +210,7 @@ status)
   R 90 "tail -n 12 $LOG 2>/dev/null || echo 'no chain log'; F=\$(sed -n 's/^FOOL_DIR=//p' $VM/line.env); python3 -I \$F/fool_status.py $RUN --line-env $VM/line.env --print --dry-run; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader"
   C=$(created); [ -n "$C" ] && say "runtime age $(( ($(date +%s) - C) / 60 )) min"
   ;;
-*) sed -n '2,36p' "$0"; exit 2 ;;
+*) sed -n '2,40p' "$0"; exit 2 ;;
 esac
 [ $DRY = 1 ] && rm -rf "$OPS"
 exit 0

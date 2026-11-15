@@ -8,7 +8,7 @@
 # Uses the Mac's gcloud / gsutil login (no key file). --dry-run prints the gsutil commands only.
 set -u
 DRY=0; [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
-WHAT=${1:-status}; RUN=${2:-fool-a0-01}
+WHAT=${1:-status}; RUN=${2:-${RUN_NAME:-fool-a0-01}}   # name the run (or source its .env): two runs can be live
 BUCKET=${BUCKET:-gomoku-zero-20260816-ai-sts2train}
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 DEST=${3:-$REPO/tmp/$RUN/final}
