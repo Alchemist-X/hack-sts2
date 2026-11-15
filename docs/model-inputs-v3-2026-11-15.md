@@ -89,7 +89,34 @@ of the sampled decisions are synthetic values that follow the buffer contract (t
 - Forecast damage is at the current modifiers: Strength an enemy gains before that move is not included (an
   underestimate; the Buff intent shows it is coming).
 - combat_x ignores block gained at the end of the turn, the player's damage modifiers, other enemies' debuffs before a
-  hit and draw / energy at the next turn start.
+  hit, attacks absorbed by a pet (WUPPY), attackers killed mid-hit by THORNS and draw / energy at the next turn start.
+  The player's REGEN heal and EXTRA_TURN_POWER (no enemy turn) are modelled (added at integration).
 - The derived budget is a greedy prefix over the hand within this turn's energy; damage per enemy and block are budgeted
   independently.
 - Whether these inputs improve play is unmeasured: no ablation or probe has been run.
+
+## Integration record (model/inputs-v3, 2026-11-15)
+
+Merged v3/forecast f67c910, v3/combatx 5784f75, v3/derived e3fef1a, v3/model 47f229a onto train/fool-arms 509d552
+(one text conflict in sim/VEC.md, resolved region by region). Evidence (state log and numbers:
+`<scratch>/night/v3/INTEG.md`):
+
+- C# whole suite on the merge: 1,691 passed, 0 failed (raven), including PreV3Digest 0f0fa04f70d5c665, the buffers
+  0-45 digest 6dd710ec1b22a91b, both PreFool digests, NoMoveIds, determinize view-unchanged, FunctionOfVisibleState,
+  RealisedUnderReseed. Train suite 526 passed, 1 skipped, 1 timing bound (derived CPU time on a loaded box, bound
+  raised to 100 ms); vec 136, eval 88 passed.
+- Flag off: a 3-update CPU training from scratch gives the same 3 metrics rows (1,365 fields) and the same final
+  weights hash (7d5adbaeb55020d4) on train/fool-arms and on this branch.
+- The Fool A10 checkpoint u6600 of arm A (weights c07e78e840af6cc0) transplanted with `transplant-v3` (weights
+  c9be5d844a494cfd, +34,560 parameters) is bit-identical (logits, value, aux heads) on 695 real Fool A10 decisions
+  of 11 types, with the real buffers (81 enemy rows with a known forecast, 77 valid combat_x rows, 239 candidate rows
+  with non-zero pair features); resumed with the run-2 stage-1 flags + `--inputs-v3` for 3 CPU updates: finite loss,
+  the monitor lists v3_enemy / v3_global / v3_pair, all three get gradients and move off zero.
+- Real play (16 greedy games of fool-a10-dev-s128 with that checkpoint): 1,181 known forecast steps checked against
+  what the enemy then showed: 0 disagreements without a visible event in between (17 after an enemy death / reattach /
+  stun, 2 stunned); damage differs only when a power changed in between (current-modifier rule). Known share of live
+  enemy rows: boss fights 97.4 % (step 1) / 95.4 % (step 2), all fights 79.2 % / 73.6 %. combat_x end-of-turn HP:
+  670 / 689 turns exact (attack-only 243 / 252); every miss lost less than predicted.
+- Cost: vec env steps on the same Mac, skeleton vs this branch: Python VecEnv Fool A10 5,761 -> 5,661 steps/s
+  (-1.7 %), C# bench CPU per env step 390 -> 404 us (+3.6 %). Forward time of the u6600 model, flag on vs off, same
+  real batches of 256 (CPU, 4 threads): combat 0.99x, mixed 1.02x.
