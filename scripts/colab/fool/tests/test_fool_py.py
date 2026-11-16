@@ -664,6 +664,12 @@ f = pathlib.Path(sys.argv[0]).with_name("listed")
 names = f.read_text().split() if f.exists() else []
 a = [x for x in sys.argv[1:] if x != "--auth=adc"]
 if a[0] == "sessions":
+    # the real CLI prints its own "[colab] ..." notices on stdout as well (seen 2026-11-16, CLI 0.7.5)
+    print("[colab] A new version of Colab CLI is available: 0.8.0 (current: 0.7.5)")
+    print("[colab] Run 'colab update' to update.")
+    print("[colab] To silence this check, set enable_update_check: false in ~/.config/colab-cli/settings.json")
+    print()
+    if not names: print("[colab] No active sessions found on server.")
     for n in names: print(f"[{n}] gpu-a100-{n} | Hardware: A100 | Shape: Standard | Variant: GPU")
 elif a[0] == "new":
     names.append(a[a.index("-s") + 1]); f.write_text(" ".join(names))
@@ -771,6 +777,17 @@ class SecondSessionProvisionTests(unittest.TestCase):
         self.assertEqual((self.d / "bin" / "listed").read_text(), "sts2f2 sts2f3")     # no `colab new` call
         rc, out = run_prov(["new", "sts2f4"], self.env(MAX_SESSIONS="3"))
         self.assertEqual(rc, 0, out); self.assertIn("lists 2 session(s) (limit 3)", out)
+
+    def test_new_does_not_count_the_cli_notices_as_sessions(self):
+        # with no session the CLI still prints four "[colab] ..." lines: `new` must count 0 and create the session
+        (self.d / "bin" / "listed").write_text("")
+        rc, out = run_prov(["new", "sts2f4"], self.env())
+        self.assertEqual(rc, 0, out); self.assertIn("lists 0 session(s) (limit 2)", out)
+        self.assertEqual((self.d / "bin" / "listed").read_text().split(), ["sts2f4"])
+        # one live session plus the notices: 1, so a second machine is still allowed
+        (self.d / "bin" / "listed").write_text("sts2f2")
+        rc, out = run_prov(["new", "sts2f5"], self.env())
+        self.assertEqual(rc, 0, out); self.assertIn("lists 1 session(s) (limit 2)", out)
 
     def test_dry_keepalive_merges_never_overwrites(self):
         rc, out = run_prov(["--dry-run", "keepalive", "sts2f3"], self.env())

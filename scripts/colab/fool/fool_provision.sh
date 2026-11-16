@@ -97,7 +97,10 @@ new)
   # at most MAX_SESSIONS (2) Colab machines at once (the user's standing rule): count what `colab sessions` lists now
   if [ $DRY = 0 ]; then
     ls_out=$(A 120 "$COLAB" --auth=adc sessions 2>/dev/null) || die "'colab sessions' failed: not creating $S (the session count is unknown)"
-    nl=$(printf '%s\n' "$ls_out" | grep -c '^\[' || true)
+    # session rows look like "[NAME] ... | Hardware: A100 | ..."; the CLI's own notices ("[colab] A new version ...",
+    # "[colab] No active sessions found on server.") start with "[" too and must not be counted (2026-11-16: with no
+    # session at all the first version of this check counted 4 notice lines and refused)
+    nl=$(printf '%s\n' "$ls_out" | grep '^\[' | grep -vc '^\[colab\]' || true)
     [ "$nl" -lt "${MAX_SESSIONS:-2}" ] || die "colab sessions lists $nl session(s) (limit ${MAX_SESSIONS:-2}): not creating $S"
     say "colab sessions lists $nl session(s) (limit ${MAX_SESSIONS:-2})"
   else
