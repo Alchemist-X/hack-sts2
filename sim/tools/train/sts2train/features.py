@@ -47,11 +47,12 @@ FOOL_ENUMS = ("CardTag",)
 V3_BUFFERS = ("enemy_forecast", "enemy_forecast_x", "combat_x")
 
 
-def input_buffers(inputs_v2: bool = False, inputs_fool: bool = False, inputs_v3: bool = False) -> tuple[str, ...]:
+def input_buffers(inputs_v2: bool = False, inputs_fool: bool = False, inputs_v3: bool = False, inputs_v4: bool = False) -> tuple[str, ...]:
     """The observation buffers a model reads: USED_BUFFERS, + V2_BUFFERS for model inputs version 2, + FOOL_BUFFERS for
-    the inputs for the Fool, + V3_BUFFERS for inputs v3."""
-    return (USED_BUFFERS + (V2_BUFFERS if inputs_v2 else ()) + (FOOL_BUFFERS if inputs_fool else ())
-            + (V3_BUFFERS if inputs_v3 else ()))
+    the inputs for the Fool, + V3_BUFFERS for inputs v3; v4 independently adds Fool buffers and reward_choices."""
+    return tuple(dict.fromkeys(USED_BUFFERS + (V2_BUFFERS if inputs_v2 else ())
+            + (FOOL_BUFFERS if inputs_fool or inputs_v4 else ()) + (V3_BUFFERS if inputs_v3 else ())
+            + (("reward_choices",) if inputs_v4 else ())))
 
 
 # Buffers whose leading row axis is truncated (training stores at most this many rows; eval passes all of them).
@@ -92,6 +93,8 @@ class ModelSpec:
     # CardTag); read only by the inputs for the Fool (absent from specs written before 2026-11-14 and from libraries
     # without the table)
     card_tags: list | None = None
+
+    resolved_v4: dict | None = None
 
     @classmethod
     def from_schema(cls, schema) -> "ModelSpec":
@@ -138,6 +141,8 @@ class ModelSpec:
         d = asdict(self)
         if d.get("card_tags") is None:  # specs without the Fool table serialise exactly as before (no new key)
             d.pop("card_tags", None)
+        if d.get("resolved_v4") is None:
+            d.pop("resolved_v4", None)
         return d
 
 
@@ -225,7 +230,7 @@ def _enum_prefix_widening(o: dict, n: dict, key: str) -> dict | None:
 
 def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
               inputs_v2: bool = False, inputs_fool: bool = False,
-              inputs_v3: bool = False) -> tuple[list[str], dict[str, dict], list[str]]:
+              inputs_v3: bool = False, inputs_v4: bool = False) -> tuple[list[str], dict[str, dict], list[str]]:
     """(model-input differences, widened enums, other differences) between a checkpoint's spec `old` and the
     library's `new`.
 
@@ -263,7 +268,8 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
     oshp, nshp, ocol, ncol = o.get("shapes", {}), n.get("shapes", {}), o.get("cols", {}), n.get("cols", {})
     vw = {k: w for k in MODEL_VOCABS + ("card_vars",) if (w := _vocab_widening(o, n, k)) is not None}
     for b in (USED_BUFFERS + ((V2_BUFFERS + ("card_static",)) if inputs_v2 else ())
-              + ((FOOL_BUFFERS + ("card_tags",)) if inputs_fool else ()) + (V3_BUFFERS if inputs_v3 else ())):
+              + ((FOOL_BUFFERS + ("card_tags",)) if inputs_fool or inputs_v4 else ())
+              + (("reward_choices",) if inputs_v4 else ()) + (V3_BUFFERS if inputs_v3 else ())):
         if oshp.get(b) != nshp.get(b):
             if (b in CARD_COUNT_BUFFERS and "cards" in vw and oshp.get(b) == [2 * vw["cards"]["from"]]
                     and nshp.get(b) == [2 * vw["cards"]["to"]]):
@@ -313,7 +319,7 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
         else:
             block.append(txt)
     for k in sorted(set(on) | set(nn_)):
-        if k not in ENUMS and not (inputs_v2 and k in V2_ENUMS) and not (inputs_fool and k in FOOL_ENUMS):
+        if k not in ENUMS and not (inputs_v2 and k in V2_ENUMS) and not ((inputs_fool or inputs_v4) and k in FOOL_ENUMS):
             continue                    # recorded for model inputs version 2 / the Fool inputs only
         if k in on and k not in widened and on.get(k) != nn_.get(k):
             a, b = on.get(k) or [], nn_.get(k) or []
@@ -342,7 +348,7 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
         elif oc != nc:
             ndiff = sum(1 for a, b in zip(oc, nc) if a != b) + abs(len(oc) - len(nc))
             other.append(f"card_static: {ndiff} card rows differ (the model reads the library's table)")
-    if inputs_fool:
+    if inputs_fool or inputs_v4:
         for k in FOOL_ENUMS:
             if k not in on or k not in nn_:
                 block.append(f"enum {k} members: {'absent' if k not in on else 'recorded'} -> "
@@ -356,6 +362,11 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
         elif oc != nc:
             ndiff = sum(1 for a, b in zip(oc, nc) if a != b) + abs(len(oc) - len(nc))
             other.append(f"card_tags: {ndiff} card rows differ (the model reads the library's table)")
+    if inputs_v4:
+        if o.get("card_tags") != n.get("card_tags"):
+            block.append("inputs v4 frozen card tags differ; explicit revalidation required")
+        if not o.get("resolved_v4"):
+            block.append("inputs v4 requires a frozen rule manifest (transplant-v4)")
     if inputs_v3:
         if any(b not in oshp for b in V3_BUFFERS):
             block.append("inputs v3: the checkpoint's spec has no " + ", ".join(b for b in V3_BUFFERS if b not in oshp)
@@ -367,13 +378,13 @@ def spec_diff(old: "ModelSpec | dict", new: "ModelSpec | dict", *,
 
 
 def check_spec_compat(old: "ModelSpec | dict", new: "ModelSpec | dict", *, what: str = "resume",
-                      inputs_v2: bool = False, inputs_fool: bool = False, inputs_v3: bool = False) -> dict:
+                      inputs_v2: bool = False, inputs_fool: bool = False, inputs_v3: bool = False, inputs_v4: bool = False) -> dict:
     """Accept a checkpoint spec `old` for the library spec `new` when the model's inputs are identical or only widened
     (`spec_diff`), else raise `SpecMismatch` listing every difference. Returns the record kept in config.json:
     ``{"checkpoint_encoder_version", "library_encoder_version", "model_inputs": "identical" | "widened",
     "widened_enums": {enum: {"from", "to", "added"}}, "other_differences"}``; with "widened" the model is built from
     `widen_spec(old, new, ...)` (= the library's sizes) and loads the checkpoint through `model.widen_state_dict`."""
-    block, widened, other = spec_diff(old, new, inputs_v2=inputs_v2, inputs_fool=inputs_fool, inputs_v3=inputs_v3)
+    block, widened, other = spec_diff(old, new, inputs_v2=inputs_v2, inputs_fool=inputs_fool, inputs_v3=inputs_v3, inputs_v4=inputs_v4)
     o = old.to_json() if isinstance(old, ModelSpec) else old
     n = new.to_json() if isinstance(new, ModelSpec) else new
     ov, nv = o.get("encoder_version"), n.get("encoder_version")

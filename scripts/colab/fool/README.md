@@ -29,3 +29,10 @@ scripts do not know it); `fool_chain.sh` then puts `--inputs-v3` into the fixed 
 `fool_smoke_check.py` requires the smoke run's arch flag and all three outlets in the monitor (`inputs.v3_*`,
 `upd.in.v3_*`). Evaluations read the architecture from the checkpoint. `EFFECT_COLS=541` additionally makes the CUDA
 check assert the start's effect layout (541 columns = version-7 tables).
+
+Inputs v4 (2026-11-16): prepare a start with `sts2train transplant-v4`, then set
+`START_MODE=checkpoint` and `INPUTS_V4=1`. This is independent of `INPUTS_V3=0/1`.
+The chain passes `--inputs-v4` to every smoke/main session; stage refuses bundles
+that do not implement it. CUDA and smoke assertions require the checkpoint arch
+flag and all six `v4_*` outlets in the model and monitor. See
+`docs/model-inputs-v4-2026-11-16.md` for the frozen support/masking manifest.

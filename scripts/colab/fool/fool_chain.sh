@@ -84,7 +84,7 @@ EVAL_AT_SET=fool-a10-dev-s128; SMOKE_PLAN="6 3"; SMOKE_EVERY=3; SMOKE_AT_EVERY=6
 ALERT_DRY=0
 WD_POLL=60; WD_STALL_S=2700; WD_FIRST_S=3600; WD_GRACE=60; STATUS_EVERY_S=300; START_MARGIN_S=300; MIN_H=0.05
 RECONT_H=0.25; RETRY_SLEEPS="60 300 900"; SESSION_MAX=8; SMOKE_SESSION_S=2400; EV_S=900; PREP_EV_S=900; AUX_TO_S=300
-UPLOAD_TO_S=600; PROGRESS_U=100; AB_EV_S=1200; INPUTS_V3=0; EFFECT_COLS=""
+UPLOAD_TO_S=600; PROGRESS_U=100; AB_EV_S=1200; INPUTS_V3=0; INPUTS_V4=0; EFFECT_COLS=""
 BUNDLE=""; RUN=""; STUDENT=""; CREATED=""; TRAIN=""; EV=""; CUDA_CHECK=""; UPLOAD=""
 # shellcheck disable=SC1090
 . "$SPEC"
@@ -116,9 +116,14 @@ case "$INPUTS_V3" in 0|1) ;; *) finish "INPUTS_V3 '$INPUTS_V3' is not 0 / 1"; ex
 if [ "$INPUTS_V3" = 1 ] && [ "$START_MODE" != checkpoint ]; then
   finish "INPUTS_V3=1 needs START_MODE checkpoint (a start made by sts2train transplant-v3); the transplant path does not add inputs v3"; exit 2
 fi
+case "$INPUTS_V4" in 0|1) ;; *) finish "INPUTS_V4 '$INPUTS_V4' is not 0 / 1"; exit 2 ;; esac
+if [ "$INPUTS_V4" = 1 ] && [ "$START_MODE" != checkpoint ]; then
+  finish "INPUTS_V4=1 needs START_MODE checkpoint (a start made by sts2train transplant-v4); the transplant path does not add inputs v4"; exit 2
+fi
 case "$EFFECT_COLS" in *[!0-9]*) finish "EFFECT_COLS '$EFFECT_COLS' is not a number"; exit 2 ;; esac
 CUDA_FLAGS=""
 [ "$INPUTS_V3" = 1 ] && CUDA_FLAGS="--inputs-v3"
+[ "$INPUTS_V4" = 1 ] && CUDA_FLAGS="$CUDA_FLAGS --inputs-v4"
 [ -n "$EFFECT_COLS" ] && CUDA_FLAGS="$CUDA_FLAGS --expect-effect-columns $EFFECT_COLS"
 # the directory tag of a seed set = fool_common.set_tag (keep the two in step): the dev sets keep "a0" / "a10", any
 # other name drops "fool-", the "-s<N>" suffix, a "-dev" and every "-" (fool-a10-ab-s512 -> a10ab)
@@ -152,6 +157,7 @@ COMMON=(--characters FOOL --ascension "$ASCENSION" --inputs-v2 --inputs-effects 
         --diag-all --ref-checkpoint "$REF_CK" --alert-stop-on-nan)
 # inputs v3: part of the fixed flag list, so it reaches every trainer session (smoke and main) whatever EXTRA says
 [ "$INPUTS_V3" = 1 ] && COMMON+=(--inputs-v3)
+[ "$INPUTS_V4" = 1 ] && COMMON+=(--inputs-v4)
 # shellcheck disable=SC2206
 EXTRA_A=($EXTRA)
 alert_cmd() {   # RUN_DIR: the trainer's --alert-cmd (an argument list; the trainer shlex-splits it, no shell)
@@ -167,6 +173,7 @@ main_flags() {   # the per-run part of a main session
 
 if [ "$DRY" = 1 ]; then
   log "dry-run: spec $SPEC (nothing is run, written or uploaded)"
+  log "inputs v4: $INPUTS_V4 (independent of INPUTS_V3=$INPUTS_V3)"
   log "inputs v3: $([ "$INPUTS_V3" = 1 ] && echo "ON (--inputs-v3 in every trainer session; CUDA check flags:$CUDA_FLAGS)" || echo "off")$([ -n "$EFFECT_COLS" ] && echo "; effect layout must have $EFFECT_COLS columns")"
   log "budget: $BUDGET_UNITS units at $UNITS_PER_HOUR/h from $(utc "$CREATED") UTC: money ends $(utc "$MONEY_END"), chain hard end $(utc "$HARD"), training deadline $(utc "$DL") UTC"
   log "character FOOL, ascension $ASCENSION; primary (periodic, every $EVAL_EVERY) $PRIM [tag $PT], watch (fixed-endpoint, every $EVAL_AT_EVERY) $WATCH [tag $WT]; final-only A/B set: ${AB_SET:-none}"

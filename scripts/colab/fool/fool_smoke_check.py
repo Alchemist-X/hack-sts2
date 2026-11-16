@@ -45,6 +45,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fool_common as C  # noqa: E402
 
+V4_OUTLETS = ("v4_hand", "v4_pair", "v4_offer_pair", "v4_relic", "v4_power", "v4_global")
 V3_OUTLETS = ("v3_enemy", "v3_global", "v3_pair")      # = sts2train.model.V3_OUTLETS (this script imports no torch)
 FIELDS = ("loss", "policy_loss", "value_loss", "approx_kl", "grad_norm", "entropy")
 
@@ -77,6 +78,7 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
     cj = C.read_json(main / "stage0-cuda.json", {}) or {}
     add("cuda_load", bool(cj.get("ok")), f"weights hash {cj.get('weights_hash')}, "
         + "; ".join(f"{c['check']}: {'ok' if c['ok'] else 'no'}" for c in cj.get("checks", [])[:12]))
+    want_v4 = str(env.get("INPUTS_V4", "0")).strip() == "1"
     want_v3 = str(env.get("INPUTS_V3", "0")).strip() == "1"
 
     cfg = C.read_json(smoke / "config.json", {}) or {}
@@ -133,6 +135,20 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
                                        for o, (i, u) in outl.items()))
     elif arch.get("inputs_v3"):
         add("inputs_v3", True, "the smoke run reads inputs v3 but line.env has no INPUTS_V3=1: not asserted", warn=True)
+    if want_v4:
+        cuda_v4 = {c.get("check"): bool(c.get("ok")) for c in cj.get("checks", [])}
+        cv = [n for n in ("arch has inputs_v4", "inputs-v4 outlets v4_hand / v4_pair / v4_offer_pair / v4_relic / v4_power / v4_global in the model",
+                          "library has the inputs-v4 buffers (checkpoint shapes)") if not cuda_v4.get(n)]
+        outl = {o: (any(k.startswith(f"inputs.{o}.") for k in keys), any(k.startswith(f"upd.in.{o}.") for k in keys))
+                for o in V4_OUTLETS}
+        mon_bad = [o for o, (i, u) in outl.items() if not (i and u)]
+        add("inputs_v4", bool(arch.get("inputs_v4")) and not cv and not mon_bad,
+            f"smoke arch inputs_v4 {bool(arch.get('inputs_v4'))}; CUDA check v4 assertions "
+            + (f"MISSING / failed {cv}" if cv else "ok")
+            + "; monitor " + ", ".join(f"{o} inputs.{'yes' if i else 'NO'} upd.in.{'yes' if u else 'NO'}"
+                                       for o, (i, u) in outl.items()))
+    elif arch.get("inputs_v4"):
+        add("inputs_v4", True, "the smoke run reads inputs v4 but line.env has no INPUTS_V4=1: not asserted", warn=True)
     if expect_device.startswith("cuda"):
         add("monitor_gpu", "sys.gpu_util" in keys, "sys.gpu_util present" if "sys.gpu_util" in keys else
             "no sys.gpu_util (pynvml / nvidia-smi reading failed)", warn=True)

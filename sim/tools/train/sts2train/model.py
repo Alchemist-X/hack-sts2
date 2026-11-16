@@ -104,7 +104,7 @@ ARCH_DEFAULTS = PRESETS["smoke"]
 # Optional parts of the architecture (bool, off = the model above): `aux_heads` = win-probability and combat-hp heads
 # on the state (sts2train.heads); `deck_counts` = count-aware deck / pile pooling (Policy._deck_bag). A checkpoint's
 # "arch" lists the ones that are on; `arch_of` defaults the rest to off.
-MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects", "inputs_fool", "inputs_v3")
+MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects", "inputs_fool", "inputs_v3", "inputs_v4")
 # --mask-drop-potion (wave 20; `Policy.drop_potion_masked`): the RunActionKind of a potion drop row, the RewardType of a
 # potion reward and the ShopCategory of a shop potion. Specs written before 2026-11-04 record no ShopCategory names:
 # its members are then Vocab.cs ShopCategoryIds behind the vocabulary convention ("" at 0, "?" at 1), checked by size.
@@ -145,6 +145,7 @@ FOOL_ARROW_COLS = ("slots", "retrieved", "away", "destroyed", "melody_wah", "mel
 FOOL_TAG_BITS = 16  # card_tags tag_mask bits read (the CardTag enum has 10 members; bits above its size are zero)
 # Inputs v3: the zero-initialised bias-free outlets: forecast + per-enemy budget -> enemy encoder pre-activation,
 # combat_x + global budget -> global encoder pre-activation, per-candidate kill features -> candidate pre-activation.
+V4_OUTLETS = ("v4_hand", "v4_pair", "v4_offer_pair", "v4_relic", "v4_power", "v4_global")
 V3_OUTLETS = ("v3_enemy", "v3_global", "v3_pair")
 V3_FORECAST_COLS = ("type", "damage", "times", "card_count")
 V3_FORECAST_X_COLS = ("known_1", "known_2", "intent_n_1", "intent_n_2", "moves_done", "cycle_len")
@@ -253,7 +254,7 @@ class Block(nn.Module):
 class Policy(nn.Module):
     def __init__(self, spec: ModelSpec, d: int = 96, s: int = 256, depth: int = 0, heads: int = 4, ff_mult: int = 4,
                  aux_heads: bool = False, deck_counts: bool = False, inputs_v2: bool = False,
-                 inputs_effects: bool = False, inputs_fool: bool = False, inputs_v3: bool = False):
+                 inputs_effects: bool = False, inputs_fool: bool = False, inputs_v3: bool = False, inputs_v4: bool = False):
         super().__init__()
         self.spec = spec
         self.d, self.s = d, s
@@ -406,8 +407,9 @@ class Policy(nn.Module):
         self.inputs_v2 = bool(inputs_v2)
         self.inputs_fool = bool(inputs_fool)
         self.inputs_v3 = bool(inputs_v3)
+        self.inputs_v4 = bool(inputs_v4)
         # the observation buffers forward reads
-        self.input_buffers = input_buffers(self.inputs_v2, self.inputs_fool, self.inputs_v3)
+        self.input_buffers = input_buffers(self.inputs_v2, self.inputs_fool, self.inputs_v3, self.inputs_v4)
         if self.inputs_v2:
             self._init_inputs_v2(spec, d)
         # effect descriptors: after version 2, so every earlier parameter keeps its init draws
@@ -420,6 +422,23 @@ class Policy(nn.Module):
         # inputs v3: last of all, so every earlier parameter keeps its init draws (transplant_optimizer_state re-indexes)
         if self.inputs_v3:
             self._init_v3(spec, d)
+        if self.inputs_v4:
+            self._init_v4(spec, d)
+
+    def _init_v4(self, spec, d):
+        from . import resolved
+        if spec.resolved_v4 is None:
+            raise ValueError("inputs v4 require a frozen rule plan: use transplant-v4")
+        self.resolved = resolved.Resolved(spec)
+        widths = {"v4_hand": (resolved.N_HAND, self.card_mlp.l1.out_features),
+                  "v4_pair": (resolved.N_PAIR, d), "v4_offer_pair": (resolved.N_OFFER, d),
+                  "v4_relic": (resolved.N_ROW, self.relic_mlp.l1.out_features),
+                  "v4_power": (resolved.N_ROW, self.power_mlp.l1.out_features),
+                  "v4_global": (resolved.N_GLOBAL, self.global_mlp.l1.out_features)}
+        for name, (n, out) in widths.items():
+            layer = nn.Linear(n, out, bias=False)
+            nn.init.zeros_(layer.weight)
+            setattr(self, name, layer)
 
     # ------------------------------------------------------------------------------------------------ effects
 
@@ -474,7 +493,7 @@ class Policy(nn.Module):
         outlets when the model reads effect descriptors, the Fool outlets when it reads the Fool fields, the v3 outlets
         with inputs v3."""
         return ((EFFECT_OUTLETS if self.inputs_effects else ()) + (FOOL_OUTLETS if self.inputs_fool else ())
-                + (V3_OUTLETS if self.inputs_v3 else ()))
+                + (V3_OUTLETS if self.inputs_v3 else ()) + (V4_OUTLETS if self.inputs_v4 else ()))
 
     def effects_record(self) -> dict:
         """The spec record of the tables this model holds (its buffers): the layout, and per kind rows and hash."""
@@ -614,6 +633,10 @@ class Policy(nn.Module):
     @staticmethod
     def _after_load(m, _keys) -> None:
         m.sync_effects_spec()
+        if getattr(m, "inputs_v4", False):
+            for kind, expected in m.spec.resolved_v4["table_hashes"].items():
+                if m.spec.effects["kinds"][kind]["hash"] != expected:
+                    raise ValueError("v4 rule table mismatch: explicit revalidation required")
         m.invalidate_effect_cache()
 
     def invalidate_effect_cache(self) -> None:
@@ -1011,7 +1034,7 @@ class Policy(nn.Module):
         return table.index_select(-1, getattr(self, f"_ix_{key}"))
 
     def _cards(self, rows: torch.Tensor, extra_f: torch.Tensor | None, T: dict | None = None,
-               extra_pre: torch.Tensor | None = None) -> torch.Tensor:
+               extra_pre: torch.Tensor | None = None, v4_pre: torch.Tensor | None = None) -> torch.Tensor:
         """hand / card_reward rows [B, R, 22] (+ hand_f/hand_dmg [B, R, 8]) -> [B, R, d]. `T`: the forward's id tables
         (`id_tables`; None = card_emb)."""
         c = self.spec.cols["hand"]
@@ -1031,8 +1054,9 @@ class Policy(nn.Module):
             extra_f = rows.new_zeros(*rows.shape[:-1], self.spec.shapes["hand_f"][1] + self.spec.shapes["hand_dmg"][1],
                                      dtype=torch.float32)
         parts.append(symlog(extra_f))
-        if extra_pre is not None:       # inputs for the Fool: hand_calc (zero outlet fool_hand)
-            return self._mlp_plus(self.card_mlp, torch.cat(parts, -1), extra_pre)
+        if extra_pre is not None or v4_pre is not None:
+            extras = ((extra_pre,) if extra_pre is not None else ()) + ((v4_pre,) if v4_pre is not None else ())
+            return self._mlp_plus(self.card_mlp, torch.cat(parts, -1), *extras)
         return self.card_mlp(torch.cat(parts, -1))
 
     def _piles(self, x, T: dict | None = None) -> torch.Tensor:
@@ -1099,17 +1123,19 @@ class Policy(nn.Module):
             self.pile_emb(gi[:, gc["prompt_pile"]].clamp_min(0)), self._emb("relics", gi[:, gc["treasure_relic_id"]], T),
         ], -1)
         fool, v3 = self.inputs_fool, self.inputs_v3
+        vf = self.resolved(x) if self.inputs_v4 else None
         v3_g, v3_e = self._v3_extras(x) if v3 else (None, None)
         # extras of the global (player / state) token: the arrows row (zero outlet fool_arrows), then combat_x + the
         # global budget (zero outlet v3_global)
-        g_extra = ((self._fool_global(x),) if fool else ()) + ((v3_g,) if v3 else ())
+        g_extra = ((self._fool_global(x),) if fool else ()) + ((v3_g,) if v3 else ()) + ((self.v4_global(vf["global"]),) if vf is not None else ())
         glob = self._mlp_plus(self.global_mlp, glob_x, *g_extra) if g_extra else self.global_mlp(glob_x)
 
         # hand (+ effective numbers)
         v2 = self.inputs_v2
         hand = x["hand"]
         hand_e = self._cards(hand, torch.cat([x["hand_f"], x["hand_dmg"]], -1), T,
-                             self._fool_hand(x) if fool else None)
+                             self._fool_hand(x) if fool else None,
+                             self.v4_hand(vf["hand"]) if vf is not None else None)
         hand_m = hand[..., C["hand"]["card_id"]] != 0
 
         # deck: bag of card embeddings (deck_counts: count-aware bag + count features)
@@ -1132,9 +1158,9 @@ class Policy(nn.Module):
 
         rl, rc = x["relics"], C["relics"]
         rel_m = rl[..., rc["relic_id"]] != 0
-        rel = masked_mean(self.relic_mlp(torch.cat([
+        rel = masked_mean(self._mlp_plus(self.relic_mlp, torch.cat([
             self._emb("relics", rl[..., rc["relic_id"]], T), self.relic_status_emb(rl[..., rc["status"]].clamp(0, self.spec.enums["RelicStatus"] - 1)),
-            symlog(self._cols("relic_num", rl).float())], -1)), rel_m)
+            symlog(self._cols("relic_num", rl).float())], -1), *((self.v4_relic(vf["relic"]),) if vf is not None else ())), rel_m)
 
         pt, pc = x["potions"], C["potions"]
         pot_m = pt[..., pc["potion_id"]] != 0
@@ -1144,9 +1170,10 @@ class Policy(nn.Module):
         pot = masked_mean(pot_e, pot_m)
 
         pw, wc = x["powers_player"], C["powers_player"]
-        pow_ = masked_mean(self.power_mlp(torch.cat([self._emb("powers", pw[..., wc["power_id"]], T),
+        pow_ = masked_mean(self._mlp_plus(self.power_mlp, torch.cat([self._emb("powers", pw[..., wc["power_id"]], T),
                                                      symlog(pw[..., wc["amount"]].float()).unsqueeze(-1),
-                                                     pw[..., wc["is_debuff"]].float().unsqueeze(-1)], -1)),
+                                                     pw[..., wc["is_debuff"]].float().unsqueeze(-1)], -1),
+                           *((self.v4_power(vf["power"]),) if vf is not None else ())),
                            pw[..., wc["power_id"]] != 0)
 
         ob, oc = x["orbs"], C["orbs"]
@@ -1319,6 +1346,7 @@ class Policy(nn.Module):
         tables["card_table"] = self._table("cards", T)
         if v2:
             tables.update(rc=rc_e, drow=drow, deck_m=dm)
+        tables["v4"] = vf
         return state, tables
 
     def _trunk(self, pooled, hand_e, hand_m, en_e, en_m, pot_e, pot_m):
@@ -1384,6 +1412,9 @@ class Policy(nn.Module):
             pre = pre + self._v2_cand(cand, kind, tables)
         if self.inputs_v3:          # per (hand card, target) kill features (zero outlet v3_pair)
             pre = pre + self.v3_pair(derived.pair_features(x, self.spec.cols, self._v3_target_all).to(pre.dtype))
+        if self.inputs_v4:
+            pre = pre + self.v4_pair(tables["v4"]["pair"]).to(pre.dtype)
+            pre = pre + self.v4_offer_pair(tables["v4"]["offer"]).to(pre.dtype)
         h1 = F.relu(pre)
         h2 = F.relu(self.c_l2(h1))
         logits = (h2 * self.q_state(state).unsqueeze(1)).sum(-1) / math.sqrt(self.d) + self.c_bias(h2).squeeze(-1)
@@ -1674,4 +1705,36 @@ def transplant_v3_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict
     out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
     rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new)),
            "outlets": list(V3_OUTLETS)}
+    return out, rec
+
+
+def v4_state_names(model: Policy) -> list[str]:
+    """state_dict keys inputs v4 add (the outlets)."""
+    return [k for k in model.state_dict() if k.split(".")[0] in V4_OUTLETS or k.startswith("resolved.")]
+
+
+def transplant_v4_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict]:
+    """A model state without inputs v4 (a checkpoint's "model") for `model` (inputs_v4 on, otherwise the same size knobs
+    and flags): every old tensor copied unchanged, the new ones (`v4_state_names`: the zero outlets `V4_OUTLETS`) taken
+    from `model` as built. Refused (ValueError) when the old state is not exactly `model` without its v4 part, or an
+    outlet is not zero. -> (state for `model.load_state_dict(strict=True)`, record)."""
+    if not getattr(model, "inputs_v4", False):
+        raise ValueError("transplant_v4_state_dict: the target model is not built with inputs_v4")
+    if any(k.split(".")[0] in V4_OUTLETS for k in old_state):
+        raise ValueError("transplant_v4_state_dict: the checkpoint already reads inputs v4")
+    want = model.state_dict()
+    new = v4_state_names(model)
+    extra = sorted(set(old_state) - set(want))
+    lacking = sorted(set(want) - set(old_state) - set(new))
+    shape = [k for k in old_state if k in want and tuple(old_state[k].shape) != tuple(want[k].shape)]
+    if extra or lacking or shape:
+        raise ValueError(f"transplant_v4_state_dict: the checkpoint is not this model without inputs v4 "
+                         f"(extra {extra[:6]}, missing {lacking[:6]}, shape differs {shape[:6]}); build the target with "
+                         "the checkpoint's size knobs and flags")
+    for name in V4_OUTLETS:
+        if bool(want[f"{name}.weight"].abs().max() != 0):
+            raise ValueError(f"transplant_v4_state_dict: outlet {name} is not zero")
+    out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
+    rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new if k.endswith(".weight"))),
+           "outlets": list(V4_OUTLETS)}
     return out, rec

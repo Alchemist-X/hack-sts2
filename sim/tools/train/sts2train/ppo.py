@@ -126,7 +126,7 @@ from .loopbreak import LoopBreaker
 from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, PRESETS, Policy, activation_bytes_per_sample, arch_of, model_arch,
                     param_count,
                     transplant_effects_state_dict, transplant_fool_state_dict, transplant_optimizer_state,
-                    transplant_state_dict, transplant_v3_state_dict, widen_state_dict,
+                    transplant_state_dict, transplant_v3_state_dict, transplant_v4_state_dict, widen_state_dict,
                     widened_tensors)
 from .objective import OBJECTIVES, EpisodeRewards, annotate_shaping, boss_hp_stats, make_shaper
 from .progress import ProgressTracker
@@ -241,6 +241,7 @@ class TrainConfig:
     inputs_v2: bool = False         # model inputs version 2 (architecture; model.Policy, `sts2train transplant-inputs`)
     inputs_effects: bool = False    # effect descriptors (architecture; sts2train.effects, `sts2train transplant-effects`)
     inputs_fool: bool = False       # inputs for the Fool (architecture; model.Policy, `sts2train transplant-fool`)
+    inputs_v4: bool = False         # resolved public trigger features
     inputs_v3: bool = False         # inputs v3 (architecture; model.Policy, sts2train.derived, `sts2train transplant-v3`)
     # auxiliary heads (sts2train.heads; architecture: part of the checkpoint's arch)
     aux_heads: bool = False         # win-probability + combat-hp heads on the state, trained with the PPO loss
@@ -377,7 +378,7 @@ def resolve_config(given: dict, base: dict | None = None) -> TrainConfig:
     if out.overlap not in OVERLAP_MODES:
         raise ValueError(f"overlap {out.overlap!r}: expected one of {OVERLAP_MODES}")
     if out.overlap != "off":
-        if out.inputs_v2 or out.inputs_fool or out.inputs_v3:
+        if out.inputs_v2 or out.inputs_fool or out.inputs_v3 or out.inputs_v4:
             raise ValueError(f"--inputs-v2 / --inputs-fool / --inputs-v3 with --overlap {out.overlap} is not supported (the lane "
                              "rollout copies the version-1 buffers only; run --overlap off)")
         if int(out.envs) < 2:
@@ -782,7 +783,7 @@ def load_checkpoint(path, device="cpu", library: ModelSpec | None = None,
     widened: dict = {}
     if library is not None:
         ck["spec_compat"] = check_spec_compat(spec, library, what="evaluate", inputs_v2=arch["inputs_v2"],
-                                              inputs_fool=arch["inputs_fool"], inputs_v3=arch["inputs_v3"])
+                                              inputs_fool=arch["inputs_fool"], inputs_v3=arch["inputs_v3"], inputs_v4=arch["inputs_v4"])
         widened = ck["spec_compat"]["widened_enums"]
         if widened:
             spec = widen_spec(spec, library, widened)
@@ -903,7 +904,7 @@ def transplant_checkpoint(src, dst, library: ModelSpec, *, init_seed: int = 0, l
         raise ValueError(f"{src} already has model inputs version 2")
     spec = ModelSpec.from_json(ck["spec"])
     compat = check_spec_compat(spec, library, what="transplant", inputs_fool=arch["inputs_fool"],
-                               inputs_v3=arch["inputs_v3"])
+                               inputs_v3=arch["inputs_v3"], inputs_v4=arch["inputs_v4"])
     widened = compat["widened_enums"]
     if widened:
         spec = widen_spec(spec, library, widened)
@@ -964,7 +965,7 @@ def transplant_effects_checkpoint(src, dst, library: ModelSpec, *, init_seed: in
         raise ValueError(f"{src} already reads effect descriptors")
     spec = ModelSpec.from_json(ck["spec"])
     compat = check_spec_compat(spec, library, what="transplant", inputs_v2=arch["inputs_v2"],
-                               inputs_fool=arch["inputs_fool"], inputs_v3=arch["inputs_v3"])
+                               inputs_fool=arch["inputs_fool"], inputs_v3=arch["inputs_v3"], inputs_v4=arch["inputs_v4"])
     widened = compat["widened_enums"]
     if widened:
         spec = widen_spec(spec, library, widened)
@@ -1054,7 +1055,7 @@ def transplant_fool_checkpoint(src, dst, library: ModelSpec, *, log=print) -> di
         raise ValueError(f"{src} already reads the inputs for the Fool")
     spec = ModelSpec.from_json(ck["spec"])
     compat = check_spec_compat(spec, library, what="transplant", inputs_v2=arch["inputs_v2"],
-                               inputs_v3=arch["inputs_v3"])
+                               inputs_v3=arch["inputs_v3"], inputs_v4=arch["inputs_v4"])
     widened = compat["widened_enums"]
     if widened:
         spec = widen_spec(spec, library, widened)
@@ -1259,6 +1260,83 @@ def transplant_v3_checkpoint(src, dst, library: ModelSpec, *, log=print) -> dict
     return record
 
 
+def v4_spec(spec, library, model=None):
+    from .resolved import compile_plan
+    d = copy.deepcopy(spec.to_json())
+    for b in ("arrows", "enemy_arrows", "hand_calc", "reward_choices", "card_tags"):
+        d["shapes"][b] = library.shapes[b]
+        d["cols"][b] = library.cols[b]
+    d["card_tags"] = library.card_tags
+    d["enum_names"]["CardTag"] = library.enum_names["CardTag"]
+    d["enums"]["CardTag"] = library.enums["CardTag"]
+    result = ModelSpec.from_json(d)
+    result.resolved_v4 = compile_plan(result, model)
+    return result
+
+
+def transplant_v4_checkpoint(src, dst, library: ModelSpec, *, log=print) -> dict:
+    """`sts2train transplant-v4`: a checkpoint without inputs v4 `src` -> one that reads them (`dst`) and computes the
+    same logits, values and aux heads (docs/model-inputs-v4-2026-11-16.md).
+
+    Like `transplant_fool_checkpoint`: the checkpoint must pass `features.check_spec_compat` against `library` (a
+    widened checkpoint is widened first, as on resume); the new model has the checkpoint's size knobs and flags
+    (inputs_v2 / inputs_effects / inputs_fool included) plus inputs_v4; every old tensor is copied, the six new
+    tensors are the zero outlets (no inner encoder, so no init seed). Adam: old parameters keep their moments and step,
+    the outlets start fresh. Returns the transplant record (also in dst under "transplant_v4")."""
+    src, dst = Path(src), Path(dst)
+    ck = torch.load(src, map_location="cpu", weights_only=False)
+    arch = arch_of(ck.get("arch") or ck.get("config"))
+    if arch["inputs_v4"]:
+        raise ValueError(f"{src} already reads inputs v4")
+    spec = ModelSpec.from_json(ck["spec"])
+    compat = check_spec_compat(spec, library, what="transplant", inputs_v2=arch["inputs_v2"],
+                               inputs_fool=arch["inputs_fool"], inputs_v3=arch["inputs_v3"])
+    widened = compat["widened_enums"]
+    if widened:
+        spec = widen_spec(spec, library, widened)
+    if arch["inputs_v2"] and library.card_static is not None:
+        spec.card_static = library.card_static
+    if arch["inputs_fool"] and library.card_tags is not None:
+        spec.card_tags = library.card_tags
+    old = Policy(spec, **arch)
+    old_state = widen_state_dict(ck["model"], old, widened) if widened else ck["model"]
+    old.load_state_dict(old_state)
+    spec2 = v4_spec(spec, library, old)
+    if arch["inputs_effects"]:
+        spec2.effects = copy.deepcopy(old.effects_record())
+    arch2 = dict(arch, inputs_v4=True)
+    model = Policy(spec2, **arch2)
+    state, rec = transplant_v4_state_dict(old_state, model)
+    model.load_state_dict(state)
+    out = dict(ck)
+    out.pop("spec_compat", None)
+    cfg = dict(ck.get("config") or {})
+    cfg["inputs_v4"] = True
+    out.update(spec=model.spec.to_json(), arch=model.arch, config=cfg,
+               model={k: v.detach().cpu() for k, v in model.state_dict().items()}, weights_hash=weights_hash(model),
+               params=param_count(model))
+    opt_note = "none (weights-only checkpoint)"
+    if ck.get("optimizer"):
+        opt = ck["optimizer"]
+        if widened:
+            opt = widen_optimizer_state(opt, ck["model"], old, widened)
+        out["optimizer"] = transplant_optimizer_state(opt, [n for n, _ in old.named_parameters()],
+                                                      [n for n, _ in model.named_parameters()])
+        opt_note = ("old parameters keep their Adam moments and step; the new parameters have no state (Adam starts "
+                    "them fresh at their first update)")
+    record = {"from": str(src), "from_weights_hash": ck.get("weights_hash") or weights_hash(old),
+              "from_params": param_count(old), "params": param_count(model), "updates": ck.get("updates"),
+              "spec_compat": compat, "optimizer": opt_note, **rec, "at": _now_iso()}
+    out["transplant_v4"] = record
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    atomic_torch_save(out, dst)
+    log(f"transplant-v4: {src} ({record['from_params']:,} params, weights {record['from_weights_hash']}) -> {dst} "
+        f"({record['params']:,} params, +{rec['new_params']:,} in {len(rec['new'])} new tensors, weights "
+        f"{out['weights_hash']})" + (f"; widened {describe_widened(widened)}" if widened else "")
+        + f"; optimizer: {opt_note}")
+    return record
+
+
 def refresh_effects_checkpoint(src, dst, *, tables_dir=None, new_layout: bool = False, init_seed: int = 0,
                                extend: bool = False, old_tables_dir=None, log=print) -> dict:
     """`sts2train refresh-effects`: replace an effect-descriptor checkpoint's tables by the library's current ones
@@ -1275,6 +1353,8 @@ def refresh_effects_checkpoint(src, dst, *, tables_dir=None, new_layout: bool = 
     src, dst = Path(src), Path(dst)
     ck = torch.load(src, map_location="cpu", weights_only=False)
     arch = arch_of(ck.get("arch") or ck.get("config"))
+    if arch["inputs_v4"]:
+        raise ValueError("refresh-effects on v4 requires explicit rule revalidation")
     if not arch["inputs_effects"]:
         raise ValueError(f"{src} does not read effect descriptors (convert it with `sts2train transplant-effects`)")
     spec = ModelSpec.from_json(ck["spec"])
@@ -1417,7 +1497,8 @@ def resume_compat(resume: dict, log=print) -> dict:
     compat = check_spec_compat(resume["spec"], ModelSpec.from_schema(schema_of(load())), what="resume",
                                inputs_v2=arch_of(resume.get("arch") or resume.get("config"))["inputs_v2"],
                                inputs_fool=arch_of(resume.get("arch") or resume.get("config"))["inputs_fool"],
-                               inputs_v3=arch_of(resume.get("arch") or resume.get("config"))["inputs_v3"])
+                               inputs_v3=arch_of(resume.get("arch") or resume.get("config"))["inputs_v3"],
+                               inputs_v4=arch_of(resume.get("arch") or resume.get("config"))["inputs_v4"])
     if compat["other_differences"] or compat["widened_enums"]:
         inputs = "identical"
         if compat["widened_enums"]:
@@ -2205,7 +2286,9 @@ def plan_run(given: dict, resume: str | None = None, log=print) -> tuple[TrainCo
                    "transplant-fool` and resume from its output" if have.get("inputs_fool") and not want.get("inputs_fool")
                    else "")
                 + ("; to add inputs v3 to a checkpoint, convert it first with `sts2train transplant-v3` and resume "
-                   "from its output" if have.get("inputs_v3") and not want.get("inputs_v3") else ""))
+                   "from its output" if have.get("inputs_v3") and not want.get("inputs_v3") else "")
+                + ("; to add inputs v4, convert first with `sts2train transplant-v4`"
+                   if have.get("inputs_v4") and not want.get("inputs_v4") else ""))
     elif CheckpointManager(cfg.out).latest() is not None:
         raise ValueError(f"{cfg.out} already holds checkpoints: pass --resume auto (continue) or a new --out")
     return cfg, ck, ck_path
@@ -2325,6 +2408,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         rec["kinds"][k] = dict(r, rows=spec.vocab[k], hash=None, vocab_hash=None)
                 spec.effects = rec
         with init_rng(cfg):                                # decoupled: the init has its own generator (init_seed)
+            if arch.get("inputs_v4") and spec.resolved_v4 is None:
+                spec.resolved_v4 = copy.deepcopy((resume or {}).get("spec", {}).get("resolved_v4"))
+                if spec.resolved_v4 is None:
+                    spec = v4_spec(spec, spec)
             model = Policy(spec, **arch)                   # on the CPU until the size guard has passed
         init_hash = weights_hash(model) if resume is None else None
         model.grad_ckpt = bool(cfg.grad_ckpt)

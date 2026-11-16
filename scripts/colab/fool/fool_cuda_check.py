@@ -57,12 +57,40 @@ def v3_checks(model, library, want: bool, chk, outlets=None, buffers=None) -> No
         f"differs / missing: {bad}" if bad else ", ".join(f"{b} {lib['shapes'][b]}" for b in V3_BUFFERS))
 
 
+def v4_checks(model, library, want: bool, chk, outlets=None, buffers=None) -> None:
+    """The inputs-v4 assertions. `outlets` / `buffers` default to sts2train.model.V4_OUTLETS / features.V4_BUFFERS
+    (tests/test_fool_py.py passes them with fake objects, without torch)."""
+    if outlets is None:
+        from sts2train.model import V4_OUTLETS as outlets
+    if buffers is None:
+        buffers = ("arrows", "enemy_arrows", "hand_calc", "reward_choices")
+    V4_OUTLETS, V4_BUFFERS = tuple(outlets), tuple(buffers)
+    arch = getattr(model, "arch", {}) or {}
+    on = bool(arch.get("inputs_v4"))
+    if not want:
+        if on:
+            chk("inputs v4 not required (INPUTS_V4 unset) but the checkpoint reads them", False,
+                "set INPUTS_V4=1 in line.env so the run is checked as an inputs-v4 run", warn=True)
+        return
+    chk("arch has inputs_v4", on, arch)
+    names = {n.split(".")[0] for n, _ in model.named_parameters()}
+    missing = [o for o in V4_OUTLETS if o not in names]
+    chk("inputs-v4 outlets v4_hand / v4_pair / v4_offer_pair / v4_relic / v4_power / v4_global in the model", not missing,
+        f"missing {missing}" if missing else ", ".join(f"{o} {tuple(getattr(model, o).weight.shape)}" for o in V4_OUTLETS))
+    lib = library.to_json()
+    mine = model.spec.to_json()
+    bad = [b for b in V4_BUFFERS if b not in lib.get("shapes", {}) or list(lib["shapes"][b]) != list(mine["shapes"].get(b, []))]
+    chk("library has the inputs-v4 buffers (checkpoint shapes)", not bad,
+        f"differs / missing: {bad}" if bad else ", ".join(f"{b} {lib['shapes'][b]}" for b in V4_BUFFERS))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoint")
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--expect-hash", default="9b8f84e976acea9a")
+    ap.add_argument("--inputs-v4", action="store_true", help="assert resolved trigger features")
     ap.add_argument("--inputs-v3", action="store_true", help="assert the run reads inputs v3 (line.env INPUTS_V3=1)")
     ap.add_argument("--expect-effect-columns", type=int, default=0, help="assert the effect layout's column count")
     ap.add_argument("--dry-run", action="store_true")
@@ -71,6 +99,7 @@ def main(argv=None) -> int:
         print(f"dry-run: would load {a.checkpoint} on {a.device}, check arch flags"
               + (" (inputs v3 REQUIRED: arch flag, outlets v3_enemy / v3_global / v3_pair, library buffers)"
                  if a.inputs_v3 else "")
+              + (" (inputs v4 REQUIRED: arch flag, all v4 outlets, library buffers)" if a.inputs_v4 else "")
               + (f", the effect layout's {a.expect_effect_columns} columns" if a.expect_effect_columns else "")
               + f", device placement, the effect residual cache, and the weights hash against {a.expect_hash}; "
               f"result -> {a.out}")
@@ -93,6 +122,7 @@ def main(argv=None) -> int:
     chk("arch has inputs_v2, inputs_effects, inputs_fool",
         all(arch.get(k) for k in ("inputs_v2", "inputs_effects", "inputs_fool")), arch)
     v3_checks(model, library, a.inputs_v3, chk)
+    v4_checks(model, library, a.inputs_v4, chk)
     cols = len(((model.spec.effects or {}).get("fields")) or [])
     if a.expect_effect_columns:
         chk(f"effect layout has {a.expect_effect_columns} columns", cols == a.expect_effect_columns,

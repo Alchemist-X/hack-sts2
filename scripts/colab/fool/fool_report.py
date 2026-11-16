@@ -134,7 +134,7 @@ def build(run: Path, env: dict) -> dict:
     abl = {}
     for r in trained:
         for k, v in r.items():
-            if k.startswith(("inputs.fool_", "inputs.v3_")) and k.endswith(".ablate_kl") and C.finite(v):
+            if k.startswith(("inputs.fool_", "inputs.v3_", "inputs.v4_")) and k.endswith(".ablate_kl") and C.finite(v):
                 abl[k[len("inputs."):-len(".ablate_kl")]] = float(v)
     res["fool_inputs_ablate_kl"] = abl
     return res
@@ -248,7 +248,7 @@ def markdown(r: dict) -> str:
                  f"{lr.get('approx_kl')}，熵 {lr.get('entropy')}，价值解释方差 {lr.get('explained_variance')}，每秒环境步 "
                  f"{lr.get('env_steps_per_s')}。")
     if r["fool_inputs_ablate_kl"]:
-        L.append("- 愚者专用输入（fool_*）和 v3 输入（v3_*，有的话）的使用程度（关掉该输入时策略变化的 KL，0 表示网络没用它）："
+        L.append("- 愚者专用输入（fool_*）、v3 输入（v3_*）和 v4 触发输入（v4_*，有的话）的使用程度（关掉该输入时策略变化的 KL，0 表示网络没用它）："
                  + "，".join(f"{k} {v:.2e}" for k, v in sorted(r["fool_inputs_ablate_kl"].items())) + "。")
     L.append("- 告警：" + ("，".join(f"{k} {v} 次" for k, v in sorted(r["alerts"].items())) if r["alerts"] else "没有") + "。")
     L += ["", "## 没有验证的事", "",

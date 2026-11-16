@@ -143,7 +143,7 @@ keepalive)
     || die "scp of sessions.json to $TVM failed: not registering $S"
   MB64=$(base64 < "$HERE/fool_sessions_merge.py" | tr -d '\n')
   A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "echo $MB64 | base64 -d > ~/sts2keep/sessions_merge_$S.py && K= && while read -r n x; do [ -n \"\$n\" ] && K=\"\$K --keep \$n\"; done < ~/sts2keep/sessions.txt; python3 ~/sts2keep/sessions_merge_$S.py ~/.config/colab-cli/sessions.json $INC $S \$K && echo MERGE-OK" < /dev/null \
-    | tee /dev/stderr | grep -q MERGE-OK || [ $DRY = 1 ] || die "merging $S into the VM's sessions.json failed: not registering $S (the VM's file is unchanged)"
+    | { while IFS= read -r line; do printf '%s\n' "$line" >&2; printf '%s\n' "$line"; done; } | grep -q MERGE-OK || [ $DRY = 1 ] || die "merging $S into the VM's sessions.json failed: not registering $S (the VM's file is unchanged)"
   A 180 gcloud compute ssh "$TVM" "${TPROJ[@]}" --command "if grep -q '^$S ' ~/sts2keep/sessions.txt; then echo present; else echo '$S $LOG' >> ~/sts2keep/sessions.txt; echo added; fi; test -f ~/sts2keep/RUN && echo RUN-flag || echo 'WARNING: keepalive loop not running'; pgrep -af '[c]olab_keepalive' || echo 'WARNING: no colab_keepalive process'" < /dev/null
   ;;
 backstop)
@@ -186,6 +186,14 @@ stage)
       && tar -xOzf "$BT" "$BD/fool/fool_smoke_check.py" 2>/dev/null | grep -q INPUTS_V3 \
       || die "INPUTS_V3=1 but $BN's fool_chain.sh / fool_cuda_check.py / fool_smoke_check.py do not read it (the run would not be checked as an inputs-v3 run)"
   fi
+  if [ -n "${INPUTS_V4:-}" ] && [ "${INPUTS_V4}" != 0 ]; then
+    [ "$INPUTS_V4" = 1 ] || die "INPUTS_V4 '$INPUTS_V4' is not 0 / 1"
+    [ "${START_MODE:-}" = checkpoint ] || die "INPUTS_V4=1 needs START_MODE=checkpoint (a start made by sts2train transplant-v4)"
+    tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q INPUTS_V4 \
+      && tar -xOzf "$BT" "$BD/fool/fool_cuda_check.py" 2>/dev/null | grep -q -- --inputs-v4 \
+      && tar -xOzf "$BT" "$BD/fool/fool_smoke_check.py" 2>/dev/null | grep -q INPUTS_V4 \
+      || die "INPUTS_V4=1 but $BN's fool_chain.sh / fool_cuda_check.py / fool_smoke_check.py do not read it (the run would not be checked as an inputs-v4 run)"
+  fi
   if [ -n "${REF_EVAL:-}${REF_EVAL_AT:-}" ] && ! { tar -xOzf "$BT" "$BD/fool/fool_common.py" 2>/dev/null | grep -q REF_EVAL_AT \
       && tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q REF_EVAL_AT; }; then
     die "REF_EVAL / REF_EVAL_AT are set but $BN's fool_common.py / fool_chain.sh do not read them (stage 0 would compare with the wrong reference)"
@@ -220,7 +228,7 @@ EXTRA="${EXTRA:-}"
 EOF
   for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 REF_EVAL REF_EVAL_AT SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
            REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S \
-           ASCENSION_MIX BASE_TOL INPUTS_V3 EFFECT_COLS; do
+           ASCENSION_MIX BASE_TOL INPUTS_V3 INPUTS_V4 EFFECT_COLS; do
     eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"
   done
   say "line.env:"; sed 's/^/    /' "$T/line.env"

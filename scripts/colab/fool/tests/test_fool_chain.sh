@@ -216,6 +216,19 @@ runchain n10h
 check "10h: stage 0 passed without v3" test -f "$T/n10h/runs/r1/STAGE0_PASS"
 check "10h: no session has --inputs-v3" not grep -q "v3=1" "$T/n10h/calls"
 
+echo "== inputs v4 independent and combined launcher flags"
+for v3 in 0 1; do
+  tag="n4$v3"
+  mkspec "$tag" $((NOW - 600)) "${V3SPEC[@]}" INPUTS_V3=$v3 INPUTS_V4=1
+  runchain "$tag" STUB_CUDA_ARGS="$T/$tag/cuda_args"
+  check "$tag: stage 0 passed" test -f "$T/$tag/runs/r1/STAGE0_PASS"
+  check "$tag: every session v4" not grep -q "v4=0" "$T/$tag/calls"
+  check "$tag: CUDA v4" grep -q -- "--inputs-v4" "$T/$tag/cuda_args"
+done
+mkspec n4bad $((NOW - 600)) "${V3SPEC[@]}" INPUTS_V4=1
+runchain n4bad STUB_CUDA_V4=0
+check "v4 missing CUDA assertions refused" test -f "$T/n4bad/runs/r1/STAGE0_FAIL"
+
 echo "== 11 runs fool-a10-10 / -11: 512-game periodic set, 128-game watch set, new final-only A/B set, inputs v3"
 R3SPEC=(START_MODE=checkpoint ASCENSION=10 EVAL_SET=fool-a10-ab-s512 EVAL_AT_SET=fool-a10-dev-s128 REF_EVAL=0.262
         REF_EVAL_AT=0.262 REF_A10=0.9 REF_A0=0.9 'SMOKE_PLAN="1"' SMOKE_EVERY=1 SMOKE_AT_EVERY=1 AB_SET=fool-a10-ab2-s512

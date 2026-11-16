@@ -589,6 +589,46 @@ class TestSmokeCheck(unittest.TestCase):
         self.assertTrue(res["pass"])                               # knob unset: v3 run only warned about
         self.assertTrue([c for c in res["checks"] if c["check"] == "inputs_v3"][0]["warn_only"])
 
+    def test_inputs_v4(self):
+        """INPUTS_V4=1: the CUDA check's v4 assertions, the smoke arch flag and all three outlets in the monitor are
+        required; without the knob a v4 smoke run is only a warning."""
+        r, sm = self.make()
+        env = env_for(created=NOW - 1800, INPUTS_V4="1")
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        self.assertIn("inputs_v4", [c["check"] for c in res["checks"] if not c["ok"]])
+        self.assertFalse(res["pass"])
+        names = ("arch has inputs_v4", "inputs-v4 outlets v4_hand / v4_pair / v4_offer_pair / v4_relic / v4_power / v4_global in the model",
+                 "library has the inputs-v4 buffers (checkpoint shapes)")
+        (r.run / "stage0-cuda.json").write_text(json.dumps({"ok": True, "weights_hash": "x", "checks": [
+            {"check": n, "ok": True, "warn_only": False, "detail": ""} for n in names]}))
+        cfg = json.loads((sm / "config.json").read_text())
+        cfg["arch"]["inputs_v4"] = True
+        (sm / "config.json").write_text(json.dumps(cfg))
+        rows = [json.loads(l) for l in (sm / "metrics.jsonl").read_text().splitlines()]
+
+        def write_rows(outlets):
+            out = []
+            for row in rows:
+                row = dict(row)
+                for o in outlets:
+                    row[f"inputs.{o}.ablate_kl"], row[f"upd.in.{o}.grad_norm"] = 1e-7, 0.1
+                out.append(json.dumps(row))
+            (sm / "metrics.jsonl").write_text("\n".join(out) + "\n")
+        write_rows(("v4_hand", "v4_global"))                      # v4_pair missing from the monitor
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        bad = [c for c in res["checks"] if not c["ok"]]
+        self.assertEqual([c["check"] for c in bad], ["inputs_v4"], bad)
+        self.assertIn("v4_pair inputs.NO", bad[0]["detail"])
+        write_rows(("v4_hand", "v4_pair", "v4_offer_pair", "v4_relic", "v4_power", "v4_global"))
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        self.assertTrue(res["pass"], [c for c in res["checks"] if not c["ok"]])
+        (r.run / "stage0-cuda.json").write_text(json.dumps({"ok": True, "weights_hash": "x", "checks": []}))
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)    # an old CUDA check
+        self.assertIn("inputs_v4", [c["check"] for c in res["checks"] if not c["ok"]])
+        res = fool_smoke_check.check(sm, r.run, env_for(created=NOW - 1800), NOW, "cuda", "default", False)
+        self.assertTrue(res["pass"])                               # knob unset: v4 run only warned about
+        self.assertTrue([c for c in res["checks"] if c["check"] == "inputs_v4"][0]["warn_only"])
+
     def test_run3_sets(self):
         """Periodic fool-a10-ab-s512 (512 games) + watch fool-a10-dev-s128: the baselines live in a10ab / a10, need 512 /
         128 games, and compare with REF_EVAL / REF_EVAL_AT (a decoy REF_A10 is ignored)."""
@@ -858,6 +898,29 @@ class SecondSessionProvisionTests(unittest.TestCase):
         rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env())
         self.assertEqual(rc, 0, out); self.assertNotIn("INPUTS_V3", out)
 
+    def test_stage_inputs_v4_knob(self):
+        def bundle(name, knows):
+            b = self.d / f"{name}.tar.gz"
+            src = self.d / ("src-" + name) / name / "fool"; src.mkdir(parents=True)
+            (src / "fool_chain.sh").write_text("INPUTS_V4=0; EFFECT_COLS=\n" if knows else "echo chain\n")
+            (src / "fool_cuda_check.py").write_text("ap.add_argument('--inputs-v4')\n" if knows else "x = 1\n")
+            (src / "fool_smoke_check.py").write_text("env.get('INPUTS_V4')\n" if knows else "x = 1\n")
+            with tarfile.open(b, "w:gz") as tf:
+                tf.add(src.parent, arcname=name)
+            return b
+        good, old = bundle("sts2fool-v4", True), bundle("sts2fool-old3", False)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)],
+                           self.env(INPUTS_V4="1", START_MODE="checkpoint", EFFECT_COLS="541"))
+        self.assertEqual(rc, 0, out); self.assertIn('INPUTS_V4="1"', out); self.assertIn('EFFECT_COLS="541"', out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(INPUTS_V4="1", START_MODE="checkpoint"))
+        self.assertNotEqual(rc, 0); self.assertIn("INPUTS_V4=1 but", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)], self.env(INPUTS_V4="1", START_MODE="transplant"))
+        self.assertNotEqual(rc, 0); self.assertIn("needs START_MODE=checkpoint", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(EFFECT_COLS="541"))
+        self.assertNotEqual(rc, 0); self.assertIn("EFFECT_COLS is set", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env())
+        self.assertEqual(rc, 0, out); self.assertNotIn("INPUTS_V4", out)
+
     def test_stage_ref_eval_knobs(self):
         def bundle(name, knows):
             b = self.d / f"{name}.tar.gz"
@@ -935,6 +998,63 @@ class CudaCheckV3Tests(unittest.TestCase):
                                        "--dry-run"])
         self.assertEqual(rc, 0)
         self.assertIn("inputs v3 REQUIRED", buf.getvalue()); self.assertIn("541 columns", buf.getvalue())
+
+class CudaCheckV4Tests(unittest.TestCase):
+    """fool_cuda_check.v4_checks with fake model / library objects (no torch)."""
+    OUT = ("v4_hand", "v4_pair", "v4_offer_pair", "v4_relic", "v4_power", "v4_global")
+    BUF = ("arrows", "enemy_arrows", "hand_calc", "reward_choices")
+
+    class Lin:
+        def __init__(self, shape):
+            self.weight = type("W", (), {"shape": shape})()
+
+    class Spec:
+        def __init__(self, shapes):
+            self.shapes = shapes
+
+        def to_json(self):
+            return {"shapes": self.shapes}
+
+    def model(self, v4=True, outlets=OUT, shapes=None):
+        m = type("M", (), {})()
+        m.arch = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True, "inputs_v4": v4}
+        for o in outlets:
+            setattr(m, o, self.Lin((8, 4)))
+        m.named_parameters = lambda: [(f"{o}.weight", None) for o in outlets] + [("trunk.l1.weight", None)]
+        m.spec = self.Spec(shapes or {"arrows": [10], "enemy_arrows": [6, 2], "hand_calc": [10, 3], "reward_choices": [16, 25]})
+        return m
+
+    def check3(self, model, want=True, lib=None):
+        out = []
+        lib = lib or self.Spec({"arrows": [10], "enemy_arrows": [6, 2], "hand_calc": [10, 3], "reward_choices": [16, 25]})
+        fool_cuda_check.v4_checks(model, lib, want, lambda n, ok, d="", warn=False: out.append((n, ok, warn)),
+                                  outlets=self.OUT, buffers=self.BUF)
+        return out
+
+    def test_v4_ok(self):
+        out = self.check3(self.model())
+        self.assertEqual(len(out), 3)
+        self.assertTrue(all(ok for _, ok, _ in out), out)
+
+    def test_v4_missing(self):
+        self.assertFalse(dict((n, ok) for n, ok, _ in self.check3(self.model(v4=False)))["arch has inputs_v4"])
+        out = dict((n, ok) for n, ok, _ in self.check3(self.model(outlets=self.OUT[:2])))
+        self.assertFalse(out["inputs-v4 outlets v4_hand / v4_pair / v4_offer_pair / v4_relic / v4_power / v4_global in the model"])
+        out = dict((n, ok) for n, ok, _ in self.check3(self.model(), lib=self.Spec({"combat_x": [8]})))
+        self.assertFalse(out["library has the inputs-v4 buffers (checkpoint shapes)"])
+
+    def test_not_required(self):
+        self.assertEqual(self.check3(self.model(v4=False), want=False), [])
+        out = self.check3(self.model(), want=False)               # a v4 checkpoint without the knob: warning only
+        self.assertEqual(len(out), 1); self.assertFalse(out[0][1]); self.assertTrue(out[0][2])
+
+    def test_dry_run_names_v4(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = fool_cuda_check.main(["ck.pt", "--out", "x.json", "--inputs-v4", "--expect-effect-columns", "541",
+                                       "--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertIn("inputs v4 REQUIRED", buf.getvalue()); self.assertIn("541 columns", buf.getvalue())
 
 
 class ArmEnvTests(unittest.TestCase):

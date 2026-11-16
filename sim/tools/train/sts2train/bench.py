@@ -215,7 +215,8 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
                  inputs_v2=bool(getattr(a, "inputs_v2", False)),
                  inputs_effects=bool(getattr(a, "inputs_effects", False)),
                  inputs_fool=bool(getattr(a, "inputs_fool", False)),
-                 inputs_v3=bool(getattr(a, "inputs_v3", False)))
+                 inputs_v3=bool(getattr(a, "inputs_v3", False)),
+                 inputs_v4=bool(getattr(a, "inputs_v4", False)))
     if a.static_rows is not None:
         given["static_rows"] = a.static_rows
     cfg = resolve_config(given)
@@ -228,6 +229,9 @@ def _bench_mode(a, mode: str, spec: ModelSpec, dtypes: dict, device: torch.devic
     if cfg.inputs_effects and not spec.effects:     # the library's descriptor tables (sts2train.effects)
         from .effects import EFFECT_KINDS, load_tables, spec_record
         spec.effects = spec_record(load_tables(), {k: spec.vocab[k] for k in EFFECT_KINDS})
+    if cfg.inputs_v4:
+        from .ppo import v4_spec
+        spec = v4_spec(spec, spec)
     model = Policy(spec, **arch)
     model.grad_ckpt = cfg.grad_ckpt
     n_params = param_count(model)

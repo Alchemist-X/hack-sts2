@@ -72,7 +72,7 @@ def train(argv):
         with open(calls, "a") as f:
             f.write(f"run={run.name} mu={mu} lr={lr} compile={flag(args, '--compile')} mh={flag(args, '--max-hours')} "
                     f"asc={flag(args, '--ascension')} ev={flag(args, '--eval-seedset')} at={flag(args, '--eval-at-seedset')} "
-                    f"v3={int('--inputs-v3' in args)}\n")
+                    f"v3={int('--inputs-v3' in args)} v4={int('--inputs-v4' in args)}\n")
     st = {}
     try:
         st = json.load(open(run / "status.json"))
@@ -91,7 +91,8 @@ def train(argv):
     cfg["config"] = {"characters": ["FOOL"], "ascension": int(flag(args, "--ascension", "0")), "device": dev,
                      "compile": comp}
     v3 = "--inputs-v3" in args
-    cfg["arch"] = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True, "inputs_v3": v3}
+    v4 = "--inputs-v4" in args
+    cfg["arch"] = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True, "inputs_v3": v3, "inputs_v4": v4}
     cfg["sessions"].append({"update_start": u0, "device": dev, "amp": True, "compile": comp})
     sess = len(cfg["sessions"])
     json.dump(cfg, open(cfgp, "w"))
@@ -117,6 +118,9 @@ def train(argv):
                "t_total_s": 17.0, "wall_s": 17.0 * u, "lr": float(lr or 0), "progress_mean": progress_for(u),
                "inputs.fool_hand.ablate_kl": 1e-7 * (u - 4440), "inputs.v2_static.ablate_kl": 1e-6,
                "upd.in.fool_hand.delta_norm": 1e-4, "by_type.combat.entropy": 0.3, "sys.load1": 1.0}
+        if v4:
+            for o in ("v4_hand", "v4_pair", "v4_offer_pair", "v4_relic", "v4_power", "v4_global"):
+                row[f"inputs.{o}.ablate_kl"], row[f"upd.in.{o}.grad_norm"] = 1e-7, 0.1
         if v3:
             for o in ("v3_enemy", "v3_global", "v3_pair"):
                 row[f"inputs.{o}.ablate_kl"], row[f"upd.in.{o}.grad_norm"] = 1e-7, 0.1
@@ -197,6 +201,10 @@ def cuda(argv):
         checks = [{"check": n, "ok": True, "warn_only": False, "detail": "stub"} for n in (
             "arch has inputs_v3", "inputs-v3 outlets v3_enemy / v3_global / v3_pair in the model",
             "library has the inputs-v3 buffers (checkpoint shapes)")]
+    if "--inputs-v4" in argv and os.environ.get("STUB_CUDA_V4", "1") == "1":
+        checks += [{"check": n, "ok": True, "warn_only": False, "detail": "stub"} for n in (
+            "arch has inputs_v4", "inputs-v4 outlets v4_hand / v4_pair / v4_offer_pair / v4_relic / v4_power / v4_global in the model",
+            "library has the inputs-v4 buffers (checkpoint shapes)")]
     if os.environ.get("STUB_CUDA_ARGS"):
         with open(os.environ["STUB_CUDA_ARGS"], "a") as f:
             f.write(" ".join(argv) + "\n")
