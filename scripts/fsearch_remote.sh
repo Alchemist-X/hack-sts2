@@ -8,6 +8,8 @@
 #                                                   # tests/test_fsearch.py) of the train project
 #   scripts/fsearch_remote.sh run NAME [--cpus N] -- <fsearch_eval arguments, no --out>
 #                                                   # cwd sim/tools/train; checkpoints at /ckpt (read-only)
+#                                                   # a first argument module=PKG.MOD runs that module instead
+#                                                   # (it must take --threads and --out), e.g. sts2train.ei_pilot
 # Official S uses --fight-search-preset S1. N uses --fight-search off --loop-breaker off.
 # Use identical --seedset, --chunk and --macros in both arms. Preset parameters live in eval_settings.py.
 #   scripts/fsearch_remote.sh status [NAME]              # my containers, finished games, last log lines
@@ -96,7 +98,8 @@ PY
   docker run -d --rm --name "testbox-fsearch-$name" "${flags[@]}" --label "testbox_fsearch.out=$out" \
     -v "$rr/src:/src:ro" -v "$out:/out" -v "$CKPT:/ckpt:ro" \
     -e FS_THREADS="$cpus" "$img" bash -c 'cd /src/sim/tools/train; t0=$(date +%s)
-      nice -n 10 /work/sim/tools/train/.venv/bin/python -m sts2train.fsearch_eval "$@" --threads "$FS_THREADS" --out /out/run > /out/remote.log 2>&1
+      mod=sts2train.fsearch_eval; case "${1:-}" in module=*) mod="${1#module=}"; shift ;; esac
+      nice -n 10 /work/sim/tools/train/.venv/bin/python -m "$mod" "$@" --threads "$FS_THREADS" --out /out/run > /out/remote.log 2>&1
       rc=$?; echo "$rc $(( $(date +%s) - t0 ))" > /out/remote.exit; exit $rc' fsearch_remote "$@" < /dev/null > /dev/null
   echo "== started testbox-fsearch-$name: $cpus CPUs, out $out"
 }
