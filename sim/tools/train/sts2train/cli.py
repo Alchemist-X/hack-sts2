@@ -409,9 +409,9 @@ def _train_parser(sub) -> argparse.ArgumentParser:
     g = tr.add_argument_group("Expert Iteration")
     g.add_argument("--ei", action=argparse.BooleanOptionalAction, help="train the policy on honest fight search (default off)")
     for name in ("states", "max_states", "batch_states", "k", "r", "ramp", "start_update", "replay_size",
-                 "batch_size", "ttl", "uses", "seed"):
+                 "batch_size", "ttl", "uses", "seed", "gate_min"):
         g.add_argument("--ei-" + name.replace("_", "-"), dest="ei_" + name, type=int)
-    for name in ("share", "temperature", "tilt", "coef", "audit_fraction"):
+    for name in ("share", "temperature", "tilt", "coef", "audit_fraction", "grad_cap", "shrink", "gain_audit"):
         g.add_argument("--ei-" + name.replace("_", "-"), dest="ei_" + name, type=float)
     g.add_argument("--ei-rooms", choices=("boss", "elite+boss"))
 

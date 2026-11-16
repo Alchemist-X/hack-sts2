@@ -68,7 +68,7 @@ def check(checkpoint, out, *, device="cuda", threads=4, settings=None):
         if cfg.aux_heads:
             args.extend([torch.zeros_like(value)] * 4)
         model.train()
-        updater(*args, compiled=False, ei_batch=batch, ei_coef=max(cfg.ei_coef, 1e-6))
+        updater(*args, compiled=False, ei_batch=batch, ei_coef=max(cfg.ei_coef, 1e-6), ei_cap=cfg.ei_grad_cap)
         ei.replay.consume(ids)
         restored = ExpertIteration(raw, cfg.envs, model, cfg, torch.device(device), amp,
                                    Path(out).parent, state=ei.state_dict())

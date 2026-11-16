@@ -248,6 +248,10 @@ class TrainConfig:
     ei_uses: int = 4
     ei_audit_fraction: float = 0.05
     ei_seed: int = 0
+    ei_grad_cap: float = 0.25    # imitation gradient <= this fraction of the PPO gradient per step (0 = no cap)
+    ei_shrink: float = 1.0       # standard errors a paired advantage is pulled toward zero (0 = first version)
+    ei_gain_audit: float = 0.3   # share of accepted labels re-valued on fresh R32 copies
+    ei_gate_min: int = 200       # audits before the gain gate may stop the imitation (0 = no gate)
     max_grad_norm: float = 0.5
     max_rows: int = 64              # training candidate / prompt-option rows (actions restricted to j < min(cand_n, 64))
     # model (sts2train.model.PRESETS)
@@ -1955,7 +1959,8 @@ class MinibatchUpdater:
             return self.compiled(*args)
         return self.eager(*args)
 
-    def __call__(self, *args, compiled: bool = True, explored_item=None, ei_batch=None, ei_coef=0.0, ei_grad_probe=False) -> torch.Tensor:
+    def __call__(self, *args, compiled: bool = True, explored_item=None, ei_batch=None, ei_coef=0.0,
+                 ei_grad_probe=False, ei_cap=0.0) -> torch.Tensor:
         """One minibatch step. `explored_item` ([B] int numpy / tensor, -1 = not explored; --explore-push-step only):
         the push group of each explored sample, one row-scaled step per group (the trainer passes `push_groups` of
         `KindExplorer.last_explored_item` and the stored log pi_old: explore item x rare / common); None = every
@@ -1969,17 +1974,29 @@ class MinibatchUpdater:
         if ei_batch is not None and ei_coef > 0:
             from .ei import imitation_loss
             t_ei = time.monotonic()
-            probe_parameters = [p for n, p in self.model.named_parameters() if p.grad is not None and "head" not in n]
-            ppo_gradient = torch.cat([p.grad.detach().flatten() for p in probe_parameters]) if ei_grad_probe else None
+            # The imitation gradient is taken separately, so its size can be bounded against the PPO gradient of
+            # the same parameters before the two are added (under Adam that ratio is what sets its influence).
+            params = [p for p in self.model.parameters() if p.requires_grad]
             ei_loss = imitation_loss(self.model, ei_batch)
-            (ei_coef * ei_loss).backward()
-            if ppo_gradient is not None:
-                combined = torch.cat([p.grad.detach().flatten() for p in probe_parameters])
-                ei_gradient = combined - ppo_gradient
-                norm_p, norm_e = ppo_gradient.norm(), ei_gradient.norm()
-                self.ei_grad_metrics = dict(ei_gradient_cosine=float(torch.dot(ppo_gradient, ei_gradient)
-                                                   / (norm_p * norm_e).clamp_min(1e-20)),
-                                           ei_gradient_norm_ratio=float(norm_e / norm_p.clamp_min(1e-20)))
+            grads = torch.autograd.grad(ei_loss, params, allow_unused=True)
+            with torch.no_grad():
+                pairs = [(p, g.detach()) for p, g in zip(params, grads) if g is not None]
+                both = [(p.grad.detach().float(), g.float()) for p, g in pairs if p.grad is not None]
+                norm_p = float(sum(a.pow(2).sum() for a, _ in both)) ** 0.5
+                norm_e = ei_coef * float(sum(g.float().pow(2).sum() for _, g in pairs)) ** 0.5
+                if not math.isfinite(norm_e):
+                    raise FloatingPointError("nonfinite EI imitation gradient")
+                ratio = norm_e / max(norm_p, 1e-20)
+                scale = 1.0 if ei_cap <= 0 or ratio <= ei_cap else ei_cap / ratio
+                self.ei_grad_metrics = dict(ei_gradient_norm_ratio=ratio, ei_gradient_scale=scale)
+                if ei_grad_probe:
+                    dot = ei_coef * float(sum((a * g).sum() for a, g in both))
+                    self.ei_grad_metrics["ei_gradient_cosine"] = dot / max(norm_p * norm_e, 1e-20)
+                for p, g in pairs:
+                    if p.grad is None:
+                        p.grad = g * (ei_coef * scale)
+                    else:
+                        p.grad.add_(g, alpha=ei_coef * scale)
             self.ei_loss = float(ei_loss.detach())
             self.ei_seconds = time.monotonic() - t_ei
         if self.grad_probe is not None:     # monitor hook: reads the unclipped gradients (no write)
@@ -3171,12 +3188,12 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     updater.reset_push_budget()         # wave 14b: the push budget is per epoch of the update
                 ei_kw = {}
                 if k_mb in ei_plan:
-                    ei_kw = dict(ei_batch=ei.learn_batch(ei_plan[k_mb]), ei_coef=ei.coef,
+                    ei_kw = dict(ei_batch=ei.learn_batch(ei_plan[k_mb]), ei_coef=ei.coef, ei_cap=cfg.ei_grad_cap,
                                  ei_grad_probe=(upd % 25 == 0 and k_mb == min(ei_plan)))
                 stats.append(updater(*mb_args(mb_h, mb), compiled=len(mb_h) == cfg.minibatch,
                                      **({"explored_item": f_item[mb_h]} if f_item is not None else {}), **ei_kw))
                 if ei_kw:
-                    ei.learned(ei_plan[k_mb], updater.ei_loss, updater.ei_seconds)
+                    ei.learned(ei_plan[k_mb], updater.ei_loss, updater.ei_seconds, updater.ei_grad_metrics)
                     ei.grad_metrics.update(updater.ei_grad_metrics)
             stats = torch.stack(stats).cpu().numpy() if stats else None
             if ei is not None:

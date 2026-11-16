@@ -41,7 +41,7 @@ def live(tmp_path):
                 break
             env.step([0, 0])
         assert ei.search.eligible(raw.obs)
-        yield cfg, raw, model, ei
+        yield cfg, raw, model, ei, env
     finally:
         env.close()
 
@@ -53,7 +53,7 @@ def live_probs(ei, raw, g):
 
 
 def test_fitted_label_moves_the_preferred_row_of_the_live_policy(live):
-    cfg, raw, model, ei = live
+    cfg, raw, model, ei, _ = live
     g = ei.search.eligible(raw.obs)[0]
     model.eval()
     before, lg = live_probs(ei, raw, g)
@@ -96,12 +96,30 @@ def test_target_is_flat_when_values_are_equal_and_sharp_when_one_wins():
     assert reason == "accepted" and t["search_choice"] == 1
     assert t["target_prob"][1] > 0.94 and t["target_prob"][3] == prior[3]
     assert t["mc_best_gain"] == pytest.approx(1.0) and t["weight"] == 1.0
-    # one copy of eight differs: the label is accepted, tilted, and its weight is below 1
+    # the network's own choice loses ONE copy of eight: exactly one standard error, not a signal
     one = np.ones((8, 3), np.float32)
     one[0, 0] = 0.0
-    t, reason = policy_target(prior, [0, 1, 2], one, np.ones((8, 3), bool))
-    assert reason == "accepted" and t["target_prob"][0] < prior[0]
-    assert 0.0 < t["weight"] < 1.0
+    assert policy_target(prior, [0, 1, 2], one, np.ones((8, 3), bool))[1] == "no_signal"
+    # the first version (shrink 0) accepted it, with a weight below 1
+    t, reason = policy_target(prior, [0, 1, 2], one, np.ones((8, 3), bool), shrink=0)
+    assert reason == "accepted" and t["target_prob"][0] < prior[0] and 0.0 < t["weight"] < 1.0
+    # it loses THREE of eight: accepted, and the tilt uses the advantage minus one standard error
+    three = np.ones((8, 3), np.float32)
+    three[:3, 0] = 0.0
+    t, reason = policy_target(prior, [0, 1, 2], three, np.ones((8, 3), bool))
+    d = np.array([1, 1, 1, 0, 0, 0, 0, 0], float)
+    expect = d.mean() - d.std(ddof=1) / np.sqrt(8)
+    assert reason == "accepted" and t["weight"] == 1.0 and t["target_prob"][0] < prior[0]
+    np.testing.assert_allclose(t["signal"], [0, expect, expect], rtol=1e-6)
+    # pure noise around equal values: on average the target must stay close to the prior (no flattening)
+    rng = np.random.default_rng(3)
+    p2 = np.array([0.9, 0.1], np.float32)
+    kept = []
+    for _ in range(400):
+        noise = (rng.random((8, 2)) < 0.5).astype(np.float32) * 1.1
+        t, reason = policy_target(p2, [0, 1], noise, np.ones((8, 2), bool), temperature=0.2)
+        kept.append(t["target_prob"][0] if t is not None else p2[0])
+    assert np.mean(kept) > 0.85, np.mean(kept)
 
 
 def test_partial_mask_equals_plain_step_of_that_slot():
@@ -118,3 +136,85 @@ def test_partial_mask_equals_plain_step_of_that_slot():
             np.testing.assert_array_equal(a.state_hash(), b.state_hash())
         assert a.state_hash()[1] != start[1]
         np.testing.assert_array_equal(a.state_hash()[[0, 2]], start[[0, 2]])
+
+
+def dummy_ppo_args(cfg, model, batch):
+    with torch.no_grad():
+        logits, value = model(batch["obs"])
+        actions = logits.argmax(-1)
+        logp = logits.log_softmax(-1).gather(1, actions[:, None]).squeeze(1)
+    args = [batch["obs"], actions, logp, torch.zeros_like(value), value, value]
+    if cfg.aux_heads:
+        args.extend([torch.zeros_like(value)] * 4)
+    return args
+
+
+def test_imitation_gradient_is_capped_against_the_ppo_gradient(live):
+    from sts2train.ppo import MinibatchUpdater
+    cfg, raw, model, ei, _ = live
+    g = ei.search.eligible(raw.obs)[0]
+    model.eval()
+    before, lg = live_probs(ei, raw, g)
+    c = [j for j in ei.search._candidates(raw.obs, g, int(lg.argmax()), lg) if lg[j] > -1e8]
+    leaves = np.zeros((8, len(c)), np.float32)
+    leaves[:, -1] = 1.2
+    target, _ = policy_target(before, c, leaves, np.ones_like(leaves, dtype=bool))
+    row = dict(obs={k: raw.obs[k][g].copy() for k in model.input_buffers}, **target)
+    batch = batch_rows([row], model, torch.device("cpu"), cfg.max_rows)
+    model.train()
+    opt = torch.optim.Adam(model.parameters(), lr=0.0)            # the weights stay put: three gradients, one point
+    updater = MinibatchUpdater(model, opt, cfg, False, torch.device("cpu"))
+    seen = {}
+    updater.grad_probe = lambda m: seen.update(g=[None if p.grad is None else p.grad.detach().clone()
+                                                  for p in m.parameters()])
+    args = dummy_ppo_args(cfg, model, batch)
+    updater(*args, compiled=False)
+    ppo = seen["g"]
+    updater(*args, compiled=False, ei_batch=batch, ei_coef=0.2, ei_cap=0.0)
+    free, ratio = seen["g"], updater.ei_grad_metrics["ei_gradient_norm_ratio"]
+    assert updater.ei_grad_metrics["ei_gradient_scale"] == 1.0 and ratio > 0
+    updater(*args, compiled=False, ei_batch=batch, ei_coef=0.2, ei_cap=ratio / 4)
+    capped = seen["g"]
+    assert updater.ei_grad_metrics["ei_gradient_scale"] == pytest.approx(0.25, rel=1e-4)
+
+    def part(full):          # the imitation part = total minus the PPO gradient, on the shared parameters
+        return torch.cat([(f - p).flatten() for f, p in zip(full, ppo) if f is not None and p is not None])
+    a, b = part(free), part(capped)
+    shared = torch.cat([p.flatten() for f, p in zip(free, ppo) if f is not None and p is not None])
+    touched = torch.cat([(f - p).abs().sum().reshape(1) for f, p in zip(free, ppo) if f is not None and p is not None])
+    assert float(a.norm()) > 0 and float(touched.max()) > 0
+    np.testing.assert_allclose(float(b.norm() / a.norm()), 0.25, rtol=1e-3)
+    assert float(torch.dot(a, b) / (a.norm() * b.norm())) > 0.9999
+    assert float(a.norm()) <= ratio * float(shared.norm()) * 1.001   # the logged ratio is the uncapped size
+
+
+def test_gain_audit_fills_the_gate_statistic_and_the_gate_stops_learning(live):
+    cfg, raw, model, ei, env = live
+    cfg.ei_gain_audit, cfg.ei_gate_min = 1.0, 3
+    rows = []
+    for _ in range(40):
+        if ei.search.eligible(raw.obs):
+            ei.phase(env, 1)
+            rows = [r for r in ei.replay.rows + ei.diagnostic_rows if "independent_soft_gain" in r]
+            if rows:
+                break
+        env.step([0, 0])
+    assert rows, "no accepted label was audited in 40 steps"
+    assert len(ei.gains) == len(rows) == ei.phase_metrics["ei_independent_gain_n"]
+    for r in rows:
+        assert np.isfinite(r["independent_soft_gain"]) and abs(r["independent_soft_gain"]) <= 1.2
+        assert r["independent_q"].shape == r["candidate_indices"].shape
+    # the gate: enough audits with a mean below zero by a standard error -> no imitation batches, coefficient 0
+    ei.gains = [-0.02, -0.01, -0.03, -0.02]
+    assert ei.gate()
+    ei.gate_off = True
+    assert ei.learning_plan(5, 8) == {} and ei.coef == 0.0
+    state = ei.state_dict()
+    assert state["gate_off"] and state["gains"] == ei.gains
+    ei.gains = [0.02, 0.01, 0.03, -0.01]
+    assert not ei.gate()
+    ei.gate_off = False
+    ei.learning_plan(5, 8)
+    assert ei.coef > 0
+    ei.gains = [-0.02, -0.01]                                     # fewer than the minimum: the gate stays open
+    assert not ei.gate()

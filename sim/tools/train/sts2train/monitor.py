@@ -143,8 +143,6 @@ class Monitor:
                 rules += [
                     {"name": "ei_policy_kl_high", "type": "above", "field": "ei_probe_policy_kl_combat",
                      "threshold": 0.02, "for": 3},
-                    {"name": "ei_gradient_ratio_high", "type": "above", "field": "ei_gradient_norm_ratio",
-                     "threshold": 0.25, "for": 3},
                 ]
             notifiers = []
             if mc.alert_cmd:
@@ -367,6 +365,14 @@ class Monitor:
         if self.sink is not None:
             self.sink.log_metrics(row)
         if self.alerts is not None:
+            if row.get("ei_gate_changed"):
+                self.alerts.fire({"name": "ei_gate_off" if row.get("ei_gate_off") else "ei_gate_on"}, "",
+                                 row.get("update"),
+                                 f"EI label gate {'CLOSED (imitation stopped)' if row.get('ei_gate_off') else 'open'}: "
+                                 f"independent gain {row.get('ei_independent_gain')} +- {row.get('ei_independent_gain_se')} "
+                                 f"over {row.get('ei_independent_gain_n')} audited labels",
+                                 {k: row.get(k) for k in ("ei_independent_gain", "ei_independent_gain_se",
+                                                          "ei_independent_gain_n", "ei_gate_off")})
             if row.get("ei_alert_no_labels"):
                 fields = ("ei_no_labels_updates", "ei_eligible_stream", "ei_eligible_endpoints", "ei_rejected")
                 self.alerts.fire({"name": "ei_no_labels"}, "", row.get("update"),

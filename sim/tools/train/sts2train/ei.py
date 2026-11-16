@@ -22,7 +22,7 @@ from .features import obs_to_torch
 from .fsearch import BAD_BITS, ROOMS, R_CAP, R_ERR, R_LOST, R_WON, FightSearcher, outcome_leaf
 from .lookahead import Desync, det_seed, inv_branch_seed, trim_padding
 
-VERSION = "ei-fight-policy-v1"
+VERSION = "ei-fight-policy-v2"      # v2: shrunk paired advantages, independent gain audit and gate, gradient cap
 ROLL_CAP = 600
 
 
@@ -44,7 +44,10 @@ def resolve_ei(cfg):
         raise ValueError("EI needs K >= 2, uses <= 4 and batch_states <= 32")
     if cfg.ei_states > cfg.ei_max_states or cfg.ei_rooms not in ("boss", "elite+boss"):
         raise ValueError("invalid EI state budget or rooms")
-    for name in ("ei_share", "ei_audit_fraction", "ei_temperature", "ei_tilt", "ei_coef"):
+    if int(cfg.ei_gate_min) != cfg.ei_gate_min or cfg.ei_gate_min < 0 or not 0 <= cfg.ei_gain_audit <= 1:
+        raise ValueError("EI gate minimum must be a nonnegative integer and the gain audit fraction in [0,1]")
+    for name in ("ei_share", "ei_audit_fraction", "ei_temperature", "ei_tilt", "ei_coef", "ei_grad_cap", "ei_shrink",
+                 "ei_gain_audit"):
         if not math.isfinite(getattr(cfg, name)) or getattr(cfg, name) < 0:
             raise ValueError(f"{name} must be finite and nonnegative")
     if not 0 <= cfg.ei_share < 1 or not 0 <= cfg.ei_audit_fraction <= 1 or cfg.ei_temperature == 0:
@@ -78,8 +81,15 @@ def public_digest(obs):
     return h.hexdigest()
 
 
-def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0):
-    """Prior tilt on common complete determinizations, retaining unsearched mass."""
+def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0, shrink=1.0):
+    """Prior tilt on common complete determinizations, retaining unsearched mass.
+
+    Column 0 is the network's own choice. With ``shrink`` > 0 the tilt of a candidate is its mean PAIRED advantage
+    over that choice, pulled toward zero by ``shrink`` standard errors (floor 0.005): a difference the copies cannot
+    tell from noise moves nothing, so a noisy search does not flatten what the network already knows. A label whose
+    every advantage shrinks to zero is refused (``no_signal``). ``shrink`` 0 is the first version (raw means, weight
+    from best against worst).
+    """
     common = valid.all(1)
     n, r = int(common.sum()), len(valid)
     if n < max(2, math.ceil(0.75 * r)):
@@ -94,17 +104,25 @@ def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0
         return None, "equal_q"
     pair = y[:, hi] - y[:, lo]
     se = float(pair.std(ddof=1) / math.sqrt(n))
+    paired = y - y[:, :1]
+    delta, delta_se = paired.mean(0), paired.std(0, ddof=1) / math.sqrt(n)
+    if shrink > 0:
+        signal = np.sign(delta) * np.maximum(0.0, np.abs(delta) - shrink * np.maximum(delta_se, 0.005))
+        if not np.any(signal != 0):
+            return None, "no_signal"
+    else:
+        signal = q - q.max()
     c = np.asarray(candidates)
     mass = float(prior[c].sum())
     if mass <= 0:
         return None, "zero_mass"
     pc = prior[c] / mass
-    z = np.log(np.maximum(pc, 1e-4)) + tilt * (q - q.max()) / temperature
+    z = np.log(np.maximum(pc, 1e-4)) + tilt * signal / temperature
     target_c = np.exp(z - z.max())
     target_c /= target_c.sum()
     target = prior.copy()
     target[c] = mass * target_c
-    weight = (n / r) * min(1.0, gap / (2 * max(se, 0.01)))
+    weight = n / r if shrink > 0 else (n / r) * min(1.0, gap / (2 * max(se, 0.01)))
     order = np.argsort(-q, kind="stable")
     runner_se = float((y[:, order[0]] - y[:, order[1]]).std(ddof=1) / math.sqrt(n))
     positive = target > 0
@@ -112,6 +130,8 @@ def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0
     return dict(target_prob=target.astype(np.float32), weight=weight, q_mean=q.astype(np.float32),
                 q_se=(y.std(0, ddof=1) / math.sqrt(n)).astype(np.float32), common_count=n,
                 gap=gap, paired_se=se, runner_se=runner_se, candidate_mass=mass, target_kl=kl,
+                advantage=delta.astype(np.float32), advantage_se=delta_se.astype(np.float32),
+                signal=np.asarray(signal, np.float32),
                 target_entropy=float(-(target[positive] * np.log(target[positive])).sum()),
                 search_choice=int(c[hi]), mc_best_gain=float(q[hi] - q[0]),
                 mc_soft_gain=float(target_c @ q - pc @ q)), "accepted"
@@ -445,6 +465,10 @@ class ExpertIteration:
                 self.budget.seconds_per_state = float(measurement["seconds_per_searched_state"])
         self.totals = Counter((state or {}).get("totals", {}))
         self.no_labels = int((state or {}).get("no_labels", 0))
+        # Independent gain of accepted labels (fresh R32 copies) and the gate it drives.
+        self.gains = [float(x) for x in (state or {}).get("gains", [])]
+        self.gate_off = bool((state or {}).get("gate_off", False))
+        self.grad_ratios, self.grad_scales = [], []
         if state:
             if state["version"] != VERSION or state["seed"] != cfg.ei_seed:
                 raise ValueError("EI algorithm/seed changed on resume")
@@ -511,8 +535,23 @@ class ExpertIteration:
         self.budget.observe(seconds, self.phase_metrics["ei_searched"])
         self.totals["search_s"] += seconds
         self.losses, self.exposures, self.replay_seconds = [], [], 0.0
+        self.grad_ratios, self.grad_scales = [], []
         self.grad_metrics = {}
         return seconds
+
+    def gain_stats(self):
+        """Mean and standard error of the independent soft gain over the last 1000 audited accepted labels."""
+        g = np.asarray(self.gains[-1000:], np.float64)
+        if len(g) < 2:
+            return (float(g.mean()) if len(g) else None), None
+        return float(g.mean()), float(g.std(ddof=1) / math.sqrt(len(g)))
+
+    def gate(self):
+        """True = stop learning from labels: enough audits and their mean gain is below zero by a standard error."""
+        if not self.cfg.ei_gate_min or len(self.gains) < self.cfg.ei_gate_min:
+            return False
+        mean, se = self.gain_stats()
+        return bool(se is not None and mean + se < 0)
 
     def _phase(self, stream, update):
         search, obs = self.search, self.search.env.obs
@@ -561,7 +600,7 @@ class ExpertIteration:
             prior /= prior.sum()
             prior = prior.astype(np.float32)
             target, reason = policy_target(prior, c, leaves, valid, temperature=self.cfg.ei_temperature,
-                                           tilt=self.cfg.ei_tilt)
+                                           tilt=self.cfg.ei_tilt, shrink=self.cfg.ei_shrink)
             gi = obs["global_i"][g]
             row = dict(key=identity, obs=snap, candidate_indices=np.asarray(c, np.int32),
                        candidate_rows=snap["cand"][c].copy(), candidate_mask=np.ones(len(c), bool),
@@ -610,6 +649,29 @@ class ExpertIteration:
             else:
                 reject[reason] += 1
             records.append(row)
+        # Honest check of the accepted labels: fresh R32 copies with their own seeds, never used as labels. The gain
+        # of moving from the prior to the target, valued on those copies, says whether a label is an improvement.
+        update_gains = []
+        gain_ids = [i for i, row in enumerate(records) if row["acceptance"] == "accepted"
+                    and self.audit_rng.random() < self.cfg.ei_gain_audit]
+        if gain_ids:
+            fresh = search.outcomes([(plans[i][0], plans[i][1], plans[i][2] + "/gain") for i in gain_ids], 32)
+            for i, (go, gl, _, _) in zip(gain_ids, fresh):
+                ok = np.isin(go, (R_WON, R_LOST)).all(1)
+                if ok.sum() < 24:
+                    continue
+                row = records[i]
+                c = row["candidate_indices"]
+                b = gl[ok].astype(np.float64).mean(0)
+                old, new = row["old_prob"][c].astype(np.float64), row["target_prob"][c].astype(np.float64)
+                row["independent_q"] = b.astype(np.float32)
+                row["independent_soft_gain"] = float((new - old) @ b / old.sum())
+                row["independent_best_gain"] = float(b[int(np.flatnonzero(c == row["search_choice"])[0])] - b[0])
+                update_gains.append(row["independent_soft_gain"])
+        self.gains = (self.gains + update_gains)[-2000:]
+        gate = self.gate()
+        gate_changed, self.gate_off = gate != self.gate_off, gate
+        gain_mean, gain_se = self.gain_stats()
         # Rich public roots plus paired outcomes include uninformative/value-only records.
         if records:
             def encode(x):
@@ -644,7 +706,12 @@ class ExpertIteration:
                        ei_rollout_capped=sum(int((r["outcomes"] == R_CAP).sum()) for r in records),
                        ei_rollout_total=sum(r["outcomes"].size for r in records),
                        ei_continuation_overflow=search.overflow, ei_invalid_by_kind=dict(search.invalid_kinds),
-                       ei_fight_value_loss=None, ei_origin_violations=0, ei_isolation_violations=0)
+                       ei_fight_value_loss=None, ei_origin_violations=0, ei_isolation_violations=0,
+                       ei_independent_gain=gain_mean, ei_independent_gain_se=gain_se,
+                       ei_independent_gain_n=len(self.gains), ei_independent_gain_update=mean(update_gains),
+                       ei_independent_best_gain_update=mean([r["independent_best_gain"] for r in records
+                                                             if "independent_best_gain" in r]),
+                       ei_gain_audits=len(update_gains), ei_gate_off=self.gate_off, ei_gate_changed=gate_changed)
         for field in ("candidate_mass", "gap", "paired_se", "runner_se", "target_entropy", "target_kl", "mc_best_gain", "mc_soft_gain"):
             metrics["ei_" + field] = mean([r[field] for r in accepted_rows])
         for name in ("rollout_steps", "fwd_rows", "fwd_calls", "t_forward", "t_features", "t_env_rollout", "t_branch"):
@@ -700,7 +767,7 @@ class ExpertIteration:
 
     def learning_plan(self, update, calls):
         self.diagnostic_rows = [row for row in self.diagnostic_rows if update - row["created_update"] <= self.cfg.ei_ttl]
-        self.coef = coefficient(self.cfg, update)
+        self.coef = 0.0 if self.gate_off else coefficient(self.cfg, update)
         return self.replay.plan(update, calls) if self.coef > 0 else {}
 
     def learn_batch(self, ids):
@@ -709,11 +776,14 @@ class ExpertIteration:
         self.pending_batch_seconds = time.perf_counter() - started
         return batch
 
-    def learned(self, ids, loss, seconds):
+    def learned(self, ids, loss, seconds, grad=None):
         self.replay.consume(ids)
         self.losses.append(float(loss))
         self.exposures.extend(ids)
         self.replay_seconds += seconds + self.pending_batch_seconds
+        if grad and grad.get("ei_gradient_norm_ratio") is not None:
+            self.grad_ratios.append(float(grad["ei_gradient_norm_ratio"]))
+            self.grad_scales.append(float(grad["ei_gradient_scale"]))
 
     def replay_bytes(self):
         return sum(v.nbytes for row in self.replay.rows for v in list(row["obs"].values())
@@ -724,7 +794,7 @@ class ExpertIteration:
         phase = self.phase_metrics
         times = self.phase_seconds
         ages = [update - self.replay.rows[i]["created_update"] for i in self.exposures]
-        return dict(phase, ei_imitation_kl=float(np.mean(self.losses)) if self.losses else None,
+        out = dict(phase, ei_imitation_kl=float(np.mean(self.losses)) if self.losses else None,
                     ei_coef=self.coef, ei_effective_coef=self.coef * len(self.losses) / max(1, calls),
                     ei_active_step_share=len(self.losses) / max(1, calls), ei_exposures=len(self.exposures),
                     ei_unique_labels=len(set(self.exposures)), ei_replay_size=len(self.replay.rows),
@@ -739,10 +809,15 @@ class ExpertIteration:
                     ei_ppo_updates_per_hour=3600 / max(1e-9, phase["ei_search_s"] + base_seconds),
                     ei_replay_array_bytes=self.replay_bytes(),
                     **self.grad_metrics)
+        # Per update: the mean uncapped size of the imitation gradient against the PPO gradient, and the mean scale
+        # the cap applied to it (1 = not capped).
+        out.update(ei_gradient_norm_ratio=float(np.mean(self.grad_ratios)) if self.grad_ratios else None,
+                   ei_gradient_scale=float(np.mean(self.grad_scales)) if self.grad_scales else None)
+        return out
 
     def state_dict(self):
         return dict(version=VERSION, seed=self.cfg.ei_seed, start_update=self.cfg.ei_start_update,
                     selection_rng=self.select_rng.bit_generator.state, audit_rng=self.audit_rng.bit_generator.state,
                     replay=self.replay.state_dict(), diagnostic_rows=self.diagnostic_rows,
                     budget=self.budget.state_dict(), totals=dict(self.totals),
-                    no_labels=self.no_labels)
+                    no_labels=self.no_labels, gains=list(self.gains), gate_off=self.gate_off)
