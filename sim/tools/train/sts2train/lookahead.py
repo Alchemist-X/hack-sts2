@@ -176,8 +176,9 @@ def _new_stats() -> dict:
                                    "dedup", "to_torch", "model", "classify", "shadow", "rebuild", "init")}}
 
 
-TRIM_TABLES = (("hand", "card_id", "hand_slot", ("hand", "hand_f", "hand_dmg")),
-               ("enemies", "present", "target_slot", ("enemies", "enemy_intents", "enemy_powers")),
+TRIM_TABLES = (("hand", "card_id", "hand_slot", ("hand", "hand_f", "hand_dmg", "hand_calc")),
+               ("enemies", "present", "target_slot", ("enemies", "enemy_intents", "enemy_powers",
+                                                       "enemy_arrows", "enemy_forecast", "enemy_forecast_x")),
                ("potions", "potion_id", "potion_slot", ("potions",)))
 
 
@@ -197,7 +198,8 @@ def trim_padding(x: dict[str, torch.Tensor], spec: ModelSpec) -> dict[str, torch
             n = max(n, int(ptr.max()) + 1)
         n = max(1, min(n, x[table].shape[1]))
         for name in names:
-            y[name] = x[name][:, :n]
+            if name in x:
+                y[name] = x[name][:, :n]
     return y
 
 

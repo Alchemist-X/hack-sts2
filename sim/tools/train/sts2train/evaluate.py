@@ -329,7 +329,7 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
                    loop_breaker_k: int = DEFAULT_K, policy: str = "greedy", sample_seed: int = 0, repeat: int = 0,
                    parent_seedset: dict | None = None, log=print, allow_blind: bool = False,
                    blind_purpose: str | None = None, macros=None, force=None, force_mode: str = FORCE_MODES[0],
-                   force_seed: int = 0, mask_source: dict | None = None) -> dict:
+                   force_seed: int = 0, mask_source: dict | None = None, fight_search: dict | None = None) -> dict:
     """Play `seedset` with `model` (`policy` greedy, or sample with the play RNG of (`sample_seed`, game, `repeat`))
     and write the protocol run directory `out_dir`; returns the report (with the loop breaker's totals under
     ``loop_breaker``, the cycle detector's under ``cycles``). `parent_seedset` (a slice's full set: identity and the
@@ -397,6 +397,19 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
         act = sample_policy(model, device, heads, breaker, seed=sample_seed, repeat=repeat,
                             **({"force": fc} if fc is not None else {}))
     ss = PG.validate_seedset(dict(seedset)) if isinstance(seedset, dict) else PG.load_seedset(seedset)
+    searcher = None
+    if fight_search:
+        # Lazy: the plain evaluation path must not load the search implementation.
+        import hashlib
+
+        from .fsearch import FightSearcher
+
+        searcher = FightSearcher(model, **fight_search, threads=threads, device=device,
+                                 content=ss["content"], macros=macros, log=log)
+        act = searcher.wrap(act)
+        fs_hash = hashlib.sha256(json.dumps(fight_search, sort_keys=True).encode()).hexdigest()[:12]
+        name += f":fsearch-{fs_hash}"
+        phash += f"+fsearch:{fs_hash}"
     keys = [PG.game_key(g) for g in ss["games"]]
     drops = DropCounter(model, device)
     act = drops.wrap(act)
@@ -406,6 +419,9 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
             "sample_seed": int(sample_seed) if policy == "sample" else None,
             "repeat": int(repeat) if policy == "sample" else None}
     extra = {"heads": ["win_prob", "combat_hp_pred"]} if heads is not None else {}
+    if fight_search:
+        extra["fight_search"] = {"algorithm": "honest-outcome-v1", **fight_search, "hp_w": 0.2,
+                                 "roll_cap": 600, "information": "determinized"}
     extra["loop_breaker"] = {"mode": breaker.mode, "k": breaker.k, "window": breaker.window,
                              "leave_kinds": list(breaker.leave_kinds)}
     extra["eval_mode"] = mode
@@ -454,8 +470,16 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
         rep["eval_mode"] = mode
         log(f"UI revisit cycles ({mode['name']}): {cy['cycles']} (rest {cy['cycles_rest']}, shop "
             f"{cy['cycles_shop']}) in {cy['games_with_cycle']}/{cy['games']} games; stuck {cy['stuck']}")
+        if searcher is not None:
+            rep["fight_search"] = searcher.write(out_dir)
+            report_path = Path(out_dir) / "report.json"
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            report["fight_search"] = rep["fight_search"]
+            report_path.write_text(json.dumps(report, indent=1), encoding="utf-8")
         return rep
     finally:
+        if searcher is not None:
+            searcher.close()
         model.train(was_training)
 
 
@@ -502,7 +526,7 @@ def evaluate(seedset: str, checkpoint: str, out_dir: str, *, threads: int = 8, d
              loop_breaker_k: int = DEFAULT_K, policy: str = "greedy", sample_seed: int = 0, repeats: int = 1,
              chunk: str | None = None, log=print, allow_blind: bool = False,
              blind_purpose: str | None = None, macros=None, force=None, force_mode: str = FORCE_MODES[0],
-             mask_drop_potion: str = "auto") -> dict:
+             mask_drop_potion: str = "auto", fight_search: dict | None = None) -> dict:
     """`sts2train eval`: load `checkpoint` for the library sts2vec loads (`load_checkpoint(library=...)`: refused with
     `SpecMismatch` before any game, widened when its embedded enums only gained members) and evaluate it. The weights
     hash is the checkpoint's (a widened model adds only zero rows). `repeats` > 1 (sample mode): ``out_dir/r<k>``
@@ -546,7 +570,7 @@ def evaluate(seedset: str, checkpoint: str, out_dir: str, *, threads: int = 8, d
                                    sample_seed=sample_seed, repeat=r, parent_seedset=parent, log=log,
                                    allow_blind=allow_blind, blind_purpose=blind_purpose, macros=macros or None,
                                    force=force, force_mode=force_mode, force_seed=sample_seed,
-                                   mask_source=mask_src))
+                                   mask_source=mask_src, fight_search=fight_search))
     if repeats == 1:
         return reps[0]
     rows = [{"repeat": r, "dir": f"r{r}", "games": x["headline"]["games"],
