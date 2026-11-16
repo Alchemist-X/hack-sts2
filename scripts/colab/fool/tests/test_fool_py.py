@@ -20,6 +20,7 @@ import tarfile
 import tempfile
 import unittest
 import warnings
+import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -29,6 +30,7 @@ import fool_cuda_check  # noqa: E402
 import fool_common as C  # noqa: E402
 import fool_guard  # noqa: E402
 import fool_report  # noqa: E402
+import fool_search_final  # noqa: E402
 import fool_sessions_merge  # noqa: E402
 import fool_smoke_check  # noqa: E402
 import fool_status  # noqa: E402
@@ -454,6 +456,54 @@ class TestGuardReplayRun1(unittest.TestCase):
 
 
 class TestAlertStatusReport(unittest.TestCase):
+    def test_search_chunk_refuses_mismatched_or_unreplayable_games(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            write_eval(out, C.AB_SET, .4, n=2)
+            keys = sorted(C.game_progress(out))
+            ss = dict(name="unit", games=[dict(character="FOOL", seed=k[5:]) for k in keys])
+            config = dict(weights_hash="same", eval_setting=dict(setting="S", preset="S1"), seedset=ss)
+            (out / "config.json").write_text(json.dumps(config))
+            (out / "report.json").write_text(json.dumps(dict(headline=dict(replayable=2))))
+            (out / "fsearch_report.json").write_text(json.dumps(dict(preset="S1")))
+            for p in (out / "games").glob("*.json"):
+                value = json.loads(p.read_text())
+                value["replayable"] = True
+                p.write_text(json.dumps(value))
+            fool_search_final.validate_chunk(out, keys, "same", "S1")
+            with self.assertRaises(ValueError):
+                fool_search_final.validate_chunk(out, keys, "different", "S1")
+            with self.assertRaises(ValueError):
+                fool_search_final.validate_chunk(out, keys[::-1], "same", "S1")
+            p = next((out / "games").glob("*.json"))
+            value = json.loads(p.read_text())
+            value["replayable"] = False
+            p.write_text(json.dumps(value))
+            with self.assertRaises(ValueError):
+                fool_search_final.validate_chunk(out, keys, "same", "S1")
+
+    def test_search_row_uses_same_game_network_subset(self):
+        r = Run()
+        out = r.run / "evals" / "final" / "ab-final-search"
+        out.mkdir(parents=True)
+        network = dict(games=16, mean=.4, lo=.3, hi=.5, wins=0)
+        search = dict(games=16, mean=.5, lo=.4, hi=.6, wins=1)
+        p = dict(n=16, mean=.1, lo=.05, hi=.15, better=16, worse=0, same=0)
+        (out / "report.json").write_text(json.dumps(dict(preset="S1", games=16, requested_games=128,
+            network=network, search=search, paired=p, status="timed_out")))
+        res = fool_report.build(r.run, env_for(SEARCH_FINAL="S1"))
+        self.assertEqual(res["search_final"]["paired"]["n"], 16)
+        md = fool_report.markdown(res)
+        self.assertIn("S 带战斗搜索 S1，16 局（同局 N → S）", md)
+        self.assertIn("完成 16/128 局", md)
+        self.assertIn("0.4000 [0.3000, 0.5000] | 0.5000", md)
+        self.assertIsNone(fool_report.build(r.run, env_for())["search_final"])
+        p.update(n=1, lo=None, hi=None, better=1)
+        (out / "report.json").write_text(json.dumps(dict(preset="S1", games=1, requested_games=1,
+            network=network, search=search, paired=p, status="complete")))
+        md = fool_report.markdown(fool_report.build(r.run, env_for(SEARCH_FINAL="S1", SEARCH_FINAL_GAMES="1")))
+        self.assertIn("+0.1000 [—, —]", md)
+
     def test_alert_push_dry(self):
         r = Run()
         sys_stdin = sys.stdin
@@ -874,6 +924,40 @@ class SecondSessionProvisionTests(unittest.TestCase):
         self.assertEqual(rc, 0, out); self.assertNotIn("BASE_TOL", out)
         rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(BASE_TOL="0.10"))
         self.assertNotEqual(rc, 0); self.assertIn("BASE_TOL is set", out)
+
+    def test_stage_search_knobs_and_old_bundle_refusal(self):
+        def bundle(name, new):
+            b = self.d / f"{name}.tar.gz"
+            src = self.d / ("src-" + name) / name
+            (src / "fool").mkdir(parents=True)
+            (src / "fool" / "fool_chain.sh").write_text("SEARCH_FINAL SEARCH_FINAL_GAMES SEARCH_FINAL_S\n")
+            if new:
+                (src / "fool" / "fool_search_final.py").write_text("# chunk runner\n")
+                (src / "wheels").mkdir()
+                with zipfile.ZipFile(src / "wheels" / "sts2train_smoke-0.2.0-py3-none-any.whl", "w") as z:
+                    z.writestr("sts2train/eval_settings.py", "S1\n")
+                    z.writestr("sts2train/fsearch_eval.py", "--fight-search-preset\n")
+                    z.writestr("sts2train/fsearch_check.py", "# check\n")
+            with tarfile.open(b, "w:gz") as tf:
+                tf.add(src, arcname=name)
+            return b
+        good, old = bundle("sts2fool-search", True), bundle("sts2fool-old-search", False)
+        env = self.env(SEARCH_FINAL="S1", SEARCH_FINAL_GAMES="128", SEARCH_FINAL_S="900", AB_SET=C.AB_SET)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)], env)
+        self.assertEqual(rc, 0, out)
+        for line in ('SEARCH_FINAL="S1"', 'SEARCH_FINAL_GAMES="128"', 'SEARCH_FINAL_S="900"'):
+            self.assertIn(line, out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], env)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("require a new bundle", out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env())
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn('SEARCH_FINAL="', out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)], self.env(SEARCH_FINAL="S2"))
+        self.assertNotEqual(rc, 0)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)], self.env(SEARCH_FINAL="S1"))
+        self.assertNotEqual(rc, 0)
+        self.assertIn("needs AB_SET", out)
 
     def test_stage_inputs_v3_knob(self):
         def bundle(name, knows):

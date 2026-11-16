@@ -293,6 +293,37 @@ check "chain dry-run wrote nothing" test ! -d "$T/n8/runs"
 (SPEC=$T/n8/line.env bash "$FD/fool_go.sh" --dry-run > "$T/n8/log2" 2>&1)
 check "go dry-run" grep -q "dead-man at" "$T/n8/log2"
 
+echo "== 12 official final search, partial failure, timeout and resume"
+SSPEC=("${V3SPEC[@]}" AB_SET=fool-a10-ab-s512 SEARCH_FINAL=S1 SEARCH_FINAL_GAMES=18 SEARCH_FINAL_S=30
+       "SEARCH_CHECK=\"python3 $HERE/stubs.py search-check\"" "SEARCH_EVAL=\"python3 $HERE/stubs.py search\"")
+mkspec n12 $(( $(date +%s) - 600 )) "${SSPEC[@]}"
+(bash "$FD/fool_chain.sh" "$T/n12/line.env" --dry-run > "$T/n12/dry" 2>&1)
+check "12: dry-run names preset, subset and cap" grep -q 'SEARCH_FINAL=S1, first 18 games.*cap 30s' "$T/n12/dry"
+runchain n12 STUB_SEARCH_SECOND=fail
+R=$T/n12/runs/r1
+check "12: GPU check passed before training" grep -q '"ok": true' "$R/stage0-search.json"
+check "12: partial failure retained 16 games" python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["games"]==16 and r["status"]=="failed" and r["paired"]["n"]==16 and r["preset"]=="S1"' "$R/evals/final/ab-final-search/report.json"
+check "12: ordinary results retained" test -f "$R/evals/final/compare-ab.json" -a -f "$R/evals/final/a0/report.json"
+check "12: summary clearly labels S with game count" grep -q 'S 带战斗搜索 S1，16 局（同局 N → S）' "$R/final/summary.md"
+check "12: done after failure" test "$(ndone n12)" = 1
+marker=$(cat "$R/evals/final/ab-final-search/chunks/000/COMPLETE.json")
+runchain n12
+check "12: resume finished exact 18 games" python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["games"]==18 and r["status"]=="complete" and r["paired"]["n"]==18 and abs(r["paired"]["mean"]-.01)<1e-12' "$R/evals/final/ab-final-search/report.json"
+check "12: completed chunk reused" test "$(cat "$R/evals/final/ab-final-search/chunks/000/COMPLETE.json")" = "$marker"
+mkspec n12t $(( $(date +%s) - 600 )) "${SSPEC[@]}" SEARCH_FINAL_S=10
+runchain n12t STUB_SEARCH_SECOND=timeout
+check "12t: timeout retained first chunk" python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["games"]==16 and r["status"]=="timed_out"' "$T/n12t/runs/r1/evals/final/ab-final-search/report.json"
+check "12t: timeout ends done" test "$(ndone n12t)" = 1
+mkspec n12g $(( $(date +%s) - 600 )) "${SSPEC[@]}"
+runchain n12g STUB_SEARCH_CHECK_OK=0
+check "12g: broken search check stops before main training" not grep -q 'run=r1 ' "$T/n12g/calls"
+check "12g: search check failure ends done" grep -q 'stage 0 failed (fight-search GPU check): done$' <(lastline n12g)
+mkspec n12bad $(( $(date +%s) - 600 )) SEARCH_FINAL=S2
+runchain n12bad
+check "12bad: unknown preset rejected" grep -q "SEARCH_FINAL 'S2' needs S1 or empty" "$T/n12bad/log"
+check "off by default: no search result" test ! -e "$T/n1/runs/r1/evals/final/ab-final-search"
+check "dry-run shows disabled defaults" grep -q 'SEARCH_FINAL=empty (off), SEARCH_FINAL_GAMES=128, SEARCH_FINAL_S=900' "$T/n8/log"
+
 echo "== 9 dead-man"
 mkspec n9 $(( $(date +%s) - BUDGET_S + 900 + 4 ))
 (cd "$T" && SPEC=$T/n9/line.env DEADMAN_GRACE_S=2 DEADMAN_POLL=1 STUB_EV_HANG=1 bash "$FD/fool_go.sh" > "$T/n9/log" 2>&1)

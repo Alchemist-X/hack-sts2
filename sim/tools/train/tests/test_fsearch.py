@@ -76,11 +76,26 @@ def test_sync_checks_every_buffer_and_raises_on_tamper(mirror):
 
 
 @pytest.mark.parametrize("v3", [False, True])
-def test_forward_uses_model_buffers(mirror, v3):
+@pytest.mark.parametrize("v4", [False, True])
+def test_forward_uses_model_buffers(mirror, v3, v4):
+    for _ in range(40):
+        if mirror.env.obs["global_i"][0, mirror.G.is_combat] and mirror.env.obs["cand_n"][0] >= 2:
+            break
+        actions = np.full(mirror.N, -1, np.int32)
+        actions[0] = 0
+        mirror.env.step(actions)
+    assert mirror.env.obs["global_i"][0, mirror.G.is_combat]
     spec = ModelSpec.from_schema(mirror.env.schema)
+    if v4:
+        from sts2train.ppo import v4_spec
+        spec = v4_spec(spec, spec)
     bind_spec(spec)
     model = Policy(spec, d=32, s=64, depth=1, heads=4, ff_mult=2,
-                   inputs_fool=True, inputs_v3=v3).eval()
+                   inputs_fool=True, inputs_v3=v3, inputs_v4=v4).eval()
+    with torch.no_grad():
+        for name, parameter in model.named_parameters():
+            if name.startswith(("v3_", "v4_")):
+                parameter.normal_(std=0.01)
     mirror.model, mirror.spec = model, spec
     got = []
     hook = model.register_forward_pre_hook(lambda _, args: got.append(set(args[0])))
@@ -96,6 +111,43 @@ def test_forward_uses_model_buffers(mirror, v3):
         expected, _ = model(obs_to_torch(mirror.env.obs, index=np.array([0]), buffers=model.input_buffers))
     np.testing.assert_allclose(mirror._forward(mirror.env.obs, np.array([0]))[1][0],
                                expected.numpy(), rtol=1e-5, atol=1e-5)
+
+
+def test_preset_is_fixed_and_model_device_is_checked():
+    from sts2train.eval_settings import fight_search_preset, S1
+    cfg = fight_search_preset("S1")
+    assert cfg == dict(preset="S1", rooms="elite+boss", K=6, R=8, when="always", seed=0)
+    assert FightSearcher(None, **cfg).preset == "S1"
+    cfg["K"] = 7
+    with pytest.raises(ValueError, match="differ"):
+        FightSearcher(None, **cfg)
+    assert S1["K"] == 6
+    with pytest.raises(TypeError):
+        S1["K"] = 7
+    with pytest.raises(ValueError, match="tensors must be on cpu"):
+        FightSearcher(torch.nn.Linear(1, 1, device="meta"), device="cpu")
+
+
+def test_preset_cli_disallows_overrides_and_turns_breaker_off(tmp_path, monkeypatch):
+    import sts2train.evaluate as E
+    from sts2train.fsearch_eval import main
+    from sts2train.eval_settings import fight_search_preset
+
+    monkeypatch.setattr(torch, "set_num_interop_threads", lambda _: None)
+    def evaluate(*args, **kw):
+        assert kw["fight_search"] == fight_search_preset("S1")
+        assert not kw["loop_breaker"]
+        assert kw["macros"] == "all"
+        (tmp_path / "fsearch_report.json").write_text(json.dumps(dict(preset="S1", searched=1, overrides=0)))
+        return {"headline": {"games": 1, "replayable": 1}}
+    monkeypatch.setattr(E, "evaluate", evaluate)
+    argv = ["--checkpoint", "unused", "--seedset", "unused", "--out", str(tmp_path),
+            "--fight-search-preset", "S1", "--macros", "all"]
+    assert main(argv) == 0
+    for flags in (["--fs-k", "6"], ["--fight-search=elite+boss"], ["--loop-breaker=on"]):
+        with pytest.raises(SystemExit) as exc:
+            main(argv + flags)
+        assert exc.value.code == 2
 
 
 def test_off_does_not_import_search_and_matches_evaluator(tmp_path, monkeypatch):

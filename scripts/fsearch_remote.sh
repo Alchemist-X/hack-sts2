@@ -8,6 +8,8 @@
 #                                                   # tests/test_fsearch.py) of the train project
 #   scripts/fsearch_remote.sh run NAME [--cpus N] -- <fsearch_eval arguments, no --out>
 #                                                   # cwd sim/tools/train; checkpoints at /ckpt (read-only)
+# Official S uses --fight-search-preset S1. N uses --fight-search off --loop-breaker off.
+# Use identical --seedset, --chunk and --macros in both arms. Preset parameters live in eval_settings.py.
 #   scripts/fsearch_remote.sh status [NAME]              # my containers, finished games, last log lines
 #   scripts/fsearch_remote.sh fetch NAME DEST            # rsync the run dir to DEST on the Mac
 #   scripts/fsearch_remote.sh stop NAME                  # remove the container testbox-fsearch-NAME
@@ -82,8 +84,14 @@ r_run() {
   python3 - "$out/remote.json" "$name" "$(cat "$rr/SHA")" "$cpus" "$img" "$@" <<'PY'
 import json, sys, time
 p, name, sha, cpus, img, *argv = sys.argv[1:]
+preset = None
+for i, arg in enumerate(argv):
+    if arg.startswith("--fight-search-preset="):
+        preset = arg.split("=", 1)[1]
+    elif arg == "--fight-search-preset" and i + 1 < len(argv):
+        preset = argv[i + 1]
 json.dump({"name": name, "container": "testbox-fsearch-" + name, "repo_sha": sha, "cpus": int(cpus), "image": img,
-           "argv": argv, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, open(p, "w"), indent=1)
+           "preset": preset, "argv": argv, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, open(p, "w"), indent=1)
 PY
   docker run -d --rm --name "testbox-fsearch-$name" "${flags[@]}" --label "testbox_fsearch.out=$out" \
     -v "$rr/src:/src:ro" -v "$out:/out" -v "$CKPT:/ckpt:ro" \

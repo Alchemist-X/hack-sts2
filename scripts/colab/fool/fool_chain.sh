@@ -59,6 +59,8 @@
 # run's arch and the three outlets in the monitor; needs START_MODE checkpoint, the start made by `sts2train
 # transplant-v3`) EFFECT_COLS ("": when set, fool_cuda_check.py asserts the start's effect layout has that many columns,
 # 541 = version-7 tables);
+# SEARCH_FINAL (empty = off, S1 = official network + fight search), SEARCH_FINAL_GAMES (128, first games of AB_SET),
+# SEARCH_FINAL_S (900, time cap within the remaining budget). Search runs last after normal results are saved.
 # stand-ins for tests: TRAIN EV CUDA_CHECK UPLOAD SYNC=0 EXPECT_DEVICE
 # EXPECT_COMPILE ALERT_DRY=1 DEVICE COMPILE_MODE; timing knobs WD_POLL (60) WD_STALL_S (2700) WD_FIRST_S (3600)
 # WD_GRACE (60) STATUS_EVERY_S (300) START_MARGIN_S (300) MIN_H (0.05) RECONT_H (0.25) RETRY_SLEEPS ("60 300 900")
@@ -85,6 +87,8 @@ ALERT_DRY=0
 WD_POLL=60; WD_STALL_S=2700; WD_FIRST_S=3600; WD_GRACE=60; STATUS_EVERY_S=300; START_MARGIN_S=300; MIN_H=0.05
 RECONT_H=0.25; RETRY_SLEEPS="60 300 900"; SESSION_MAX=8; SMOKE_SESSION_S=2400; EV_S=900; PREP_EV_S=900; AUX_TO_S=300
 UPLOAD_TO_S=600; PROGRESS_U=100; AB_EV_S=1200; INPUTS_V3=0; INPUTS_V4=0; EFFECT_COLS=""
+SEARCH_FINAL=""; SEARCH_FINAL_GAMES=128; SEARCH_FINAL_S=900
+SEARCH_CHECK="python3 -m sts2train.fsearch_check"; SEARCH_EVAL="python3 -m sts2train.fsearch_eval"
 BUNDLE=""; RUN=""; STUDENT=""; CREATED=""; TRAIN=""; EV=""; CUDA_CHECK=""; UPLOAD=""
 # shellcheck disable=SC1090
 . "$SPEC"
@@ -121,6 +125,15 @@ if [ "$INPUTS_V4" = 1 ] && [ "$START_MODE" != checkpoint ]; then
   finish "INPUTS_V4=1 needs START_MODE checkpoint (a start made by sts2train transplant-v4); the transplant path does not add inputs v4"; exit 2
 fi
 case "$EFFECT_COLS" in *[!0-9]*) finish "EFFECT_COLS '$EFFECT_COLS' is not a number"; exit 2 ;; esac
+case "$SEARCH_FINAL" in ""|S1) ;; *) finish "SEARCH_FINAL '$SEARCH_FINAL' needs S1 or empty"; exit 2 ;; esac
+for k in SEARCH_FINAL_GAMES SEARCH_FINAL_S; do
+  eval "v=\${$k}"
+  case "$v" in ""|*[!0-9]*) finish "$k must be a positive integer"; exit 2 ;; esac
+  [ "$v" -gt 0 ] || { finish "$k must be positive"; exit 2; }
+done
+if [ -n "$SEARCH_FINAL" ] && [ -z "$AB_SET" ]; then
+  finish "SEARCH_FINAL needs AB_SET (the final-only test set)"; exit 2
+fi
 CUDA_FLAGS=""
 [ "$INPUTS_V3" = 1 ] && CUDA_FLAGS="--inputs-v3"
 [ "$INPUTS_V4" = 1 ] && CUDA_FLAGS="$CUDA_FLAGS --inputs-v4"
@@ -189,6 +202,12 @@ if [ "$DRY" = 1 ]; then
   log "first main session: $TRAIN $RUN $THREADS $ENVS ${COMMON[*]} $(main_flags) --alert-cmd \"$(alert_cmd "$RUN")\" --max-updates $((START_UPDATE + WARM_U)) --lr $WARM_LR --max-hours H ${EXTRA_A[*]+${EXTRA_A[*]}}"
   [ -n "$AB_SET" ] && log "stage 2 first: the newest checkpoint and the start on $AB_SET (paired, final only)"
   log "stage 2: final evals of the newest checkpoint on $PRIM and $WATCH, compare with the baselines, fool_report.py, upload, final/DONE"
+  if [ -n "$SEARCH_FINAL" ]; then
+    log "stage 0: CPU/$DEVICE fight-search agreement check ($SEARCH_FINAL, four boss decisions, >=75%)"
+    log "stage 2 last: SEARCH_FINAL=$SEARCH_FINAL, first $SEARCH_FINAL_GAMES games of $AB_SET, cap ${SEARCH_FINAL_S}s within remaining budget, device $DEVICE, chunks of 16 -> evals/final/ab-final-search"
+  else
+    log "stage 2 last: SEARCH_FINAL=empty (off), SEARCH_FINAL_GAMES=$SEARCH_FINAL_GAMES, SEARCH_FINAL_S=$SEARCH_FINAL_S"
+  fi
   finish "dry-run"; exit 0
 fi
 
@@ -255,7 +274,7 @@ push_status() {   # [force]: fool-status.{json,txt} + the small control files to
   tail -n 400 "$RUN.chain.log" > "$RUN/chain-tail.log" 2>/dev/null || true
   local f l=()
   for f in fool-status.json fool-status.txt alerts.jsonl alerts-pushed.jsonl guard.jsonl phase.json phases.jsonl \
-           stage0.json chain-tail.log line.env; do [ -f "$RUN/$f" ] && l+=("$f"); done
+           stage0.json stage0-search.json chain-tail.log line.env; do [ -f "$RUN/$f" ] && l+=("$f"); done
   [ ${#l[@]} -gt 0 ] && { upload "${l[@]}" || log "status upload failed (next try in $STATUS_EVERY_S s)"; }
   return 0
 }
@@ -299,10 +318,25 @@ log "start: run $RUN, bundle $BUNDLE; budget $BUDGET_UNITS units at $UNITS_PER_H
 # ================================================================================================ stage 0
 STAGE=0
 s0_fail() { log "STAGE 0 FAILED: $*"; echo "stage 0 failed: $*" > "$RUN/final_reason.txt"; push_status force
+  echo "stage 0 failed: $*" > "$RUN/STAGE0_FAIL"; rm -f "$RUN/STAGE0_PASS"
   mkdir -p "$RUN/final"; echo "stage 0 failed: $*" > "$RUN/final/stop_reason.txt"
   python3 -I "$HERE/fool_report.py" "$RUN" --line-env "$RUN/line.env" >> "$FLOG" 2>&1 || true
-  [ "$SYNC" = 1 ] && { upload final stage0.json || true; upload --done || true; }
+  [ "$SYNC" = 1 ] && { upload final stage0.json stage0-search.json || true; upload --done || true; }
   finish "stage 0 failed ($*)"; exit 1; }
+search_check() {
+  [ -n "$SEARCH_FINAL" ] || return 0
+  local b; b=$(capped 600)
+  [ "$b" -ge 60 ] || s0_fail "no time for search GPU check"
+  # Run on resumes too if SEARCH_FINAL was enabled after the ordinary stage-0 pass.
+  if ! python3 -I -c 'import json,sys; x=json.load(open(sys.argv[1])); assert x["ok"] and x["preset"]==sys.argv[2] and x["device"]==sys.argv[3]' \
+       "$RUN/stage0-search.json" "$SEARCH_FINAL" "$DEVICE" 2>/dev/null; then
+    tlimit "$b" $SEARCH_CHECK --checkpoint "$START_CK" --baseline "$RUN/evals/baseline/$PT" \
+      --baseline "$RUN/evals/baseline/$WT" --preset "$SEARCH_FINAL" --device "$DEVICE" --threads "$THREADS" \
+      --out "$RUN/stage0-search.json" >> "$FLOG" 2>&1 < /dev/null || s0_fail "fight-search GPU check"
+    python3 -I -c 'import json,sys; assert json.load(open(sys.argv[1]))["ok"]' "$RUN/stage0-search.json" \
+      || s0_fail "fight-search GPU check report"
+  fi
+}
 if [ ! -f "$RUN/STAGE0_PASS" ]; then
   ensure_wheels || s0_fail "wheel install"
   # ---- P: the converted start
@@ -335,6 +369,7 @@ if [ ! -f "$RUN/STAGE0_PASS" ]; then
   fi
   run_eval "$RUN/evals/baseline/$PT" "$START_CK" "$PRIM" "$PREP_EV_S" || s0_fail "baseline evaluation on $PRIM"
   run_eval "$RUN/evals/baseline/$WT" "$START_CK" "$WATCH" "$PREP_EV_S" || s0_fail "baseline evaluation on $WATCH"
+  search_check
   push_status force
   # ---- S: the GPU smoke (two sessions, the second a resume)
   log "S: smoke $SMOKE: $START_UPDATE -> $SMOKE_TARGETS (one session per target, each a resume of the one before)"
@@ -357,11 +392,12 @@ if [ ! -f "$RUN/STAGE0_PASS" ]; then
   # shellcheck disable=SC2086
   python3 -I "$HERE/fool_smoke_check.py" --smoke "$SMOKE" --main "$RUN" --line-env "$RUN/line.env" \
     --expect-device "$EXPECT_DEVICE" --expect-compile "$EXPECT_COMPILE" $AD 2>&1 | while IFS= read -r l; do log "  | $l"; done
-  [ "$SYNC" = 1 ] && { upload stage0.json stage0-cuda.json || true; tlimit "$(capped 300)" python3 "$HERE/gcs_sync.py" \
+  [ "$SYNC" = 1 ] && { upload stage0.json stage0-cuda.json stage0-search.json || true; tlimit "$(capped 300)" python3 "$HERE/gcs_sync.py" \
       --key "$KEY" --bucket "$BUCKET" --prefix runs --run "$SMOKE" --min-age 0 --once >> "$RUN.gcs_sync.log" 2>&1 < /dev/null || true; }
   [ -f "$RUN/STAGE0_PASS" ] || s0_fail "smoke checks (see stage0.json)"
   log "STAGE 0 PASSED"
 fi
+search_check
 
 # ================================================================================================ stage 1
 STAGE=1
@@ -509,7 +545,7 @@ CK=$(newest_ckpt)
 if [ -n "$CK" ]; then
   ensure_wheels || true
   prev=$(cat "$F/checkpoint.txt" 2>/dev/null || true)
-  [ -n "$prev" ] && [ "$prev" != "$CK" ] && { log "newest checkpoint changed: redoing the final evals"; rm -rf "$F/$PT" "$F/$WT" "$F/ab-final"; }
+  [ -n "$prev" ] && [ "$prev" != "$CK" ] && { log "newest checkpoint changed: redoing the final evals"; rm -rf "$F/$PT" "$F/$WT" "$F/ab-final" "$F/ab-final-search"; }
   echo "$CK" > "$F/checkpoint.txt"
   log "stage 2: final evals of ${CK##*/} (update $(status_update)); $(left_to "$HARD") s to the hard end"
   if [ -n "$AB_SET" ]; then      # the frozen final-only A/B set: newest vs start, paired on the same 512 seeds
@@ -543,9 +579,27 @@ if [ "$SYNC" = 1 ]; then
   o=$(tlimit "$(capped "$UPLOAD_TO_S")" python3 "$HERE/gcs_sync.py" --key "$KEY" --bucket "$BUCKET" --prefix runs --run "$RUN" \
         --min-age 0 --once 2>&1 < /dev/null); printf '%s\n' "$o" >> "$RUN.gcs_sync.log"
   upload final || log "final/ upload failed"
-  if upload --done; then log "uploaded runs/${RUN##*/}/final/DONE"; else log "DONE marker upload failed"; fi
 else
   log "SYNC=0: no bucket upload"
+fi
+# All ordinary final evaluations, report inputs and the normal upload are safe before search starts.
+if [ -n "$SEARCH_FINAL" ] && [ -n "$CK" ] && [ -f "$F/ab-final/report.json" ]; then
+  b=$(capped "$SEARCH_FINAL_S")
+  if [ "$b" -ge 10 ]; then
+    log "last evaluation: $SEARCH_FINAL with fight search, first $SEARCH_FINAL_GAMES games, at most $b s"
+    tlimit "$b" python3 "$HERE/fool_search_final.py" --checkpoint "$CK" --baseline "$F/ab-final" \
+      --out "$F/ab-final-search" --preset "$SEARCH_FINAL" --games "$SEARCH_FINAL_GAMES" --seconds "$((b - 2))" \
+      --device "$DEVICE" --threads "$THREADS" --evaluator "$SEARCH_EVAL" >> "$FLOG" 2>&1 < /dev/null \
+      || log "final search failed or timed out; completed chunks and normal results retained"
+    tlimit "$(capped 30)" python3 -I "$HERE/fool_report.py" "$RUN" --line-env "$RUN/line.env" >> "$FLOG" 2>&1 < /dev/null \
+      || log "search summary refresh failed; ordinary summary retained"
+    [ "$SYNC" = 1 ] && { upload final evals/final/ab-final-search stage0-search.json || log "search upload failed"; }
+  else
+    log "final search skipped: only $b s left"
+  fi
+fi
+if [ "$SYNC" = 1 ]; then
+  if upload --done; then log "uploaded runs/${RUN##*/}/final/DONE"; else log "DONE marker upload failed"; fi
 fi
 finish ""
 exit 0

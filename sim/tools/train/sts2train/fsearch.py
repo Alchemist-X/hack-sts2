@@ -17,12 +17,12 @@ import torch
 from sts2vec import STATUS, VecEnv
 
 from .features import USED_BUFFERS, obs_to_torch
+from .eval_settings import ALGORITHM, HP_W, ROLL_CAP, validate_preset
 from .lookahead import Desync, det_seed, inv_branch_seed, trim_padding
 
 BAD_BITS = STATUS["SIM_ERROR"] | STATUS["CONTENT_GAP"] | STATUS["ILLEGAL_ACTION"]
-HP_W = 0.2
-ROLL_CAP = 600
 FWD_CHUNK = 1024
+CUDA_FWD_CHUNK = 4096
 TIE_EPS = 1e-9
 R_RUN, R_LOST, R_WON, R_ERR, R_CAP = range(5)
 ROOMS = {"boss": ("Boss",), "elite+boss": ("Elite", "Boss"), "all": ("Monster", "Elite", "Boss", "Unknown")}
@@ -37,7 +37,20 @@ def outcome_leaf(won, hp_frac) -> np.ndarray:
 class FightSearcher:
     def __init__(self, model, *, rooms: str = "boss", K: int = 6, R: int = 8, when: str = "always",
                  unsure_p: float = 0.9, seed: int = 0, content: str = "ported_only",
-                 macros: str | None = None, threads: int = 4, cap: int = 384, device: str = "cpu", log=print):
+                 macros: str | None = None, threads: int = 4, cap: int | None = None, device: str = "cpu",
+                 preset: str | None = None, log=print):
+        self.device = torch.device(device)
+        if self.device.type == "cuda" and self.device.index is None:
+            self.device = torch.device("cuda", torch.cuda.current_device())
+        if model is not None:
+            misplaced = [name for name, tensor in list(model.named_parameters()) + list(model.named_buffers())
+                         if tensor.device != self.device]
+            if misplaced:
+                raise ValueError(f"fight search model tensors must be on {self.device}: {misplaced[:5]}")
+        self.preset = preset
+        validate_preset(dict(preset=preset, rooms=rooms, K=K, R=R, when=when, seed=seed))
+        cap = cap if cap is not None else (1536 if self.device.type == "cuda" else 384)
+        self.forward_chunk = CUDA_FWD_CHUNK if self.device.type == "cuda" else FWD_CHUNK
         if rooms not in ROOMS:
             raise ValueError(rooms)
         self.model = model
@@ -55,7 +68,6 @@ class FightSearcher:
         self.macros = macros or None
         self.threads = int(threads)
         self.cap = max(int(cap), self.K * self.R)
-        self.device = torch.device(device)
         self.log = log
         self.env: VecEnv | None = None
         self._searching = False
@@ -153,16 +165,19 @@ class FightSearcher:
         acts = np.empty(len(rows), np.int32)
         L = []
         with torch.inference_mode():
-            for c in range(0, len(rows), FWD_CHUNK):
-                part = rows[c:c + FWD_CHUNK]
+            for c in range(0, len(rows), self.forward_chunk):
+                part = rows[c:c + self.forward_chunk]
                 tf = time.perf_counter()
-                x = obs_to_torch(o, self.device, index=part,
+                # Trim public padding on the host, avoiding scalar GPU synchronizations.
+                # Derived v3/v4 features still run inside the model on its own device.
+                x = obs_to_torch(o, "cpu", index=part,
                                  buffers=getattr(self.model, "input_buffers", USED_BUFFERS))
                 if self.spec is not None:
                     x = trim_padding(x, self.spec)
-                self.st["t_features"] += time.perf_counter() - tf
+                x = {k: v.to(self.device) for k, v in x.items()}
                 if self.device.type == "cuda":
                     torch.cuda.synchronize(self.device)
+                self.st["t_features"] += time.perf_counter() - tf
                 tf = time.perf_counter()
                 lg, _ = self.model(x)
                 lg = lg.float().cpu().numpy()
@@ -394,7 +409,9 @@ class FightSearcher:
         with open(out / "fsearch.jsonl", "w", encoding="utf-8") as f:
             for r in self.records:
                 f.write(json.dumps(r, separators=(",", ":")) + "\n")
-        st = dict(self.st)
+        st = dict(self.st, setting="S" if self.preset else "custom-search", preset=self.preset,
+                  algorithm=ALGORITHM, hp_w=HP_W, roll_cap=ROLL_CAP,
+                  forward_chunk=self.forward_chunk, rollout_capacity=self.cap, device=str(self.device))
         st["mean_rollout_length"] = st["rollout_steps"] / max(1, st["rollouts"])
         st["forwards_per_decision"] = st["fwd_calls"] / max(1, st["searched"])
         st["forward_rows_per_decision"] = st["fwd_rows"] / max(1, st["searched"])

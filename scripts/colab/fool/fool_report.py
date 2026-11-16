@@ -51,6 +51,10 @@ def f4(x):
     return "—" if x is None else f"{x:.4f}"
 
 
+def signed4(x):
+    return "—" if x is None else f"{x:+.4f}"
+
+
 def pct(x):
     return "—" if x is None else f"{x * 100:.1f}%"
 
@@ -123,6 +127,17 @@ def build(run: Path, env: dict) -> dict:
         ab_set = env.get("AB_SET") or C.AB_SET
         res["ab"] = {"seedset": ab_set, "name": set_name(ab_set), "start": os_, "final": of_, "paired": p,
                      "verdict": verdict(p)}
+    res["search_final"] = None
+    if env.get("SEARCH_FINAL"):
+        search = C.read_json(run / "evals" / "final" / "ab-final-search" / "report.json", {}) or {}
+        normal_cfg = C.read_json(ab_f / "config.json", {}) or {}
+        if (not isinstance(search, dict) or search.get("preset") != env["SEARCH_FINAL"] or
+                search.get("requested_games") != int(env.get("SEARCH_FINAL_GAMES") or 128) or
+                (normal_cfg.get("weights_hash") and search.get("weights_hash") != normal_cfg["weights_hash"])):
+            search = {}
+        res["search_final"] = dict(search, preset=env["SEARCH_FINAL"],
+                                   requested_games=int(env.get("SEARCH_FINAL_GAMES") or 128),
+                                   games=search.get("games", 0), status=search.get("status", "未完成或未运行"))
     alerts = C.read_jsonl(run / "alerts.jsonl")
     by_rule = {}
     for a in alerts:
@@ -220,16 +235,23 @@ def markdown(r: dict) -> str:
     L += ["", "## 最终评测（贪心策略，循环破除关闭，同一批种子与起点配对）", "",
           "| 测试集 | 起点平均进度 [95%] | 最终平均进度 [95%] | 配对差 [95%] | 好/差/同 | 通关（Wilson 95%） | 第一幕 Boss 胜/进入（起点 → 最终） |",
           "| --- | --- | --- | --- | --- | --- | --- |"]
-    rows_ = ([dict(ab, baseline=ab["start"], name=ab["name"] + "（最终测试）")] if ab else []) + sets
+    rows_ = ([dict(ab, baseline=ab["start"], name=ab["name"] + "（最终测试）N 网络单独")] if ab else []) + sets
+    search = r.get("search_final")
+    if search:
+        rows_.append(dict(name=f"S 带战斗搜索 {search['preset']}，{search['games']} 局（同局 N → S）",
+                          baseline=search.get("network"), final=search.get("search"), paired=search.get("paired")))
     for s in rows_:
         bo, fo, p = s["baseline"] or {}, s["final"] or {}, s["paired"]
         name = s["name"] if s.get("role") is None else f"{s['name']}（{ROLE_CN.get(s['role'], '')}）"
         L.append(f"| {name} | {f4(bo.get('mean'))} [{f4(bo.get('lo'))}, {f4(bo.get('hi'))}] | {f4(fo.get('mean'))} "
                  f"[{f4(fo.get('lo'))}, {f4(fo.get('hi'))}] | "
-                 + (f"{p['mean']:+.4f} [{p['lo']:+.4f}, {p['hi']:+.4f}] | {p['better']}/{p['worse']}/{p['same']}"
+                 + (f"{signed4(p['mean'])} [{signed4(p['lo'])}, {signed4(p['hi'])}] | {p['better']}/{p['worse']}/{p['same']}"
                     if p else "— | —")
                  + f" | {fo.get('wins', '—')}（{pct(fo.get('win_lo'))}–{pct(fo.get('win_hi'))}） | "
                  f"{boss_line(s['baseline'])} → {boss_line(s['final'])} |")
+    if search:
+        L += ["", f"S 带战斗搜索 {search['preset']} 完成 {search['games']}/{search['requested_games']} 局，"
+              f"状态 {search['status']}，该行以最终检查点在同局的 N 网络单独结果为对照，两个设置分别报告，S 的结果包含搜索计算。"]
     if r.get("best_a0"):
         b = r["best_a0"]
         p = b["paired"]
@@ -278,8 +300,10 @@ def main(argv=None) -> int:
         return 0
     out = Path(a.out) if a.out else run / "final"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "summary.md").write_text(md, encoding="utf-8")
-    (out / "summary.json").write_text(json.dumps(r, indent=1, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
+    for filename, contents in (("summary.md", md), ("summary.json", json.dumps(r, indent=1, ensure_ascii=False, default=str) + "\n")):
+        tmp = out / (filename + ".tmp")
+        tmp.write_text(contents, encoding="utf-8")
+        tmp.replace(out / filename)
     print(f"wrote {out / 'summary.md'} and summary.json")
     return 0
 

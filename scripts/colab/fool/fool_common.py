@@ -249,9 +249,11 @@ def game_progress(eval_dir) -> dict:
     return out
 
 
-def eval_overview(eval_dir) -> dict | None:
+def eval_overview(eval_dir, keys=None) -> dict | None:
     """Mean progress with its interval, wins with a Wilson interval, acts reached, and the boss funnel."""
     ss = game_summaries(eval_dir)
+    if keys is not None:
+        ss = [s for s in ss if s["key"] in keys]
     if not ss:
         return None
     prog = [num(s.get("progress")) for s in ss]

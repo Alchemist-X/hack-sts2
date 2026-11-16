@@ -201,6 +201,32 @@ stage)
   if [ -n "${EFFECT_COLS:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q EFFECT_COLS; then
     die "EFFECT_COLS is set but $BN's fool_chain.sh does not read it (the knob would be ignored silently)"
   fi
+  case "${SEARCH_FINAL:-}" in ""|S1) ;; *) die "SEARCH_FINAL needs S1 or empty" ;; esac
+  if [ -n "${SEARCH_FINAL:-}${SEARCH_FINAL_GAMES:-}${SEARCH_FINAL_S:-}" ]; then
+    python3 -I - "$BT" "$BD" <<'PY' || die "SEARCH_FINAL knobs require a new bundle with the search runner, GPU check and S1 trainer wheel"
+import io, sys, tarfile, zipfile
+with tarfile.open(sys.argv[1]) as t:
+    root = sys.argv[2]
+    chain = t.extractfile(root + '/fool/fool_chain.sh').read()
+    assert all(k in chain for k in (b'SEARCH_FINAL', b'SEARCH_FINAL_GAMES', b'SEARCH_FINAL_S'))
+    assert t.getmember(root + '/fool/fool_search_final.py')
+    wheels = [m for m in t.getmembers() if '/wheels/sts2train_smoke-' in m.name and m.name.endswith('.whl')]
+    assert len(wheels) == 1
+    with zipfile.ZipFile(io.BytesIO(t.extractfile(wheels[0]).read())) as z:
+        assert b'S1' in z.read('sts2train/eval_settings.py')
+        assert b'--fight-search-preset' in z.read('sts2train/fsearch_eval.py')
+        assert z.getinfo('sts2train/fsearch_check.py')
+PY
+  fi
+  if [ -n "${SEARCH_FINAL:-}" ]; then
+    [ -n "${AB_SET:-}" ] || die "SEARCH_FINAL needs AB_SET (the final-only test set)"
+  fi
+  for k in SEARCH_FINAL_GAMES SEARCH_FINAL_S; do
+    eval "v=\${$k:-}"
+    [ -n "$v" ] || continue
+    case "$v" in *[!0-9]*) die "$k must be a positive integer" ;; esac
+    [ "$v" -gt 0 ] || die "$k must be positive"
+  done
   [ $DRY = 1 ] || [ -f "$KEY" ] || die "bucket key $KEY missing"
   C=$(created); [ -n "$C" ] || { [ $DRY = 1 ] && C=$(date +%s); } ; [ -n "$C" ] || die "no CREATED in $STATE (run new first)"
   guard; tokyo_check
@@ -228,7 +254,7 @@ EXTRA="${EXTRA:-}"
 EOF
   for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 REF_EVAL REF_EVAL_AT SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
            REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S \
-           ASCENSION_MIX BASE_TOL INPUTS_V3 INPUTS_V4 EFFECT_COLS; do
+           ASCENSION_MIX BASE_TOL INPUTS_V3 INPUTS_V4 EFFECT_COLS SEARCH_FINAL SEARCH_FINAL_GAMES SEARCH_FINAL_S; do
     eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"
   done
   say "line.env:"; sed 's/^/    /' "$T/line.env"

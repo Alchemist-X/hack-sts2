@@ -48,7 +48,8 @@ def write_eval(d: Path, seedset: str, mean: float, seed: int):
         p = max(0.0, min(1.0, base + raw[i] - c))
         (d / "games" / f"FOOL-{tag}{i + 1:03d}.summary.json").write_text(json.dumps(
             {"key": f"FOOL-{tag}{i + 1:03d}", "progress": p, "result": "loss", "act": 1 if p < 0.36 else 2,
-             "boss_entry": [{"act": 1, "boss": "X", "floor": 17, "hp": 50, "max_hp": 70}], "fights": []}))
+             "boss_entry": [{"act": 1, "boss": "X", "floor": 17, "hp": 50, "max_hp": 70}], "fights": [],
+             "replayable": True}))
     (d / "report.json").write_text(json.dumps({"headline": {"progress_mean": base, "games": n}}))
     return base
 
@@ -171,8 +172,10 @@ def ev(argv):
     sub, args = argv[0], argv[1:]
     if sub.startswith("transplant-"):
         if os.environ.get("STUB_EV_HANG") == "1":
-            while True:
-                time.sleep(0.5)
+            parent = os.getppid()
+            while os.getppid() == parent:
+                time.sleep(0.1)
+            return 124
         out = flag(args, "--out")
         Path(out).write_bytes(Path(args[0]).read_bytes() + sub.encode())
         return 0
@@ -183,6 +186,12 @@ def ev(argv):
         if Path(ck).name == "best.pt":
             u = int(Path(ck).read_text() or 4440)
         write_eval(out, s, progress_for(u), u)
+        games = [{"character": "FOOL", "seed": f"{SEED_PREFIX.get(s, 'D1A10FO')}{i + 1:03d}"}
+                 for i in range(n_games(s))]
+        (out / "config.json").write_text(json.dumps(dict(
+            checkpoint=ck, weights_hash="stub", greedy=True, loop_breaker=dict(mode="off"),
+            limits=dict(macros=["rest", "shop", "prompt"]),
+            seedset=dict(name=s, ascension=10, content="ported_only", games=games))))
         return 0
     if sub == "compare":
         j = flag(args, "--json")
@@ -212,5 +221,42 @@ def cuda(argv):
     return 0 if ok else 1
 
 
+def search_check(argv):
+    ok = os.environ.get("STUB_SEARCH_CHECK_OK", "1") == "1"
+    Path(flag(argv, "--out")).write_text(json.dumps(dict(ok=ok, preset=flag(argv, "--preset"),
+                                                          device=flag(argv, "--device"))))
+    return 0 if ok else 1
+
+
+def search(argv):
+    out = Path(flag(argv, "--out"))
+    baseline = out.parents[2] / "ab-final"
+    run = out.parents[4]
+    assert (run / "final" / "summary.md").exists(), "normal summary must precede search"
+    assert (baseline / "report.json").exists()
+    cfg = json.loads((baseline / "config.json").read_text())
+    assert flag(argv, "--macros") == "rest,shop,prompt"
+    assert flag(argv, "--fight-search-preset") == "S1"
+    if out.name == "001":
+        mode = os.environ.get("STUB_SEARCH_SECOND", "ok")
+        if mode == "fail":
+            return 1
+        if mode == "timeout":
+            time.sleep(30)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "games").mkdir(exist_ok=True)
+    ss = json.loads(Path(flag(argv, "--seedset")).read_text())
+    cfg.update(seedset=ss, eval_setting=dict(setting="S", preset="S1"))
+    for game in ss["games"]:
+        key = f"{game['character']}-{game['seed']}"
+        s = json.loads((baseline / "games" / f"{key}.summary.json").read_text())
+        s["progress"] += 0.01
+        (out / "games" / f"{key}.summary.json").write_text(json.dumps(s))
+    (out / "config.json").write_text(json.dumps(cfg))
+    (out / "report.json").write_text(json.dumps(dict(headline=dict(replayable=len(ss["games"])))))
+    (out / "fsearch_report.json").write_text(json.dumps(dict(preset="S1")))
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit({"train": train, "ev": ev, "cuda": cuda}[sys.argv[1]](sys.argv[2:]))
+    sys.exit({"train": train, "ev": ev, "cuda": cuda, "search": search, "search-check": search_check}[sys.argv[1]](sys.argv[2:]))

@@ -403,6 +403,10 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
         import hashlib
 
         from .fsearch import FightSearcher
+        from .eval_settings import ALGORITHM, HP_W, ROLL_CAP
+
+        if fight_search.get("preset") and (policy != "greedy" or loop_breaker or fc is not None):
+            raise ValueError("official fight search requires greedy policy, loop_breaker=False and no force")
 
         searcher = FightSearcher(model, **fight_search, threads=threads, device=device,
                                  content=ss["content"], macros=macros, log=log)
@@ -420,8 +424,12 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
             "repeat": int(repeat) if policy == "sample" else None}
     extra = {"heads": ["win_prob", "combat_hp_pred"]} if heads is not None else {}
     if fight_search:
-        extra["fight_search"] = {"algorithm": "honest-outcome-v1", **fight_search, "hp_w": 0.2,
-                                 "roll_cap": 600, "information": "determinized"}
+        extra["fight_search"] = {"algorithm": ALGORITHM, **fight_search, "hp_w": HP_W,
+                                 "roll_cap": ROLL_CAP, "information": "determinized"}
+        extra["eval_setting"] = {"setting": "S" if fight_search.get("preset") else "custom-search",
+                                 "preset": fight_search.get("preset")}
+    elif policy == "greedy" and not loop_breaker and fc is None:
+        extra["eval_setting"] = {"setting": "N", "preset": None}
     extra["loop_breaker"] = {"mode": breaker.mode, "k": breaker.k, "window": breaker.window,
                              "leave_kinds": list(breaker.leave_kinds)}
     extra["eval_mode"] = mode
@@ -440,7 +448,9 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
             ss, act, out_dir, threads=threads, step_cap=step_cap, floor_step_cap=floor_step_cap,
             seed=int(sample_seed) if policy == "sample" else 0,
             policy_name=name, policy_hash=phash, log=log, allow_blind=allow_blind,
-            purpose=blind_purpose, summary_extra={"weights_hash": weights_hash}, macros=macros,
+            purpose=blind_purpose, summary_extra={"weights_hash": weights_hash,
+                                                  **({"eval_setting": extra["eval_setting"]}
+                                                     if "eval_setting" in extra else {})}, macros=macros,
             config_extra={"model": "sts2train entity-encoder PPO",
                           "checkpoint": str(checkpoint) if checkpoint else None,
                           "weights_hash": weights_hash, "params": sum(p.numel() for p in model.parameters()),
@@ -476,6 +486,18 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
             report = json.loads(report_path.read_text(encoding="utf-8"))
             report["fight_search"] = rep["fight_search"]
             report_path.write_text(json.dumps(report, indent=1), encoding="utf-8")
+        if "eval_setting" in extra:
+            rep["eval_setting"] = extra["eval_setting"]
+            report_path = Path(out_dir) / "report.json"
+            if report_path.exists():
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                report["eval_setting"] = extra["eval_setting"]
+                report_path.write_text(json.dumps(report, indent=1), encoding="utf-8")
+            markdown_path = Path(out_dir) / "report.md"
+            if markdown_path.exists():
+                setting = extra["eval_setting"]
+                with markdown_path.open("a", encoding="utf-8") as f:
+                    f.write(f"\nEvaluation setting {setting['setting']}, fight-search preset {setting['preset']}.\n")
         return rep
     finally:
         if searcher is not None:
