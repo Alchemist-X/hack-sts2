@@ -6,7 +6,8 @@
 An *arm* is one comma-separated list of run directories: protocol run directories (``sts2train eval`` /
 ``sts2vec eval``: config.json + games/) and / or repeat parents (``sts2train eval --repeats R``: ``r<k>/`` children),
 the slices of one seed set (``--chunk``; config.json ``parent_seedset``) merged. Every arm must cover the same games of
-the same seed set (identity: the full set's sha256). A game with several plays (repeats) enters with the mean of its
+the same seed set (identity: the full set's sha256). Matching partial subsets are accepted with explicit coverage;
+arms with different games are rejected, never intersected. A game with several plays (repeats) enters with the mean of its
 plays, so every seed weighs the same.
 
 Per arm: games, plays, progress mean [95% t interval over the per-seed means], clear rate, results, the stage funnel
@@ -78,8 +79,6 @@ def load_arm(spec: str, label: str | None = None) -> dict:
     if len(parents) != 1:
         raise ValueError(f"arm {label or spec}: run directories of {len(parents)} different seed sets")
     par = next(iter(parents.values()))
-    if len(plays) != int(par["games"]):
-        raise ValueError(f"arm {label or spec}: {len(plays)} of the seed set's {par['games']} games (a slice missing?)")
     return {"label": label or Path(dirs[0]).name, "dirs": [str(d) for d in dirs], "parent": par, "ascension": asc,
             "plays": plays, "wall_s": round(wall, 2), "modes": dict(modes)}
 
@@ -160,10 +159,14 @@ def compare(specs: list[str], labels: list[str] | None = None) -> dict:
     if len(shas) != 1:
         raise ValueError("the arms evaluate different seed sets: " + ", ".join(
             f"{a['label']} {a['parent'].get('name')} {a['parent']['sha256'][:12]}" for a in arms))
+    # Matched prefixes/slices are useful for small paired checks. Never silently intersect arms.
+    if any(set(a["plays"]) != set(arms[0]["plays"]) for a in arms[1:]):
+        raise ValueError("the arms hold different games (a slice missing?)")
     stats = [arm_stats(a) for a in arms]
     pairs = [paired(arms[i], arms[j]) for i in range(len(arms)) for j in range(i + 1, len(arms))]
     p = arms[0]["parent"]
-    return {"seedset": {k: p.get(k) for k in ("name", "id", "sha256", "games")}, "arms": stats, "pairs": pairs}
+    return {"seedset": {**{k: p.get(k) for k in ("name", "id", "sha256", "games")},
+                        "compared_games": len(arms[0]["plays"])}, "arms": stats, "pairs": pairs}
 
 
 def _f(x, nd=3):
@@ -175,6 +178,8 @@ def render(r: dict) -> str:
 
     ss = r["seedset"]
     L = [f"seed set {ss.get('id') or ss.get('name')} ({ss['games']} games, sha256 {ss['sha256'][:12]})", ""]
+    if ss.get("compared_games", ss["games"]) != ss["games"]:
+        L.insert(1, f"matched subset: {ss['compared_games']}/{ss['games']} games")
     head = ["arm", "plays", "progress [95% t]", "clear", "stuck", "plays w/ cycle", "cycles/play", "rest/shop",
             "breaker plays", "decisions", "wall s"]
     L.append(" | ".join(head))
