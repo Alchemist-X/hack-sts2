@@ -117,7 +117,8 @@ def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0
     if mass <= 0:
         return None, "zero_mass"
     pc = prior[c] / mass
-    z = np.log(np.maximum(pc, 1e-4)) + tilt * signal / temperature
+    # Floor only candidates the search actually moves: a zero-signal candidate keeps its prior share exactly.
+    z = np.log(np.maximum(pc, np.where(signal != 0, 1e-4, 1e-30))) + tilt * signal / temperature
     target_c = np.exp(z - z.max())
     target_c /= target_c.sum()
     target = prior.copy()
@@ -300,6 +301,7 @@ class TrainingSearch(FightSearcher):
         self.sel_pt = {self.pt_names.index(r) for r in ROOMS[cfg.ei_rooms]}
         self.forward_chunk = 1024
         self.overflow = 0
+        self.dropped_roots = 0
         self.invalid_kinds = Counter()
 
     def _forward(self, obs, rows, *, rollout=False):
@@ -345,10 +347,9 @@ class TrainingSearch(FightSearcher):
         d = np.atleast_1d(dsts)
         if ((d < self.M) | (d >= self.N)).any():
             raise PermissionError("EI branch destination outside scratch")
-        result = super()._branch(src, dsts, determinized=determinized, seed=seed)
-        if (self.env.status[d] & BAD_BITS).any():
-            raise Desync("EI branch failed before rollout")
-        return result
+        # a copy whose branch failed is dropped with its root in _outcomes (no exception: one odd state must not
+        # end a training session)
+        return super()._branch(src, dsts, determinized=determinized, seed=seed)
 
     def outcomes(self, plans, R):
         # Same provider for base R and R32, splitting audit R when capacity is small.
@@ -390,16 +391,21 @@ class TrainingSearch(FightSearcher):
             self._roots.clear()  # roots become consumed before the first action
         slots = np.asarray(slots, np.int32)
         original = np.array([g for g, c, _ in plans for _ in range(R * len(c))])
-        # Check every public observation buffer, excluding branch bookkeeping.
+        # Every public observation buffer of every copy must equal its training slot's (branch bookkeeping
+        # excluded). A copy that failed to branch, or differs, is not a faithful copy: its whole ROOT is dropped
+        # (all outcomes invalid) and counted. The training slots are untouched either way (checked after the phase).
+        bad = (self.env.status[slots] & BAD_BITS) != 0
         for k, v in self.env.obs.items():
-            if not np.array_equal(v[slots], v[original]):
-                raise Desync(f"EI determinization changed public input {k}")
+            bad |= (v[slots] != v[original]).reshape(len(slots), -1).any(1)
         outcomes, hp = self._rollouts(slots, np.asarray(first, np.int32))
         valid = np.isin(outcomes, (R_WON, R_LOST))
         leaf = np.where(valid, outcome_leaf(outcomes == R_WON, hp), np.nan).astype(np.float32)
         result, start = [], 0
         for i, (_, c, _) in enumerate(plans):
             end = start + R * len(c)
+            if bad[start:end].any():
+                outcomes[start:end], valid[start:end], leaf[start:end] = R_ERR, False, np.nan
+                self.dropped_roots += 1
             result.append((outcomes[start:end].reshape(R, len(c)), leaf[start:end].reshape(R, len(c)),
                            hp[start:end].reshape(R, len(c)), seeds[i]))
             start = end
@@ -560,6 +566,7 @@ class ExpertIteration:
         previous = dict(search.st)
         search.invalid_kinds.clear()
         search.overflow = 0
+        search.dropped_roots = 0
         reject, audits, records = Counter(), [], []
         plans = []
         snapshots = []
@@ -706,6 +713,7 @@ class ExpertIteration:
                        ei_rollout_capped=sum(int((r["outcomes"] == R_CAP).sum()) for r in records),
                        ei_rollout_total=sum(r["outcomes"].size for r in records),
                        ei_continuation_overflow=search.overflow, ei_invalid_by_kind=dict(search.invalid_kinds),
+                       ei_dropped_roots=search.dropped_roots,
                        ei_fight_value_loss=None, ei_origin_violations=0, ei_isolation_violations=0,
                        ei_independent_gain=gain_mean, ei_independent_gain_se=gain_se,
                        ei_independent_gain_n=len(self.gains), ei_independent_gain_update=mean(update_gains),

@@ -643,6 +643,8 @@ if [ "$SYNC" = 1 ]; then
   o=$(tlimit "$(capped "$UPLOAD_TO_S")" python3 "$HERE/gcs_sync.py" --key "$KEY" --bucket "$BUCKET" --prefix runs --run "$RUN" \
         --min-age 0 --once 2>&1 < /dev/null); printf '%s\n' "$o" >> "$RUN.gcs_sync.log"
   upload final || log "final/ upload failed"
+  # the EI search records (no other upload list has them: without this they are lost with the machine)
+  [ -f "$RUN/ei-outcomes.jsonl.gz" ] && { upload ei-outcomes.jsonl.gz || log "ei-outcomes upload failed"; }
 else
   log "SYNC=0: no bucket upload"
 fi

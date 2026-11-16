@@ -45,7 +45,9 @@ def check(checkpoint, out, *, device="cuda", threads=4, settings=None, limit_s=3
                         guard=IsolationGuard.from_seedsets()), lookahead=0, prefetch=False)
         env.reset()
         amp = cfg.amp and torch.device(device).type == "cuda"
-        ei = ExpertIteration(raw, cfg.envs, model, cfg, torch.device(device), amp, Path(out).parent)
+        probe_dir = Path(out).parent / "stage0-ei-probe"      # keep the probe's records out of RUN/ei-outcomes.jsonl.gz
+        probe_dir.mkdir(parents=True, exist_ok=True)
+        ei = ExpertIteration(raw, cfg.envs, model, cfg, torch.device(device), amp, probe_dir)
         model.eval()
         searched = seconds = 0
         rejected = Counter()
@@ -73,7 +75,7 @@ def check(checkpoint, out, *, device="cuda", threads=4, settings=None, limit_s=3
             actions = logits.argmax(-1)
             logp = logits.log_softmax(-1).gather(1, actions[:, None]).squeeze(1)
         opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
-        updater = MinibatchUpdater(model, opt, cfg, False, torch.device(device))
+        updater = MinibatchUpdater(model, opt, cfg, amp, torch.device(device))    # bf16 on the GPU, as in training
         # The existing PPO updater performs both backward calls, combined clipping and one Adam step.
         args = [batch["obs"], actions, logp, torch.zeros_like(value), value, value]
         if cfg.aux_heads:
@@ -82,7 +84,7 @@ def check(checkpoint, out, *, device="cuda", threads=4, settings=None, limit_s=3
         updater(*args, compiled=False, ei_batch=batch, ei_coef=max(cfg.ei_coef, 1e-6), ei_cap=cfg.ei_grad_cap)
         ei.replay.consume(ids)
         restored = ExpertIteration(raw, cfg.envs, model, cfg, torch.device(device), amp,
-                                   Path(out).parent, state=ei.state_dict())
+                                   probe_dir, state=ei.state_dict())
         assert len(restored.replay.rows) == len(ei.replay.rows)
         report.update(ok=True, searched=searched, labels=len(ei.replay.rows), search_seconds=seconds,
                       seconds_per_searched_state=seconds / searched, first_imitation_loss=updater.ei_loss,

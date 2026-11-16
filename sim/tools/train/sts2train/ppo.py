@@ -249,7 +249,7 @@ class TrainConfig:
     ei_audit_fraction: float = 0.05
     ei_seed: int = 0
     ei_grad_cap: float = 0.25    # imitation gradient <= this fraction of the PPO gradient per step (0 = no cap)
-    ei_shrink: float = 1.0       # standard errors a paired advantage is pulled toward zero (0 = first version)
+    ei_shrink: float = 2.0       # standard errors a paired advantage is pulled toward zero (0 = first version)
     ei_gain_audit: float = 0.3   # share of accepted labels re-valued on fresh R32 copies
     ei_gate_min: int = 200       # audits before the gain gate may stop the imitation (0 = no gate)
     max_grad_norm: float = 0.5
