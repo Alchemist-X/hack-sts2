@@ -206,7 +206,7 @@ class FightSearcher:
         return (order + rest)[:self.K]
 
     # ------------------------------------------------------------------ policy
-    def wrap(self, inner):
+    def wrap(self, inner, *, commit=None):
         def act(obs, ctx):
             t0 = time.perf_counter()
             if self.env is None:
@@ -247,6 +247,8 @@ class FightSearcher:
                 tf = time.perf_counter()
                 self._search(obs, np.array(jobs), a)
                 self.st["t_search"] += time.perf_counter() - tf
+            if commit is not None:
+                commit(a)
             sa = np.full(self.N, -1, np.int32)
             sa[:self.M] = np.where(live, a, -1)
             te = time.perf_counter()

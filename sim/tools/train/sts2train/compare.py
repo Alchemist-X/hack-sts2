@@ -88,7 +88,7 @@ def t_interval(x: np.ndarray) -> list[float]:
 
     n = len(x)
     if n < 2:
-        return [float(x.mean()), float(x.mean())] if n else [None, None]
+        return [None, None]
     half = t_ppf(0.975, n - 1) * float(x.std(ddof=1)) / math.sqrt(n)
     return [float(x.mean() - half), float(x.mean() + half)]
 
@@ -139,11 +139,13 @@ def paired(a: dict, b: dict, boot: int = BOOT, seed: int = 0) -> dict:
         raise ValueError(f"{a['label']} and {b['label']} hold different games")
     d = seed_means(b, keys) - seed_means(a, keys)
     n = len(d)
-    bm = d[np.random.default_rng(seed).integers(0, n, size=(boot, n))].mean(1)
-    lo, hi = np.percentile(bm, [2.5, 97.5])
+    lo = hi = None
+    if n > 1:
+        bm = d[np.random.default_rng(seed).integers(0, n, size=(boot, n))].mean(1)
+        lo, hi = map(float, np.percentile(bm, [2.5, 97.5]))
     out = {"a": a["label"], "b": b["label"], "games": n, "delta_mean": float(d.mean()),
-           "delta_sd": float(d.std(ddof=1)) if n > 1 else 0.0, "t_ci95": t_interval(d),
-           "bootstrap_ci95": [float(lo), float(hi)], "bootstrap_resamples": boot,
+           "delta_sd": float(d.std(ddof=1)) if n > 1 else None, "t_ci95": t_interval(d),
+           "bootstrap_ci95": [lo, hi], "bootstrap_resamples": boot if n > 1 else 0,
            "better": int((d > 1e-9).sum()), "worse": int((d < -1e-9).sum()), "same": int((np.abs(d) <= 1e-9).sum()),
            "per_game": {k: round(float(x), 6) for k, x in zip(keys, d)}}
     if all(len(a["plays"][k]) == 1 and len(b["plays"][k]) == 1 for k in keys):
@@ -200,8 +202,10 @@ def render(r: dict) -> str:
             L.append(f"stalls {a['label']}: " + ", ".join(f"{k} x{v}" for k, v in list(a["stuck_at"].items())[:8]))
     L += ["", "paired per seed (B - A): mean [95% t] [95% bootstrap] better/worse/same"]
     for p in r["pairs"]:
-        L.append(f"  {p['b']} - {p['a']}: {p['delta_mean']:+.4f} [{p['t_ci95'][0]:+.4f}, {p['t_ci95'][1]:+.4f}] "
-                 f"[{p['bootstrap_ci95'][0]:+.4f}, {p['bootstrap_ci95'][1]:+.4f}] {p['better']}/{p['worse']}/"
+        intervals = ["[" + ", ".join("unknown" if x is None else f"{x:+.4f}" for x in p[k]) + "]"
+                     for k in ("t_ci95", "bootstrap_ci95")]
+        L.append(f"  {p['b']} - {p['a']}: {p['delta_mean']:+.4f} {intervals[0]} "
+                 f"{intervals[1]} {p['better']}/{p['worse']}/"
                  f"{p['same']}" + (f", identical actions {p['identical_actions']}" if "identical_actions" in p else ""))
     return "\n".join(L)
 

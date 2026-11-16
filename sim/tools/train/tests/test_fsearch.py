@@ -254,6 +254,35 @@ def test_compare_matching_partial_seedsets_and_reject_mismatches(tmp_path):
     result = compare([str(tmp_path / "a"), str(tmp_path / "b")])
     assert result["seedset"]["games"] == 2
     assert result["seedset"]["compared_games"] == 1
+    assert result["pairs"][0]["t_ci95"] == [None, None]
+    assert result["pairs"][0]["bootstrap_ci95"] == [None, None]
+    assert "unknown" in render(result)
     assert "matched subset: 1/2 games" in render(result)
     with pytest.raises(ValueError, match="different games"):
         compare([str(tmp_path / "a"), str(tmp_path / "c")])
+
+
+@pytest.mark.parametrize("enemies", [2, 3, 4, 5])
+def test_v4_forward_with_trimmed_multiple_enemies(mirror, enemies):
+    from sts2train.features import obs_to_torch
+    from sts2train.ppo import v4_spec
+
+    spec = ModelSpec.from_schema(mirror.env.schema)
+    spec = v4_spec(spec, spec)
+    bind_spec(spec)
+    model = Policy(spec, d=32, s=64, depth=1, heads=4, ff_mult=2,
+                   inputs_fool=True, inputs_v3=True, inputs_v4=True).eval()
+    with torch.no_grad():
+        for name, parameter in model.named_parameters():
+            if name.startswith(("v3_", "v4_")):
+                parameter.normal_(std=0.01)
+    obs = {name: value[:1].copy() for name, value in mirror.env.obs.items()}
+    col = spec.cols["enemies"]
+    obs["enemies"][:] = 0
+    obs["enemies"][:, :enemies, col["present"]] = 1
+    obs["enemies"][:, :enemies, col["hp"]] = 40
+    mirror.model, mirror.spec = model, spec
+    with torch.inference_mode():
+        expected, _ = model(obs_to_torch(obs, buffers=model.input_buffers))
+    actual = mirror._forward(obs, np.array([0]))[1][0]
+    np.testing.assert_allclose(actual, expected.numpy(), rtol=1e-5, atol=1e-5)

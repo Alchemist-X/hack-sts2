@@ -46,7 +46,7 @@ def main(argv=None) -> int:
 
     torch.set_num_threads(a.threads)
     torch.set_num_interop_threads(1)
-    if torch.device(a.device).type == "cuda":
+    if (a.fight_search_preset or a.fight_search != "off") and torch.device(a.device).type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
     cfg = None if a.fight_search == "off" else dict(rooms=a.fight_search, K=a.fs_k, R=a.fs_r,

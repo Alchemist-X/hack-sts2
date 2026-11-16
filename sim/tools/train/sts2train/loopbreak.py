@@ -197,6 +197,16 @@ class LoopBreaker:
         broke = self.masked if plain is None else a != np.asarray(plain).astype(np.int64)
         self.loop_breaks += took & broke
 
+    def replace_last_actions(self, actions) -> None:
+        """Record an outer policy's final actions after this breaker's proposal.
+
+        Intervention counters continue to describe the inner breaker's decisions.
+        """
+        a = np.asarray(actions).astype(np.int64)
+        slots = np.flatnonzero(self.acted & (a >= 0))
+        last = (self.ptr[slots] - 1) % self.window
+        self.ring_a[slots, last] = a[slots]
+
     def greedy(self, obs: dict, logits: torch.Tensor, live: np.ndarray | None = None) -> np.ndarray:
         """The greedy action per slot (int32) with the loop breaker applied."""
         plain = logits.argmax(-1)

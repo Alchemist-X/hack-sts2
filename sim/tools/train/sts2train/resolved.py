@@ -493,7 +493,7 @@ class Resolved(nn.Module):
         hits = torch.where(blast, blast_hits, hits)
         shot = self.shots[ids] & (a[:, c['arrows']['retrieved']] > 0)[:, None]
         hits = torch.where(self.shots[ids] & ~shot, 0., hits)
-        damage = x['hand_dmg'].float().clamp_min(0) * hits[..., None]
+        damage = x['hand_dmg'][..., :e.shape[1]].float().clamp_min(0) * hits[..., None]
         hpblock = (e[..., c['enemies']['hp']] + e[..., c['enemies']['block']]).float()
         safe &= ((damage + vc[..., None] < hpblock[:, None]) | ~live[:, None]).all(-1)
         safe &= live.any(1)[:, None] & (g[:, c['global_i']['hp']] > 0)[:, None]

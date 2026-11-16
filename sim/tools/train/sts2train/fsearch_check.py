@@ -12,6 +12,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 
+def same_scores(x, y, atol=0.005, rtol=1e-4) -> bool:
+    """Candidate values of two searches agree; a candidate without a valid copy (None) must be None in both."""
+    if x is None or y is None:
+        return x is None and y is None
+    return len(x) == len(y) and all((p is None) == (q is None) and (p is None or abs(p - q) <= atol + rtol * abs(q))
+                                    for p, q in zip(x, y))
+
+
 def check(checkpoint, baselines, *, preset="S1", device="cuda", threads=4) -> dict:
     import numpy as np
     import torch
@@ -73,7 +81,7 @@ def check(checkpoint, baselines, *, preset="S1", device="cuda", threads=4) -> di
     results = []
     for target in ("cpu", device):
         model.to(target).eval()
-        chosen, stats = [], []
+        chosen, stats, searches = [], [], []
         for key, asc, content, macros, history, obs in samples:
             fs = FightSearcher(model, **fight_search_preset(preset), device=target, threads=threads,
                                content=content, macros=macros, log=lambda _: None)
@@ -94,11 +102,20 @@ def check(checkpoint, baselines, *, preset="S1", device="cuda", threads=4) -> di
                     raise RuntimeError(f"invalid self-check search on {target}: {fs.st}")
                 chosen.append(int(action[0]))
                 stats.append(dict(fs.st))
+                searches.append(dict(fs.records[0]))
             finally:
                 fs.close()
-        results.append(dict(device=target, choices=chosen, stats=stats))
+        results.append(dict(device=target, choices=chosen, stats=stats, searches=searches))
     agreement = sum(a == b for a, b in zip(results[0]["choices"], results[1]["choices"])) / 4
-    return dict(ok=agreement >= 0.75, preset=preset, checkpoint=str(checkpoint),
+    # Compare the outcome estimates too. Agreement caused by all-loss ties can hide a broken device path.
+    outcome_matches = []
+    for cpu, target in zip(results[0]["searches"], results[1]["searches"]):
+        outcome_matches.append(cpu["candidates"] == target["candidates"] and
+                               cpu["counts"] == target["counts"] and cpu["won"] == target["won"] and
+                               same_scores(cpu["scores"], target["scores"]))
+    outcome_agreement = sum(outcome_matches) / 4
+    return dict(ok=agreement >= 0.75 and outcome_agreement >= 0.75,
+                outcome_agreement=outcome_agreement, preset=preset, checkpoint=str(checkpoint),
                 weights_hash=ck.get("weights_hash"), device=device, decisions=4, agreement=agreement,
                 required_agreement=0.75, seconds=time.perf_counter() - t0, results=results,
                 samples=[dict(key=s[0], decision=len(s[4]), room="Boss") for s in samples])

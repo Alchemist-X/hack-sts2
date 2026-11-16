@@ -410,7 +410,7 @@ def evaluate_model(model, spec, seedset: str, out_dir: str, *, weights_hash: str
 
         searcher = FightSearcher(model, **fight_search, threads=threads, device=device,
                                  content=ss["content"], macros=macros, log=log)
-        act = searcher.wrap(act)
+        act = searcher.wrap(act, commit=breaker.replace_last_actions)
         fs_hash = hashlib.sha256(json.dumps(fight_search, sort_keys=True).encode()).hexdigest()[:12]
         name += f":fsearch-{fs_hash}"
         phash += f"+fsearch:{fs_hash}"
