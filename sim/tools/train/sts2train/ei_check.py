@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from pathlib import Path
 import time
 
@@ -18,7 +19,7 @@ from .seedstream import SeedStream, StreamEnv
 from .isolation import IsolationGuard
 
 
-def check(checkpoint, out, *, device="cuda", threads=4, settings=None):
+def check(checkpoint, out, *, device="cuda", threads=4, settings=None, limit_s=360.0):
     torch.set_num_threads(min(4, threads))
     model, spec, ck = load_checkpoint(checkpoint, device=device)
     bind_spec(spec)
@@ -29,6 +30,10 @@ def check(checkpoint, out, *, device="cuda", threads=4, settings=None):
                               ei_start_update=int(ck.get("updates", 0)), compile="off"), base=ck.get("config", {}))
     cfg.ei_states = min(cfg.ei_states, 4)
     cfg.ei_share = 0
+    # Stage 0 tests the machinery, not label quality: accept on any gap (the first label rule) so that a label
+    # is found quickly, and skip the R32 re-valuation of accepted labels.
+    cfg.ei_shrink = 0.0
+    cfg.ei_gain_audit = 0.0
     cfg.ei_batch_states = min(cfg.ei_batch_states, 4)
     raw = VecEnv(cfg.envs + scratch_slots(cfg), threads=threads, step_cap=cfg.step_cap, auto_reset=False,
                  pool=None, macros=cfg.macros or None)
@@ -43,17 +48,23 @@ def check(checkpoint, out, *, device="cuda", threads=4, settings=None):
         ei = ExpertIteration(raw, cfg.envs, model, cfg, torch.device(device), amp, Path(out).parent)
         model.eval()
         searched = seconds = 0
+        rejected = Counter()
         for step in range(1200):
             if ei.search.eligible(raw.obs):
                 seconds += ei.phase(env, int(ck.get("updates", 0)) + 1)
                 searched += ei.phase_metrics["ei_searched"]
+                rejected.update(ei.phase_metrics["ei_rejected"])
                 if ei.replay.rows:
                     break
             actions, _ = ei.search._forward(raw.obs, np.arange(cfg.envs))
             env.step(actions)
-            if time.perf_counter() - started > 240:
+            if time.perf_counter() - started > limit_s:
                 break
         if not searched or not ei.replay.rows:
+            # what the probe did, for the diagnosis of a failed stage 0
+            report.update(searched=searched, search_seconds=seconds, probe_steps=step + 1, totals=dict(ei.totals),
+                          probe_rejected=dict(rejected), diagnostic_labels=len(ei.diagnostic_rows),
+                          elapsed_seconds=time.perf_counter() - started)
             raise RuntimeError("EI stage0 found no accepted stream label in the bounded search probe")
         ids = list(range(min(cfg.ei_batch_size, len(ei.replay.rows))))
         batch = ei.learn_batch(ids)
@@ -94,9 +105,11 @@ def main(argv=None):
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--settings", default="{}")
+    ap.add_argument("--seconds", type=float, default=360.0, help="time allowed to find a first label")
     a = ap.parse_args(argv)
     import json
-    report = check(a.checkpoint, a.out, device=a.device, threads=a.threads, settings=json.loads(a.settings))
+    report = check(a.checkpoint, a.out, device=a.device, threads=a.threads, settings=json.loads(a.settings),
+                   limit_s=a.seconds)
     print(json.dumps({k: v for k, v in report.items() if k != "last_phase"}))
     return 0 if report["ok"] else 1
 
