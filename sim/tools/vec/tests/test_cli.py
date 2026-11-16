@@ -43,7 +43,7 @@ def test_bench_branch_smoke(capsys):
             "--advance", "3", "--pool", "4"]
     assert main(args + ["--json"]) == 0
     r = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert r["roots"] == 4 and r["branched_slots_per_round"] == 16 and r["abi_version"] == 2
+    assert r["roots"] == 4 and r["branched_slots_per_round"] == 16 and r["abi_version"] == 3
     for key in ("branch_exact", "branch_det", "many_exact", "many_det", "old_exact", "old_det", "restore_many",
                 "restore_loop", "reset_mask"):
         assert r["us_per_slot"][key] > 0, key
@@ -59,7 +59,7 @@ def test_check_smoke(capsys):
     assert "schema/buffers: consistent" in out
     assert "state hashes equal" in out and "byte-identical every step" in out
     assert "check: OK" in out
-    assert "ABI 2 | exports 21" in out
+    assert "ABI 3 | exports 22" in out
 
 
 def test_digest_json(capsys):
