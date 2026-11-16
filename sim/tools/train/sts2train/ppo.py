@@ -228,6 +228,26 @@ class TrainConfig:
     kick_value_coef: float = 0.0
     kick_hold_updates: int = 0
     kick_anneal_updates: int = 0
+    # Policy-only Expert Iteration. Off keeps the original collection/optimizer path.
+    ei: bool = False
+    ei_states: int = 24
+    ei_share: float = 0.30       # 0 = fixed count, otherwise measured wall-time share
+    ei_max_states: int = 1024
+    ei_batch_states: int = 32
+    ei_k: int = 6
+    ei_r: int = 8
+    ei_rooms: str = "elite+boss"
+    ei_temperature: float = 0.10
+    ei_tilt: float = 1.0
+    ei_coef: float = 0.2
+    ei_ramp: int = 50
+    ei_start_update: int | None = None
+    ei_replay_size: int = 4096
+    ei_batch_size: int = 16
+    ei_ttl: int = 32
+    ei_uses: int = 4
+    ei_audit_fraction: float = 0.05
+    ei_seed: int = 0
     max_grad_norm: float = 0.5
     max_rows: int = 64              # training candidate / prompt-option rows (actions restricted to j < min(cand_n, 64))
     # model (sts2train.model.PRESETS)
@@ -476,6 +496,9 @@ def resolve_config(given: dict, base: dict | None = None) -> TrainConfig:
         raise ValueError("eval_at_every is set but eval_at_modes is empty")
     resolve_ent_schedule(out, given)
     resolve_kick(out)
+    if out.ei:
+        from .ei import resolve_ei
+        resolve_ei(out)
     return out
 
 
@@ -1932,7 +1955,7 @@ class MinibatchUpdater:
             return self.compiled(*args)
         return self.eager(*args)
 
-    def __call__(self, *args, compiled: bool = True, explored_item=None) -> torch.Tensor:
+    def __call__(self, *args, compiled: bool = True, explored_item=None, ei_batch=None, ei_coef=0.0, ei_grad_probe=False) -> torch.Tensor:
         """One minibatch step. `explored_item` ([B] int numpy / tensor, -1 = not explored; --explore-push-step only):
         the push group of each explored sample, one row-scaled step per group (the trainer passes `push_groups` of
         `KindExplorer.last_explored_item` and the stored log pi_old: explore item x rare / common); None = every
@@ -1940,9 +1963,30 @@ class MinibatchUpdater:
         self.opt.zero_grad(set_to_none=True)
         loss, st = self.loss(*args, compiled=compiled)
         loss.backward()
+        self.ei_loss = None
+        self.ei_seconds = 0.0
+        self.ei_grad_metrics = {}
+        if ei_batch is not None and ei_coef > 0:
+            from .ei import imitation_loss
+            t_ei = time.monotonic()
+            probe_parameters = [p for n, p in self.model.named_parameters() if p.grad is not None and "head" not in n]
+            ppo_gradient = torch.cat([p.grad.detach().flatten() for p in probe_parameters]) if ei_grad_probe else None
+            ei_loss = imitation_loss(self.model, ei_batch)
+            (ei_coef * ei_loss).backward()
+            if ppo_gradient is not None:
+                combined = torch.cat([p.grad.detach().flatten() for p in probe_parameters])
+                ei_gradient = combined - ppo_gradient
+                norm_p, norm_e = ppo_gradient.norm(), ei_gradient.norm()
+                self.ei_grad_metrics = dict(ei_gradient_cosine=float(torch.dot(ppo_gradient, ei_gradient)
+                                                   / (norm_p * norm_e).clamp_min(1e-20)),
+                                           ei_gradient_norm_ratio=float(norm_e / norm_p.clamp_min(1e-20)))
+            self.ei_loss = float(ei_loss.detach())
+            self.ei_seconds = time.monotonic() - t_ei
         if self.grad_probe is not None:     # monitor hook: reads the unclipped gradients (no write)
             self.grad_probe(self.model)
         gn = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.max_grad_norm)
+        if ei_batch is not None and not torch.isfinite(gn):
+            raise FloatingPointError("nonfinite combined PPO/EI gradient norm")
         self.opt.step()
         if self.push_step_eta > 0:      # after the Adam step, outside the clip and the optimizer
             if explored_item is None:
@@ -2345,6 +2389,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         best_eval = None
     c["sessions"] += 1
     upd0 = c["updates"]
+    if cfg.ei and cfg.ei_start_update is None:
+        cfg.ei_start_update = upd0
     ent_sched = ent_schedule_on(cfg)
     if ent_sched and cfg.ent_anneal_start is None:  # counted from this session's first update; stored -> resumes go on
         cfg.ent_anneal_start = upd0
@@ -2358,7 +2404,19 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
     teacher = teacher_rec = None        # wave 22: the frozen teacher (CPU until the student moves to the device)
     if kick_on(cfg):                    # raises SpecMismatch before any env exists
         teacher, teacher_rec = load_teacher(cfg.teacher, ModelSpec.from_schema(schema_of(load())), cfg)
-    env = (VecEnv if cfg.overlap == "off" else VecPair)(cfg.envs, **env_kwargs(cfg, seed_text))
+    ei = None
+    raw_ei = None
+    if cfg.ei:
+        from .ei import ExpertIteration, scratch_slots
+        from .ei_env import TrainingView
+        raw_ei = VecEnv(cfg.envs + scratch_slots(cfg), **env_kwargs(cfg, seed_text))
+        try:
+            env = TrainingView(raw_ei, cfg.envs)
+        except BaseException:
+            raw_ei.close()
+            raise
+    else:
+        env = (VecEnv if cfg.overlap == "off" else VecPair)(cfg.envs, **env_kwargs(cfg, seed_text))
     old_handlers: dict = {}
     ov = None                           # --overlap double: the lane rollout (sts2train.overlap)
     mon = None                          # monitor hook: sts2train.monitor (read-only diagnostics, alerts, W&B)
@@ -2592,6 +2650,12 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 f"{eff.get('source')}; table hashes "
                 + ", ".join(f"{k} {v['rows']} rows {v['hash']}" for k, v in eff["kinds"].items()))
         adam_step = optimizer_step(opt)
+        if cfg.ei:
+            ei = ExpertIteration(raw_ei, cfg.envs, model, cfg, device, amp, run,
+                                 state=(resume or {}).get("expert_iteration"))
+            log(f"EI {ei.fingerprint[:12]} S={cfg.ei_states} target_share={cfg.ei_share:g} "
+                f"K={cfg.ei_k} R={cfg.ei_r} scratch={raw_ei.num_envs - cfg.envs} "
+                f"replay={len(ei.replay.rows)} origin={cfg.ei_start_update}")
         updater = MinibatchUpdater(model, opt, cfg, amp, device)
         runner = InferenceRunner(model, amp, cfg.compile, device, static=static)
         tf32 = device.type == "cuda" and torch.backends.cuda.matmul.allow_tf32
@@ -2709,6 +2773,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 extra = dict(track.state_dict(), **({"seed_stream": carried_stream} if carried_stream else {}))
             if harvester is not None:   # the run's harvest counters (the rings are not kept: a resume starts empty)
                 extra["harvest"] = harvester.state_dict()
+            if ei is not None:
+                extra["expert_iteration"] = ei.state_dict()
             state = make_checkpoint(model, opt, spec, cfg, dict(c, updates=upd), rng, device, best_eval=best_eval,
                                     last_eval=last_eval, inflight=track.inflight(), **extra)
             last_ckpt_path = ckpts.save(state, upd)
@@ -2910,6 +2976,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 for t in range(cfg.rollout):
                     t0 = time.monotonic()
                     cand_n = obs["cand_n"].copy()
+                    if ei is not None:
+                        ei.count_decisions(obs)
                     if aux_tg is not None:
                         aux_tg.before(t, obs["aux"])
                     x = obs_to_device(obs, device, max_rows=cfg.max_rows, static=static, buffers=store.buffers)
@@ -3040,6 +3108,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 gae = delta + cfg.gamma * cfg.lam * nonterm * gae
                 adv[t] = gae
             ret = adv + store.values
+            ei_search_s = ei.phase(env, upd + 1) if ei is not None else 0.0
             if mon is not None:                 # monitor hook: parameter snapshot (group D)
                 mon.before_update(upd + 1)
 
@@ -3093,14 +3162,27 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             f_item = (push_groups(ex_item.reshape(-1), store.logp.reshape(-1))     # --explore-push-step (host)
                       if ex_item is not None else None)
             n_pe = max(1, len(mbs) // cfg.epochs)       # minibatches per epoch (every epoch has the same count)
+            if ei is not None:
+                ei.before_learning(upd + 1)
+            ei_plan = ei.learning_plan(upd + 1, len(mbs)) if ei is not None else {}
             stats = []
             for k_mb, (mb_h, mb) in enumerate(zip(mbs, d_mbs)):
                 if f_item is not None and k_mb % n_pe == 0:
                     updater.reset_push_budget()         # wave 14b: the push budget is per epoch of the update
+                ei_kw = {}
+                if k_mb in ei_plan:
+                    ei_kw = dict(ei_batch=ei.learn_batch(ei_plan[k_mb]), ei_coef=ei.coef,
+                                 ei_grad_probe=(upd % 25 == 0 and k_mb == min(ei_plan)))
                 stats.append(updater(*mb_args(mb_h, mb), compiled=len(mb_h) == cfg.minibatch,
-                                     **({"explored_item": f_item[mb_h]} if f_item is not None else {})))
+                                     **({"explored_item": f_item[mb_h]} if f_item is not None else {}), **ei_kw))
+                if ei_kw:
+                    ei.learned(ei_plan[k_mb], updater.ei_loss, updater.ei_seconds)
+                    ei.grad_metrics.update(updater.ei_grad_metrics)
             stats = torch.stack(stats).cpu().numpy() if stats else None
+            if ei is not None:
+                ei.after_learning()
             update_s = time.monotonic() - t_up
+            ei_metrics = ei.metrics(upd + 1, time.monotonic() - t_iter - ei_search_s, len(mbs)) if ei is not None else {}
             if stats is not None and not np.isfinite(stats[:, STAT_NAMES.index("loss")]).all():
                 if mon is not None:             # monitor hook: report before the (unchanged) stop
                     mon.on_nonfinite_loss(upd + 1, dict(zip(stat_names(cfg), (float(x) for x in
@@ -3189,12 +3271,13 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                    "episodes_total": c["episodes"], **es, **ss, **hs, **bs,
                    "reward_mean": float((store.rewards if r_obj is None else r_obj).reshape(-1)[idx_all].mean())
                    if len(idx_all) else None,
-                   **sm, **({} if "dual_clipped" in sm else {"dual_clipped": 0.0}), "explained_variance": ev,
+                   **sm, **ei_metrics, **({} if "dual_clipped" in sm else {"dual_clipped": 0.0}), "explained_variance": ev,
                    **({"kick_coef": kick_now[0], "kick_value_coef": kick_now[1]} if teacher is not None else {}),
                    "t_env_s": round(env_s, 3), "t_infer_s": round(infer_s, 3), "t_update_s": round(update_s, 3),
-                   "t_ckpt_s": round(ckpt_s, 3), "t_eval_s": round(eval_s, 3),
+                   "t_ckpt_s": round(ckpt_s, 3),
+                   **({"ei_checkpoint_s": round(ckpt_s, 3)} if ei is not None else {}), "t_eval_s": round(eval_s, 3),
                    **({"t_eval_at_s": round(eval_at_s, 3)} if eval_at or cfg.eval_at_every else {}),
-                   "t_other_s": round(iter_s - env_s - infer_s - update_s - ckpt_s - eval_s, 3),
+                   "t_other_s": round(iter_s - env_s - infer_s - update_s - ckpt_s - eval_s - ei_search_s, 3),
                    "t_total_s": round(iter_s, 3),
                    **({"t_overlap_wait_s": round(ov_st["wait_s"], 3), "t_rollout_s": round(ov_st["rollout_s"], 3)}
                       if ov_st is not None else {}),
@@ -3232,6 +3315,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     f"env={env_s:.2f}s infer={infer_s:.2f}s upd={update_s:.2f}s eps={len(ep_this)} "
                     f"prog={fmt(es['progress_mean'], '.4f')} floor={fmt(es['floor_mean'], '.2f')} wins={es['wins']} "
                     f"ent={fmt(sm.get('entropy'), '.3f')} kl={fmt(sm.get('approx_kl'), '.4f')}"
+                    + (f" | EI labels={ei_metrics['ei_accepted']}/{ei_metrics['ei_searched']} "
+                       f"accept={ei_metrics['ei_acceptance']:.3f} agree={ei_metrics['ei_search_network_agreement']} "
+                       f"audit={ei_metrics['ei_audit_agreement']} share={ei_metrics['ei_search_share']:.3f} "
+                       f"kl={ei_metrics['ei_imitation_kl']}" if ei is not None else "")
                     + (f" ent_coef={ent_now:.5f}" if ent_sched else "")
                     + (f" dual_clipped={fmt(sm.get('dual_clipped'), '.4f')}" if cfg.dual_clip > 0 else "")
                     + (f" | kick coef={kick_now[0]:.4g},{kick_now[1]:.4g} kl={fmt(sm.get('kick_kl'), '.4f')} "

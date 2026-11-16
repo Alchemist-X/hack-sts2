@@ -211,9 +211,21 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
     add("throughput", spu is not None and (proj is None or proj >= min_u),
         f"median {spu if spu is None else round(spu, 1)} s/update ({spu_src}); projected "
         f"{proj} updates until the training deadline (minimum {min_u})")
+    expert_iteration = None
+    if str(env.get("EI", "0")) == "1":
+        import math
+        expert_iteration = C.read_json(main / "stage0-ei.json", {}) or {}
+        loss = expert_iteration.get("first_imitation_loss")
+        add("expert_iteration", cc.get("ei") is True and expert_iteration.get("ok")
+            and expert_iteration.get("masked_step") and expert_iteration.get("searched", 0) > 0
+            and expert_iteration.get("labels", 0) > 0 and isinstance(loss, (int, float)) and math.isfinite(loss)
+            and expert_iteration.get("replay_resume"),
+            f"masked step {expert_iteration.get('masked_step')}, searched {expert_iteration.get('searched')}, "
+            f"labels {expert_iteration.get('labels')}, seconds/state {expert_iteration.get('seconds_per_searched_state')}, "
+            f"first imitation loss {loss}, replay resume {expert_iteration.get('replay_resume')}")
     ok = all(c["ok"] or c["warn_only"] for c in out)
     return {"pass": ok, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "s_per_update": spu,
-            "projected_updates": proj, "checks": out}
+            "projected_updates": proj, "checks": out, **({"expert_iteration": expert_iteration} if expert_iteration else {})}
 
 
 def main(argv=None) -> int:

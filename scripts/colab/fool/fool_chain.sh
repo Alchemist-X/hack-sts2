@@ -87,6 +87,24 @@ ALERT_DRY=0
 WD_POLL=60; WD_STALL_S=2700; WD_FIRST_S=3600; WD_GRACE=60; STATUS_EVERY_S=300; START_MARGIN_S=300; MIN_H=0.05
 RECONT_H=0.25; RETRY_SLEEPS="60 300 900"; SESSION_MAX=8; SMOKE_SESSION_S=2400; EV_S=900; PREP_EV_S=900; AUX_TO_S=300
 UPLOAD_TO_S=600; PROGRESS_U=100; AB_EV_S=1200; INPUTS_V3=0; INPUTS_V4=0; EFFECT_COLS=""
+EI=0; EI_CHECK="python3 -m sts2train.ei_check"
+EI_STATES="24"
+EI_SHARE="0.3"
+EI_MAX_STATES="1024"
+EI_BATCH_STATES="32"
+EI_K="6"
+EI_R="8"
+EI_ROOMS="elite+boss"
+EI_TEMPERATURE="0.1"
+EI_TILT="1.0"
+EI_COEF="0.2"
+EI_RAMP="50"
+EI_REPLAY_SIZE="4096"
+EI_BATCH_SIZE="16"
+EI_TTL="32"
+EI_USES="4"
+EI_AUDIT_FRACTION="0.05"
+EI_SEED="0"
 SEARCH_FINAL=""; SEARCH_FINAL_GAMES=128; SEARCH_FINAL_S=900
 SEARCH_CHECK="python3 -m sts2train.fsearch_check"; SEARCH_EVAL="python3 -m sts2train.fsearch_eval"
 BUNDLE=""; RUN=""; STUDENT=""; CREATED=""; TRAIN=""; EV=""; CUDA_CHECK=""; UPLOAD=""
@@ -134,6 +152,28 @@ done
 if [ -n "$SEARCH_FINAL" ] && [ -z "$AB_SET" ]; then
   finish "SEARCH_FINAL needs AB_SET (the final-only test set)"; exit 2
 fi
+case "$EI" in 0|1) ;; *) finish "EI must be 0 or 1"; exit 2 ;; esac
+EI_VALUES=("EI=$EI")
+EI_VALUES+=("EI_STATES=${EI_STATES}")
+EI_VALUES+=("EI_SHARE=${EI_SHARE}")
+EI_VALUES+=("EI_MAX_STATES=${EI_MAX_STATES}")
+EI_VALUES+=("EI_BATCH_STATES=${EI_BATCH_STATES}")
+EI_VALUES+=("EI_K=${EI_K}")
+EI_VALUES+=("EI_R=${EI_R}")
+EI_VALUES+=("EI_ROOMS=${EI_ROOMS}")
+EI_VALUES+=("EI_TEMPERATURE=${EI_TEMPERATURE}")
+EI_VALUES+=("EI_TILT=${EI_TILT}")
+EI_VALUES+=("EI_COEF=${EI_COEF}")
+EI_VALUES+=("EI_RAMP=${EI_RAMP}")
+EI_VALUES+=("EI_REPLAY_SIZE=${EI_REPLAY_SIZE}")
+EI_VALUES+=("EI_BATCH_SIZE=${EI_BATCH_SIZE}")
+EI_VALUES+=("EI_TTL=${EI_TTL}")
+EI_VALUES+=("EI_USES=${EI_USES}")
+EI_VALUES+=("EI_AUDIT_FRACTION=${EI_AUDIT_FRACTION}")
+EI_VALUES+=("EI_SEED=${EI_SEED}")
+EI_JSON=$(python3 -I "$HERE/fool_ei.py" json "${EI_VALUES[@]}") || { finish "invalid EI settings"; exit 2; }
+EI_FLAGS=()
+while IFS= read -r flag; do EI_FLAGS+=("$flag"); done < <(python3 -I "$HERE/fool_ei.py" flags "${EI_VALUES[@]}")
 CUDA_FLAGS=""
 [ "$INPUTS_V3" = 1 ] && CUDA_FLAGS="--inputs-v3"
 [ "$INPUTS_V4" = 1 ] && CUDA_FLAGS="$CUDA_FLAGS --inputs-v4"
@@ -173,6 +213,7 @@ COMMON=(--characters FOOL --ascension "$ASCENSION" --inputs-v2 --inputs-effects 
 [ "$INPUTS_V4" = 1 ] && COMMON+=(--inputs-v4)
 # shellcheck disable=SC2206
 EXTRA_A=($EXTRA)
+EXTRA_A+=("${EI_FLAGS[@]}")
 alert_cmd() {   # RUN_DIR: the trainer's --alert-cmd (an argument list; the trainer shlex-splits it, no shell)
   if [ "$SYNC" = 1 ] && [ "$ALERT_DRY" != 1 ]; then
     echo "python3 $HERE/fool_alert_push.py --run $1 --key $KEY --bucket $BUCKET"
@@ -186,6 +227,8 @@ main_flags() {   # the per-run part of a main session
 
 if [ "$DRY" = 1 ]; then
   log "dry-run: spec $SPEC (nothing is run, written or uploaded)"
+  log "EI=$EI settings=$EI_JSON; stage 0 checks masked step, stream search, seconds/state and finite first imitation loss"
+  log "comparison: same start checkpoint and sample seed, equal wall-clock budget, final checkpoint by deadline; network alone on periodic 512 and final set; S1 on the first 128 final games"
   log "inputs v4: $INPUTS_V4 (independent of INPUTS_V3=$INPUTS_V3)"
   log "inputs v3: $([ "$INPUTS_V3" = 1 ] && echo "ON (--inputs-v3 in every trainer session; CUDA check flags:$CUDA_FLAGS)" || echo "off")$([ -n "$EFFECT_COLS" ] && echo "; effect layout must have $EFFECT_COLS columns")"
   log "budget: $BUDGET_UNITS units at $UNITS_PER_HOUR/h from $(utc "$CREATED") UTC: money ends $(utc "$MONEY_END"), chain hard end $(utc "$HARD"), training deadline $(utc "$DL") UTC"
@@ -274,7 +317,7 @@ push_status() {   # [force]: fool-status.{json,txt} + the small control files to
   tail -n 400 "$RUN.chain.log" > "$RUN/chain-tail.log" 2>/dev/null || true
   local f l=()
   for f in fool-status.json fool-status.txt alerts.jsonl alerts-pushed.jsonl guard.jsonl phase.json phases.jsonl \
-           stage0.json stage0-search.json chain-tail.log line.env; do [ -f "$RUN/$f" ] && l+=("$f"); done
+           stage0.json stage0-ei.json stage0-search.json chain-tail.log line.env; do [ -f "$RUN/$f" ] && l+=("$f"); done
   [ ${#l[@]} -gt 0 ] && { upload "${l[@]}" || log "status upload failed (next try in $STATUS_EVERY_S s)"; }
   return 0
 }
@@ -321,8 +364,27 @@ s0_fail() { log "STAGE 0 FAILED: $*"; echo "stage 0 failed: $*" > "$RUN/final_re
   echo "stage 0 failed: $*" > "$RUN/STAGE0_FAIL"; rm -f "$RUN/STAGE0_PASS"
   mkdir -p "$RUN/final"; echo "stage 0 failed: $*" > "$RUN/final/stop_reason.txt"
   python3 -I "$HERE/fool_report.py" "$RUN" --line-env "$RUN/line.env" >> "$FLOG" 2>&1 || true
-  [ "$SYNC" = 1 ] && { upload final stage0.json stage0-search.json || true; upload --done || true; }
+  [ "$SYNC" = 1 ] && { upload final stage0.json stage0-ei.json stage0-search.json || true; upload --done || true; }
   finish "stage 0 failed ($*)"; exit 1; }
+ei_check() {
+  [ "$EI" = 1 ] || return 0
+  local b; b=$(capped 600)
+  [ "$b" -ge 60 ] || s0_fail "no time for EI GPU check"
+  if ! python3 -I -c 'import json,sys; x=json.load(open(sys.argv[1])); assert x["ok"] and x["device"]==sys.argv[2] and x["settings"]==json.loads(sys.argv[3])' \
+       "$RUN/stage0-ei.json" "$DEVICE" "$EI_JSON" 2>/dev/null; then
+    tlimit "$b" $EI_CHECK --checkpoint "$START_CK" --out "$RUN/stage0-ei.json" --device "$DEVICE" \
+      --threads "$THREADS" --settings "$EI_JSON" >> "$FLOG" 2>&1 < /dev/null || s0_fail "EI GPU check"
+  fi
+  # The measured search cost seeds the main run's share controller, including on resume.
+  python3 -I - "$RUN/stage0.json" "$RUN/stage0-ei.json" <<'PYSTAGE'
+import json, os, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+x = json.loads(p.read_text()) if p.exists() else {}
+x['expert_iteration'] = json.loads(Path(sys.argv[2]).read_text())
+t = p.with_suffix('.tmp'); t.write_text(json.dumps(x, indent=2)); os.replace(t, p)
+PYSTAGE
+}
 search_check() {
   [ -n "$SEARCH_FINAL" ] || return 0
   local b; b=$(capped 600)
@@ -370,6 +432,7 @@ if [ ! -f "$RUN/STAGE0_PASS" ]; then
   run_eval "$RUN/evals/baseline/$PT" "$START_CK" "$PRIM" "$PREP_EV_S" || s0_fail "baseline evaluation on $PRIM"
   run_eval "$RUN/evals/baseline/$WT" "$START_CK" "$WATCH" "$PREP_EV_S" || s0_fail "baseline evaluation on $WATCH"
   search_check
+  ei_check
   push_status force
   # ---- S: the GPU smoke (two sessions, the second a resume)
   log "S: smoke $SMOKE: $START_UPDATE -> $SMOKE_TARGETS (one session per target, each a resume of the one before)"
@@ -392,12 +455,13 @@ if [ ! -f "$RUN/STAGE0_PASS" ]; then
   # shellcheck disable=SC2086
   python3 -I "$HERE/fool_smoke_check.py" --smoke "$SMOKE" --main "$RUN" --line-env "$RUN/line.env" \
     --expect-device "$EXPECT_DEVICE" --expect-compile "$EXPECT_COMPILE" $AD 2>&1 | while IFS= read -r l; do log "  | $l"; done
-  [ "$SYNC" = 1 ] && { upload stage0.json stage0-cuda.json stage0-search.json || true; tlimit "$(capped 300)" python3 "$HERE/gcs_sync.py" \
+  [ "$SYNC" = 1 ] && { upload stage0.json stage0-cuda.json stage0-ei.json stage0-search.json || true; tlimit "$(capped 300)" python3 "$HERE/gcs_sync.py" \
       --key "$KEY" --bucket "$BUCKET" --prefix runs --run "$SMOKE" --min-age 0 --once >> "$RUN.gcs_sync.log" 2>&1 < /dev/null || true; }
   [ -f "$RUN/STAGE0_PASS" ] || s0_fail "smoke checks (see stage0.json)"
   log "STAGE 0 PASSED"
 fi
 search_check
+ei_check
 
 # ================================================================================================ stage 1
 STAGE=1

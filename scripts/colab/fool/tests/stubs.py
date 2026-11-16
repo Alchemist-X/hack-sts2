@@ -67,13 +67,19 @@ def train(argv):
     (run / "checkpoints").mkdir(parents=True, exist_ok=True)
     print("== python3 -m sts2train.cli train --out %s --resume auto (stub)" % run, flush=True)
     calls = os.environ.get("STUB_CALLS")
+    ei = False
+    for arg in args:
+        if arg == "--ei":
+            ei = True
+        elif arg == "--no-ei":
+            ei = False
     mu = int(flag(args, "--max-updates", "0"))
     lr = flag(args, "--lr")
     if calls:
         with open(calls, "a") as f:
             f.write(f"run={run.name} mu={mu} lr={lr} compile={flag(args, '--compile')} mh={flag(args, '--max-hours')} "
                     f"asc={flag(args, '--ascension')} ev={flag(args, '--eval-seedset')} at={flag(args, '--eval-at-seedset')} "
-                    f"v3={int('--inputs-v3' in args)} v4={int('--inputs-v4' in args)}\n")
+                    f"v3={int('--inputs-v3' in args)} v4={int('--inputs-v4' in args)} ei={int(ei)}\n")
     st = {}
     try:
         st = json.load(open(run / "status.json"))
@@ -90,7 +96,7 @@ def train(argv):
         if args[k] == "--compile":
             comp = args[k + 1]
     cfg["config"] = {"characters": ["FOOL"], "ascension": int(flag(args, "--ascension", "0")), "device": dev,
-                     "compile": comp}
+                     "compile": comp, "ei": ei}
     v3 = "--inputs-v3" in args
     v4 = "--inputs-v4" in args
     cfg["arch"] = {"inputs_v2": True, "inputs_effects": True, "inputs_fool": True, "inputs_v3": v3, "inputs_v4": v4}
@@ -258,5 +264,16 @@ def search(argv):
     return 0
 
 
+def ei_check(argv):
+    out = Path(flag(argv, "--out"))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    ok = os.environ.get("STUB_EI_OK", "1") == "1"
+    result = dict(ok=ok, masked_step=ok, device=flag(argv, "--device"),
+                  settings=json.loads(flag(argv, "--settings")), searched=2, labels=1,
+                  seconds_per_searched_state=.123, first_imitation_loss=.01, replay_resume=True)
+    out.write_text(json.dumps(result))
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
-    sys.exit({"train": train, "ev": ev, "cuda": cuda, "search": search, "search-check": search_check}[sys.argv[1]](sys.argv[2:]))
+    sys.exit({"train": train, "ev": ev, "cuda": cuda, "search": search, "search-check": search_check, "ei-check": ei_check}[sys.argv[1]](sys.argv[2:]))

@@ -19,7 +19,7 @@ EXPECTED_EXPORTS = [
     "sts2vec_pool_warm",  # additive (E2c)
     "sts2vec_clone_determinized",  # additive (determinized clones)
     "sts2vec_abi_version", "sts2vec_branch", "sts2vec_branch_many", "sts2vec_restore_many",  # additive (ABI 2)
-    "sts2vec_pool_release",
+    "sts2vec_pool_release", "sts2vec_step_masked",
 ]
 ABI2_EXPORTS = ["sts2vec_abi_version", "sts2vec_branch", "sts2vec_branch_many", "sts2vec_restore_many",
                 "sts2vec_pool_release"]
@@ -34,7 +34,7 @@ def test_loads_all_exports(lib):
     assert list(EXPORTS) == EXPECTED_EXPORTS  # §D5 order
     assert lib.exports == EXPECTED_EXPORTS
     assert lib.missing_exports == []
-    assert lib.abi_version == 2 and lib.supports_branch and lib.supports_restore_many and lib.supports_pool_release
+    assert lib.abi_version == 3 and lib.supports_branch and lib.supports_restore_many and lib.supports_pool_release
     for name in EXPECTED_EXPORTS:
         assert callable(getattr(lib, name))
         assert lib.require(name) is getattr(lib, name)
@@ -145,7 +145,7 @@ def test_managed_names():
     assert [managed_name(e) for e in EXPECTED_EXPORTS] == [
         "Version", "Schema", "Create", "Destroy", "SetThreads", "PoolAddFresh", "PoolAddSave", "PoolCount", "Snapshot",
         "Restore", "Reset", "Step", "StateHash", "LastError", "PoolWarm", "CloneDeterminized", "AbiVersion", "Branch",
-        "BranchMany", "RestoreMany", "PoolRelease"]
+        "BranchMany", "RestoreMany", "PoolRelease", "StepMasked"]
 
 
 def test_find_library_discovery(monkeypatch, tmp_path):
@@ -193,12 +193,12 @@ class _FakeFunction:
 def test_optional_exports_tolerate_an_older_native_build(monkeypatch, tmp_path):
     # a NativeAOT build published before the additive exports loads; the missing ones are None and raise when needed
     from types import SimpleNamespace
-    assert OPTIONAL_EXPORTS == {"sts2vec_pool_warm", "sts2vec_clone_determinized", *ABI2_EXPORTS}
+    assert OPTIONAL_EXPORTS == {"sts2vec_pool_warm", "sts2vec_clone_determinized", *ABI2_EXPORTS, "sts2vec_step_masked"}
     assert OPTIONAL_EXPORTS <= set(EXPORTS)
     old = {name: _FakeFunction() for name in EXPORTS if name not in OPTIONAL_EXPORTS}
     monkeypatch.setattr(loader_module.ctypes, "CDLL", lambda path: SimpleNamespace(**old))
     lib = loader_module._load_native(tmp_path / "Sts2Sim.Vec.dylib")
-    assert lib.missing_exports == ["sts2vec_pool_warm", "sts2vec_clone_determinized", *ABI2_EXPORTS]
+    assert lib.missing_exports == ["sts2vec_pool_warm", "sts2vec_clone_determinized", *ABI2_EXPORTS, "sts2vec_step_masked"]
     assert lib.sts2vec_pool_warm is None and lib.sts2vec_clone_determinized is None and lib.sts2vec_branch is None
     assert lib.exports == [n for n in EXPECTED_EXPORTS if n not in OPTIONAL_EXPORTS]
     with pytest.raises(Sts2VecError, match="sts2vec_pool_warm: not exported .* rebuild"):
@@ -213,7 +213,7 @@ def test_optional_exports_tolerate_an_older_native_build(monkeypatch, tmp_path):
     mid = {**old, "sts2vec_pool_warm": _FakeFunction(), "sts2vec_clone_determinized": _FakeFunction()}
     monkeypatch.setattr(loader_module.ctypes, "CDLL", lambda path: SimpleNamespace(**mid))
     lib = loader_module._load_native(tmp_path / "Sts2Sim.Vec.dylib")
-    assert lib.missing_exports == ABI2_EXPORTS and lib.abi_version == 1 and not lib.supports_branch
+    assert lib.missing_exports == [*ABI2_EXPORTS, "sts2vec_step_masked"] and lib.abi_version == 1 and not lib.supports_branch
     # a required export is still mandatory
     broken = {name: fn for name, fn in old.items() if name != "sts2vec_step"}
     monkeypatch.setattr(loader_module.ctypes, "CDLL", lambda path: SimpleNamespace(**broken))

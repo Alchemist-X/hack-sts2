@@ -191,6 +191,10 @@ def trim_padding(x: dict[str, torch.Tensor], spec: ModelSpec) -> dict[str, torch
     cand, cc = x["cand"], C["cand"]
     y = dict(x)
     for table, occ_col, ptr_col, names in TRIM_TABLES:
+        # V4 compares hand_dmg's fixed enemy columns against enemy HP/block.
+        # Keep their shared enemy axis intact. hand_dmg also feeds a fixed-width MLP.
+        if table == "enemies" and spec.resolved_v4 is not None:
+            continue
         occ = (x[table][..., C[table][occ_col]] != 0).any(0)
         n = int(torch.nonzero(occ).max()) + 1 if bool(occ.any()) else 0
         ptr = cand[..., cc[ptr_col]]

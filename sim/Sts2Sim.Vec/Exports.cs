@@ -23,10 +23,10 @@ public static unsafe class Exports
     /// <c>sts2vec_abi_version()</c>. 1 = every build before that export existed (the 14 frozen exports, plus
     /// pool_warm / clone_determinized / floor_step_cap, detected by export presence and the schema as before); 2 = adds
     /// sts2vec_abi_version, sts2vec_branch, sts2vec_branch_many, sts2vec_restore_many, sts2vec_pool_release and released
-    /// pool entries.
+    /// pool entries. 3 adds sts2vec_step_masked.
     /// Bump it with every later ABI addition or semantic change.
     /// </summary>
-    public const int CurrentAbiVersion = 2;
+    public const int CurrentAbiVersion = 3;
 
     private static readonly ConcurrentDictionary<long, VecEnv> Envs = new();
     private static long _nextHandle;
@@ -420,6 +420,29 @@ public static unsafe class Exports
         }
     }
 
+    // int32_t sts2vec_step_masked(int64_t h, const int32_t* actions, const uint8_t* mask, void** buffers);
+    [UnmanagedCallersOnly(EntryPoint = "sts2vec_step_masked")]
+    public static int StepMasked(long h, int* actions, byte* mask, void** buffers)
+    {
+        VecEnv? env = null;
+        try
+        {
+            env = Get(h);
+            if (actions == null) throw new ArgumentNullException(nameof(actions));
+            if (mask == null) throw new ArgumentNullException(nameof(mask));
+            lock (env)
+            {
+                env.StepMasked(new ReadOnlySpan<int>(actions, env.NumEnvs),
+                    new ReadOnlySpan<byte>(mask, env.NumEnvs), buffers);
+            }
+            return 0;
+        }
+        catch (Exception e)
+        {
+            return Fail(env, e);
+        }
+    }
+
     // int32_t sts2vec_state_hash(int64_t h, const int32_t* slots, int32_t n, uint64_t* out);
     [UnmanagedCallersOnly(EntryPoint = "sts2vec_state_hash")]
     public static int StateHash(long h, int* slots, int n, ulong* output)
@@ -496,6 +519,7 @@ public static unsafe class Exports
         "sts2vec_reset", "sts2vec_step", "sts2vec_state_hash", "sts2vec_last_error",
         "sts2vec_pool_warm", "sts2vec_clone_determinized",
         "sts2vec_abi_version", "sts2vec_branch", "sts2vec_branch_many", "sts2vec_restore_many", "sts2vec_pool_release",
+        "sts2vec_step_masked",
     };
 
     /// <summary>The managed method behind an export: "sts2vec_pool_add_fresh" → "PoolAddFresh".</summary>

@@ -362,10 +362,10 @@ public static unsafe partial class VecTests
                 .Cast<System.Runtime.InteropServices.UnmanagedCallersOnlyAttribute>().Single();
             Assert.Equal(name, attr.EntryPoint);
         }
-        Assert.Equal(21, Exports.ExportNames.Count);
+        Assert.Equal(22, Exports.ExportNames.Count);
         Assert.SequenceEqual(new[] { "sts2vec_pool_warm", "sts2vec_clone_determinized", "sts2vec_abi_version", "sts2vec_branch",
-            "sts2vec_branch_many", "sts2vec_restore_many", "sts2vec_pool_release" }, Exports.ExportNames.Skip(14),
+            "sts2vec_branch_many", "sts2vec_restore_many", "sts2vec_pool_release", "sts2vec_step_masked" }, Exports.ExportNames.Skip(14),
             "exports added after the scaffold freeze are appended");
-        Assert.Equal(2, Exports.CurrentAbiVersion);
+        Assert.Equal(3, Exports.CurrentAbiVersion);
     }
 }

@@ -65,6 +65,7 @@ def build(run: Path, env: dict, now: float, stage: str | None = None) -> dict:
         "hard_end": _t(b["hard_end"]), "money_end": _t(b["money_end"]),
         "last_row": {k: last.get(k) for k in ("update", "lr", "progress_mean", "approx_kl", "entropy",
                                               "explained_variance", "env_steps_per_s", "t_total_s", "loss")},
+        "expert_iteration": {k: v for k, v in last.items() if k.startswith("ei_")},
         "evals": evals, "alerts": {"n": len(alerts), "last": alerts[-3:]},
         "guard": {"n": len(guard), "last": guard[-3:]}, "fool_inputs_ablate_kl": fool_inputs,
     }
@@ -79,6 +80,11 @@ def text(s: dict) -> str:
     if lr.get("update") is not None:
         L.append(f"last row u{lr['update']}: sampled progress {lr.get('progress_mean')}, approx_kl {lr.get('approx_kl')}, "
                  f"entropy {lr.get('entropy')}, env steps/s {lr.get('env_steps_per_s')}")
+    if s.get("expert_iteration"):
+        ei = s["expert_iteration"]
+        L.append(f"EI labels/update {ei.get('ei_accepted')}, acceptance {ei.get('ei_acceptance')}, "
+                 f"network agreement {ei.get('ei_search_network_agreement')}, "
+                 f"audit agreement {ei.get('ei_audit_agreement')}, time share {ei.get('ei_search_share')}")
     for tag, e in s["evals"].items():
         name = f"{tag} ({e['seedset']}, {e['role']})" if e.get("seedset") else tag
         if e.get("n"):

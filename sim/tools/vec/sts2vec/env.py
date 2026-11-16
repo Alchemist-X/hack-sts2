@@ -238,6 +238,22 @@ class VecEnv:
             sig = tuple(x.copy() for x in sig)
         return (self._obs(copy), *sig, self.info(copy))
 
+    @property
+    def supports_step_masked(self) -> bool:
+        return self._lib.supports_step_masked
+
+    def step_masked(self, actions, mask, *, copy: bool = False):
+        """Step nonzero-mask slots only (ABI 3), preserving every excluded slot byte."""
+        fn = self._lib.require("sts2vec_step_masked")
+        self._vector(actions, np.int32, "actions", self._actions)
+        self._vector(np.asarray(mask) != 0, np.uint8, "mask", self._mask)
+        self._check(fn(self._live_handle(), self._actions.ctypes.data, self._mask.ctypes.data,
+                       self.buffers.ptr), "step_masked")
+        sig = tuple(self.buffers[k] for k in ("reward", "terminated", "truncated", "status"))
+        if copy:
+            sig = tuple(x.copy() for x in sig)
+        return (self._obs(copy), *sig, self.info(copy))
+
     def snapshot(self, slot: int) -> int:
         """Append a pool entry holding a clone of the slot's current state (works at pending prompts); returns its id."""
         return self._check(self._lib.sts2vec_snapshot(self._live_handle(), int(slot)), "snapshot")

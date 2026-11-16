@@ -79,6 +79,29 @@ def build(run: Path, env: dict) -> dict:
                       "trained": (int(st.get("update") or start_u) - start_u) if st.get("update") else 0}
     w = [C.num(r.get("wall_s")) for r in trained if C.num(r.get("wall_s")) is not None]
     res["train_hours"] = round((w[-1] - w[0]) / 3600, 2) if len(w) >= 2 else None
+    ei_rows = [r for r in trained if "ei_searched" in r]
+    if str(env.get("EI", "0")) == "1":
+        def average(key):
+            values = [r[key] for r in ei_rows if isinstance(r.get(key), (int, float))]
+            return sum(values) / len(values) if values else None
+        def weighted(key, count_key):
+            rows = [r for r in ei_rows if isinstance(r.get(key), (int, float)) and r.get(count_key, 0)]
+            count = sum(r[count_key] for r in rows)
+            return sum(r[key] * r[count_key] for r in rows) / count if count else None
+        searched = sum(r.get("ei_searched", 0) for r in ei_rows)
+        accepted = sum(r.get("ei_accepted", 0) for r in ei_rows)
+        search_s = sum(r.get("ei_search_s", 0) for r in ei_rows)
+        core_s = sum(r.get("t_total_s", 0) - r.get("t_eval_s", 0) - r.get("t_ckpt_s", 0) for r in ei_rows)
+        res["expert_iteration"] = dict(labels_per_update=average("ei_accepted"), searched=searched, accepted=accepted,
+            acceptance=accepted / searched if searched else None,
+            search_network_agreement=weighted("ei_search_network_agreement", "ei_agreement_count"),
+            audit_agreement=weighted("ei_audit_agreement", "ei_audit_valid"),
+            audit_rank_correlation=weighted("ei_audit_rank_correlation", "ei_audit_rank_count"),
+            share_of_time=search_s / core_s if core_s else None, imitation_kl=average("ei_imitation_kl"),
+            stage0=C.read_json(run / "stage0-ei.json", {}),
+            comparison="same start checkpoint and sampling seed, equal wall clock, final checkpoint by deadline",
+            primary=f"network alone on {env.get('EVAL_SET')} and final {env.get('AB_SET')}",
+            periodic_games=C.set_games(env.get("EVAL_SET", "")), secondary="S1 on first 128 final games")
     res["env_steps"] = st.get("env_steps")
     b = C.budget(env)
     now = time.time()
@@ -222,6 +245,13 @@ def markdown(r: dict) -> str:
              + (f"；失败项 {', '.join(r['stage0']['failed'])}" if r['stage0'].get('failed') else "") + "。")
     L.append(f"- 训练结束原因：{r['stop_reason'] or '—'}。")
     L.append(f"- 最终评测用的检查点：{r['final_checkpoint'] or '—'}（最新的检查点，不挑选）。")
+    if r.get("expert_iteration"):
+        ei = r["expert_iteration"]
+        L.append(f"- Expert Iteration 每次更新标签 {ei['labels_per_update']}，接受率 {ei['acceptance']}，"
+                 f"搜索与网络一致率 {ei['search_network_agreement']}，R8/R32 审计一致率 {ei['audit_agreement']}，"
+                 f"秩相关 {ei['audit_rank_correlation']}，搜索时间占比 {ei['share_of_time']}。")
+        L.append("- 两臂使用相同起点检查点和采样种子、相等墙钟预算，按截止时间取最终检查点。"
+                 f"主指标为网络单独在定期 {ei['periodic_games']} 局集及最终集的结果，第二指标为最终集前 128 局的 S1。")
     if r["phases"]:
         L += ["", "| 阶段 | 学习率 | 更新区间 | 结束原因 |", "| --- | --- | --- | --- |"]
         for p in r["phases"]:

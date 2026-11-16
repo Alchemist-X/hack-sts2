@@ -29,7 +29,7 @@ unknown config keys, so the Python side only sends an appended key when the libr
 
 ABI version (``sts2vec_abi_version``, ``Library.abi_version``): 2 adds the search exports ``sts2vec_branch``,
 ``sts2vec_branch_many``, ``sts2vec_restore_many`` and ``sts2vec_pool_release`` (released pool entries); a build without
-the export is ABI 1.
+the export is ABI 1. ABI 3 adds ``sts2vec_step_masked``.
 ``Library.supports(feature)`` / ``supports_branch`` / ``supports_restore_many`` / ``supports_pool_release`` say whether the
 loaded build has a feature (``ABI_FEATURES``); the wrappers that need one raise ``Sts2VecError`` ("not exported ...
 rebuild") on an older build. The ABI version is independent of ``encoder_version`` (the observation schema).
@@ -86,18 +86,20 @@ EXPORTS: dict[str, tuple[type, list[type]]] = {
     "sts2vec_restore_many": (c_int32, [c_int64, c_void_p, c_void_p, c_int32, c_void_p]),  # additive (ABI 2)
     # (h, entries*, n) -> n released / -1
     "sts2vec_pool_release": (c_int32, [c_int64, c_void_p, c_int32]),  # additive (ABI 2)
+    "sts2vec_step_masked": (c_int32, [c_int64, c_void_p, c_void_p, c_void_p]),
 }
 
 # Exports added after the scaffold froze the ABI. A library built before one of them still loads: its attribute is None,
 # ``Library.missing_exports`` names it, and the Python wrapper that needs it raises Sts2VecError ("rebuild the library").
 OPTIONAL_EXPORTS = frozenset({"sts2vec_pool_warm", "sts2vec_clone_determinized", "sts2vec_abi_version", "sts2vec_branch",
-                              "sts2vec_branch_many", "sts2vec_restore_many", "sts2vec_pool_release"})
+                              "sts2vec_branch_many", "sts2vec_restore_many", "sts2vec_pool_release", "sts2vec_step_masked"})
 
 # The ABI version this package is written against (sts2vec_abi_version; a build without that export is ABI 1).
-ABI_VERSION = 2
+ABI_VERSION = 3
 
 # feature -> (export, minimum ABI version): what Library.supports(feature) checks.
 ABI_FEATURES: dict[str, tuple[str, int]] = {
+    "step_masked": ("sts2vec_step_masked", 3),
     "branch": ("sts2vec_branch", 2),
     "branch_many": ("sts2vec_branch_many", 2),
     "restore_many": ("sts2vec_restore_many", 2),
@@ -331,6 +333,10 @@ class Library:
         except KeyError:
             raise KeyError(f"unknown feature {feature!r} (known: {', '.join(ABI_FEATURES)})") from None
         return self._functions.get(export) is not None and self.abi_version >= version
+
+    @property
+    def supports_step_masked(self) -> bool:
+        return self.supports("step_masked")
 
     @property
     def supports_branch(self) -> bool:

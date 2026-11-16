@@ -40,10 +40,10 @@ def test_branch_seed_vectors():
 
 
 def test_capability_flags(lib):
-    assert lib.abi_version == 2
+    assert lib.abi_version >= 2
     assert lib.supports_branch and lib.supports_restore_many and lib.supports_pool_release
     with VecEnv(2, threads=1, pool=None) as env:
-        assert env.abi_version == 2 and env.supports_branch and env.supports_restore_many and env.supports_pool_release
+        assert env.abi_version >= 2 and env.supports_branch and env.supports_restore_many and env.supports_pool_release
     with pytest.raises(KeyError, match="unknown feature"):
         lib.supports("teleport")
 

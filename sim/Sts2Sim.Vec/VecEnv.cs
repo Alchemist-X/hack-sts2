@@ -394,6 +394,21 @@ public sealed unsafe class VecEnv
         ForEachSlot(i => StepSlot(i, _actions[i], (void**)table));
     }
 
+    /// <summary>Steps only slots with a nonzero mask. Excluded state, signals and buffers are untouched.</summary>
+    public void StepMasked(ReadOnlySpan<int> actions, ReadOnlySpan<byte> mask, void** buffers)
+    {
+        RequireBuffers(buffers);
+        if (actions.Length != NumEnvs) throw new ArgumentException($"actions has {actions.Length} entries, expected {NumEnvs}");
+        if (mask.Length != NumEnvs) throw new ArgumentException($"mask has {mask.Length} entries, expected {NumEnvs}");
+        actions.CopyTo(_actions);
+        mask.CopyTo(_mask);
+        nint table = (nint)buffers;
+        ForEachSlot(i =>
+        {
+            if (_mask[i] != 0) StepSlot(i, _actions[i], (void**)table);
+        });
+    }
+
     /// <summary>Resets one slot from one live pool entry (E4 search) and writes that slot's observation.</summary>
     public void Restore(int slot, int entry, void** buffers)
     {

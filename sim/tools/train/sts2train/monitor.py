@@ -139,6 +139,13 @@ class Monitor:
             from .alerts import AlertEngine, CmdNotifier, load_rules
             from .runlog import read_jsonl
             rules, cooldown = load_rules(mc.alert_rules)
+            if getattr(cfg, "ei", False):
+                rules += [
+                    {"name": "ei_policy_kl_high", "type": "above", "field": "ei_probe_policy_kl_combat",
+                     "threshold": 0.02, "for": 3},
+                    {"name": "ei_gradient_ratio_high", "type": "above", "field": "ei_gradient_norm_ratio",
+                     "threshold": 0.25, "for": 3},
+                ]
             notifiers = []
             if mc.alert_cmd:
                 notifiers.append(CmdNotifier(mc.alert_cmd, log))
@@ -360,6 +367,12 @@ class Monitor:
         if self.sink is not None:
             self.sink.log_metrics(row)
         if self.alerts is not None:
+            if row.get("ei_alert_no_labels"):
+                fields = ("ei_no_labels_updates", "ei_eligible_stream", "ei_eligible_endpoints", "ei_rejected")
+                self.alerts.fire({"name": "ei_no_labels"}, "", row.get("update"),
+                                 f"no accepted EI labels for {row['ei_no_labels_updates']} updates, "
+                                 f"eligible endpoints {row.get('ei_eligible_endpoints')}, "
+                                 f"rejections {row.get('ei_rejected')}", {k: row.get(k) for k in fields})
             self.alerts.on_metrics(row)     # may raise FloatingPointError (--alert-stop-on-nan)
 
     def on_eval(self, row: dict, eval_dir=None) -> None:

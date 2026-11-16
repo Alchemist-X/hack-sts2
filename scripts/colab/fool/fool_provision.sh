@@ -201,6 +201,29 @@ stage)
   if [ -n "${EFFECT_COLS:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q EFFECT_COLS; then
     die "EFFECT_COLS is set but $BN's fool_chain.sh does not read it (the knob would be ignored silently)"
   fi
+  case "${EI:-0}" in 0|1) ;; *) die "EI must be 0 or 1" ;; esac
+  EI_VALUES=("EI=${EI:-0}")
+  [ -z "${EI_STATES:-}" ] || EI_VALUES+=("EI_STATES=${EI_STATES}")
+  [ -z "${EI_SHARE:-}" ] || EI_VALUES+=("EI_SHARE=${EI_SHARE}")
+  [ -z "${EI_MAX_STATES:-}" ] || EI_VALUES+=("EI_MAX_STATES=${EI_MAX_STATES}")
+  [ -z "${EI_BATCH_STATES:-}" ] || EI_VALUES+=("EI_BATCH_STATES=${EI_BATCH_STATES}")
+  [ -z "${EI_K:-}" ] || EI_VALUES+=("EI_K=${EI_K}")
+  [ -z "${EI_R:-}" ] || EI_VALUES+=("EI_R=${EI_R}")
+  [ -z "${EI_ROOMS:-}" ] || EI_VALUES+=("EI_ROOMS=${EI_ROOMS}")
+  [ -z "${EI_TEMPERATURE:-}" ] || EI_VALUES+=("EI_TEMPERATURE=${EI_TEMPERATURE}")
+  [ -z "${EI_TILT:-}" ] || EI_VALUES+=("EI_TILT=${EI_TILT}")
+  [ -z "${EI_COEF:-}" ] || EI_VALUES+=("EI_COEF=${EI_COEF}")
+  [ -z "${EI_RAMP:-}" ] || EI_VALUES+=("EI_RAMP=${EI_RAMP}")
+  [ -z "${EI_REPLAY_SIZE:-}" ] || EI_VALUES+=("EI_REPLAY_SIZE=${EI_REPLAY_SIZE}")
+  [ -z "${EI_BATCH_SIZE:-}" ] || EI_VALUES+=("EI_BATCH_SIZE=${EI_BATCH_SIZE}")
+  [ -z "${EI_TTL:-}" ] || EI_VALUES+=("EI_TTL=${EI_TTL}")
+  [ -z "${EI_USES:-}" ] || EI_VALUES+=("EI_USES=${EI_USES}")
+  [ -z "${EI_AUDIT_FRACTION:-}" ] || EI_VALUES+=("EI_AUDIT_FRACTION=${EI_AUDIT_FRACTION}")
+  [ -z "${EI_SEED:-}" ] || EI_VALUES+=("EI_SEED=${EI_SEED}")
+  python3 -I "$HERE/fool_ei.py" json "${EI_VALUES[@]}" >/dev/null || die "invalid EI settings"
+  if [ "${EI:-0}" = 1 ]; then
+    python3 -I "$HERE/fool_ei.py" bundle "$BT" "$BD" || die "EI requires a fresh bundle with training search, replay, masked-step binding and GPU checks"
+  fi
   case "${SEARCH_FINAL:-}" in ""|S1) ;; *) die "SEARCH_FINAL needs S1 or empty" ;; esac
   if [ -n "${SEARCH_FINAL:-}${SEARCH_FINAL_GAMES:-}${SEARCH_FINAL_S:-}" ]; then
     python3 -I - "$BT" "$BD" <<'PY' || die "SEARCH_FINAL knobs require a new bundle with the search runner, GPU check and S1 trainer wheel"
@@ -254,7 +277,7 @@ EXTRA="${EXTRA:-}"
 EOF
   for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 REF_EVAL REF_EVAL_AT SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
            REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S \
-           ASCENSION_MIX BASE_TOL INPUTS_V3 INPUTS_V4 EFFECT_COLS SEARCH_FINAL SEARCH_FINAL_GAMES SEARCH_FINAL_S; do
+           ASCENSION_MIX BASE_TOL INPUTS_V3 INPUTS_V4 EFFECT_COLS EI EI_STATES EI_SHARE EI_MAX_STATES EI_BATCH_STATES EI_K EI_R EI_ROOMS EI_TEMPERATURE EI_TILT EI_COEF EI_RAMP EI_REPLAY_SIZE EI_BATCH_SIZE EI_TTL EI_USES EI_AUDIT_FRACTION EI_SEED SEARCH_FINAL SEARCH_FINAL_GAMES SEARCH_FINAL_S; do
     eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"
   done
   say "line.env:"; sed 's/^/    /' "$T/line.env"

@@ -406,6 +406,15 @@ def _train_parser(sub) -> argparse.ArgumentParser:
                    help="further pool copies of a save: determinized = same player view, hidden state (draw order, "
                         f"RNG streams) resampled per copy; exact = every start replays the save's RNG (default "
                         f"{D.save_copies})")
+    g = tr.add_argument_group("Expert Iteration")
+    g.add_argument("--ei", action=argparse.BooleanOptionalAction, help="train the policy on honest fight search (default off)")
+    for name in ("states", "max_states", "batch_states", "k", "r", "ramp", "start_update", "replay_size",
+                 "batch_size", "ttl", "uses", "seed"):
+        g.add_argument("--ei-" + name.replace("_", "-"), dest="ei_" + name, type=int)
+    for name in ("share", "temperature", "tilt", "coef", "audit_fraction"):
+        g.add_argument("--ei-" + name.replace("_", "-"), dest="ei_" + name, type=float)
+    g.add_argument("--ei-rooms", choices=("boss", "elite+boss"))
+
     g = tr.add_argument_group("self-anchor starts (sts2train.harvest)")
     g.add_argument("--harvest", metavar="SPEC",
                    help="ring sizes kind:N,... with kind boss / elite / act2 / any / boss2 (act 2+ bosses; boss then "
