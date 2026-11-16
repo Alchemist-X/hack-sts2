@@ -818,13 +818,12 @@ def main(argv=None) -> int:
     tv3.add_argument("out", nargs="?", default=None, help="output checkpoint path")
     tv3.add_argument("--out", dest="out_opt", default=None, help="output checkpoint path (same as the positional OUT)")
     tv4 = sub.add_parser("transplant-v4",
-                         help="convert a checkpoint to read inputs v4 (same logits, values and aux heads; the forecast, "
-                              "combat_x and derived features enter through zero-initialised outlets)",
-                         description="Loads a checkpoint without inputs v4 (it must pass the model-input check against "
-                                     "the sts2vec library, as --resume; a pinned-vocabulary checkpoint is widened "
-                                     "first), builds the same architecture with --inputs-v4, copies every weight, "
-                                     "leaves the three outlets at zero and writes OUT (positional or --out). "
-                                     "docs/model-inputs-v4-2026-11-15.md.")
+                         help="convert a checkpoint to inputs v4 with bit-identical logits, values and auxiliary heads",
+                         description="Loads a checkpoint without inputs v4, validates its model inputs against the "
+                                     "sts2vec library and widens a pinned vocabulary when required. Copies the existing "
+                                     "weights and optimizer state, adds six zero-initialised resolved-trigger outlets, "
+                                     "and writes OUT (positional or --out). "
+                                     "docs/model-inputs-v4-2026-11-16.md.")
     tv4.add_argument("checkpoint")
     tv4.add_argument("out", nargs="?", default=None, help="output checkpoint path")
     tv4.add_argument("--out", dest="out_opt", default=None, help="output checkpoint path (same as the positional OUT)")

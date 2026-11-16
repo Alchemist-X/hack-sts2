@@ -45,9 +45,12 @@ LISTENERS = ('VIOLENT_CHORD_POWER', 'SONG_PATH_POWER', 'MOTIF_POWER', 'LULLABY_P
 THRESHOLDS = {'SHURIKEN': 3, 'KUNAI': 3, 'ORNAMENTAL_FAN': 3, 'LETTER_OPENER': 3, 'KUSARIGAMA': 3,
               'NUNCHAKU': 10, 'TUNING_FORK': 10, 'PEN_NIB': 10, 'HAPPY_FLOWER': 3}
 # Filled incrementally only after an oracle gate. A plan is frozen in each checkpoint.
-SUPPORT = {'melody': True, 'violent': False, 'song': True, 'motif': False, 'lullaby': True,
-           'lost_lute': False, 'offer': False, 'distance': True, 'ready': True, 'boundary': False,
-           'arrow': True, 'twine': False, 'explosive': False}
+SUPPORT = {'melody': True, 'violent': True, 'song': True, 'motif': True, 'lullaby': True,
+           'lost_lute': False, 'offer': True, 'distance': True, 'ready': True, 'boundary': True,
+           'arrow': True, 'twine': False, 'explosive': False,
+           'motif_realized': True, 'boundary_roots': True, 'boundary_archery': True,
+           'boundary_energy': True, 'boundary_draw': True, 'boundary_plating': True,
+           'boundary_orichalcum': True, 'boundary_storyteller': True}
 
 
 def compile_plan(spec, model=None):
@@ -81,17 +84,309 @@ def compile_plan(spec, model=None):
             raise ValueError(f'v4 {kind} descriptor hash mismatch')
     names = {k: tables.vocab[k][:spec.vocab[k]] for k in ('cards', 'powers', 'relics')}
     src = hashlib.sha256(__import__('pathlib').Path(__file__).read_bytes()).hexdigest()
-    return {'version': 1, 'semantic_revision': '2026-11-16-stage2', 'unknown_reasons': ['unsupported_body','opaque_chain','enemy_modifier','terminal_uncertainty','missing_counter','hidden_payload','not_measured'], 'support': dict(SUPPORT), 'names': names, 'table_hashes': hashes, 'masked_reasons': {
-                'violent':'one combined-damage mismatch on held-out ab-09; source attribution unverified',
-                'motif':'insufficient isolated real-state oracle coverage',
-                'lost_lute':'requested callback not observable separately from nested descendants',
-                'offer':'acquisition and smith transition oracle not established',
-                'boundary':'natural next-start deltas do not isolate source commands',
-                'pen_nib':'26 counter mismatches in 3333 development transitions',
-                'ready_other':'Tender contamination or missing isolated effect oracle',
-                'twine':'independent block attribution oracle absent',
-                'explosive':'independent impale AoE oracle absent'},
-            'oracle': {
+    return {'version': 1, 'semantic_revision': '2026-11-16-stage3-r3',
+            'support_revisions': {name: 'stage3-r1' for name in ('melody', 'violent', 'offer', 'motif', 'motif_realized',
+                'boundary_roots', 'boundary_archery', 'boundary_energy', 'boundary_draw',
+                'boundary_plating', 'boundary_orichalcum', 'boundary_storyteller', 'boundary')} |
+                {name: 'stage3-r2' for name in ('motif', 'motif_realized', 'boundary_draw')} |
+                {name: 'stage3-r3' for name in ('melody', 'violent')}, 'unknown_reasons': ['unsupported_body','opaque_chain','enemy_modifier','terminal_uncertainty','missing_counter','hidden_payload','not_measured'], 'support': dict(SUPPORT), 'names': names, 'table_hashes': hashes,  'masked_reasons': {
+                'lost_lute': 'requested callback is not separately observable from nested descendants',
+                'pen_nib': '26 counter mismatches in 3333 development transitions',
+                'ready_other': 'individual effect oracle incomplete',
+                'boundary_other': 'Ritual, Tune, Mythic Form, BlockNextTurn, Ennui and Toric Toughness ungated',
+                'boundary_realized': 'individual source realization cannot be separated from shared draw capacity',
+                'serpent_form': 'additional random damage can terminate a play. Masked in revision r3',
+                'twine': 'independent block attribution oracle absent',
+                'explosive': 'independent impale AoE oracle absent'},
+            'oracle': {'development': {'ab08': {'games': 512,
+                                      'decisions': 184630,
+                                      'legal_plays': 462093,
+                                      'agreement': {'melody': [152611, 152611],
+                                                    'direct_comparator': [152611, 152611],
+                                                    'violent_active_fresh': [1621, 1621],
+                                                    'offer_preview': [164, 164],
+                                                    'offer_deck_reward': [1817, 1817],
+                                                    'offer_deck_shop': [553, 553],
+                                                    'offer_deck_smith': [3520, 3520],
+                                                    'offer_taken_count': [4, 4],
+                                                    'offer_taken_damage': [4, 4],
+                                                    'boundary_roots': [82847, 82847],
+                                                    'boundary_archery': [82431, 82431],
+                                                    'boundary_energy': [17461, 17461],
+                                                    'boundary_ENERGY_NEXT_TURN_POWER': [722, 722],
+                                                    'boundary_RADIANCE_POWER': [61, 61],
+                                                    'boundary_draw': [11262, 11262],
+                                                    'boundary_HIDDEN_ROOTS_POWER': [5398, 5398],
+                                                    'boundary_ARCHERY_POWER': [201, 201],
+                                                    'boundary_DRAW_CARDS_NEXT_TURN_POWER': [246, 246],
+                                                    'boundary_CLARITY_POWER': [29, 29],
+                                                    'boundary_MIND_ROT_POWER': [117, 117],
+                                                    'boundary_plating': [184, 184],
+                                                    'boundary_orichalcum': [45, 45],
+                                                    'boundary_storyteller': [677, 677],
+                                                    'motif_requested': [721, 721],
+                                                    'motif_realized': [722, 722]},
+                                      'nonzero': {'melody': 24753,
+                                                  'direct_comparator': 0,
+                                                  'violent_active_fresh': 1621,
+                                                  'offer_preview': 164,
+                                                  'offer_deck_reward': 0,
+                                                  'offer_deck_shop': 0,
+                                                  'offer_deck_smith': 0,
+                                                  'offer_taken_count': 4,
+                                                  'offer_taken_damage': 4,
+                                                  'boundary_roots': 5398,
+                                                  'boundary_archery': 878,
+                                                  'boundary_energy': 783,
+                                                  'boundary_ENERGY_NEXT_TURN_POWER': 722,
+                                                  'boundary_RADIANCE_POWER': 61,
+                                                  'boundary_draw': 388,
+                                                  'boundary_HIDDEN_ROOTS_POWER': 5398,
+                                                  'boundary_ARCHERY_POWER': 201,
+                                                  'boundary_DRAW_CARDS_NEXT_TURN_POWER': 246,
+                                                  'boundary_CLARITY_POWER': 29,
+                                                  'boundary_MIND_ROT_POWER': 117,
+                                                  'boundary_plating': 184,
+                                                  'boundary_orichalcum': 45,
+                                                  'boundary_storyteller': 677,
+                                                  'motif_requested': 162,
+                                                  'motif_realized': 163},
+                                      'report_sha256': '69f97dc2c14cfa13d3655522a3e31b5fa88ab225256cbecf597f4baa2e969745'},
+                             'ab09': {'games': 512,
+                                      'decisions': 186080,
+                                      'legal_plays': 465078,
+                                      'agreement': {'melody': [153726, 153726],
+                                                    'direct_comparator': [153720, 153720],
+                                                    'violent_active_fresh': [2063, 2063],
+                                                    'offer_preview': [172, 172],
+                                                    'offer_deck_reward': [1383, 1383],
+                                                    'offer_deck_shop': [568, 568],
+                                                    'offer_deck_smith': [3501, 3501],
+                                                    'offer_taken_count': [4, 4],
+                                                    'offer_taken_damage': [4, 4],
+                                                    'boundary_roots': [84020, 84020],
+                                                    'boundary_archery': [83382, 83382],
+                                                    'boundary_energy': [17088, 17088],
+                                                    'boundary_ENERGY_NEXT_TURN_POWER': [642, 642],
+                                                    'boundary_RADIANCE_POWER': [60, 60],
+                                                    'boundary_draw': [12491, 12491],
+                                                    'boundary_HIDDEN_ROOTS_POWER': [8326, 8326],
+                                                    'boundary_ARCHERY_POWER': [2328, 2328],
+                                                    'boundary_DRAW_CARDS_NEXT_TURN_POWER': [248, 248],
+                                                    'boundary_CLARITY_POWER': [18, 18],
+                                                    'boundary_MIND_ROT_POWER': [100, 100],
+                                                    'boundary_plating': [167, 167],
+                                                    'boundary_orichalcum': [48, 48],
+                                                    'boundary_storyteller': [917, 917],
+                                                    'motif_requested': [4620, 4620],
+                                                    'motif_realized': [4624, 4624]},
+                                      'nonzero': {'melody': 25849,
+                                                  'direct_comparator': 0,
+                                                  'violent_active_fresh': 2063,
+                                                  'offer_preview': 172,
+                                                  'offer_deck_reward': 0,
+                                                  'offer_deck_shop': 0,
+                                                  'offer_deck_smith': 0,
+                                                  'offer_taken_count': 4,
+                                                  'offer_taken_damage': 4,
+                                                  'boundary_roots': 8326,
+                                                  'boundary_archery': 3245,
+                                                  'boundary_energy': 699,
+                                                  'boundary_ENERGY_NEXT_TURN_POWER': 642,
+                                                  'boundary_RADIANCE_POWER': 60,
+                                                  'boundary_draw': 366,
+                                                  'boundary_HIDDEN_ROOTS_POWER': 8326,
+                                                  'boundary_ARCHERY_POWER': 2328,
+                                                  'boundary_DRAW_CARDS_NEXT_TURN_POWER': 248,
+                                                  'boundary_CLARITY_POWER': 18,
+                                                  'boundary_MIND_ROT_POWER': 100,
+                                                  'boundary_plating': 167,
+                                                  'boundary_orichalcum': 48,
+                                                  'boundary_storyteller': 917,
+                                                  'motif_requested': 840,
+                                                  'motif_realized': 844},
+                                      'report_sha256': '4e4b7676c2ec61140c5fb86e2889dde6871ebb6e23f84cdd8daf83c7ea08c266'},
+                             'H4': {'games': 512,
+                                    'decisions': 160751,
+                                    'legal_plays': 408757,
+                                    'agreement': {'melody': [138678, 138678],
+                                                  'direct_comparator': [138678, 138678],
+                                                  'violent_active_fresh': [986, 986],
+                                                  'offer_preview': [110, 110],
+                                                  'offer_deck_reward': [1492, 1492],
+                                                  'offer_deck_shop': [482, 482],
+                                                  'offer_deck_smith': [3041, 3041],
+                                                  'offer_taken_count': [4, 4],
+                                                  'offer_taken_damage': [4, 4],
+                                                  'boundary_roots': [77210, 77210],
+                                                  'boundary_archery': [76951, 76951],
+                                                  'boundary_energy': [15432, 15432],
+                                                  'boundary_ENERGY_NEXT_TURN_POWER': [1066, 1066],
+                                                  'boundary_RADIANCE_POWER': [10, 10],
+                                                  'boundary_draw': [13373, 13373],
+                                                  'boundary_HIDDEN_ROOTS_POWER': [6554, 6554],
+                                                  'boundary_ARCHERY_POWER': [642, 642],
+                                                  'boundary_DRAW_CARDS_NEXT_TURN_POWER': [263, 263],
+                                                  'boundary_CLARITY_POWER': [10, 10],
+                                                  'boundary_MIND_ROT_POWER': [189, 189],
+                                                  'boundary_plating': [137, 137],
+                                                  'boundary_orichalcum': [47, 47],
+                                                  'boundary_storyteller': [209, 209],
+                                                  'motif_requested': [9708, 9708],
+                                                  'motif_realized': [9727, 9727]},
+                                    'nonzero': {'melody': 20052,
+                                                'direct_comparator': 0,
+                                                'violent_active_fresh': 986,
+                                                'offer_preview': 110,
+                                                'offer_deck_reward': 0,
+                                                'offer_deck_shop': 0,
+                                                'offer_deck_smith': 0,
+                                                'offer_taken_count': 4,
+                                                'offer_taken_damage': 4,
+                                                'boundary_roots': 6554,
+                                                'boundary_archery': 851,
+                                                'boundary_energy': 1076,
+                                                'boundary_ENERGY_NEXT_TURN_POWER': 1066,
+                                                'boundary_RADIANCE_POWER': 10,
+                                                'boundary_draw': 462,
+                                                'boundary_HIDDEN_ROOTS_POWER': 6554,
+                                                'boundary_ARCHERY_POWER': 642,
+                                                'boundary_DRAW_CARDS_NEXT_TURN_POWER': 263,
+                                                'boundary_CLARITY_POWER': 10,
+                                                'boundary_MIND_ROT_POWER': 189,
+                                                'boundary_plating': 137,
+                                                'boundary_orichalcum': 47,
+                                                'boundary_storyteller': 209,
+                                                'motif_requested': 1724,
+                                                'motif_realized': 1743},
+                                    'report_sha256': '430be7111e3aeaacb1d9ff681d91e465f12448f203d12106b86ed2056ed77d0f'}},
+             'holdout': {'H2_r1': {'games': 512,
+                                   'decisions': 175483,
+                                   'legal_plays': 431607,
+                                   'agreement': {'melody': [154114, 154114],
+                                                 'direct_comparator': [154114, 154114],
+                                                 'violent_active_fresh': [1082, 1082],
+                                                 'offer_preview': [157, 157],
+                                                 'offer_deck_reward': [1678, 1678],
+                                                 'offer_deck_shop': [553, 553],
+                                                 'offer_deck_smith': [3389, 3389],
+                                                 'offer_taken_count': [4, 4],
+                                                 'offer_taken_damage': [4, 4],
+                                                 'boundary_roots': [83356, 83356],
+                                                 'boundary_archery': [82713, 82713],
+                                                 'boundary_energy': [17845, 17845],
+                                                 'boundary_ENERGY_NEXT_TURN_POWER': [1111, 1111],
+                                                 'boundary_RADIANCE_POWER': [53, 53],
+                                                 'boundary_draw': [13008, 13012],
+                                                 'boundary_HIDDEN_ROOTS_POWER': [5183, 5183],
+                                                 'boundary_ARCHERY_POWER': [347, 347],
+                                                 'boundary_DRAW_CARDS_NEXT_TURN_POWER': [345, 345],
+                                                 'boundary_CLARITY_POWER': [26, 26],
+                                                 'boundary_MIND_ROT_POWER': [97, 97],
+                                                 'boundary_plating': [246, 246],
+                                                 'boundary_orichalcum': [57, 57],
+                                                 'boundary_storyteller': [771, 771],
+                                                 'motif_requested': [1054, 1058],
+                                                 'motif_realized': [1067, 1071]},
+                                   'nonzero': {'melody': 23832,
+                                               'direct_comparator': 0,
+                                               'violent_active_fresh': 1082,
+                                               'offer_preview': 157,
+                                               'offer_deck_reward': 0,
+                                               'offer_deck_shop': 0,
+                                               'offer_deck_smith': 0,
+                                               'offer_taken_count': 4,
+                                               'offer_taken_damage': 4,
+                                               'boundary_roots': 5183,
+                                               'boundary_archery': 1118,
+                                               'boundary_energy': 1160,
+                                               'boundary_ENERGY_NEXT_TURN_POWER': 1111,
+                                               'boundary_RADIANCE_POWER': 53,
+                                               'boundary_draw': 467,
+                                               'boundary_HIDDEN_ROOTS_POWER': 5183,
+                                               'boundary_ARCHERY_POWER': 347,
+                                               'boundary_DRAW_CARDS_NEXT_TURN_POWER': 345,
+                                               'boundary_CLARITY_POWER': 26,
+                                               'boundary_MIND_ROT_POWER': 97,
+                                               'boundary_plating': 246,
+                                               'boundary_orichalcum': 57,
+                                               'boundary_storyteller': 771,
+                                               'motif_requested': 240,
+                                               'motif_realized': 244},
+                                   'report_sha256': 'acbeff564cee888de5f7c050a46b5a5ba093626ff46b148f35518d123511e3b0'},
+                         'H3_r2': {'games': 512,
+                                   'decisions': 178249,
+                                   'legal_plays': 438150,
+                                   'agreement': {'melody': [147362, 147363],
+                                                 'direct_comparator': [147349, 147363],
+                                                 'violent_active_fresh': [1042, 1042],
+                                                 'offer_preview': [136, 136],
+                                                 'offer_deck_reward': [1356, 1356],
+                                                 'offer_deck_shop': [431, 431],
+                                                 'offer_deck_smith': [3404, 3404],
+                                                 'offer_taken_count': [3, 3],
+                                                 'offer_taken_damage': [3, 3],
+                                                 'boundary_roots': [83573, 83573],
+                                                 'boundary_archery': [82979, 82979],
+                                                 'boundary_energy': [17526, 17537],
+                                                 'boundary_ENERGY_NEXT_TURN_POWER': [965, 965],
+                                                 'boundary_RADIANCE_POWER': [53, 53],
+                                                 'boundary_draw': [11340, 11340],
+                                                 'boundary_HIDDEN_ROOTS_POWER': [6579, 6579],
+                                                 'boundary_ARCHERY_POWER': [504, 504],
+                                                 'boundary_DRAW_CARDS_NEXT_TURN_POWER': [287, 287],
+                                                 'boundary_CLARITY_POWER': [22, 22],
+                                                 'boundary_MIND_ROT_POWER': [116, 116],
+                                                 'boundary_plating': [183, 183],
+                                                 'boundary_orichalcum': [42, 42],
+                                                 'boundary_storyteller': [708, 708],
+                                                 'motif_requested': [1262, 1262],
+                                                 'motif_realized': [1262, 1262]},
+                                   'nonzero': {'melody': 23747,
+                                               'direct_comparator': 0,
+                                               'violent_active_fresh': 1042,
+                                               'offer_preview': 136,
+                                               'offer_deck_reward': 0,
+                                               'offer_deck_shop': 0,
+                                               'offer_deck_smith': 0,
+                                               'offer_taken_count': 3,
+                                               'offer_taken_damage': 3,
+                                               'boundary_roots': 6579,
+                                               'boundary_archery': 1212,
+                                               'boundary_energy': 1018,
+                                               'boundary_ENERGY_NEXT_TURN_POWER': 965,
+                                               'boundary_RADIANCE_POWER': 53,
+                                               'boundary_draw': 423,
+                                               'boundary_HIDDEN_ROOTS_POWER': 6579,
+                                               'boundary_ARCHERY_POWER': 504,
+                                               'boundary_DRAW_CARDS_NEXT_TURN_POWER': 287,
+                                               'boundary_CLARITY_POWER': 22,
+                                               'boundary_MIND_ROT_POWER': 116,
+                                               'boundary_plating': 183,
+                                               'boundary_orichalcum': 42,
+                                               'boundary_storyteller': 708,
+                                               'motif_requested': 252,
+                                               'motif_realized': 252},
+                                   'report_sha256': 'cb5134da53c4b9b5dc90948c489a829615a602bf553e77f94d5b02e2b55eaf6d'}},
+             'report_set': {'melody': 'H2',
+                            'violent': 'H2',
+                            'offer': 'H2',
+                            'motif': 'H3',
+                            'motif_realized': 'H3',
+                            'boundary_roots': 'H2',
+                            'boundary_archery': 'H2',
+                            'boundary_energy': 'H2',
+                            'boundary_draw': 'H3',
+                            'boundary_plating': 'H2',
+                            'boundary_orichalcum': 'H2',
+                            'boundary_storyteller': 'H2'},
+             'source_ledger': False,
+             'serpent_mask_audit': {'H2_candidates': 0,
+                                    'H3_candidates': 14,
+                                    'H3_active_vc': 0,
+                                    'H3_active_motif': 0,
+                                    'H3_generic_agreement': 'original pre-mask diagnostics retained'}},
+            'stage2_oracle': {
                 'development': {'games':512,'decisions':184630,'legal_plays':462093,
                     'melody':[152611,152611], 'block':[145379,145379], 'arrow':[92101,92101],
                     'nunchaku':[3430,3430], 'tuning_fork':[3729,3729]},
@@ -132,6 +427,7 @@ class Resolved(nn.Module):
         if plan.get('version') != 1 or plan.get('columns') != expected:
             raise ValueError('unknown resolved v4 schema')
         self.support = dict(plan['support'])
+        self.revisions = plan.get('support_revisions', {})
         self.rules = plan['rules']
         self.names = plan['names']
         self.ids = {k: {n: i for i, n in enumerate(v)} for k, v in self.names.items()}
@@ -191,13 +487,18 @@ class Resolved(nn.Module):
         hits = x['hand_calc'][..., c['hand_calc']['hits_preview']].float().clamp_min(1)
         # Wah Blast uses its own conditional hit loop; preview hits is incomplete for it.
         blast = ids == self.ids['cards'].get('WAH_BLAST', -1)
-        hits = torch.where(blast, torch.where(old[:, 1:].any(-1, keepdim=True), 2., 1.), hits)
+        blast_hits = torch.where(old[:, 1:].any(-1, keepdim=True), 2., 1.)
+        if self.revisions.get('melody') in ('stage3-r1', 'stage3-r3'):
+            blast_hits += self.owns(x, 'THUMBSCREW')[:, None] * blast_hits.gt(1)
+        hits = torch.where(blast, blast_hits, hits)
         shot = self.shots[ids] & (a[:, c['arrows']['retrieved']] > 0)[:, None]
         hits = torch.where(self.shots[ids] & ~shot, 0., hits)
         damage = x['hand_dmg'].float().clamp_min(0) * hits[..., None]
         hpblock = (e[..., c['enemies']['hp']] + e[..., c['enemies']['block']]).float()
         safe &= ((damage + vc[..., None] < hpblock[:, None]) | ~live[:, None]).all(-1)
         safe &= live.any(1)[:, None] & (g[:, c['global_i']['hp']] > 0)[:, None]
+        if self.revisions.get('melody') == 'stage3-r3':
+            safe &= self.amount(x, 'SERPENT_FORM_POWER').eq(0)[:, None]
         # Lost Lute can change the finished history; its request remains a separately masked adapter.
         request_safe=safe.clone()
         safe &= (self.amount(x, 'LOST_LUTE_POWER') == 0)[:, None]
@@ -208,25 +509,26 @@ class Resolved(nn.Module):
         q = h.new_zeros((*ids.shape, len(QUALITY)), dtype=torch.float32)
         q[..., 0] = safe
         if self.support['violent']:
-            scope[..., 0] = vc * safe
+            scope[..., 0] = vc * safe * self.damage_guard(x, hits)
         if self.support['song']:
             extra[..., 0] = self.amount(x, 'SONG_PATH_POWER')[:, None] * fresh[..., 1] * safe
         # Family switches are frozen by the measured support manifest.
         if self.support['lullaby']:
             extra[..., 0] += self.amount(x, 'LULLABY_POWER')[:, None] * complete * safe
         if self.support['motif']:
-            extra[..., 1] = self.amount(x, 'MOTIF_POWER')[:, None] * fresh.sum(-1) * safe
+            extra[..., 1] = self.amount(x, 'MOTIF_POWER')[:, None] * fresh.sum(-1) * safe * self.draw_guard(x)[:, None]
             supply=g[:,c['global_i']['draw_n']]+g[:,c['global_i']['discard_n']]
             capacity=(11-g[:,c['global_i']['hand_n']]).clamp_min(0)
             extra[...,2]=torch.minimum(extra[...,1],torch.minimum(supply,capacity)[:,None])
-            extra[...,2]*=self.amount(x,'NO_DRAW_POWER').eq(0)[:,None]
+            extra[...,2]*=self.amount(x,'NO_DRAW_POWER').eq(0)[:,None] & ~self.owns(x,'FIDDLE')[:,None]
+            extra[...,2]*=self.support.get('motif_realized', False)
 
         if self.support['lost_lute']:
             extra[..., 13] = self.amount(x, 'LOST_LUTE_POWER')[:, None] * fresh.sum(-1) * request_safe
         block_safe = safe & ~self.block_relic[rid].any(1)[:,None]
         song_proc = fresh[...,1] & self.amount(x,'SONG_PATH_POWER').ne(0)[:,None] & self.support['song']
         lullaby_proc = complete & self.amount(x,'LULLABY_POWER').ne(0)[:,None] & self.support['lullaby']
-        extra[...,14] = (((vc != 0) & self.support['violent']).float() * safe
+        extra[...,14] = (((scope[...,0] != 0) & self.support['violent']).float()
                          + (song_proc.float() + lullaby_proc.float()) * block_safe
                          + (extra[...,1] != 0).float())
         # Full resolution is deliberately never claimed in this narrow package.
@@ -234,6 +536,10 @@ class Resolved(nn.Module):
         for family,power in (('violent','VIOLENT_CHORD_POWER'),('motif','MOTIF_POWER'),('lullaby','LULLABY_POWER'),('lost_lute','LOST_LUTE_POWER')):
             if not self.support[family]:
                 unknown += self.amount(x,power).gt(0)[:,None] * fresh.any(-1)
+        if self.support['violent']:
+            unknown += vc.ne(0) * safe * ~self.damage_guard(x, hits)
+        if self.support['motif']:
+            unknown += self.amount(x, 'MOTIF_POWER').gt(0)[:, None] * fresh.any(-1) * safe * ~self.draw_guard(x)[:, None]
         extra[..., 15] = unknown * active[:,None] * ids.ne(0)
         block_safe = safe & ~self.block_relic[rid].any(1)[:,None]
         q[..., 3] = block_safe & ((self.amount(x, 'LULLABY_POWER') == 0) | self.support['lullaby'])[:, None]
@@ -243,6 +549,128 @@ class Resolved(nn.Module):
             q[..., 3] *= self.amount(x, 'SONG_PATH_POWER').eq(0)[:, None]
         extra[..., 0] *= block_safe
         return m, extra, scope, q, safe, hits
+
+    def has_any(self, x, names, kind='powers'):
+        """Membership in a small source-audited set, vectorized over observations."""
+        buffer, field = ('powers_player', 'power_id') if kind == 'powers' else ('relics', 'relic_id')
+        ids = x[buffer][..., self.spec.cols[buffer][field]]
+        selected = ids.new_tensor([self.ids[kind].get(name, -1) for name in names])
+        return (ids[..., None] == selected).any((1, 2))
+
+    def damage_guard(self, x, hits):
+        """The last Impaled arrow can disappear between hits and change Serrated damage."""
+        c = self.spec.cols['enemy_arrows']
+        arrows = x['enemy_arrows'][..., c['impaled_arrows']]
+        counter = x['enemy_arrows'][..., c['hit_counter']]
+        last_hit = counter + 3 * (arrows - 1)
+        changes = ((arrows > 0)[:, None] & (last_hit[:, None] < hits[..., None])).any(-1)
+        return ~(self.amount(x, 'SERRATED_ARROWS_POWER').ne(0)[:, None] & changes)
+
+    def draw_guard(self, x, during_play=True):
+        """No secondary draw, autoplay, creation or draw-triggered damage in this subset."""
+        powers = ('SIMPLETON_POWER', 'MAYHEM_POWER', 'HELLRAISER_POWER', 'PAGESTORM_POWER',
+                  'GENESIS_POWER', 'ITERATION_POWER', 'CORROSIVE_WAVE_POWER', 'SPEEDSTER_POWER',
+                  'STRATAGEM_POWER', 'LOST_LUTE_POWER', 'MYTHIC_FORM_POWER', 'DARK_EMBRACE_POWER', 'TOOLS_OF_THE_TRADE_POWER', 'HELLO_WORLD_POWER', 'FASTEN_POWER',
+                  'INFINITE_BLADES_POWER', 'CREATIVE_AI_POWER', 'NIGHTMARE_POWER', 'CALL_OF_THE_VOID_POWER',
+                  'AUTOMATION_POWER', 'MACHINE_LEARNING_POWER', 'TYRANNY_POWER', 'DEMESNE_POWER')
+        relics = ('BOUND_PHYLACTERY', 'BIG_MUSHROOM', 'PAELS_BLOOD', 'RING_OF_THE_DRAKE',
+                  'UNCEASING_TOP', 'PRISMATIC_GEM')
+        known = ~self.has_any(x, powers) & ~self.has_any(x, relics, 'relics')
+        if during_play and self.revisions.get('motif') == 'stage3-r2':
+            known &= ~self.owns(x, 'IRON_CLUB')
+        return known
+
+    def boundary_predictions(self, x):
+        """Conditional first-next-turn observables and separate public pre-action guards.
+
+        Rows project ending the turn immediately. Reaching the next normal decision is
+        checked separately by the oracle. No future observation is used in these guards.
+        """
+        c = self.spec.cols
+        g = x['global_i']
+        active = g[:, c['global_i']['is_combat']].eq(1) & g[:, c['global_i']['phase']].eq(self.spec.enum_names['RunPhase'].index('Combat'))
+        settled = active & self.draw_guard(x, during_play=False)
+        # Exhaust/discard and card-on-draw marks can have their own callbacks.
+        deck = x['deck']
+        marked = deck[..., c['deck']['enchant_id']].ne(0).any(1) | deck[..., c['deck']['affliction_id']].ne(0).any(1)
+        hand = x['hand']
+        marked |= hand[..., c['hand']['enchant_id']].ne(0).any(1) | hand[..., c['hand']['affliction_id']].ne(0).any(1)
+        settled &= ~marked
+        settled &= (hand[..., c['hand']['keyword_mask']].long() & (1 << 6)).eq(0).all(1)
+        roots_guard = settled
+        aim_guard = settled & ~self.owns(x, 'WHITTLING_KNIFE')
+        energy_guard = settled & ~self.has_any(x, ('ICE_CREAM', 'ART_OF_WAR', 'HAPPY_FLOWER', 'TEAPOT',
+                            'VENERABLE_TEA_SET', 'FAKE_VENERABLE_TEA_SET', 'LANTERN', 'ANCIENT_TEA_SET',
+                            'FAKE_HAPPY_FLOWER', 'CHANDELIER', 'PAELS_TEARS', 'CANDELABRA',
+                            'SEAL_OF_GOLD', 'VERY_HOT_COCOA', 'IVORY_TILE', 'GREMLIN_HORN', 'PAELS_FLESH', 'BREAD'), 'relics')
+        # A Void may be drawn after the reset. Its identity is public in the multiset.
+        void = self.ids['cards'].get('VOID', -1)
+        supply_counts = x['draw_counts'] + x['discard_counts']
+        if void >= 0:
+            energy_guard &= supply_counts[:, 2*void:2*void+2].sum(1).eq(0)
+        energy_guard &= ~self.has_any(x, ('NEUROSURGE_POWER', 'DEVA_FORM_POWER', 'FASTEN_POWER'))
+        draw_guard = settled & ~self.has_any(x, ('POCKETWATCH', 'SNECKO_EYE', 'FIDDLE', 'POLLINOUS_CORE',
+                                               'PENDULUM', 'RING_OF_THE_SNAKE', 'CENTENNIAL_PUZZLE', 'GREMLIN_HORN', 'PAELS_EYE'), 'relics')
+        draw_guard &= ~self.has_any(x, ('ENNUI_POWER', 'RETAIN_HAND_POWER', 'WELL_LAID_PLANS_POWER', 'EQUILIBRIUM_POWER'))
+        if self.revisions.get('boundary_draw') == 'stage3-r2':
+            draw_guard &= ~self.owns(x, 'JOSS_PAPER')
+        draw_guard &= ~self.owns(x, 'RUNIC_PYRAMID')
+        for card in ('THRUMMING_HATCHET', 'BOLAS', 'BOUNCE'):
+            cid = self.ids['cards'].get(card, -1)
+            if cid >= 0:
+                draw_guard &= (supply_counts + x['exhaust_counts'])[:, 2*cid:2*cid+2].sum(1).eq(0)
+                draw_guard &= hand[..., c['hand']['card_id']].ne(cid).all(1)
+        draw_guard &= (hand[..., c['hand']['keyword_mask']].long() & (1 << 5)).eq(0).all(1)
+        # Pure attack/defend intents and audited enemy powers cannot add cards or
+        # change the energy/draw modifiers during the enemy turn.
+        intents = x['enemy_intents'][..., c['enemy_intents']['type']]
+        plain = intents.eq(self.spec.enum_names['IntentType'].index('Attack')) | intents.eq(self.spec.enum_names['IntentType'].index('Defend')) | intents.eq(0)
+        epids = x['enemy_powers'][..., c['enemy_powers']['power_id']].long()
+        enemy_clean = plain.all((1, 2)) & ~(epids.ne(0) & ~self.enemy_safe[epids]).any((1, 2))
+        energy_guard &= enemy_clean
+        draw_guard &= enemy_clean
+        # Enemy card-generation intents can change hand occupancy and pile supply.
+        draw_guard &= x['enemy_intents'][..., c['enemy_intents']['card_count']].eq(0).all((1, 2))
+        pid = x['powers_player'][..., c['powers_player']['power_id']]
+        index = torch.arange(pid.shape[1], device=pid.device)[None]
+        rot_index = torch.where(pid.eq(self.ids['powers'].get('MIND_ROT_POWER', -1)), index, -1).amax(1)
+        add = pid.eq(self.ids['powers'].get('DRAW_CARDS_NEXT_TURN_POWER', -1)) | pid.eq(self.ids['powers'].get('CLARITY_POWER', -1))
+        add_index = torch.where(add, index, -1).amax(1)
+        draw_guard &= rot_index.lt(0) | rot_index.gt(add_index)
+        draw_before_rot = 5 + self.amount(x, 'DRAW_CARDS_NEXT_TURN_POWER') + self.amount(x, 'CLARITY_POWER').gt(0).float()
+        draw_request = (draw_before_rot - self.amount(x, 'MIND_ROT_POWER')).clamp_min(0)
+        # Plain non-retained hands discard into the public supply before the draw.
+        supply = g[:, c['global_i']['draw_n']] + g[:, c['global_i']['discard_n']] + g[:, c['global_i']['hand_n']]
+        ethereal = (hand[..., c['hand']['keyword_mask']].long() & (1 << 2)).ne(0)
+        supply = supply - ethereal.sum(1)
+        hand_size = torch.minimum(draw_request, supply.float()).clamp(0, 10)
+        energy = g[:, c['global_i']['max_energy']].float() + self.amount(x, 'ENERGY_NEXT_TURN_POWER') + self.amount(x, 'RADIANCE_POWER').gt(0).float()
+        # An HP observable can identify EOT block only when the incoming damage
+        # exceeds all projected block. Otherwise the same HP delta fits many amounts.
+        harmless = ('AIM_POWER', 'STRETCH_POWER', 'PLATING_POWER', 'ARCHERY_POWER', 'HIDDEN_ROOTS_POWER',
+                    'ENERGY_NEXT_TURN_POWER', 'DRAW_CARDS_NEXT_TURN_POWER', 'CLARITY_POWER', 'RADIANCE_POWER',
+                    'DEXTERITY_POWER', 'STRENGTH_POWER', 'WEAK_POWER', 'FRAIL_POWER',
+                    'NO_DRAW_POWER', 'SONG_PATH_POWER', 'LULLABY_POWER', 'MOTIF_POWER', 'VIOLENT_CHORD_POWER')
+        allowed = pid.new_tensor([0] + [self.ids['powers'].get(name, -1) for name in harmless])
+        block_guard = settled & enemy_clean & (pid[..., None] == allowed).any(-1).all(1)
+        block_guard &= g[:, c['global_i']['orb_slots']].eq(0)
+        block_guard &= g[:, c['global_i']['ally_n']].eq(0)
+        block_guard &= ~self.has_any(x, ('CLOAK_CLASP', 'FAKE_ORICHALCUM', 'TUNGSTEN_ROD', 'TORII', 'FOSSILIZED_HELIX',
+                           'INTIMIDATING_HELMET', 'PARRYING_SHIELD', 'MERCURY_HOURGLASS', 'BRONZE_SCALES',
+                           'STONE_HUMIDIFIER', 'RIPPLE_BASIN', 'BATH_TOWEL', 'MEAT_ON_THE_BONE', 'DEMON_TONGUE', 'PAELS_EYE'), 'relics')
+        for name in ('BURN', 'DECAY', 'INFECTION', 'TOXIC', 'WITHER', 'BECKON', 'BAD_LUCK', 'REGRET'):
+            block_guard &= hand[..., c['hand']['card_id']].ne(self.ids['cards'].get(name, -1)).all(1)
+        plating = self.amount(x, 'PLATING_POWER')
+        orichalcum = 6 * self.owns(x, 'ORICHALCUM') * g[:, c['global_i']['block']].eq(0)
+        block = g[:, c['global_i']['block']].float() + plating + orichalcum
+        incoming = g[:, c['global_i']['incoming_damage']].float()
+        hp = g[:, c['global_i']['hp']].float() - (incoming-block).clamp_min(0)
+        block_guard &= incoming.gt(block) & hp.gt(0)
+        return {'roots': (self.amount(x, 'HIDDEN_ROOTS_POWER'), roots_guard),
+                'archery': (self.amount(x, 'ARCHERY_POWER') + 3*self.owns(x, 'STORYTELLER'), aim_guard),
+                'energy': (energy, energy_guard), 'draw': (hand_size, draw_guard),
+                'draw_request': draw_request, 'draw_before_rot': draw_before_rot,
+                'block_hp': (hp, block_guard)}
 
     def ready_features(self, x, safe):
         """Additional effects of one audited play; Pen Nib remains in hand_dmg only."""
@@ -289,19 +717,36 @@ class Resolved(nn.Module):
             if buf == 'shop':
                 categories = self.spec.enum_names['ShopCategory']
                 is_action &= (rows[..., sc['category']] == categories.index('card')) | (rows[..., sc['category']] == categories.index('colorless_card'))
+            if buf == 'shop':
+                cid = torch.where(is_action, rows[..., sc['item_id']], cid)
             up = torch.where(is_action, rows[..., sc['upgrade']], up)
             ok |= is_action
+        smith_rows = _gather(x['prompt_options'], oi)
+        smith = kind.eq(self.act['PromptSelect']) & x['global_i'][:, c['global_i']['is_combat']].eq(0)[:, None]
+        smith &= x['global_i'][:, c['global_i']['prompt_kind']].eq(self.spec.enum_names['ChoicePromptKind'].index('DeckUpgrade'))[:, None]
+        up = torch.where(smith, smith_rows[..., c['prompt_options']['upgrade']], up)
+        deck_rows = _gather(dk, ca[..., c['cand']['B']])
+        rest_rows = _gather(x['rest'], oi)
+        smith_macro = kind.eq(self.act['ChooseRestOption']) & ca[..., c['cand']['B']].ge(0)
+        smith_macro &= rest_rows[..., c['rest']['option_id']].eq(self.spec.enum_names['RestOption'].index('SMITH'))
+        up = torch.where(smith_macro, deck_rows[..., c['deck']['upgrade']], up)
+        smith |= smith_macro
+        ok |= smith
         u = up.clamp(0, 1).float()
         known = ok & cid.eq(self.ids['cards'].get('WAH_SYMPHONY', -1))
+        known &= x['global_i'][:, c['global_i']['is_combat']].eq(0)[:, None]
         known &= (x['global_i'][:, c['global_i']['deck_n']] == ids.ne(0).sum(1))[:, None]
-        out[..., 0] = count; out[..., 1] = count + 1
+        after_count = count + (~smith).float()
+        out[..., 0] = count; out[..., 1] = after_count
         rule = self.rules['cards']['WAH_SYMPHONY']
         base, mult, upgraded = rule['c0.amount'], rule['c1.amount'], rule['c1.amount_upg']
         out[..., 2] = base + (mult + (upgraded-mult)*u)*count
-        out[..., 3] = base + (mult + (upgraded-mult)*u)*(count+1)
-        out[..., 4] = base + upgraded*(count+1)
+        out[..., 3] = base + (mult + (upgraded-mult)*u)*after_count
+        out[..., 4] = base + upgraded*after_count
         out[..., 5] = out[..., 4] - out[..., 3]
-        out[..., 6:8] = 1  # both explicitly labelled hypothetical scenarios in one row
+        out[..., 6] = 1
+        out[..., 7] = ~smith
+        out[..., 8] = smith
         out[..., 9] = known
         return out * known[..., None]
 
@@ -378,30 +823,37 @@ class Resolved(nn.Module):
         br=relic[...,len(DISTANCE):].reshape(B,rl.shape[1],2,len(BOUNDARY))
         bp=power[...,len(DISTANCE):].reshape(B,pr.shape[1],2,len(BOUNDARY))
         if self.support['boundary']:
-            def put(name,stage,col,values):
-                mask=pid.eq(self.ids['powers'].get(name,-1))
-                bp[:,:,stage,BOUNDARY.index(col)]+=values*mask
-                bp[:,:,stage,17]+=mask;bp[:,:,stage,19]+=mask
-            for name,stage,col in (('PLATING_POWER',0,'block'),('RITUAL_POWER',0,'strength'),
-                    ('ENERGY_NEXT_TURN_POWER',1,'energy'),('DRAW_CARDS_NEXT_TURN_POWER',1,'draw_requested'),
-                    ('ENNUI_POWER',1,'draw_requested'),('HIDDEN_ROOTS_POWER',1,'stretch'),
-                    ('ARCHERY_POWER',1,'aim'),('MYTHIC_FORM_POWER',1,'generated_cards'),
-                    ('BLOCK_NEXT_TURN_POWER',1,'block')):
-                put(name,stage,col,amt)
-            for name,col in (('RADIANCE_POWER','energy'),('CLARITY_POWER','draw_requested')):
-                put(name,1,col,torch.ones_like(amt))
-            put('TUNE_POWER',0,'free_cards',amt*x['arrows'][:,c['arrows']['melody_ki']][:,None])
-            myth=pid.eq(self.ids['powers'].get('MYTHIC_FORM_POWER',-1))
-            bp[:,:,1,15]=torch.minimum(amt,x['arrows'][:,c['arrows']['mythic_form_upgraded']][:,None])*myth
-            for name,stage,col,value in (('STORYTELLER',0,'aim',3),('ORICHALCUM',0,'block',6)):
-                mask=rid.eq(self.ids['relics'].get(name,-1)) & rl[...,rc['used_up']].eq(0)
-                if name=='ORICHALCUM': mask &= g[:,c['global_i']['block']].eq(0)[:,None]
-                br[:,:,stage,BOUNDARY.index(col)]=value*mask; br[:,:,stage,17]+=mask;br[:,:,stage,19]+=mask
-            # Hidden payloads explicitly invalidate the relevant row, never amount-as-block.
-            for name in ('TORIC_TOUGHNESS_POWER','ENNUI_POWER'):
-                mask=pid.eq(self.ids['powers'].get(name,-1));bp[:,:,1,18]+=mask;bp[:,:,1,19]*=~mask
-            # Realized draws share capacity and supply. Individual modifiers never claim it.
-            draw_rows=bp[:,:,1,1].ne(0); bp[:,:,1,19]*=~draw_rows
+            predictions = self.boundary_predictions(x)
+            rows = (
+                ('boundary_roots', 'HIDDEN_ROOTS_POWER', 1, 'stretch', amt, 'roots'),
+                ('boundary_archery', 'ARCHERY_POWER', 1, 'aim', amt, 'archery'),
+                ('boundary_energy', 'ENERGY_NEXT_TURN_POWER', 1, 'energy', amt, 'energy'),
+                ('boundary_energy', 'RADIANCE_POWER', 1, 'energy', torch.ones_like(amt), 'energy'),
+                ('boundary_draw', 'DRAW_CARDS_NEXT_TURN_POWER', 1, 'draw_requested', amt, 'draw'),
+                ('boundary_draw', 'CLARITY_POWER', 1, 'draw_requested', torch.ones_like(amt), 'draw'),
+                ('boundary_draw', 'MIND_ROT_POWER', 1, 'draw_requested',
+                 -torch.minimum(amt, predictions['draw_before_rot'][:, None]), 'draw'),
+                ('boundary_plating', 'PLATING_POWER', 0, 'block', amt, 'block_hp'))
+            for family, name, stage, column, value, guard_name in rows:
+                if self.support.get(family, False):
+                    mask = pid.eq(self.ids['powers'].get(name, -1)) & predictions[guard_name][1][:, None]
+                    bp[:, :, stage, BOUNDARY.index(column)] += value * mask
+                    bp[:, :, stage, BOUNDARY.index('fired_effects')] += mask
+                    # Draw rows carry requested modifiers. Shared capacity is never
+                    # independently assigned to each source's realized column.
+                    if guard_name != 'draw':
+                        bp[:, :, stage, BOUNDARY.index('complete')] += mask
+            for family, name, column, value, guard_name in (
+                    ('boundary_storyteller', 'STORYTELLER', 'aim', 3, 'archery'),
+                    ('boundary_orichalcum', 'ORICHALCUM', 'block', 6, 'block_hp')):
+                if self.support.get(family, False):
+                    mask = rid.eq(self.ids['relics'].get(name, -1)) & rl[..., rc['used_up']].eq(0)
+                    mask &= predictions[guard_name][1][:, None]
+                    if name == 'ORICHALCUM':
+                        mask &= g[:, c['global_i']['block']].eq(0)[:, None]
+                    br[:, :, 0, BOUNDARY.index(column)] += value * mask
+                    br[:, :, 0, BOUNDARY.index('fired_effects')] += mask
+                    br[:, :, 0, BOUNDARY.index('complete')] += mask
         total=br.sum(1)+bp.sum(1)
         total[...,19]=0  # no promise about all other boundary listeners / enemy mutations
         relic*=combat[:,None,None];power*=combat[:,None,None];total*=combat[:,None,None]

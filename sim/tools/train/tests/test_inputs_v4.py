@@ -109,6 +109,10 @@ def test_transplant_checkpoint_and_frozen_load(data,tmp_path,monkeypatch):
     monkeypatch.setattr(resolved,'compile_plan',lambda *a: (_ for _ in ()).throw(AssertionError()))
     b,_,_=load_checkpoint(dst)
     assert b.resolved.support==s.resolved_v4['support']
+    assert s.resolved_v4['support_revisions']['violent'] == 'stage3-r3'
+    assert s.resolved_v4['support_revisions']['motif'] == 'stage3-r2'
+    assert s.resolved_v4['oracle']['report_set']['motif'] == 'H3'
+    assert s.resolved_v4['oracle']['report_set']['violent'] == 'H2'
 
 
 def test_evaluation_paths_and_checkpoint_kinds(data,tmp_path,monkeypatch):
@@ -186,6 +190,7 @@ def test_formula_edges(data):
     x['relics'][0,0,rc['relic_id']]=r.ids['relics']['TUNING_FORK'];x['relics'][0,0,rc['counter']]=9
     rr,_,_=r.listener_features(x);assert rr[0,0,1]==10 and rr[0,0,2]==1
     # Both offer scenarios count a multi-tag card once.
+    x['global_i'][0,g['is_combat']]=0
     x['deck'][0,0,c['deck']['card_id']]=r.ids['cards']['WAH_CHO_KI'];x['global_i'][0,g['deck_n']]=1
     cc=c['cand'];x['cand'][0,0,cc['kind']]=r.act['TakeRewardCard'];x['cand'][0,0,cc['option_index']]=0
     x['cand'][0,0,cc['card_id']]=r.ids['cards']['WAH_SYMPHONY']
@@ -274,17 +279,53 @@ def test_manifest_and_frozen_tables_refuse_drift(data):
 
 
 def test_disabled_family_values_are_zero(data):
-    s,o=data;r=resolved.Resolved(s);x=obs_to_torch(o,'cpu',buffers=input_buffers(inputs_v4=True))
-    result=r(x)
-    assert not result['offer'].any()
-    assert not result['boundary_total'].any()
-    assert not result['scope_extra'][...,0].any() # VC heldout failure -> masked
-    assert not result['self_extra'][...,resolved.SELF.index('draw_requested')].any()
+    s, o = data
+    r = resolved.Resolved(s)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    g = c['global_i']
+    x['global_i'][0, g['is_combat']] = 1
+    x['global_i'][0, g['phase']] = s.enum_names['RunPhase'].index('Combat')
+    x['global_i'][0, g['hp']] = 80
+    x['enemies'][0, 0, c['enemies']['present']] = 1
+    x['enemies'][0, 0, c['enemies']['hp']] = 999
+    x['hand'][0, 0, c['hand']['card_id']] = r.ids['cards']['WAH_TOUCH']
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['LOST_LUTE_POWER'], 2])
+    result = r(x)
+    assert not result['self_extra'][..., resolved.SELF.index('autoplay_requested')].any()
+    assert not result['scope_extra'][..., 1:].any()
+    assert not result['quality'][..., resolved.QUALITY.index('complete_resolution')].any()
+    # Every unsupported boundary source stays zero, including its complete bit.
+    for i, name in enumerate(('RITUAL_POWER', 'ENNUI_POWER', 'MYTHIC_FORM_POWER',
+                              'BLOCK_NEXT_TURN_POWER', 'TUNE_POWER', 'TORIC_TOUGHNESS_POWER')):
+        x['powers_player'][0, i, :2] = torch.tensor([r.ids['powers'][name], 5])
+    result = r(x)
+    assert not result['boundary_power'][0, :6].any()
+    assert not result['boundary_total'][..., resolved.BOUNDARY.index('complete')].any()
+    assert not result['boundary_total'][..., resolved.BOUNDARY.index('draw_realized')].any()
+    assert not result['quality'][..., resolved.QUALITY.index('complete_damage')].any()
+    # Ready-effect adapters other than Nunchaku remain masked with ready sources present.
+    for i, name in enumerate(('SHURIKEN', 'KUNAI', 'ORNAMENTAL_FAN', 'TUNING_FORK',
+                              'LETTER_OPENER', 'KUSARIGAMA', 'PEN_NIB')):
+        x['relics'][0, i, c['relics']['relic_id']] = r.ids['relics'][name]
+        x['relics'][0, i, c['relics']['status']] = s.enum_names['RelicStatus'].index('Active')
+        x['relics'][0, i, c['relics']['counter']] = 9
+    extra, scope = r.ready_features(x, torch.ones((1, x['hand'].shape[1]), dtype=torch.bool))
+    assert not extra.any() and not scope.any()
+    assert not r.listener_features(x)[0][0, 6].any()
+    for name in ('TWINE', 'EXPLOSIVE_ARROWS_POWER'):
+        if name == 'TWINE':
+            x['relics'][0, 0, c['relics']['relic_id']] = r.ids['relics'][name]
+        else:
+            x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers'][name], 5])
+        result = r(x)
+        assert not result['scope_extra'].any()
+        assert not result['self_extra'][..., resolved.SELF.index('block')].any()
 
 
 def test_rare_melody_listener_edges(data):
     s,o=data; r=resolved.Resolved(s)
-    r.support.update(motif=True,lullaby=True,lost_lute=True)
+    r.support.update(motif=True,motif_realized=True,lullaby=True,lost_lute=True)
     x={k:torch.zeros_like(v[:1]) for k,v in obs_to_torch(o,'cpu',buffers=input_buffers(inputs_v4=True)).items()}
     c=s.cols;g=c['global_i'];h=c['hand'];a=c['arrows'];e=c['enemies']
     x['global_i'][0,g['is_combat']]=1;x['global_i'][0,g['phase']]=1;x['global_i'][0,g['hp']]=80
@@ -305,3 +346,212 @@ def test_rare_melody_listener_edges(data):
     assert se[0,0,resolved.SELF.index('autoplay_requested')]==4
     assert q[0,0,resolved.QUALITY.index('complete_resolution')]==0
     assert not m.any()  # opaque descendants cannot make the post-play melody exact
+
+
+def test_serrated_last_arrow_guard(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['SERRATED_ARROWS_POWER'], 25])
+    ea = s.cols['enemy_arrows']
+    x['enemy_arrows'][0, 0, ea['impaled_arrows']] = 1
+    x['enemy_arrows'][0, 0, ea['hit_counter']] = 1
+    hits = torch.ones((1, x['hand'].shape[1]))
+    assert r.damage_guard(x, hits).all()
+    hits[0, 0] = 2
+    assert not r.damage_guard(x, hits)[0, 0]
+    x['enemy_arrows'][0, 0, ea['impaled_arrows']] = 2
+    assert r.damage_guard(x, hits).all()
+
+
+def test_boundary_rows_have_independent_gates(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    r.support.update(boundary=True, boundary_roots=True, boundary_archery=True, boundary_energy=True,
+                     boundary_draw=True, boundary_storyteller=True, boundary_plating=True, boundary_orichalcum=True)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    g = c['global_i']
+    x['global_i'][0, g['is_combat']] = 1
+    x['global_i'][0, g['phase']] = s.enum_names['RunPhase'].index('Combat')
+    x['global_i'][0, g['hp']] = 80
+    x['global_i'][0, g['max_energy']] = 3
+    sources = [('HIDDEN_ROOTS_POWER', 3), ('ARCHERY_POWER', 4), ('ENERGY_NEXT_TURN_POWER', 2),
+               ('RADIANCE_POWER', 9), ('DRAW_CARDS_NEXT_TURN_POWER', 2), ('CLARITY_POWER', 3),
+               ('MIND_ROT_POWER', 4), ('RITUAL_POWER', 8)]
+    for i, (name, amount) in enumerate(sources):
+        x['powers_player'][0, i, :2] = torch.tensor([r.ids['powers'][name], amount])
+    x['relics'][0, 0, c['relics']['relic_id']] = r.ids['relics']['STORYTELLER']
+    out = r(x)
+    start = out['boundary_total'][0, 1]
+    assert start[resolved.BOUNDARY.index('stretch')] == 3
+    assert start[resolved.BOUNDARY.index('aim')] == 4
+    assert start[resolved.BOUNDARY.index('energy')] == 3
+    assert start[resolved.BOUNDARY.index('draw_requested')] == -1
+    assert not out['boundary_power'][0, 7].any()
+    assert not out['boundary_total'][..., -1].any()
+    x['relics'][0, 1, c['relics']['relic_id']] = r.ids['relics']['WHITTLING_KNIFE']
+    out = r(x)
+    assert out['boundary_total'][0, 1, resolved.BOUNDARY.index('aim')] == 0
+    assert out['boundary_total'][0, 1, resolved.BOUNDARY.index('stretch')] == 3
+    assert not out['boundary_relic'][0, 0].any()
+    x['powers_player'][0, 8, :2] = torch.tensor([r.ids['powers']['SIMPLETON_POWER'], 1])
+    assert not r(x)['boundary_total'].any()
+
+
+def test_boundary_block_requires_identifiable_hp_loss(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    r.support.update(boundary=True, boundary_plating=True, boundary_orichalcum=True)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    g = c['global_i']
+    x['global_i'][0, g['is_combat']] = 1
+    x['global_i'][0, g['phase']] = s.enum_names['RunPhase'].index('Combat')
+    x['global_i'][0, g['hp']] = 40
+    x['global_i'][0, g['incoming_damage']] = 12
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['PLATING_POWER'], 4])
+    x['relics'][0, 0, c['relics']['relic_id']] = r.ids['relics']['ORICHALCUM']
+    assert r.boundary_predictions(x)['block_hp'][0].item() == 38
+    assert r(x)['boundary_total'][0, 0, resolved.BOUNDARY.index('block')] == 10
+    x['global_i'][0, g['incoming_damage']] = 8
+    assert not r(x)['boundary_total'].any()
+    x['global_i'][0, g['incoming_damage']] = 12
+    x['global_i'][0, g['ally_n']] = 1
+    assert not r(x)['boundary_total'].any()
+
+
+def test_offer_smith_keeps_count_and_does_not_add_a_copy(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    r.support['offer'] = True
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    g = c['global_i']
+    symphony = r.ids['cards']['WAH_SYMPHONY']
+    x['deck'][0, 0, c['deck']['card_id']] = symphony
+    x['global_i'][0, g['deck_n']] = 1
+    x['global_i'][0, g['prompt_kind']] = s.enum_names['ChoicePromptKind'].index('DeckUpgrade')
+    x['cand'][0, 0, c['cand']['kind']] = r.act['PromptSelect']
+    x['cand'][0, 0, c['cand']['card_id']] = symphony
+    x['cand'][0, 0, c['cand']['option_index']] = 0
+    x['prompt_options'][0, 0, c['prompt_options']['item_id']] = symphony
+    x['cand_n'][0] = 1
+    row = r.offer_features(x)[0, 0]
+    assert row.tolist() == [1, 1, 10, 10, 12, 2, 1, 0, 1, 1]
+    x['global_i'][0, g['deck_n']] = 2
+    assert not r.offer_features(x).any()
+    x['global_i'][0, g['deck_n']] = 1
+    x['global_i'][0, g['is_combat']] = 1
+    assert not r.offer_features(x).any()
+
+
+def test_offer_uses_shop_item_and_normal_smith_macro(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    r.support['offer'] = True
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    symphony = r.ids['cards']['WAH_SYMPHONY']
+    x['deck'][0, 0, c['deck']['card_id']] = symphony
+    x['global_i'][0, c['global_i']['deck_n']] = 1
+    x['cand'][0, 0, c['cand']['kind']] = r.act['BuyEntry']
+    x['cand'][0, 0, c['cand']['option_index']] = 0
+    x['shop'][0, 0, c['shop']['category']] = s.enum_names['ShopCategory'].index('card')
+    x['shop'][0, 0, c['shop']['item_id']] = symphony
+    x['shop'][0, 0, c['shop']['upgrade']] = 1
+    row = r.offer_features(x)[0, 0]
+    assert row.tolist() == [1, 2, 12, 18, 18, 0, 1, 1, 0, 1]
+    x['cand'][0, 0, c['cand']['kind']] = r.act['ChooseRestOption']
+    x['cand'][0, 0, c['cand']['B']] = 0
+    x['cand'][0, 0, c['cand']['card_id']] = symphony
+    x['rest'][0, 0, c['rest']['option_id']] = s.enum_names['RestOption'].index('SMITH')
+    row = r.offer_features(x)[0, 0]
+    assert row.tolist() == [1, 1, 10, 10, 12, 2, 1, 0, 1, 1]
+
+
+def test_next_draw_supply_and_order_guards(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    r.support.update(boundary=True, boundary_draw=True)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    g = c['global_i']
+    x['global_i'][0, g['is_combat']] = 1
+    x['global_i'][0, g['phase']] = s.enum_names['RunPhase'].index('Combat')
+    x['global_i'][0, g['draw_n']] = 2
+    x['global_i'][0, g['hand_n']] = 1
+    x['hand'][0, 0, c['hand']['keyword_mask']] = 1 << 2
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['DRAW_CARDS_NEXT_TURN_POWER'], 3])
+    prediction, guard = r.boundary_predictions(x)['draw']
+    assert guard.item() and prediction.item() == 2
+    x['powers_player'][0, 1, :2] = torch.tensor([r.ids['powers']['MIND_ROT_POWER'], 20])
+    assert r.boundary_predictions(x)['draw'][0].item() == 0
+    x['powers_player'][0, [0, 1]] = x['powers_player'][0, [1, 0]].clone()
+    assert not r.boundary_predictions(x)['draw'][1].item()
+    assert not r(x)['boundary_total'].any()
+    x['powers_player'].zero_()
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['CLARITY_POWER'], 2])
+    cid = r.ids['cards']['THRUMMING_HATCHET']
+    x['discard_counts'][0, 2*cid] = 1
+    assert not r.boundary_predictions(x)['draw'][1].item()
+
+
+def test_wah_blast_thumbscrew_revision_is_frozen(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    x['hand'][0, 0, c['hand']['card_id']] = r.ids['cards']['WAH_BLAST']
+    x['arrows'][0, c['arrows']['melody_cho']] = 1
+    x['relics'][0, 0, c['relics']['relic_id']] = r.ids['relics']['THUMBSCREW']
+    assert r.melody_features(x)[5][0, 0] == 3
+    r.revisions = {}
+    assert r.melody_features(x)[5][0, 0] == 2
+
+
+def test_independent_reconfirmation_guards(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    r.support.update(motif=True, motif_realized=True, boundary=True, boundary_draw=True)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    g = c['global_i']
+    x['global_i'][0, g['is_combat']] = 1
+    x['global_i'][0, g['phase']] = s.enum_names['RunPhase'].index('Combat')
+    x['global_i'][0, g['hp']] = 80
+    x['global_i'][0, g['hand_n']] = 2
+    x['global_i'][0, g['draw_n']] = 5
+    x['enemies'][0, 0, c['enemies']['present']] = 1
+    x['enemies'][0, 0, c['enemies']['hp']] = 999
+    x['hand'][0, 0, c['hand']['card_id']] = r.ids['cards']['WAH_TOUCH']
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['MOTIF_POWER'], 1])
+    x['relics'][0, 0, c['relics']['relic_id']] = r.ids['relics']['IRON_CLUB']
+    assert not r(x)['self_extra'][..., resolved.SELF.index('draw_requested')].any()
+    r.revisions = {**r.revisions, 'motif': 'stage3-r1'}
+    assert r(x)['self_extra'][0, 0, resolved.SELF.index('draw_requested')] == 1
+    x['relics'][0, 0, c['relics']['relic_id']] = r.ids['relics']['JOSS_PAPER']
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['DRAW_CARDS_NEXT_TURN_POWER'], 1])
+    assert not r(x)['boundary_total'].any()
+    r.revisions = {**r.revisions, 'boundary_draw': 'stage3-r1'}
+    assert r(x)['boundary_total'][0, 1, resolved.BOUNDARY.index('draw_requested')] == 1
+
+
+def test_serpent_form_resolution_is_masked(data):
+    s, o = data
+    r = resolved.Resolved(s)
+    x = {k: torch.zeros_like(v[:1]) for k, v in obs_to_torch(o, 'cpu', buffers=input_buffers(inputs_v4=True)).items()}
+    c = s.cols
+    x['global_i'][0, c['global_i']['is_combat']] = 1
+    x['global_i'][0, c['global_i']['phase']] = s.enum_names['RunPhase'].index('Combat')
+    x['global_i'][0, c['global_i']['hp']] = 80
+    x['enemies'][0, 0, c['enemies']['present']] = 1
+    x['enemies'][0, 0, c['enemies']['hp']] = 10
+    x['hand'][0, 0, c['hand']['card_id']] = r.ids['cards']['STRIKE_FOOL']
+    x['arrows'][0, c['arrows']['melody_wah']] = 1
+    x['powers_player'][0, 0, :2] = torch.tensor([r.ids['powers']['SERPENT_FORM_POWER'], 4])
+    melody, _, _, quality, safe, _ = r.melody_features(x)
+    assert not melody.any() and not safe.any()
+    assert not quality[..., resolved.QUALITY.index('complete_melody')].any()
+    r.revisions = {**r.revisions, 'melody': 'stage3-r1'}
+    assert r.melody_features(x)[0][0, 0, 3] == 1

@@ -17,7 +17,7 @@ A frozen `spec.resolved_v4` records version, output columns, vocabulary names, a
 | Relic distance | How many matching plays remain before the relic triggers | Nunchaku and Tuning Fork use `N - counter % N`, N=10; Pen Nib's audited formula is also N=10 but its failed transition oracle masks it |
 | Three-play relic readiness | Whether one more attack/skill will trigger it | Active ⇒ current remainder 2, remaining 1; otherwise current and remaining unknown; threshold 3 stays known |
 | Power distance | Public progress without confusing progress with potency | Encore and Panache show remaining; Sloth and Tender show plays already made; unavailable limit/potency remains unknown |
-| End/start rows | What this owned listener requests at the next named boundary | Plating block; Storyteller Aim 3; Orichalcum block 6 when its early sample sees zero; Ritual strength; Tune free cards; next-turn energy/draw; Radiance energy 1; Clarity draw 1; Hidden Roots Stretch; Archery Aim; Mythic requested cards/upgraded count |
+| End/start rows | Conditional amounts from an owned listener when ending the turn now | Enabled rows and their guards appear in the stage-3 table below |
 | Arrow rows | Shots, impales, returns, and hit countdown after a safe fixed-target attack | For n old arrows, c countdown and h powered hits: `d=min(n,max(0,floor((h+3-c)/3)))`; old arrows receive hits before one new shot impales |
 | Symphony offer | Hypothetical damage with this deck, and with the offered copy acquired | `6 + (4+2*min(upgrade,1))*M`; M counts melody cards once, not their tag count; acquisition uses M+1 |
 
@@ -40,7 +40,152 @@ All six are bias-free and zero initialized after every old parameter. Old parame
 
 Launcher: `INPUTS_V4=0/1` is in the fixed flag list and stage whitelist. `1` requires a pre-transplanted checkpoint, rejects old bundles missing checks, and composes with either v3 value. CUDA/smoke checks require the arch bit and all six monitor outlets. Monitoring inherits weight/gradient/activity/ratio/ablation probes. Fine-grained oracle results are offline evidence, not training telemetry.
 
-## Measured development agreement
+## Stage 3 enabled support
+
+Frozen support revision `stage3-r1` covers offer values, Hidden Roots, Archery, next-turn energy, Plating, Orichalcum and Storyteller. Motif requested/realized draws and next-turn draw use `stage3-r2`. Melody and VC receive `stage3-r3`, retaining the Wah Blast/Thumbscrew correction and masking Serpent Form play resolution. Existing stage-2 plans retain their previous hit-count behavior.
+
+| Enabled family | Observable and supported scope |
+| --- | --- |
+| Violent Chord | Fresh Wah with active power, all supported legal candidates, combined direct and extra damage against every living enemy’s block + HP delta. |
+| Symphony offers | Reward, shop, smith macro and upgrade-prompt rows. Current-deck and acquisition counts are explicit. Smith keeps the same count and supplies the upgraded amount. |
+| Motif | Requested draws for fresh symbols. Realized draws use shared room and pile supply, No Draw/Fiddle suppression, and a guard for secondary draw/autoplay listeners including Iron Club. |
+| Hidden Roots and Archery | Conditional next-start Stretch/Aim deltas. Exclude autoplay/creation chains and marked cards. Aim additionally excludes Whittling Knife. |
+| EnergyNextTurn and Radiance | Conditional next-start energy against visible max energy plus the enabled source requests. Radiance contributes one regardless of remaining duration. |
+| DrawCardsNextTurn, Clarity and Mind Rot | Requested draw modifiers. Verify the resulting next-start hand size with the base draw, room, pile supply and Ethereal removal. Mind Rot must follow the additive modifiers in public power order. Exclude enemy card/status/debuff intents, returns-to-hand, retained hands and secondary draws including Joss Paper. |
+| Plating and Orichalcum | EOT block, checked through HP arithmetic when incoming attacks exceed all projected block and the player survives. Exclude pets, damage modifiers, extra turns, retaliation, other block/heal sources and EOT damage. |
+| Storyteller | EOT Aim 3, checked jointly with any Archery gain at the next start under the Aim guard. |
+
+Next-start rows project ending the turn immediately and are conditional on reaching the boundary. The oracle records terminal/non-next-turn branches separately. Per-source requested-draw rows keep their complete bit zero. `boundary_total` sums enabled source rows and keeps complete zero because additional boundary listeners remain masked. Boundary realized-draw columns stay zero.
+
+| Masked family or column | Reason |
+| --- | --- |
+| Serpent Form play resolution | Additional random damage can end combat before the post-play melody observation. All play-resolution values are masked while it is active. |
+| Lost Lute | Nested descendants require a source-tagged callback ledger. |
+| Pen Nib distance | The stage-2 counter transition comparator failed. |
+| Other ready relic output amounts | Individual output gates remain incomplete. Nunchaku energy and the established distance/readiness fields continue to ship. |
+| Twine and Explosive Arrows | Independent output-attribution gates remain incomplete. |
+| Other boundary listeners | Ritual, Tune, Mythic Form, BlockNextTurn, Ennui and Toric Toughness remain zero. |
+| Boundary realized draw, total completeness, complete_resolution, per-target HP attribution | Shared realization and a complete listener ledger remain unavailable. |
+
+## Stage 3 data and independent gates
+
+Each set contains 512 games. ab-08, ab-09 and H4 are development data. The H2 summary format was inspected during input-loader development, and H2 decision-state replay began after the first guard freeze. The original H2 report is preserved. H2 identified Iron Club’s extra on-play draw and Joss Paper’s EOT draw, so those two guards changed and H3 was opened for independent confirmation. H3 was first replayed after the second guard freeze. The revised Motif and next-turn-draw gates use H3. The other families use H2.
+
+| Set | Decisions | Legal plays | Matching final hashes |
+| --- | --- | --- | --- |
+| ab-08 | 184,630 | 462,093 | 512/512 |
+| ab-09 | 186,080 | 465,078 | 512/512 |
+| H4 | 160,751 | 408,757 | 512/512 |
+| H2 r1 | 175,483 | 431,607 | 512/512 |
+| H3 r2 | 178,249 | 438,150 | 512/512 |
+
+| Comparator | ab-08 | ab-09 | H4 | H2 r1 | H3 r2 |
+| --- | --- | --- | --- | --- | --- |
+| Melody | 152,611/152,611 | 153,726/153,726 | 138,678/138,678 | 154,114/154,114 | 147,362/147,363 |
+| Combined direct-damage comparator | 152,611/152,611 | 153,720/153,720 | 138,678/138,678 | 154,114/154,114 | 147,349/147,363 |
+| Active VC + fresh Wah | 1,621/1,621 | 2,063/2,063 | 986/986 | 1,082/1,082 | 1,042/1,042 |
+| Symphony unmodified hand_dmg | 164/164 | 172/172 | 110/110 | 157/157 | 136/136 |
+| Deck count at reward → first fight | 1,817/1,817 | 1,383/1,383 | 1,492/1,492 | 1,678/1,678 | 1,356/1,356 |
+| Deck count at shop → first fight | 553/553 | 568/568 | 482/482 | 553/553 | 431/431 |
+| Deck count at smith → first fight | 3,520/3,520 | 3,501/3,501 | 3,041/3,041 | 3,389/3,389 | 3,404/3,404 |
+| Taken Symphony count | 4/4 | 4/4 | 4/4 | 4/4 | 3/3 |
+| Taken Symphony damage | 4/4 | 4/4 | 4/4 | 4/4 | 3/3 |
+| Guarded Stretch channel | 82,847/82,847 | 84,020/84,020 | 77,210/77,210 | 83,356/83,356 | 83,573/83,573 |
+| Guarded Aim channel, Archery + Storyteller | 82,431/82,431 | 83,382/83,382 | 76,951/76,951 | 82,713/82,713 | 82,979/82,979 |
+| Generic next-start energy baseline | 17,461/17,461 | 17,088/17,088 | 15,432/15,432 | 17,845/17,845 | 17,526/17,537 |
+| EnergyNextTurn present | 722/722 | 642/642 | 1,066/1,066 | 1,111/1,111 | 965/965 |
+| Radiance present | 61/61 | 60/60 | 10/10 | 53/53 | 53/53 |
+| First-next-turn hand size | 11,262/11,262 | 12,491/12,491 | 13,373/13,373 | 13,008/13,012 | 11,340/11,340 |
+| Plating HP arithmetic | 184/184 | 167/167 | 137/137 | 246/246 | 183/183 |
+| Orichalcum HP arithmetic | 45/45 | 48/48 | 47/47 | 57/57 | 42/42 |
+| Storyteller present | 677/677 | 917/917 | 209/209 | 771/771 | 708/708 |
+| Motif requested, uncensored occupancy | 721/721 | 4,620/4,620 | 9,708/9,708 | 1,054/1,058 | 1,262/1,262 |
+| Motif realized occupancy | 722/722 | 4,624/4,624 | 9,727/9,727 | 1,067/1,071 | 1,262/1,262 |
+
+Counts above are compared candidates, target previews or transition pairs as indicated. Every damage comparison checks the vector across all living enemies. Offer-to-fight counts include repeated pre-fight decisions. Requested Motif comparisons require enough hand room and supply to expose the complete requested count. The realized comparator additionally covers capped and suppressed draws.
+
+| Non-zero source opportunities | ab-08 | ab-09 | H4 | H2 r1 | H3 r2 |
+| --- | --- | --- | --- | --- | --- |
+| VC fresh Wah | 1,621 | 2,063 | 986 | 1,082 | 1,042 |
+| Hidden Roots | 5,398 | 8,326 | 6,554 | 5,183 | 6,579 |
+| Archery | 201 | 2,328 | 642 | 347 | 504 |
+| EnergyNextTurn | 722 | 642 | 1,066 | 1,111 | 965 |
+| Radiance | 61 | 60 | 10 | 53 | 53 |
+| DrawCardsNextTurn | 246 | 248 | 263 | 345 | 287 |
+| Clarity | 29 | 18 | 10 | 26 | 22 |
+| Mind Rot | 117 | 100 | 189 | 97 | 116 |
+| Plating | 184 | 167 | 137 | 246 | 183 |
+| Orichalcum | 45 | 48 | 47 | 57 | 42 |
+| Storyteller | 677 | 917 | 209 | 771 | 708 |
+| Motif requested | 162 | 840 | 1,724 | 240 | 252 |
+| Motif realized | 163 | 844 | 1,743 | 244 | 252 |
+
+Plating and Orichalcum comparisons require measurable overflow HP loss. Orichalcum has fewer than 100 eligible held-out opportunities, supplemented by synthetic zero-block, shared Plating/Orichalcum, saturated-block and pet-exclusion cases. Acquisition comparisons have four eligible first later unmodified observations on H2. Permanent deck edits, startup generation, intervening unaudited card bodies and potion/creation chains exclude the other acquisitions. Each exclusion is tracked from visible history.
+
+### Diagnosed mismatches
+
+- The former ab-09 damage miss is seed `E1A10FA164`, floor 29, turn 2, decision 261, candidate 0, Wah Blast+, AllEnemies, against Hunter Killer in enemy slot 0. The enemy had 71 HP, zero block and one Impaled arrow with hit counter 1. Strength −1 made the base per-hit amount 18 − 1 = 17. Serrated Arrows 25% made the visible first-hit preview floor(17 × 1.25) = 21. The first hit dislodged the last arrow, so the second dealt 17. HP fell 71 → 33, a delta of 38. Multiplying the preview by two predicted 42. Tender reduced Strength after the completed play. The pre-action VC amount was zero. The new direct comparator excludes Serrated plays when `counter + 3*(arrows-1) < hits` for any target. VC uses the same pre-action damage guard.
+
+- H4 also exposed Wah Blast+ with Thumbscrew, seed `E1A10FA018`, floor 33, decision 352. The conditional two-hit attack receives a third hit. The old comparator predicted 36 and observed 54. The revised hit count is gated by the frozen melody revision.
+
+- The original ab-08 diagnostics reproduce Stretch 122,974/123,011 and Aim 122,848/123,011. All 37 Stretch misses contain Simpleton (34) or Mayhem (3). All 163 Aim misses contain Whittling Knife (121), Simpleton (30) or Mayhem (12). Whittling Knife grants Aim after shuffling. The pre-action guards exclude these sources and pass the natural-next-start comparisons.
+
+- H2 r1 has four Motif occupancy misses at seed `E1A10FA219`, decision 438, across Wah Touch, Strike, Defend and Wah Ki. Iron Club supplied one extra draw at its four-play threshold. Motif’s own requested counts were 1, 0, 0 and 2. The observed occupancy gains were 2, 1, 1 and 3. Revision r2 excludes Iron Club for the Motif adapter.
+
+- H2 r1 has four next-start hand-size misses at seed `E1A10FA370`, decisions 91–94. Joss Paper’s EOT exhaust threshold drew a card after the hand flush, leaving six cards at the next decision. Revision r2 excludes Joss Paper for next-turn draw. The original H2 failures remain in the table and evidence files.
+
+H3 additionally exposed 14 generic direct-comparator mismatches and one terminal melody mismatch under Serpent Form, all at seed `E1A10FA249`, decisions 320–327. The source applies four random unpowered damage after every card. Its terminal hit cleared the melody bar. Revision r3 masks these play-resolution candidates. VC and Motif amounts are zero for all 14 candidates. A production recheck confirms that their independent active-family denominators are unchanged. H2 has zero candidates affected by this mask. The original H3 generic comparator numbers above remain the pre-mask evidence.
+
+EnergyNextTurn and Radiance amounts are zero in H3’s 11 generic energy-baseline misses. The source-present energy gates pass 965/965 and 53/53 on H3. The enabled source rows expose their contributions, and total completeness remains zero.
+
+### Symphony offer values
+
+| Set | All valued rows | Reward | Shop | Smith | Acquisition min / median / mean / max |
+| --- | --- | --- | --- | --- | --- |
+| ab-08 | 267 | 114 | 7 | 146 | 18 / 30 / 33.80 / 82 |
+| ab-09 | 244 | 96 | 11 | 137 | 14 / 30 / 34.64 / 66 |
+| H4 | 183 | 68 | 4 | 111 | 18 / 32 / 37.36 / 102 |
+| H2 r1 | 229 | 97 | 6 | 126 | 18 / 34 / 34.35 / 82 |
+| H3 r2 | 234 | 99 | 5 | 130 | 18 / 30 / 34.79 / 90 |
+
+H2 acquisition damage has median 34 and mean 34.35. Two of 103 valued reward/shop rows reach at least 70. Rows include repeated visits to the same offer. Smith rows use the owned-card count and expose the upgraded damage separately. Histogram counts for every integer value and context are preserved in the JSON reports. The two original traces contain 143 reward acquisitions of Symphony, with additional shop acquisitions tracked by the new entry-point adapter.
+
+## Stage 3 coverage
+
+Coverage uses the stage-2 guards plus Serrated expiry and Serpent Form masks. The denominator is every legal PlayCard candidate. The following costs are sequential exclusions in the displayed order. Overlapping exclusion counts are also retained in each report.
+
+| Guard | ab-08 | ab-09 | H4 | H2 r1 | H3 r2 |
+| --- | --- | --- | --- | --- | --- |
+| Unaudited card body | 96,761 | 99,306 | 72,256 | 79,657 | 96,424 |
+| Card enchantment/affliction | 11,284 | 10,254 | 8,417 | 10,661 | 8,579 |
+| Opaque player chain | 3,068 | 8,048 | 6,817 | 2,628 | 5,692 |
+| Enemy power outside allowlist | 166,688 | 165,219 | 156,382 | 156,393 | 153,946 |
+| Table saturation | 0 | 0 | 0 | 0 | 0 |
+| Reactive/nested relic | 14,839 | 12,255 | 10,974 | 12,406 | 11,079 |
+| Possible lethal damage | 16,139 | 15,896 | 15,114 | 15,460 | 14,893 |
+| Lost Lute | 703 | 374 | 119 | 288 | 174 |
+| Serpent Form mask | 0 | 0 | 0 | 0 | 14 |
+
+| Coverage | ab-08 | ab-09 | H4 | H2 r1 | H3 r2 |
+| --- | --- | --- | --- | --- | --- |
+| Melody | 152,611 / 462,093 (33.03%) | 153,726 / 465,078 (33.05%) | 138,678 / 408,757 (33.93%) | 154,114 / 431,607 (35.71%) | 147,349 / 438,150 (33.63%) |
+| Direct + listener damage subset | 152,611 / 462,093 (33.03%) | 153,720 / 465,078 (33.05%) | 138,678 / 408,757 (33.93%) | 154,114 / 431,607 (35.71%) | 147,349 / 438,150 (33.63%) |
+
+Serrated expiry adds a damage-only exclusion of six ab-09 candidates. It leaves the melody output eligibility intact. The remaining coverage limits follow the audited body, enemy-power, nested-effect and survival boundaries. Per-target HP-complete remains zero.
+
+## Stage 3 verification
+
+The targeted trainer regression group passed 207 tests, with one skip and one warning. The final focused v4 run passed 36 tests. Launcher Python tests passed 71 tests. Both newly converted start checkpoints pass bit equality for logits, value and every auxiliary head on 1,904 real decisions across eight phases. CLI help was exercised through `transplant-v4 --help`.
+
+The CPU benchmark used 2,048 real states, chunk 64, two threads and three repetitions. Off forward took 4.268455 s, on forward 4.515020 s, giving on/off 1.057764. Derived-only computation took 0.065218 s, or 1.5279% of the off forward. The A100 total-update performance gate requires the orchestrator’s measurement.
+
+The final process audit used libproc and KERN_PROCARGS2 because the sandbox blocks native `ps`. Task-launched oracle, test, conversion and benchmark jobs have exited. Stub count is zero. Parent/tool infrastructure PIDs are 27293, 27294 and 27556. The complete command vectors and audit are saved under `ROOT/night/v4/scratch/stage3-process-audit.json`.
+
+Frozen manifests embed the independent report-set mapping and per-set gate numerators/denominators. Detailed evidence paths and the final audit are recorded in `ROOT/night/v4/STEP-4.md`. The original stage-2 measurements below remain historical evidence.
+
+## Stage 2 evidence archive
+
+### Measured development agreement
 
 Development uses all 512 games of `ab-08`, replayed with 512/512 matching terminal hashes. 184,630 real decisions, 462,093 legal PlayCard candidates. Every candidate in the supported pre-action subset is deterministically branched; predicted quantities are computed from public tensors before branching.
 
@@ -63,13 +208,13 @@ The first broad comparison found Daughter of the Wind's +1 block on attacks and 
 
 Holdout, arrow, test and benchmark results are appended below after final gating.
 
-## Masked and unverified scope
+### Masked and unverified scope
 
 Motif/Lost Lute, Symphony acquisition/smith transitions, ready relic output amounts other than Nunchaku and boundary families require their own completed oracle gate. Formulas and synthetic checks alone do not make them shipping exact. Pen Nib remains masked after observed counter mismatches. Lullaby is included only through the combined block oracle; its rare nonzero count is reported together with Song Path. Twine, Explosive Arrows, reactive enemy powers and all increment-4 listeners are excluded unless explicitly gated here. `complete_resolution` stays zero; per-target realized extra HP loss is not claimed.
 
 Without a source-tagged ledger, observation deltas cannot isolate direct/listener attribution, requested versus realized draw/creation, suppression of callbacks at terminal states, boundary ordering between multiple sources, or nested autoplay descendants. Natural next-turn mismatches are recorded as such, not relabeled rule bugs or a passing oracle.
 
-## Simulator backlog (one later library rebuild)
+### Simulator backlog (one later library rebuild)
 
 - Optional aligned public listener state for the missing Shuriken/Kunai/Fan/Letter Opener/Kusarigama remainder; current Active status only establishes one remaining.
 - Optional public tooltip fields for Panache raw potency, Sloth limit, Toric block amount, Ennui Sadness count; UI amount is not a universal potency.
@@ -80,7 +225,7 @@ Without a source-tagged ledger, observation deltas cannot isolate direct/listene
 
 No hidden RNG, draw order, future random target, private arrow destroy marker or hidden source instance should be exposed. No such state is read by v4. CPU timing is a local diagnostic; the 3% total-update A100 budget still requires the orchestrator's interleaved forward/backward measurements.
 
-## Local verification and cost setup
+### Local verification and cost setup
 
 The requested targeted trainer regression run passed **192 tests**, with one skip and one warning; the whole trainer suite was not run. The launcher Python suite passed **71 tests** and the shell-chain suite passed **141 checks**, including v4 with v3=0 and v3=1, missing CUDA assertions, and old-bundle refusal.
 
@@ -99,7 +244,7 @@ matches 94/94 candidates from 23 distinct development states, 14 nonzero, below 
 required real-state gate. Shuriken/Kunai direct deltas were contaminated by Tender
 at displayed count zero; no ready-effect values are enabled for those families.
 
-## Held-out ab-09 (opened only after the development gates)
+### Held-out ab-09 (opened only after the development gates)
 
 512/512 terminal replay hashes match. 186,080 decisions and 465,078 legal PlayCard candidates. No guard was tuned on this set. The pre-holdout frozen manifest and outcomes are preserved in `scratch/holdout.json`.
 
