@@ -411,7 +411,8 @@ def _train_parser(sub) -> argparse.ArgumentParser:
     for name in ("states", "max_states", "batch_states", "k", "r", "ramp", "start_update", "replay_size",
                  "batch_size", "ttl", "uses", "seed", "gate_min"):
         g.add_argument("--ei-" + name.replace("_", "-"), dest="ei_" + name, type=int)
-    for name in ("share", "temperature", "tilt", "coef", "audit_fraction", "grad_cap", "shrink", "gain_audit"):
+    for name in ("share", "temperature", "tilt", "coef", "audit_fraction", "grad_cap", "shrink", "gain_audit",
+                 "mix"):
         g.add_argument("--ei-" + name.replace("_", "-"), dest="ei_" + name, type=float)
     g.add_argument("--ei-rooms", choices=("boss", "elite+boss"))
 

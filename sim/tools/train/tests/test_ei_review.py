@@ -5,13 +5,19 @@
    (raw observation of the same slot), and must leave the mass outside the searched candidates alone.
 2. Known answer of the target: one candidate always wins, the others always lose.
 3. Partial mask: the one stepped slot ends in the same state, with the same buffers, as under the plain step.
+4. (2026-11-16, second review) The mixing label rule, the two-standard-error gate, the label rule in the replay
+   fingerprint, and a split R32 root dropped whole when one of its parts had an unfaithful copy.
 """
+import dataclasses
+import types
+
 import numpy as np
 import pytest
 import torch
 from sts2vec import PoolSpec, VecEnv
 
-from sts2train.ei import ExpertIteration, batch_rows, imitation_loss, policy_target, scratch_slots
+from sts2train.ei import MIX_REF, ExpertIteration, batch_rows, imitation_loss, policy_target, scratch_slots
+from sts2train.fsearch import R_ERR, R_LOST, R_WON
 from sts2train.ei_env import TrainingView
 from sts2train.features import ModelSpec, bind_spec
 from sts2train.model import Policy
@@ -221,6 +227,7 @@ def test_imitation_gradient_is_capped_against_the_ppo_gradient(live):
 def test_gain_audit_fills_the_gate_statistic_and_the_gate_stops_learning(live):
     cfg, raw, model, ei, env = live
     cfg.ei_gain_audit, cfg.ei_gate_min = 1.0, 3
+    cfg.ei_shrink, cfg.ei_mix = 0.0, 0.0      # the first rule accepts on any gap: audited labels come quickly
     rows = []
     for _ in range(40):
         if ei.search.eligible(raw.obs):
@@ -234,7 +241,7 @@ def test_gain_audit_fills_the_gate_statistic_and_the_gate_stops_learning(live):
     for r in rows:
         assert np.isfinite(r["independent_soft_gain"]) and abs(r["independent_soft_gain"]) <= 1.2
         assert r["independent_q"].shape == r["candidate_indices"].shape
-    # the gate: enough audits with a mean below zero by a standard error -> no imitation batches, coefficient 0
+    # the gate: enough audits with a mean below zero by two standard errors -> no imitation batches, coefficient 0
     ei.gains = [-0.02, -0.01, -0.03, -0.02]
     assert ei.gate()
     ei.gate_off = True
@@ -273,3 +280,117 @@ def test_a_copy_that_is_not_a_faithful_public_copy_drops_its_root_not_the_sessio
     if ei.search.eligible(raw.obs):
         ei.phase(env, 1)
         assert ei.phase_metrics["ei_dropped_roots"] == 0
+
+
+PRIOR = np.array([0.6, 0.25, 0.1, 0.05], np.float32)
+
+
+def test_mixing_label_on_known_outcomes():
+    ones = np.ones((8, 3), bool)
+    # the network's own choice is best: nothing to teach
+    own = np.zeros((8, 3), np.float32)
+    own[:, 0] = 1.0
+    assert policy_target(PRIOR, [0, 1, 2], own, ones, shrink=2.0, mix=0.3) == (None, "agrees")
+    with pytest.raises(ValueError):
+        policy_target(PRIOR, [0, 1, 2], own, ones, shrink=0.0, mix=0.3)
+    # candidate 1 is better by 0.03 on every copy: se 0 -> floor 0.005, signal 0.03 - 2 x 0.005 = 0.02;
+    # candidate 2 is better by 0.01, which shrinks to nothing
+    small = np.full((8, 3), 0.5, np.float32)
+    small[:, 1] += 0.03
+    small[:, 2] += 0.01
+    # candidate 1 wins every copy: the move is capped at mix
+    big = np.zeros((8, 3), np.float32)
+    big[:, 1] = 1.0
+    for leaves, expect_a in ((small, 0.3 * 0.02 / MIX_REF), (big, 0.3)):
+        t, reason = policy_target(PRIOR, [0, 1, 2], leaves, ones, shrink=2.0, mix=0.3)
+        assert reason == "accepted" and t["search_choice"] == 1 and t["weight"] == 1.0
+        assert t["label_move"] == pytest.approx(expect_a, rel=1e-4)
+        expect = (1 - expect_a) * PRIOR.astype(np.float64)
+        expect[1] += expect_a
+        np.testing.assert_allclose(t["target_prob"], expect, rtol=1e-5, atol=1e-7)
+        assert t["target_prob"].sum() == pytest.approx(1.0, abs=2e-6)
+        assert t["target_prob"][0] >= 0.7 * PRIOR[0] * (1 - 1e-6)
+        assert t["target_prob"][2] <= PRIOR[2] and t["target_prob"][3] <= PRIOR[3]
+        assert t["mc_soft_gain"] == pytest.approx(float((t["target_prob"][[0, 1, 2]] - PRIOR[[0, 1, 2]]) @ leaves.mean(0)),
+                                                  rel=1e-4)
+    # a noisy candidate with the best raw mean but no shrunk advantage gets no mass; the label moves toward the
+    # steady one, and search_choice names it
+    noisy = np.full((8, 3), 0.5, np.float32)
+    noisy[:, 1] += 0.04
+    noisy[:, 2] += np.tile([0.3, -0.1], 4)
+    t, reason = policy_target(PRIOR, [0, 1, 2], noisy, ones, shrink=2.0, mix=0.3)
+    assert reason == "accepted" and int(noisy.mean(0).argmax()) == 2 and t["search_choice"] == 1
+    assert t["target_prob"][2] < PRIOR[2] and t["signal"][2] == 0
+    # the tilt rule reports its own move: half the L1 distance from the prior
+    t, _ = policy_target(PRIOR, [0, 1, 2], big, ones, shrink=2.0)
+    assert t["label_move"] == pytest.approx(0.5 * np.abs(t["target_prob"] - PRIOR).sum(), rel=1e-5)
+
+
+def test_mixing_label_on_pure_paired_noise_keeps_the_own_choice():
+    rng = np.random.default_rng(5)
+    prior = np.array([0.9, 0.04, 0.03, 0.02, 0.006, 0.004], np.float32)
+    kept = []
+    for _ in range(400):
+        won = rng.random((8, 1)) < 0.5                      # one draw shared by every candidate of a copy
+        flip = rng.random((8, 6)) < 0.1
+        leaves = ((won ^ flip) * 1.1).astype(np.float32)
+        t, _ = policy_target(prior, list(range(6)), leaves, np.ones((8, 6), bool), shrink=2.0, mix=0.3)
+        own = prior[0] if t is None else t["target_prob"][0]
+        assert own >= 0.7 * prior[0] * (1 - 1e-6)
+        kept.append(own)
+    assert np.mean(kept) > 0.97 * prior[0], np.mean(kept)
+
+
+def test_gate_needs_two_standard_errors():
+    z = np.tile([-1.0, 1.0], 50)
+    se = z.std(ddof=1) / np.sqrt(len(z))
+    ei = ExpertIteration.__new__(ExpertIteration)
+    ei.cfg = types.SimpleNamespace(ei_gate_min=10)
+    ei.gains = list(z - 1.5 * se)
+    assert not ei.gate()
+    ei.gains = list(z - 2.5 * se)
+    assert ei.gate()
+
+
+def test_resume_with_another_label_rule_is_refused(live):
+    cfg, raw, model, ei, _ = live
+    state = ei.state_dict()
+    ExpertIteration(raw, cfg.envs, model, cfg, torch.device("cpu"), False, ei.run, state=state)
+    for change in (dict(ei_mix=0.5), dict(ei_shrink=1.0), dict(ei_temperature=0.2)):
+        other = dataclasses.replace(cfg, **change)
+        with pytest.raises(ValueError, match="provenance"):
+            ExpertIteration(raw, cfg.envs, model, other, torch.device("cpu"), False, ei.run, state=state)
+
+
+def test_split_root_is_dropped_whole_when_one_part_has_an_unfaithful_copy(live):
+    cfg, raw, model, ei, _ = live
+    search = ei.search
+    assert search.cap == 32
+    g = search.eligible(raw.obs)[0]
+    _, chunks = search._forward(raw.obs, np.array([g]))
+    lg = chunks[0][0]
+    c = [j for j in search._candidates(raw.obs, g, int(lg.argmax()), lg) if lg[j] > -1e8]
+    max_r = search.cap // len(c)
+    assert len(c) >= 2 and max_r < 32                       # R32 needs several calls
+    real, hp = search._branch, raw.schema.col("global_i", "hp")
+    search.dropped_roots = 0
+    (o, leaf, _, _), = search.outcomes([(g, c, "split/clean")], 32)
+    assert o.shape == (32, len(c)) and search.dropped_roots == 0
+    assert np.isin(o, (R_WON, R_LOST)).all(1).sum() >= 24
+    calls = []
+
+    def tampered(src, dsts, *, determinized, seed=0):
+        out = real(src, dsts, determinized=determinized, seed=seed)
+        if determinized:
+            calls.append(1)
+            if len(calls) == max_r + 2:                     # the second copy of the second part only
+                raw.buffers["global_i"][np.atleast_1d(dsts)[0], hp] += 1
+        return out
+
+    search._branch = tampered
+    try:
+        (o, leaf, _, _), = search.outcomes([(g, c, "split/tampered")], 32)
+    finally:
+        search._branch = real
+    assert len(calls) == 32 and search.dropped_roots == 1
+    assert (o == R_ERR).all() and np.isnan(leaf).all()

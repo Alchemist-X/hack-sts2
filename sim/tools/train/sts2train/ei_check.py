@@ -33,6 +33,7 @@ def check(checkpoint, out, *, device="cuda", threads=4, settings=None, limit_s=3
     # Stage 0 tests the machinery, not label quality: accept on any gap (the first label rule) so that a label
     # is found quickly, and skip the R32 re-valuation of accepted labels.
     cfg.ei_shrink = 0.0
+    cfg.ei_mix = 0.0          # the mixing rule needs shrink > 0
     cfg.ei_gain_audit = 0.0
     cfg.ei_batch_states = min(cfg.ei_batch_states, 4)
     raw = VecEnv(cfg.envs + scratch_slots(cfg), threads=threads, step_cap=cfg.step_cap, auto_reset=False,

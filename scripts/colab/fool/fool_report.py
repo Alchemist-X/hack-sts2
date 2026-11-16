@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -88,6 +89,9 @@ def build(run: Path, env: dict) -> dict:
             rows = [r for r in ei_rows if isinstance(r.get(key), (int, float)) and r.get(count_key, 0)]
             count = sum(r[count_key] for r in rows)
             return sum(r[key] * r[count_key] for r in rows) / count if count else None
+        def latest(key):
+            values = [r[key] for r in ei_rows if C.finite(r.get(key))]
+            return values[-1] if values else None
         searched = sum(r.get("ei_searched", 0) for r in ei_rows)
         accepted = sum(r.get("ei_accepted", 0) for r in ei_rows)
         search_s = sum(r.get("ei_search_s", 0) for r in ei_rows)
@@ -98,6 +102,16 @@ def build(run: Path, env: dict) -> dict:
             audit_agreement=weighted("ei_audit_agreement", "ei_audit_valid"),
             audit_rank_correlation=weighted("ei_audit_rank_correlation", "ei_audit_rank_count"),
             share_of_time=search_s / core_s if core_s else None, imitation_kl=average("ei_imitation_kl"),
+            # what decides whether the labels help: the gain is cumulative over audited labels, so the last row holds it
+            independent_gain=latest("ei_independent_gain"), independent_gain_se=latest("ei_independent_gain_se"),
+            independent_gain_n=latest("ei_independent_gain_n"),
+            gate_off=(bool(ei_rows[-1]["ei_gate_off"]) if ei_rows and ei_rows[-1].get("ei_gate_off") is not None else None),
+            gate_off_updates=sum(1 for r in ei_rows if r.get("ei_gate_off")),
+            gradient_norm_ratio=average("ei_gradient_norm_ratio"), gradient_scale=average("ei_gradient_scale"),
+            label_move=average("ei_label_move"), probe_policy_kl_combat=average("ei_probe_policy_kl_combat"),
+            dropped_roots=(sum(C.num(r.get("ei_dropped_roots")) or 0 for r in ei_rows)
+                           if any(r.get("ei_dropped_roots") is not None for r in ei_rows) else None),
+            search_share=average("ei_search_share"), ppo_updates_per_hour=average("ei_ppo_updates_per_hour"),
             stage0=C.read_json(run / "stage0-ei.json", {}),
             comparison="same start checkpoint and sampling seed, equal wall clock, final checkpoint by deadline",
             primary=f"network alone on {env.get('EVAL_SET')} and final {env.get('AB_SET')}",
@@ -187,6 +201,14 @@ def boss_line(ov) -> str:
     return f"{b['won']}/{b['entered']}"
 
 
+def _ei_num(v) -> str:
+    """A metric for the EI lines: "—" when missing or not a number (an old trainer does not log it)."""
+    x = C.num(v)
+    if x is None or not math.isfinite(x):
+        return "—"
+    return f"{x:.4g}"
+
+
 def markdown(r: dict) -> str:
     L = [f"# 愚者（FOOL）训练结果：{r['run']}", "", f"生成时间 {r['generated']}。", ""]
     sets = list(r["sets"].values())
@@ -247,9 +269,17 @@ def markdown(r: dict) -> str:
     L.append(f"- 最终评测用的检查点：{r['final_checkpoint'] or '—'}（最新的检查点，不挑选）。")
     if r.get("expert_iteration"):
         ei = r["expert_iteration"]
-        L.append(f"- Expert Iteration 每次更新标签 {ei['labels_per_update']}，接受率 {ei['acceptance']}，"
-                 f"搜索与网络一致率 {ei['search_network_agreement']}，R8/R32 审计一致率 {ei['audit_agreement']}，"
-                 f"秩相关 {ei['audit_rank_correlation']}，搜索时间占比 {ei['share_of_time']}。")
+        f = _ei_num
+        L.append(f"- Expert Iteration 每次更新标签 {f(ei['labels_per_update'])}，接受率 {f(ei['acceptance'])}，"
+                 f"搜索与网络一致率 {f(ei['search_network_agreement'])}，R8/R32 审计一致率 {f(ei['audit_agreement'])}，"
+                 f"秩相关 {f(ei['audit_rank_correlation'])}，搜索时间占比 {f(ei['share_of_time'])}。")
+        L.append(f"- 标签是否有用：独立复核增益 {f(ei.get('independent_gain'))} ± {f(ei.get('independent_gain_se'))}"
+                 f"（{f(ei.get('independent_gain_n'))} 个复核标签），模仿开关"
+                 f"{'已关' if ei.get('gate_off') else ('开' if ei.get('gate_off') is not None else ' —')}"
+                 f"（关闭 {f(ei.get('gate_off_updates'))} 次更新）。模仿梯度比 {f(ei.get('gradient_norm_ratio'))}、"
+                 f"缩放 {f(ei.get('gradient_scale'))}，模仿 KL {f(ei.get('imitation_kl'))}，标签移动 {f(ei.get('label_move'))}，"
+                 f"战斗策略 KL {f(ei.get('probe_policy_kl_combat'))}，丢弃根 {f(ei.get('dropped_roots'))}，"
+                 f"搜索占比 {f(ei.get('search_share'))}，每小时 PPO 更新 {f(ei.get('ppo_updates_per_hour'))}。")
         L.append("- 两臂使用相同起点检查点和采样种子、相等墙钟预算，按截止时间取最终检查点。"
                  f"主指标为网络单独在定期 {ei['periodic_games']} 局集及最终集的结果，第二指标为最终集前 128 局的 S1。")
     if r["phases"]:

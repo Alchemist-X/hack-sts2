@@ -8,7 +8,8 @@ Report (``--report DIR``): scores label rules offline on those records. For a ru
 the label is what ``policy_target`` builds from the R8 copies; its INDEPENDENT gain is the value of that target minus
 the value of the prior on the R32 copies (leaf units: about one per won fight). A rule is worth using only if the
 mean independent gain of its accepted labels is above zero; ``per searched root`` = mean over all roots (0 where the
-rule refuses), the number that says how much teaching a second of search buys.
+rule refuses), the number that says how much teaching a second of search buys. The mixing rule (``mix``, the
+trainer's default) is scored first, overall and per act and room type; the exponential tilt grid follows.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 GRID = [(t, s) for s in (0.0, 0.5, 1.0, 1.5, 2.0) for t in (0.1, 0.2, 0.4)]
+MIX_GRID = [(m, s) for m in (0.3, 0.5) for s in (1.0, 2.0, 3.0)]
 
 
 def run(a) -> int:
@@ -116,6 +118,25 @@ def stat(values):
     return float(v.mean()), float(v.std(ddof=1) / math.sqrt(len(v)))
 
 
+def mix_line(roots, mix, shrink):
+    """One row of the mixing-rule table over ``roots``; the gain is unweighted, as the trainer's gain audit has it."""
+    from .ei import policy_target
+
+    gains, moves = [], []
+    for prior, c, leaves, valid, fresh, _ in roots:
+        target, _ = policy_target(prior, c, np.where(valid, leaves, np.nan).astype(np.float32), valid,
+                                  shrink=shrink, mix=mix)
+        if target is None:
+            continue
+        gains.append(float((target["target_prob"][c].astype(np.float64) - prior[c]) @ fresh) / float(prior[c].sum()))
+        moves.append(target["label_move"])
+    n = len(roots)
+    m, se = stat(gains)
+    per_root, per_root_se = stat(gains + [0.0] * (n - len(gains)))
+    return (f"{len(gains):4d}/{n} | {np.mean(moves) if moves else float('nan'):.3f} | {m:+.5f} +- {se:.5f} "
+            f"({m - 1.96 * se:+.5f}) | {per_root:+.5f} +- {per_root_se:.5f} | {sum(g < 0 for g in gains)}")
+
+
 def report(directory) -> str:
     from .ei import policy_target
 
@@ -137,6 +158,16 @@ def report(directory) -> str:
     lines.append(f"playing the search's best move instead of the network's own: independent gain {m:+.4f} +- {se:.4f} "
                  f"per root (network's own choice is worth {np.mean(own):.3f}); the search changes the move on "
                  f"{override}/{len(best)} roots")
+    lines.append("mixing rule: mix shrink | accepted/roots | mean label_move | independent gain per accepted label "
+                 "(lower 95%) | gain per searched root | accepted with negative gain")
+    for mix, shrink in MIX_GRID:
+        lines.append(f"  {mix:3.1f} {shrink:3.1f} | " + mix_line(roots, mix, shrink))
+    lines.append("mixing rule mix 0.3 shrink 2.0 by act/room: same columns")
+    groups = {}
+    for root in roots:
+        groups.setdefault("/".join(root[5].split("/")[:2]), []).append(root)
+    for key in sorted(groups):
+        lines.append(f"  {key:12s} | " + mix_line(groups[key], 0.3, 2.0))
     lines.append("temperature shrink | accepted | gain per accepted label | gain per searched root")
     for temperature, shrink in GRID:
         gains = []

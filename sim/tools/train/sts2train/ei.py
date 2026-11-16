@@ -24,6 +24,9 @@ from .lookahead import Desync, det_seed, inv_branch_seed, trim_padding
 
 VERSION = "ei-fight-policy-v2"      # v2: shrunk paired advantages, independent gain audit and gate, gradient cap
 ROLL_CAP = 600
+# Shrunk advantage (leaf units: 5 % of a won fight, or a quarter of the HP bar) at which a mixing label moves the
+# full ``mix``; smaller advantages move proportionally less.
+MIX_REF = 0.05
 
 
 def resolve_ei(cfg):
@@ -44,6 +47,8 @@ def resolve_ei(cfg):
         raise ValueError("EI needs K >= 2, uses <= 4 and batch_states <= 32")
     if cfg.ei_states > cfg.ei_max_states or cfg.ei_rooms not in ("boss", "elite+boss"):
         raise ValueError("invalid EI state budget or rooms")
+    if not 0 <= cfg.ei_mix < 1 or (cfg.ei_mix > 0 and not cfg.ei_shrink > 0):
+        raise ValueError("EI mix must be in [0,1), and a mixing label needs ei_shrink > 0")
     if int(cfg.ei_gate_min) != cfg.ei_gate_min or cfg.ei_gate_min < 0 or not 0 <= cfg.ei_gain_audit <= 1:
         raise ValueError("EI gate minimum must be a nonnegative integer and the gain audit fraction in [0,1]")
     for name in ("ei_share", "ei_audit_fraction", "ei_temperature", "ei_tilt", "ei_coef", "ei_grad_cap", "ei_shrink",
@@ -81,15 +86,24 @@ def public_digest(obs):
     return h.hexdigest()
 
 
-def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0, shrink=1.0):
-    """Prior tilt on common complete determinizations, retaining unsearched mass.
+def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0, shrink=1.0, mix=0.0):
+    """Label of one searched root on common complete determinizations.
 
     Column 0 is the network's own choice. With ``shrink`` > 0 the tilt of a candidate is its mean PAIRED advantage
     over that choice, pulled toward zero by ``shrink`` standard errors (floor 0.005): a difference the copies cannot
     tell from noise moves nothing, so a noisy search does not flatten what the network already knows. A label whose
     every advantage shrinks to zero is refused (``no_signal``). ``shrink`` 0 is the first version (raw means, weight
     from best against worst).
+
+    ``mix`` > 0 (needs ``shrink`` > 0) is the MIXING rule: j = the candidate with the largest shrunk advantage; if it
+    is not above zero the label is refused (``agrees``: a target equal to the prior would only anchor the policy).
+    Otherwise target = (1 - a) * prior + a * onehot(j) with a = mix * min(1, signal[j] / MIX_REF). Why: the trained
+    prior is nearly one-hot (median top probability 0.996), so the exponential tilt either changes nothing (temperature
+    0.1-0.2) or flips the choice on a tiny advantage (temperature <= 0.01); mixing moves a bounded share, scaled by the
+    evidence, and the own choice always keeps (1 - mix) of its prior. ``mix`` 0 is the tilt rule.
     """
+    if mix > 0 and not shrink > 0:
+        raise ValueError("a mixing label needs shrink > 0")
     common = valid.all(1)
     n, r = int(common.sum()), len(valid)
     if n < max(2, math.ceil(0.75 * r)):
@@ -117,13 +131,26 @@ def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0
     if mass <= 0:
         return None, "zero_mass"
     pc = prior[c] / mass
-    # Floor only candidates the search actually moves: a zero-signal candidate keeps its prior share exactly.
-    z = np.log(np.maximum(pc, np.where(signal != 0, 1e-4, 1e-30))) + tilt * signal / temperature
-    target_c = np.exp(z - z.max())
-    target_c /= target_c.sum()
-    target = prior.copy()
-    target[c] = mass * target_c
-    weight = n / r if shrink > 0 else (n / r) * min(1.0, gap / (2 * max(se, 0.01)))
+    if mix > 0:
+        j = int(np.argmax(signal))
+        if signal[j] <= 1e-9:          # nothing above zero beyond float residue
+            return None, "agrees"
+        move = mix * min(1.0, float(signal[j]) / MIX_REF)
+        target = (1 - move) * prior.astype(np.float64)
+        target[c[j]] += move
+        target = target.astype(np.float32)
+        weight, choice = n / r, int(c[j])
+        soft_gain = float((target[c].astype(np.float64) - prior[c]) @ q)
+    else:
+        # Floor only candidates the search actually moves: a zero-signal candidate keeps its prior share exactly.
+        z = np.log(np.maximum(pc, np.where(signal != 0, 1e-4, 1e-30))) + tilt * signal / temperature
+        target_c = np.exp(z - z.max())
+        target_c /= target_c.sum()
+        target = prior.copy()
+        target[c] = mass * target_c
+        weight = n / r if shrink > 0 else (n / r) * min(1.0, gap / (2 * max(se, 0.01)))
+        choice, soft_gain = int(c[hi]), float(target_c @ q - pc @ q)
+        move = 0.5 * float(np.abs(target.astype(np.float64) - prior).sum())
     order = np.argsort(-q, kind="stable")
     runner_se = float((y[:, order[0]] - y[:, order[1]]).std(ddof=1) / math.sqrt(n))
     positive = target > 0
@@ -134,8 +161,8 @@ def policy_target(prior, candidates, leaves, valid, *, temperature=0.1, tilt=1.0
                 advantage=delta.astype(np.float32), advantage_se=delta_se.astype(np.float32),
                 signal=np.asarray(signal, np.float32),
                 target_entropy=float(-(target[positive] * np.log(target[positive])).sum()),
-                search_choice=int(c[hi]), mc_best_gain=float(q[hi] - q[0]),
-                mc_soft_gain=float(target_c @ q - pc @ q)), "accepted"
+                search_choice=choice, mc_best_gain=float(q[hi] - q[0]), mc_soft_gain=soft_gain,
+                label_move=move), "accepted"
 
 
 def imitation_loss(model, batch):
@@ -357,9 +384,18 @@ class TrainingSearch(FightSearcher):
         if R > max_r and len(plans) > 1:
             return [self.outcomes([plan], R)[0] for plan in plans]
         if R > max_r:
-            parts = [self._outcomes(plans, min(max_r, R - r), offset=r) for r in range(0, R, max_r)]
-            return [tuple(np.concatenate([p[i][j] for p in parts], axis=0) for j in range(4))
-                    for i in range(len(plans))]
+            # One plan split over several calls: a part dropped for an unfaithful copy invalidates the whole root,
+            # or the surviving parts would still pass the common-root thresholds on a root known to be broken.
+            dropped0, parts, dropped = self.dropped_roots, [], False
+            for r in range(0, R, max_r):
+                before = self.dropped_roots
+                parts.append(self._outcomes(plans, min(max_r, R - r), offset=r)[0])
+                dropped |= self.dropped_roots > before
+            outcomes, leaf, hp, seeds = (np.concatenate([p[j] for p in parts], axis=0) for j in range(4))
+            if dropped:
+                outcomes[:], leaf[:] = R_ERR, np.nan
+                self.dropped_roots = dropped0 + 1
+            return [(outcomes, leaf, hp, seeds)]
         per = max(1, self.cap // (R * self.K))
         result = []
         for start in range(0, len(plans), per):
@@ -454,9 +490,11 @@ class ExpertIteration:
         self.cfg, self.model, self.device, self.amp = cfg, model, device, amp
         self.run = run
         self.search = TrainingSearch(raw, count, model, cfg, device, amp)
+        # The label rule is part of the fingerprint: a resume with another rule must not mix its labels in the replay.
         self.fingerprint = digest(dict(version=VERSION, spec=model.spec.to_json(), inputs=model.input_buffers,
                                        arch=model.arch, mask=cfg.mask_drop_potion, macros=cfg.macros,
-                                       max_rows=cfg.max_rows, amp=amp))
+                                       max_rows=cfg.max_rows, amp=amp, temperature=cfg.ei_temperature,
+                                       tilt=cfg.ei_tilt, shrink=cfg.ei_shrink, mix=cfg.ei_mix))
         self.select_rng = np.random.default_rng(cfg.ei_seed)
         self.audit_rng = np.random.default_rng(cfg.ei_seed ^ 0xA8D17)
         self.replay = Replay(cfg, self.fingerprint, cfg.ei_seed ^ 0xB4C7, (state or {}).get("replay"),
@@ -553,11 +591,12 @@ class ExpertIteration:
         return float(g.mean()), float(g.std(ddof=1) / math.sqrt(len(g)))
 
     def gate(self):
-        """True = stop learning from labels: enough audits and their mean gain is below zero by a standard error."""
+        """True = stop learning from labels: enough audits and their mean gain is below zero by TWO standard errors
+        (one standard error closed the gate 26 % of the time at a true gain of +0.001)."""
         if not self.cfg.ei_gate_min or len(self.gains) < self.cfg.ei_gate_min:
             return False
         mean, se = self.gain_stats()
-        return bool(se is not None and mean + se < 0)
+        return bool(se is not None and mean + 2 * se < 0)
 
     def _phase(self, stream, update):
         search, obs = self.search, self.search.env.obs
@@ -607,7 +646,7 @@ class ExpertIteration:
             prior /= prior.sum()
             prior = prior.astype(np.float32)
             target, reason = policy_target(prior, c, leaves, valid, temperature=self.cfg.ei_temperature,
-                                           tilt=self.cfg.ei_tilt, shrink=self.cfg.ei_shrink)
+                                           tilt=self.cfg.ei_tilt, shrink=self.cfg.ei_shrink, mix=self.cfg.ei_mix)
             gi = obs["global_i"][g]
             row = dict(key=identity, obs=snap, candidate_indices=np.asarray(c, np.int32),
                        candidate_rows=snap["cand"][c].copy(), candidate_mask=np.ones(len(c), bool),
@@ -626,6 +665,7 @@ class ExpertIteration:
                                        selection_probability=None,
                                        eligible=len(eligible), sampled=len(chosen), k=self.cfg.ei_k, r=self.cfg.ei_r,
                                        temperature=self.cfg.ei_temperature, tilt=self.cfg.ei_tilt,
+                                       shrink=self.cfg.ei_shrink, mix=self.cfg.ei_mix, grad_cap=self.cfg.ei_grad_cap,
                                        mask_drop_potion=self.cfg.mask_drop_potion, max_rows=self.cfg.max_rows,
                                        macros=self.cfg.macros, amp=self.amp))
             if i in audit_results:
@@ -716,11 +756,12 @@ class ExpertIteration:
                        ei_dropped_roots=search.dropped_roots,
                        ei_fight_value_loss=None, ei_origin_violations=0, ei_isolation_violations=0,
                        ei_independent_gain=gain_mean, ei_independent_gain_se=gain_se,
-                       ei_independent_gain_n=len(self.gains), ei_independent_gain_update=mean(update_gains),
+                       ei_independent_gain_n=min(len(self.gains), 1000), ei_independent_gain_update=mean(update_gains),
                        ei_independent_best_gain_update=mean([r["independent_best_gain"] for r in records
                                                              if "independent_best_gain" in r]),
                        ei_gain_audits=len(update_gains), ei_gate_off=self.gate_off, ei_gate_changed=gate_changed)
-        for field in ("candidate_mass", "gap", "paired_se", "runner_se", "target_entropy", "target_kl", "mc_best_gain", "mc_soft_gain"):
+        for field in ("candidate_mass", "gap", "paired_se", "runner_se", "target_entropy", "target_kl", "mc_best_gain", "mc_soft_gain",
+                      "label_move"):
             metrics["ei_" + field] = mean([r[field] for r in accepted_rows])
         for name in ("rollout_steps", "fwd_rows", "fwd_calls", "t_forward", "t_features", "t_env_rollout", "t_branch"):
             value = search.st[name] - previous[name]

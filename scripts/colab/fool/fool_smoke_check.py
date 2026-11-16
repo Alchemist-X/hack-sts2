@@ -24,6 +24,10 @@ The checks (what never ran on a GPU before):
                                inputs_v3" and outlet checks ok), the smoke run's arch has inputs_v3, and the monitor
                                lists all three outlets (inputs.v3_{enemy,global,pair}.* and upd.in.v3_{...}.*)
   resume                       two sessions; the second starts at the update after the first one's last
+  expert_iteration             only with EI=1: the eager GPU probe (stage0-ei.json) passed
+  expert_iteration_smoke       only with EI=1: the smoke rows (compiled bf16 PPO step, then the imitation step) show
+                               ei_searched > 0 (else FAIL); accepted labels with no row having ei_active_step_share > 0
+                               and a finite ei_imitation_kl FAIL; no accepted label at all is a WARN (nothing proven)
   throughput                   seconds per update after the first row of each session, and the projected number of
                                updates until the training deadline; FAIL under MIN_UPDATES (300)
 Run 2 (line.env): the sets come from EVAL_SET / EVAL_AT_SET, the references from REF_A0 / REF_A10 (run 1's own
@@ -223,6 +227,34 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
             f"masked step {expert_iteration.get('masked_step')}, searched {expert_iteration.get('searched')}, "
             f"labels {expert_iteration.get('labels')}, seconds/state {expert_iteration.get('seconds_per_searched_state')}, "
             f"first imitation loss {loss}, replay resume {expert_iteration.get('replay_resume')}")
+        # The probe above runs eager with compile off; only the smoke ran the compiled bf16 PPO step followed by
+        # the imitation step on the GPU, so its rows must show the search ran and, given labels, that a step used them.
+        searched = [r for r in rows if (C.num(r.get("ei_searched")) or 0) > 0]
+        accepted = [r for r in rows if (C.num(r.get("ei_accepted")) or 0) > 0]
+
+        def trainable(r):   # labels that entered the replay (the 5 % held-out diagnostic labels never train)
+            added = C.num(r.get("ei_replay_added"))
+            if added is None:
+                added = (C.num(r.get("ei_accepted")) or 0) - (C.num(r.get("ei_diagnostic_labels")) or 0)
+            return added > 0 and (C.num(r.get("ei_coef")) or 0) > 0
+        usable = [r for r in rows if trainable(r)]
+        imitated = [r for r in rows if (C.num(r.get("ei_active_step_share")) or 0) > 0 and C.finite(r.get("ei_imitation_kl"))]
+        smoke_ei = {"rows": len(rows), "rows_searched": len(searched), "rows_accepted": len(accepted),
+                    "rows_imitated": len(imitated), "rows_trainable": len(usable),
+                    "searched": sum(C.num(r.get("ei_searched")) or 0 for r in rows),
+                    "accepted": sum(C.num(r.get("ei_accepted")) or 0 for r in rows)}
+        expert_iteration["smoke"] = smoke_ei
+        counts = (f"{len(rows)} smoke rows: {len(searched)} searched ({smoke_ei['searched']:g} states), "
+                  f"{len(accepted)} with accepted labels ({smoke_ei['accepted']:g}), {len(imitated)} with an imitation step")
+        if not searched:
+            add("expert_iteration_smoke", False, counts + ": the search phase never ran in the smoke")
+        elif usable and not imitated:
+            add("expert_iteration_smoke", False, counts + ": labels entered the replay but no imitation step ran")
+        elif not usable:
+            add("expert_iteration_smoke", False, counts + ": warning only, no label entered the replay yet, so the compiled "
+                "imitation step is not proven", warn=True)
+        else:
+            add("expert_iteration_smoke", True, counts)
     ok = all(c["ok"] or c["warn_only"] for c in out)
     return {"pass": ok, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "s_per_update": spu,
             "projected_updates": proj, "checks": out, **({"expert_iteration": expert_iteration} if expert_iteration else {})}

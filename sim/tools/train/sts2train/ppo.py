@@ -252,6 +252,7 @@ class TrainConfig:
     ei_shrink: float = 2.0       # standard errors a paired advantage is pulled toward zero (0 = first version)
     ei_gain_audit: float = 0.3   # share of accepted labels re-valued on fresh R32 copies
     ei_gate_min: int = 200       # audits before the gain gate may stop the imitation (0 = no gate)
+    ei_mix: float = 0.3          # largest share a label moves to the search's choice (0 = exponential tilt rule)
     max_grad_norm: float = 0.5
     max_rows: int = 64              # training candidate / prompt-option rows (actions restricted to j < min(cand_n, 64))
     # model (sts2train.model.PRESETS)

@@ -8,7 +8,8 @@ STUB_SLOPE (eval progress per update, +0.0002), STUB_STEP (a constant
 shift of eval progress after update 4450, 0), STUB_NAN ("U1 U2": a non-finite loss at these updates, once each),
 STUB_COLLAPSE_AT (env steps/s drop to 20 % from this update on), STUB_CUDA_OK (1), STUB_EV_HANG (1 = transplant
 hangs), STUB_CALLS (file: one line per trainer session), STUB_CUDA_V3 (1: with --inputs-v3 the CUDA check reports the
-inputs-v3 assertions; 0 = an old check that does not know them).
+inputs-v3 assertions; 0 = an old check that does not know them), STUB_EI_ROWS (with --ei: the EI metrics in each
+row; ok, nosearch, nolabel or noimitation).
 With --inputs-v3 on its command line the trainer stub records v3=1, writes arch inputs_v3 and the v3 monitor keys."""
 import json
 import os
@@ -125,6 +126,12 @@ def train(argv):
                "t_total_s": 17.0, "wall_s": 17.0 * u, "lr": float(lr or 0), "progress_mean": progress_for(u),
                "inputs.fool_hand.ablate_kl": 1e-7 * (u - 4440), "inputs.v2_static.ablate_kl": 1e-6,
                "upd.in.fool_hand.delta_norm": 1e-4, "by_type.combat.entropy": 0.3, "sys.load1": 1.0}
+        if ei:      # STUB_EI_ROWS: ok (default), nosearch, nolabel, noimitation
+            mode = os.environ.get("STUB_EI_ROWS", "ok")
+            row.update(ei_searched=0 if mode == "nosearch" else 3, ei_accepted=0 if mode in ("nosearch", "nolabel") else 1,
+                       ei_active_step_share=0.0 if mode != "ok" else 0.5, ei_imitation_kl=0.01 if mode == "ok" else None,
+                       ei_independent_gain=0.02, ei_independent_gain_se=0.01, ei_independent_gain_n=u - u0,
+                       ei_gate_off=False, ei_search_share=0.3)
         if v4:
             for o in ("v4_hand", "v4_pair", "v4_offer_pair", "v4_relic", "v4_power", "v4_global"):
                 row[f"inputs.{o}.ablate_kl"], row[f"upd.in.{o}.grad_norm"] = 1e-7, 0.1

@@ -105,6 +105,11 @@ EI_TTL="32"
 EI_USES="4"
 EI_AUDIT_FRACTION="0.05"
 EI_SEED="0"
+EI_MIX="0.3"
+EI_SHRINK="2.0"
+EI_GRAD_CAP="0.25"
+EI_GAIN_AUDIT="0.3"
+EI_GATE_MIN="200"
 SEARCH_FINAL=""; SEARCH_FINAL_GAMES=128; SEARCH_FINAL_S=900
 SEARCH_CHECK="python3 -m sts2train.fsearch_check"; SEARCH_EVAL="python3 -m sts2train.fsearch_eval"
 BUNDLE=""; RUN=""; STUDENT=""; CREATED=""; TRAIN=""; EV=""; CUDA_CHECK=""; UPLOAD=""
@@ -171,6 +176,11 @@ EI_VALUES+=("EI_TTL=${EI_TTL}")
 EI_VALUES+=("EI_USES=${EI_USES}")
 EI_VALUES+=("EI_AUDIT_FRACTION=${EI_AUDIT_FRACTION}")
 EI_VALUES+=("EI_SEED=${EI_SEED}")
+EI_VALUES+=("EI_MIX=${EI_MIX}")
+EI_VALUES+=("EI_SHRINK=${EI_SHRINK}")
+EI_VALUES+=("EI_GRAD_CAP=${EI_GRAD_CAP}")
+EI_VALUES+=("EI_GAIN_AUDIT=${EI_GAIN_AUDIT}")
+EI_VALUES+=("EI_GATE_MIN=${EI_GATE_MIN}")
 EI_JSON=$(python3 -I "$HERE/fool_ei.py" json "${EI_VALUES[@]}") || { finish "invalid EI settings"; exit 2; }
 EI_FLAGS=()
 while IFS= read -r flag; do EI_FLAGS+=("$flag"); done < <(python3 -I "$HERE/fool_ei.py" flags "${EI_VALUES[@]}")
@@ -297,6 +307,11 @@ on_exit() {
     echo "chain exited abnormally (rc $rc) at $(date -u '+%F %T') UTC, update $(status_update)" > "$RUN/final/ABORTED"
     tlimit 120 $UPLOAD --key "$KEY" --bucket "$BUCKET" --run "$RUN" final >> "$FLOG" 2>&1 < /dev/null \
       && log "uploaded final/ABORTED" || log "final/ABORTED upload failed"
+    # the search records exist nowhere else: an aborted run must not lose them with the machine
+    if [ -f "$RUN/ei-outcomes.jsonl.gz" ]; then
+      tlimit 120 $UPLOAD --key "$KEY" --bucket "$BUCKET" --run "$RUN" ei-outcomes.jsonl.gz >> "$FLOG" 2>&1 < /dev/null \
+        && log "uploaded ei-outcomes.jsonl.gz" || log "ei-outcomes upload failed"
+    fi
   fi
   finish "chain exited abnormally (rc $rc)"
 }
@@ -381,7 +396,8 @@ import json, os, sys
 from pathlib import Path
 p = Path(sys.argv[1])
 x = json.loads(p.read_text()) if p.exists() else {}
-x['expert_iteration'] = json.loads(Path(sys.argv[2]).read_text())
+# keep what the smoke check added (its counts) when the probe result is written again on resume
+x['expert_iteration'] = {**(x.get('expert_iteration') or {}), **json.loads(Path(sys.argv[2]).read_text())}
 t = p.with_suffix('.tmp'); t.write_text(json.dumps(x, indent=2)); os.replace(t, p)
 PYSTAGE
 }

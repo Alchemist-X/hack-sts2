@@ -11,6 +11,7 @@ that the VM itself wrote. --print also prints the text; --dry-run prints and wri
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import time
 from pathlib import Path
@@ -71,6 +72,14 @@ def build(run: Path, env: dict, now: float, stage: str | None = None) -> dict:
     }
 
 
+def _num(v) -> str:
+    """A metric for the text lines: "—" when missing or not a number (an old trainer does not log it)."""
+    x = C.num(v)
+    if x is None or not math.isfinite(x):
+        return "—"
+    return f"{x:.4g}"
+
+
 def text(s: dict) -> str:
     L = [f"Fool run status at {s['time']}: stage {s['stage']}, phase {s['phase'].get('name', '-')} "
          f"(lr {s['phase'].get('lr', '-')}), update {s['update']}, {s['updates_per_hour'] or '?'} updates/h",
@@ -85,6 +94,14 @@ def text(s: dict) -> str:
         L.append(f"EI labels/update {ei.get('ei_accepted')}, acceptance {ei.get('ei_acceptance')}, "
                  f"network agreement {ei.get('ei_search_network_agreement')}, "
                  f"audit agreement {ei.get('ei_audit_agreement')}, time share {ei.get('ei_search_share')}")
+        v = _num
+        gate = "—" if ei.get("ei_gate_off") is None else ("CLOSED" if ei.get("ei_gate_off") else "open")
+        L.append(f"EI gain {v(ei.get('ei_independent_gain'))} +- {v(ei.get('ei_independent_gain_se'))} over "
+                 f"{v(ei.get('ei_independent_gain_n'))} audited labels, gate {gate}; gradient ratio "
+                 f"{v(ei.get('ei_gradient_norm_ratio'))} scale {v(ei.get('ei_gradient_scale'))}, imitation KL "
+                 f"{v(ei.get('ei_imitation_kl'))}, label move {v(ei.get('ei_label_move'))}, combat policy KL "
+                 f"{v(ei.get('ei_probe_policy_kl_combat'))}, dropped roots {v(ei.get('ei_dropped_roots'))}, "
+                 f"search share {v(ei.get('ei_search_share'))}, PPO updates/h {v(ei.get('ei_ppo_updates_per_hour'))}")
     for tag, e in s["evals"].items():
         name = f"{tag} ({e['seedset']}, {e['role']})" if e.get("seedset") else tag
         if e.get("n"):
