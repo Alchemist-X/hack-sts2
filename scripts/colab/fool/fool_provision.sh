@@ -5,7 +5,8 @@
 # the chain on the VM runs stage 0, the training and the final stage by itself, writes its status / alerts / results
 # to the bucket, and its last line (": done") makes the Tokyo keepalive stop the runtime.
 #
-#   new SESSION            create the Colab A100 runtime (refused when the name exists; retried every 60 s, at most 30
+#   new SESSION            create the Colab A100 runtime (refused when the name exists, or when `colab sessions` already
+#                          lists MAX_SESSIONS (2) sessions: never more than two machines; retried every 60 s, at most 30
 #                          tries); its creation time (taken just BEFORE the successful call, so every deadline errs
 #                          early) goes to the state file; adds `Host colab-SESSION` to the ssh config
 #   keepalive SESSION      register "SESSION <chain log>" with the Tokyo keepalive (pings the kernel every 5 min, stops
@@ -93,6 +94,15 @@ tokyo_check() {
 case "$CMD" in
 new)
   if [ $DRY = 0 ] && l=$(line_of); then die "$S already exists ($l): refusing"; fi
+  # at most MAX_SESSIONS (2) Colab machines at once (the user's standing rule): count what `colab sessions` lists now
+  if [ $DRY = 0 ]; then
+    ls_out=$(A 120 "$COLAB" --auth=adc sessions 2>/dev/null) || die "'colab sessions' failed: not creating $S (the session count is unknown)"
+    nl=$(printf '%s\n' "$ls_out" | grep -c '^\[' || true)
+    [ "$nl" -lt "${MAX_SESSIONS:-2}" ] || die "colab sessions lists $nl session(s) (limit ${MAX_SESSIONS:-2}): not creating $S"
+    say "colab sessions lists $nl session(s) (limit ${MAX_SESSIONS:-2})"
+  else
+    A 120 "$COLAB" --auth=adc sessions; echo "   (dry-run: a real 'new' refuses when this lists ${MAX_SESSIONS:-2} or more sessions)"
+  fi
   t=$(date +%s)
   if [ $DRY = 1 ]; then A 600 "$COLAB" --auth=adc new --gpu A100 -s "$S"
   else

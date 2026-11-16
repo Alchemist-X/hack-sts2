@@ -761,6 +761,17 @@ class SecondSessionProvisionTests(unittest.TestCase):
         self.assertEqual((self.ops / "ssh_config").read_text(), before)
         self.assertIn("RUN_NAME=fool-a10-02", (self.ops / "sts2f2.state").read_text())
 
+    def test_new_refuses_a_third_session(self):
+        (self.d / "bin" / "listed").write_text("sts2f2 sts2f3")
+        before = (self.ops / "ssh_config").read_text()
+        rc, out = run_prov(["new", "sts2f4"], self.env())
+        self.assertNotEqual(rc, 0); self.assertIn("lists 2 session(s) (limit 2): not creating sts2f4", out)
+        self.assertEqual((self.ops / "ssh_config").read_text(), before)
+        self.assertFalse((self.ops / "sts2f4.state").exists())
+        self.assertEqual((self.d / "bin" / "listed").read_text(), "sts2f2 sts2f3")     # no `colab new` call
+        rc, out = run_prov(["new", "sts2f4"], self.env(MAX_SESSIONS="3"))
+        self.assertEqual(rc, 0, out); self.assertIn("lists 2 session(s) (limit 3)", out)
+
     def test_dry_keepalive_merges_never_overwrites(self):
         rc, out = run_prov(["--dry-run", "keepalive", "sts2f3"], self.env())
         self.assertEqual(rc, 0, out)
