@@ -38,6 +38,12 @@
 # one in-training evaluation on each set), AB_SET=fool-a10-ab-s512 (stage 2 only: the newest checkpoint AND the start on
 # 512 frozen seeds, paired; first in the final stage so the headline fits), REG_MIN_DROP_A0 (a wider regression margin
 # on the watch set).
+# Runs fool-a10-10 / -11 (2026-11-16, same chain): EVAL_SET=fool-a10-ab-s512 (512 games, every 100: the periodic set
+# that drives best.pt and the drop rule), EVAL_AT_SET=fool-a10-dev-s128 (128 games, every 300: the watch set, kept for
+# comparison with earlier curves), AB_SET=fool-a10-ab2-s512 (new, final only). Both in-training sets are A10 sets, so
+# the directory tag is fool_common.set_tag (a10ab / a10, no longer "a10" for any "-a10-" name) and the stage-0
+# references are given by role: REF_EVAL (periodic) / REF_EVAL_AT (watch). The chain refuses two sets with one tag and
+# an AB_SET that is also an in-training set.
 # Log: "YYYY-MM-DD HH:MM:SS fool-<TAG>: ..." on stdout (redirected by start_line.sh to <RUN>.chain.log). Every terminal
 # path ends with a line ending in ": done" and no earlier line does (the Tokyo keepalive stops the runtime on it).
 #
@@ -46,7 +52,8 @@
 # WARM_U (30) WARM_LR (1e-5) LR_PLAN ("5e-5:0.55 2.5e-5:0.25 1.25e-5:0.20") EVAL_EVERY (100) EVAL_AT_EVERY (300)
 # ENVS (2048) ROLLOUT (64) MINIBATCH (4096) THREADS (12) EXTRA ("") REG_GRACE_U (150) DROP (0.03) COLLAPSE_FRAC (0.4)
 # BASE_TOL (0.03) MIN_UPDATES (300) ASCENSION (0) START_MODE (transplant|checkpoint) EVAL_SET (fool-a0-dev-s128)
-# EVAL_AT_SET (fool-a10-dev-s128) REF_A0 REF_A10 SMOKE_PLAN ("6 3") SMOKE_EVERY (3) SMOKE_AT_EVERY (6) AB_SET ("")
+# EVAL_AT_SET (fool-a10-dev-s128) REF_A0 REF_A10 (REF_<TAG>) REF_EVAL / REF_EVAL_AT (the periodic / watch set's stage-0
+# reference by role; win over REF_<TAG>; needed when both sets are A10 sets) SMOKE_PLAN ("6 3") SMOKE_EVERY (3) SMOKE_AT_EVERY (6) AB_SET ("")
 # INPUTS_V3 (0; 1 = the start checkpoint reads inputs v3: every trainer session (smoke and main) gets --inputs-v3 in its
 # fixed flag list, fool_cuda_check.py asserts the arch flag / outlets / library buffers, fool_smoke_check.py the smoke
 # run's arch and the three outlets in the monitor; needs START_MODE checkpoint, the start made by `sts2train
@@ -113,8 +120,21 @@ case "$EFFECT_COLS" in *[!0-9]*) finish "EFFECT_COLS '$EFFECT_COLS' is not a num
 CUDA_FLAGS=""
 [ "$INPUTS_V3" = 1 ] && CUDA_FLAGS="--inputs-v3"
 [ -n "$EFFECT_COLS" ] && CUDA_FLAGS="$CUDA_FLAGS --expect-effect-columns $EFFECT_COLS"
-tag_of() { case "$1" in *-a10-*) echo a10 ;; *) echo a0 ;; esac; }
+# the directory tag of a seed set = fool_common.set_tag (keep the two in step): the dev sets keep "a0" / "a10", any
+# other name drops "fool-", the "-s<N>" suffix, a "-dev" and every "-" (fool-a10-ab-s512 -> a10ab)
+tag_of() { case "$1" in
+  fool-a0-dev-s128) echo a0 ;; fool-a10-dev-s128) echo a10 ;;
+  *) local t=${1#fool-}; t=$(printf '%s' "$t" | sed -E 's/-s[0-9]+$//; s/-dev$//; s/[^A-Za-z0-9]//g' | tr 'A-Z' 'a-z')
+     echo "${t:-set}" ;;
+esac; }
 PRIM=$EVAL_SET; WATCH=$EVAL_AT_SET; PT=$(tag_of "$PRIM"); WT=$(tag_of "$WATCH")
+if [ "$PT" = "$WT" ]; then finish "EVAL_SET $PRIM and EVAL_AT_SET $WATCH share the directory tag '$PT'"; exit 2; fi
+if [ -n "$AB_SET" ] && { [ "$AB_SET" = "$PRIM" ] || [ "$AB_SET" = "$WATCH" ]; }; then
+  finish "AB_SET $AB_SET is also an in-training set: the final-only test must be a set training never evaluates"; exit 2
+fi
+REF_P=${REF_EVAL:-}; REF_W=${REF_EVAL_AT:-}     # stage-0 references by role (fool_common.ref_knob), else REF_<TAG>
+[ -n "$REF_P" ] || eval "REF_P=\${REF_$(echo "$PT" | tr 'a-z' 'A-Z'):-}"
+[ -n "$REF_W" ] || eval "REF_W=\${REF_$(echo "$WT" | tr 'a-z' 'A-Z'):-}"
 utc() { date -u -d "@$1" '+%F %T' 2>/dev/null || date -u -r "$1" '+%F %T'; }
 now() { date +%s; }
 
@@ -149,8 +169,8 @@ if [ "$DRY" = 1 ]; then
   log "dry-run: spec $SPEC (nothing is run, written or uploaded)"
   log "inputs v3: $([ "$INPUTS_V3" = 1 ] && echo "ON (--inputs-v3 in every trainer session; CUDA check flags:$CUDA_FLAGS)" || echo "off")$([ -n "$EFFECT_COLS" ] && echo "; effect layout must have $EFFECT_COLS columns")"
   log "budget: $BUDGET_UNITS units at $UNITS_PER_HOUR/h from $(utc "$CREATED") UTC: money ends $(utc "$MONEY_END"), chain hard end $(utc "$HARD"), training deadline $(utc "$DL") UTC"
-  log "character FOOL, ascension $ASCENSION; primary (periodic, every $EVAL_EVERY) $PRIM, watch (fixed-endpoint, every $EVAL_AT_EVERY) $WATCH"
-  log "stage 0: $([ "$START_MODE" = transplant ] && echo "transplant $STUDENT" || echo "copy the checkpoint $STUDENT") -> $START_CK; baselines $PRIM / $WATCH -> $RUN/evals/baseline/{$PT,$WT} (reference ${REF_A0:-cpu}/${REF_A10:-cpu}, tolerance ${BASE_TOL:-0.03}); smoke $SMOKE to $SMOKE_TARGETS"
+  log "character FOOL, ascension $ASCENSION; primary (periodic, every $EVAL_EVERY) $PRIM [tag $PT], watch (fixed-endpoint, every $EVAL_AT_EVERY) $WATCH [tag $WT]; final-only A/B set: ${AB_SET:-none}"
+  log "stage 0: $([ "$START_MODE" = transplant ] && echo "transplant $STUDENT" || echo "copy the checkpoint $STUDENT") -> $START_CK; baselines $PRIM / $WATCH -> $RUN/evals/baseline/{$PT,$WT} (reference $PRIM ${REF_P:-cpu} / $WATCH ${REF_W:-cpu}, tolerance ${BASE_TOL:-0.03}); smoke $SMOKE to $SMOKE_TARGETS"
   MS=$(( CREATED + 3600 )); log "stage 1 (main start assumed at creation + 1 h = $(utc "$MS") UTC): W to update $((START_UPDATE + WARM_U)) at lr $WARM_LR"
   cum=0
   for e in $LR_PLAN; do
@@ -482,7 +502,7 @@ CK=$(newest_ckpt)
 if [ -n "$CK" ]; then
   ensure_wheels || true
   prev=$(cat "$F/checkpoint.txt" 2>/dev/null || true)
-  [ -n "$prev" ] && [ "$prev" != "$CK" ] && { log "newest checkpoint changed: redoing the final evals"; rm -rf "$F/a0" "$F/a10" "$F/ab-final"; }
+  [ -n "$prev" ] && [ "$prev" != "$CK" ] && { log "newest checkpoint changed: redoing the final evals"; rm -rf "$F/$PT" "$F/$WT" "$F/ab-final"; }
   echo "$CK" > "$F/checkpoint.txt"
   log "stage 2: final evals of ${CK##*/} (update $(status_update)); $(left_to "$HARD") s to the hard end"
   if [ -n "$AB_SET" ]; then      # the frozen final-only A/B set: newest vs start, paired on the same 512 seeds
@@ -496,7 +516,7 @@ if [ -n "$CK" ]; then
   fi
   run_eval "$F/$PT" "$CK" "$PRIM" "$EV_S"
   run_eval "$F/$WT" "$CK" "$WATCH" "$EV_S"
-  for t in a0 a10; do
+  for t in "$PT" "$WT"; do
     [ -f "$F/$t/report.json" ] && [ -f "$RUN/evals/baseline/$t/report.json" ] || continue
     # shellcheck disable=SC2086
     tlimit "$(capped "$AUX_TO_S")" $EV compare "$RUN/evals/baseline/$t" "$F/$t" --labels start,final --json "$F/compare-$t.json" \

@@ -3,17 +3,21 @@
 
 The result summary for the user, in plain Chinese: RUN/final/summary.md (to read) and RUN/final/summary.json (the same
 numbers). Inputs, all optional (whatever is missing is reported as missing, never guessed):
-  RUN/evals/baseline/{a0,a10}     the converted start (update 4440) on fool-a0-dev-s128 / fool-a10-dev-s128
-  RUN/evals/final/{a0,a10}        the newest checkpoint on the same seeds, same bundle, same device
+  RUN/evals/baseline/<tag>        the start on the run's two in-training sets (line.env EVAL_SET = periodic, EVAL_AT_SET
+                                  = watch; tag = fool_common.set_tag: a0 / a10 for the dev sets, a10ab for
+                                  fool-a10-ab-s512); run 1: fool-a0-dev-s128 / fool-a10-dev-s128
+  RUN/evals/final/<tag>           the newest checkpoint on the same seeds, same bundle, same device
   RUN/evals/final/best-<tag>      best.pt (selected on the periodic set itself: shown, marked as selected, never the
                                   headline)
-  RUN/evals/final/ab-{start,final}  run 2: the start and the newest checkpoint on the frozen final-only A/B set
-                                  (fool-a10-ab-s512, 512 seeds), paired: the headline of run 2
+  RUN/evals/final/ab-{start,final}  run 2 on: the start and the newest checkpoint on the frozen final-only A/B set
+                                  (line.env AB_SET: fool-a10-ab-s512 in run 2, fool-a10-ab2-s512 from fool-a10-10 on,
+                                  512 seeds), paired: the headline
   RUN/evals/final/checkpoint.txt  which checkpoint the final evaluations used
   RUN/phases.jsonl                the learning-rate phases the chain ran ({name, lr, start_update, end_update, why})
   RUN/guard.jsonl, RUN/alerts.jsonl, RUN/metrics.jsonl, RUN/evals.jsonl, RUN/stage0.json, RUN/final/stop_reason.txt
 The verdict wording follows the paired 95 % interval only: entirely above 0 = higher than the start, entirely below =
-lower, otherwise not distinguishable from the start on these 128 seeds.
+lower, otherwise not distinguishable from the start on these seeds. Every set is named in the text (which one is the
+periodic set that drove the automatic decisions, which the watch set, which the final-only test).
 --dry-run: prints the summary to stdout and writes nothing.
 """
 from __future__ import annotations
@@ -27,8 +31,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fool_common as C  # noqa: E402
 
-NAMES = {"a0": "A0（基础难度）", "a10": "A10（进阶 10）"}
-SETS = (("a0", C.A0_SET, NAMES["a0"]), ("a10", C.A10_SET, NAMES["a10"]))     # display order (both runs)
+ROLE_CN = {"periodic": "训练中的定期评测集", "watch": "训练中的对照集"}
+
+
+def set_name(seedset: str) -> str:
+    """Display name of a seed set: difficulty, game count, the set's own name."""
+    asc = "A10（进阶 10）" if "-a10-" in seedset else "A0（基础难度）"
+    n = C.set_games(seedset)
+    return f"{asc} {n} 局集 {seedset}" if n else f"{asc} {seedset}"
+
+
+def run_set_list(env: dict) -> list:
+    """(tag, seedset, display name, role, eval_at) of the run's two in-training sets, periodic first."""
+    return [(x["tag"], x["seedset"], set_name(x["seedset"]), "periodic" if x["primary"] else "watch", x["eval_at"])
+            for x in C.run_sets(env)]
 
 
 def f4(x):
@@ -79,15 +95,16 @@ def build(run: Path, env: dict) -> dict:
     except OSError:
         res["final_checkpoint"] = None
     res["sets"] = {}
-    for tag, sset, _ in SETS:
+    every = {"periodic": env.get("EVAL_EVERY") or "100", "watch": env.get("EVAL_AT_EVERY") or "300"}
+    for tag, sset, name, role, at in run_set_list(env):
         bdir, fdir = run / "evals" / "baseline" / tag, run / "evals" / "final" / tag
         base, fin = C.eval_overview(bdir), C.eval_overview(fdir)
         p = C.paired(C.game_progress(fdir), C.game_progress(bdir)) if (base and fin) else None
-        at = {x["seedset"]: x["eval_at"] for x in C.run_sets(env)}.get(sset, tag == "a10")
         curve = [[r.get("update"), round(C.num(r["progress_mean"]), 4), r.get("wins")]
                  for r in C.eval_rows(run, sset, eval_at=at)]
-        res["sets"][tag] = {"seedset": sset, "baseline": base, "final": fin, "paired": p, "verdict": verdict(p),
-                            "curve": curve}
+        res["sets"][tag] = {"seedset": sset, "name": name, "role": role, "every": every[role],
+                            "games": C.set_games(sset), "baseline": base, "final": fin, "paired": p,
+                            "verdict": verdict(p), "curve": curve}
     ptag = C.run_sets(env)[0]["tag"]
     res["primary"] = {"tag": ptag, "seedset": C.run_sets(env)[0]["seedset"]}
     res["ascension"] = int(env.get("ASCENSION", 0) or 0)
@@ -103,7 +120,8 @@ def build(run: Path, env: dict) -> dict:
     os_, of_ = C.eval_overview(ab_s), C.eval_overview(ab_f)
     if os_ or of_:
         p = C.paired(C.game_progress(ab_f), C.game_progress(ab_s)) if (os_ and of_) else None
-        res["ab"] = {"seedset": env.get("AB_SET") or C.AB_SET, "start": os_, "final": of_, "paired": p,
+        ab_set = env.get("AB_SET") or C.AB_SET
+        res["ab"] = {"seedset": ab_set, "name": set_name(ab_set), "start": os_, "final": of_, "paired": p,
                      "verdict": verdict(p)}
     alerts = C.read_jsonl(run / "alerts.jsonl")
     by_rule = {}
@@ -116,7 +134,7 @@ def build(run: Path, env: dict) -> dict:
     abl = {}
     for r in trained:
         for k, v in r.items():
-            if k.startswith("inputs.fool_") and k.endswith(".ablate_kl") and C.finite(v):
+            if k.startswith(("inputs.fool_", "inputs.v3_")) and k.endswith(".ablate_kl") and C.finite(v):
                 abl[k[len("inputs."):-len(".ablate_kl")]] = float(v)
     res["fool_inputs_ablate_kl"] = abl
     return res
@@ -133,34 +151,49 @@ def boss_line(ov) -> str:
 
 def markdown(r: dict) -> str:
     L = [f"# 愚者（FOOL）训练结果：{r['run']}", "", f"生成时间 {r['generated']}。", ""]
-    a0, a10 = r["sets"]["a0"], r["sets"]["a10"]
+    sets = list(r["sets"].values())
     L += ["## 结论", ""]
     ab = r.get("ab")
     if ab:
         p, so, fo = ab["paired"], ab["start"] or {}, ab["final"] or {}
         if p:
-            L.append(f"- **主结论（只在最后用一次的 {ab['seedset']}，512 个冻结种子）**：最终 {f4(fo.get('mean'))}，起点 "
+            ng = fo.get("games") or so.get("games") or "—"
+            L.append(f"- **主结论（最终测试集 {ab['seedset']}，{ng} 个冻结种子，训练中从未使用，只在最后用一次）**："
+                     f"最终 {f4(fo.get('mean'))}，起点 "
                      f"{f4(so.get('mean'))}，配对差 {p['mean']:+.4f}（95% 区间 {p['lo']:+.4f} 到 {p['hi']:+.4f}）——"
                      f"{ab['verdict']}；通关 起点 {so.get('wins', '—')}/{so.get('games', '—')}（"
                      f"{pct(so.get('win_lo'))}–{pct(so.get('win_hi'))}），最终 {fo.get('wins', '—')}/{fo.get('games', '—')}（"
                      f"{pct(fo.get('win_lo'))}–{pct(fo.get('win_hi'))}）。")
         else:
             L.append(f"- 主结论（{ab['seedset']}）：缺少起点或最终的评测，无法配对。")
-    for tag, _, name in SETS:
-        s = r["sets"][tag]
+    for s in sets:
         p = s["paired"]
+        name = f"{s['name']}（{ROLE_CN.get(s.get('role'), '')}）"
         if p:
             L.append(f"- {name}：最终 {f4(s['final']['mean'])}，起点 {f4(s['baseline']['mean'])}，配对差 "
                      f"{p['mean']:+.4f}（95% 区间 {p['lo']:+.4f} 到 {p['hi']:+.4f}）——{s['verdict']}。")
         else:
             L.append(f"- {name}：{s['verdict']}。")
-    wins = [(r["sets"][t]["final"] or {}).get("wins") for t in ("a0", "a10")]
-    L.append(f"- 通关局数：A0 {wins[0] if wins[0] is not None else '—'} / 128，A10 "
-             f"{wins[1] if wins[1] is not None else '—'} / 128。")
-    pn = NAMES.get(r.get("primary", {}).get("tag", "a0"), "A0")
-    L += ["", "这些数字只来自一次训练、每组 128 个固定种子；配对区间包含 0 时不能说训练有效。训练过程中用 "
-          f"{pn} 开发集做过自动决策（降学习率、停止、best.pt），所以它上面的最终数字不是干净的留出测试"
-          + ("；512 局的 A/B 集训练中从未使用，是干净的。" if r.get("ab") else "。"), ""]
+    wl = []
+    for s in sets:
+        w = (s["final"] or {}).get("wins")
+        wl.append(f"{s['seedset']} {w if w is not None else '—'} / {s.get('games') or '—'}")
+    if ab:
+        w = (ab["final"] or {}).get("wins")
+        wl.append(f"{ab['seedset']} {w if w is not None else '—'} / {(ab['final'] or {}).get('games') or '—'}")
+    L.append("- 通关局数（最终检查点）：" + "，".join(wl) + "。")
+    per = [s for s in sets if s.get("role") == "periodic"]
+    wat = [s for s in sets if s.get("role") == "watch"]
+    note = "这些数字只来自一次训练；配对区间包含 0 时不能说训练有效。"
+    if per:
+        note += (f"训练中每 {per[0]['every']} 次更新在 {per[0]['seedset']}（{per[0].get('games') or '?'} 局）上评测，"
+                 "并用它做过自动决策（降学习率、停止、best.pt），所以它上面的最终数字不是干净的留出测试。")
+    if wat:
+        note += (f"{wat[0]['seedset']}（{wat[0].get('games') or '?'} 局）每 {wat[0]['every']} 次更新评测一次，"
+                 "只用来和以前的曲线对照（也参与“低于起点就停止”的规则）。")
+    if ab:
+        note += f"最终测试集 {ab['seedset']} 训练中从未使用，只在最后评测一次，是干净的。"
+    L += ["", note, ""]
 
     L += ["## 运行概况", ""]
     u = r["updates"]
@@ -187,9 +220,10 @@ def markdown(r: dict) -> str:
     L += ["", "## 最终评测（贪心策略，循环破除关闭，同一批种子与起点配对）", "",
           "| 测试集 | 起点平均进度 [95%] | 最终平均进度 [95%] | 配对差 [95%] | 好/差/同 | 通关（Wilson 95%） | 第一幕 Boss 胜/进入（起点 → 最终） |",
           "| --- | --- | --- | --- | --- | --- | --- |"]
-    for tag, _, name in SETS:
-        s = r["sets"][tag]
+    rows_ = ([dict(ab, baseline=ab["start"], name=ab["name"] + "（最终测试）")] if ab else []) + sets
+    for s in rows_:
         bo, fo, p = s["baseline"] or {}, s["final"] or {}, s["paired"]
+        name = s["name"] if s.get("role") is None else f"{s['name']}（{ROLE_CN.get(s['role'], '')}）"
         L.append(f"| {name} | {f4(bo.get('mean'))} [{f4(bo.get('lo'))}, {f4(bo.get('hi'))}] | {f4(fo.get('mean'))} "
                  f"[{f4(fo.get('lo'))}, {f4(fo.get('hi'))}] | "
                  + (f"{p['mean']:+.4f} [{p['lo']:+.4f}, {p['hi']:+.4f}] | {p['better']}/{p['worse']}/{p['same']}"
@@ -199,14 +233,14 @@ def markdown(r: dict) -> str:
     if r.get("best_a0"):
         b = r["best_a0"]
         p = b["paired"]
-        bn = NAMES.get(b.get("tag", "a0"), "A0")
+        bn = (r["sets"].get(b.get("tag")) or {}).get("seedset") or b.get("tag", "a0")
         L += ["", f"另：训练中 {bn} 评测最好的检查点（best.pt，是在这个开发集上挑出来的，有选择偏差，只作参考）：{f4(b['final']['mean'])}"
               + (f"，配对差 {p['mean']:+.4f} [{p['lo']:+.4f}, {p['hi']:+.4f}]" if p else "") + "。"]
 
     L += ["", "## 训练中的评测", ""]
-    for tag, _, name in SETS:
-        c = r["sets"][tag]["curve"]
-        L.append(f"- {name}：" + ("，".join(f"u{x[0]} {x[1]:.4f}" for x in c) if c else "没有"))
+    for s in sets:
+        c = s["curve"]
+        L.append(f"- {s['name']}（{ROLE_CN.get(s.get('role'), '')}，每 {s.get('every')} 次更新）：" + ("，".join(f"u{x[0]} {x[1]:.4f}" for x in c) if c else "没有"))
     L += ["", "## 监控要点", ""]
     lr = r["last_row"]
     if lr.get("update") is not None:
@@ -214,13 +248,13 @@ def markdown(r: dict) -> str:
                  f"{lr.get('approx_kl')}，熵 {lr.get('entropy')}，价值解释方差 {lr.get('explained_variance')}，每秒环境步 "
                  f"{lr.get('env_steps_per_s')}。")
     if r["fool_inputs_ablate_kl"]:
-        L.append("- 愚者专用输入的使用程度（关掉该输入时策略变化的 KL，0 表示网络没用它）："
+        L.append("- 愚者专用输入（fool_*）和 v3 输入（v3_*，有的话）的使用程度（关掉该输入时策略变化的 KL，0 表示网络没用它）："
                  + "，".join(f"{k} {v:.2e}" for k, v in sorted(r["fool_inputs_ablate_kl"].items())) + "。")
     L.append("- 告警：" + ("，".join(f"{k} {v} 次" for k, v in sorted(r["alerts"].items())) if r["alerts"] else "没有") + "。")
     L += ["", "## 没有验证的事", "",
-          "- 只有一次训练，没有同时跑的对照组；小于约 0.02–0.03 的差别读不出来。",
+          "- 本报告只看这一组训练；同一起点若另有对照组，要把两组在最终测试集上的结果放在一起比。单组内小于约 0.02 的差别读不出来。",
           "- 模拟器里愚者的箭矢槽位还没和真实游戏对过（录像里没有这项）；A1 以上的难度只按源码移植，没有对过真实游戏。",
-          "- 效果描述（descriptor v5）只有作者自己审过。",
+          "- 效果描述表只有作者自己审过。",
           "- 算力单位是按每小时估算的，以 Colab 页面上的实际扣费为准。", ""]
     return "\n".join(L)
 

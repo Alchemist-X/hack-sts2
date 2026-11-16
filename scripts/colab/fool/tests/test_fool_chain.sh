@@ -18,6 +18,11 @@
 #     --expect-effect-columns 541, stage 0 passes with the v3 checks; 10f INPUTS_V3=1 and a CUDA check that does not
 #     assert v3: stage 0 fails, no main session; 10g INPUTS_V3=1 with START_MODE transplant is refused; 10h INPUTS_V3
 #     unset: no session carries --inputs-v3
+#  11 runs fool-a10-10 / -11 (2026-11-16): the 512-game fool-a10-ab-s512 as the periodic set, fool-a10-dev-s128 as the
+#     watch set (both A10: separate directories a10ab / a10), stage-0 references by role (REF_EVAL / REF_EVAL_AT win over
+#     a decoy REF_A10), the new fool-a10-ab2-s512 as the final-only A/B set, inputs v3; 11b a regression on the 512-game
+#     periodic set stops training; 11c the control arm (same, no INPUTS_V3): no --inputs-v3 anywhere; 11d two sets
+#     with one tag, and an A/B set that is also an in-training set, are refused before anything runs
 # Usage: bash scripts/colab/fool/tests/test_fool_chain.sh   (exit 0 = every check passed)
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -210,6 +215,61 @@ mkspec n10h $((NOW - 600)) "${V3SPEC[@]}"
 runchain n10h
 check "10h: stage 0 passed without v3" test -f "$T/n10h/runs/r1/STAGE0_PASS"
 check "10h: no session has --inputs-v3" not grep -q "v3=1" "$T/n10h/calls"
+
+echo "== 11 runs fool-a10-10 / -11: 512-game periodic set, 128-game watch set, new final-only A/B set, inputs v3"
+R3SPEC=(START_MODE=checkpoint ASCENSION=10 EVAL_SET=fool-a10-ab-s512 EVAL_AT_SET=fool-a10-dev-s128 REF_EVAL=0.262
+        REF_EVAL_AT=0.262 REF_A10=0.9 REF_A0=0.9 'SMOKE_PLAN="1"' SMOKE_EVERY=1 SMOKE_AT_EVERY=1 AB_SET=fool-a10-ab2-s512
+        'LR_PLAN="5e-5:0.70 2.5e-5:0.30"' WARM_LR=5e-5 S_PER_UPDATE_REF=19.3 EFFECT_COLS=541 'EXTRA="--sample-seed 7"')
+mkspec n11 $((NOW - 600)) "${R3SPEC[@]}" INPUTS_V3=1
+runchain n11
+R=$T/n11/runs/r1
+ngames() { ls "$1/games" 2>/dev/null | wc -l | tr -d ' '; }
+check "11: ends with done" test "$(lastline n11 | sed 's/.*fool-t: //')" = "done"
+check "11: exactly one done line" test "$(ndone n11)" = 1
+check "11: stage 0 passed (role references, not the decoy REF_A10)" test -f "$R/STAGE0_PASS"
+check "11: stage0 names REF_EVAL for the periodic set" grep -q "fool-a10-ab-s512 (periodic): 512 games (want 512), mean 0.2620 (line.env REF_EVAL 0.262" "$R/stage0.json"
+check "11: stage0 names REF_EVAL_AT for the watch set" grep -q "fool-a10-dev-s128 (watch): 128 games (want 128), mean 0.2620 (line.env REF_EVAL_AT 0.262" "$R/stage0.json"
+check "11: baseline a10ab = 512 games" test "$(ngames "$R/evals/baseline/a10ab")" = 512
+check "11: baseline a10 = 128 games" test "$(ngames "$R/evals/baseline/a10")" = 128
+check "11: no a0 directory" test ! -e "$R/evals/baseline/a0" -a ! -e "$R/evals/final/a0"
+check "11: main sessions: periodic ab-s512, watch dev-s128" grep -q "run=r1 .*ev=fool-a10-ab-s512 at=fool-a10-dev-s128 v3=1" "$T/n11/calls"
+check "11: every session has --inputs-v3" not grep -q "v3=0" "$T/n11/calls"
+check "11: in-training periodic rows are 512 games" python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; p=[x for x in r if x["seedset"]=="fool-a10-ab-s512"]; w=[x for x in r if x["seedset"]=="fool-a10-dev-s128"]; sys.exit(0 if p and w and all(x["games"]==512 and not x.get("eval_at") for x in p) and all(x["games"]==128 and x.get("eval_at") for x in w) else 1)' "$R/evals.jsonl"
+check "11: final a10ab 512 + a10 128" test "$(ngames "$R/evals/final/a10ab")" = 512 -a "$(ngames "$R/evals/final/a10")" = 128
+check "11: compare files per tag" test -f "$R/evals/final/compare-a10ab.json" -a -f "$R/evals/final/compare-a10.json" -a -f "$R/evals/final/compare-ab.json"
+check "11: final A/B on the new set (F1A10FB, 512 games)" test "$(ls "$R/evals/final/ab-final/games" | grep -c F1A10FB)" = 512 -a "$(ls "$R/evals/final/ab-start/games" | grep -c F1A10FB)" = 512
+check "11: no in-training row on the A/B set" not grep -q "fool-a10-ab2-s512" "$R/evals.jsonl"
+check "11: report headline names the new final set" grep -q "主结论（最终测试集 fool-a10-ab2-s512，512 个冻结种子，训练中从未使用" "$R/final/summary.md"
+check "11: report names the periodic set" grep -q "训练中每 20 次更新在 fool-a10-ab-s512（512 局）上评测" "$R/final/summary.md"
+check "11: report names the watch set" grep -q "fool-a10-dev-s128（128 局）每 60 次更新评测一次" "$R/final/summary.md"
+check "11: report wins line per set" grep -q "通关局数（最终检查点）：fool-a10-ab-s512 0 / 512，fool-a10-dev-s128 0 / 128，fool-a10-ab2-s512 0 / 512" "$R/final/summary.md"
+check "11: report has no A0 row" not grep -q "A0（基础难度）" "$R/final/summary.md"
+check "11: status names both sets" grep -q "a10ab (fool-a10-ab-s512, periodic)" "$R/fool-status.txt"
+check "11: status watch line" grep -q "a10 (fool-a10-dev-s128, watch)" "$R/fool-status.txt"
+(bash "$FD/fool_chain.sh" "$T/n11/line.env" --dry-run > "$T/n11/dry" 2>&1)
+check "11: dry-run references by role" grep -q "reference fool-a10-ab-s512 0.262 / fool-a10-dev-s128 0.262" "$T/n11/dry"
+check "11: dry-run names the A/B set" grep -q "final-only A/B set: fool-a10-ab2-s512" "$T/n11/dry"
+echo "== 11b regression on the 512-game periodic set"
+mkspec n11b $((NOW - 600)) "${R3SPEC[@]}" INPUTS_V3=1 REG_GRACE_U=60     # a two-phase plan has fewer stub updates
+runchain n11b STUB_SLOPE=0 STUB_STEP=-0.06
+check "11b: regression stop on fool-a10-ab-s512" grep -q '"action": "stop_training", "rule": "regression_vs_start", "reason": "fool-a10-ab-s512' "$T/n11b/runs/r1/guard.jsonl"
+check "11b: ends done" test "$(lastline n11b | sed 's/.*fool-t: //')" = "done"
+echo "== 11c control arm: same spec without INPUTS_V3"
+mkspec n11c $((NOW - 600)) "${R3SPEC[@]}"
+runchain n11c
+check "11c: stage 0 passed" test -f "$T/n11c/runs/r1/STAGE0_PASS"
+check "11c: main sessions ran" grep -q "run=r1 .*ev=fool-a10-ab-s512 at=fool-a10-dev-s128 v3=0" "$T/n11c/calls"
+check "11c: no session has --inputs-v3" not grep -q "v3=1" "$T/n11c/calls"
+check "11c: final A/B on the new set" test -f "$T/n11c/runs/r1/evals/final/compare-ab.json"
+echo "== 11d refused layouts"
+mkspec n11d $((NOW - 600)) START_MODE=checkpoint EVAL_SET=fool-a10-dev-s128 EVAL_AT_SET=fool-a10-dev-s64
+runchain n11d
+check "11d: one tag for two sets refused" grep -q "share the directory tag 'a10': done$" <(lastline n11d)
+check "11d: nothing ran" test ! -f "$T/n11d/calls"
+mkspec n11e $((NOW - 600)) START_MODE=checkpoint EVAL_SET=fool-a10-ab-s512 EVAL_AT_SET=fool-a10-dev-s128 AB_SET=fool-a10-ab-s512
+runchain n11e
+check "11e: A/B set used in training refused" grep -q "AB_SET fool-a10-ab-s512 is also an in-training set.*: done$" <(lastline n11e)
+check "11e: nothing ran" test ! -f "$T/n11e/calls"
 
 echo "== 8 dry-run"
 mkspec n8 $((NOW - 600))

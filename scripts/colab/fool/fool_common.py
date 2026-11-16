@@ -28,25 +28,56 @@ AB_SET = "fool-a10-ab-s512"
 
 
 def set_tag(seedset: str) -> str:
-    """Short tag of a Fool seed set ("a0" / "a10"), the name of its baseline / final evaluation directory."""
-    return "a10" if "-a10-" in seedset else "a0"
+    """Short tag of a Fool seed set, the name of its baseline / final evaluation directory and the suffix of its
+    per-set line.env knobs (REF_<TAG>, REG_MIN_DROP_<TAG>). The two development sets keep their run-1 / run-2 tags
+    fool-a0-dev-s128 -> "a0" and fool-a10-dev-s128 -> "a10"; any other name drops the "fool-" prefix, the "-s<N>" size
+    suffix, a "-dev" and every "-" (fool-a10-ab-s512 -> "a10ab", fool-a10-ab2-s512 -> "a10ab2"), so two different sets
+    of one run never share a directory. (Before 2026-11-16 every name containing "-a10-" mapped to "a10": a run whose
+    periodic and watch sets are both A10 sets would have written both baselines into evals/baseline/a10.)"""
+    t = seedset[len("fool-"):] if seedset.startswith("fool-") else seedset
+    t = re.sub(r"-s\d+$", "", t)
+    t = re.sub(r"-dev$", "", t)
+    t = re.sub(r"[^A-Za-z0-9]", "", t).lower()
+    return t or "set"
+
+
+def set_games(seedset: str):
+    """The number of games of a seed set as its name states it ("-s<N>" suffix: fool-a10-dev-s128 -> 128,
+    fool-a10-ab-s512 -> 512), else None (the caller then accepts any non-zero count)."""
+    m = re.search(r"-s(\d+)$", seedset or "")
+    return int(m.group(1)) if m else None
 
 
 def run_sets(env: dict) -> list[dict]:
     """The run's two in-training evaluation sets, from line.env: EVAL_SET (periodic, every EVAL_EVERY updates, the
-    primary curve that also selects best.pt; default fool-a0-dev-s128, run 1) and EVAL_AT_SET (fixed-endpoint, every
-    EVAL_AT_EVERY updates with a pinned checkpoint; default fool-a10-dev-s128). Run 2 swaps them. Each entry:
-    {"tag", "seedset", "eval_at", "primary"}; the primary one comes first."""
+    primary curve that also selects best.pt and drives the drop-from-best rule; default fool-a0-dev-s128, run 1) and
+    EVAL_AT_SET (fixed-endpoint, every EVAL_AT_EVERY updates with a pinned checkpoint; default fool-a10-dev-s128). Run 2
+    swapped them; runs fool-a10-10 / -11 use fool-a10-ab-s512 (periodic) and fool-a10-dev-s128 (watch). Each entry:
+    {"tag", "seedset", "eval_at", "primary", "games"}; the primary one comes first."""
     p = env.get("EVAL_SET") or A0_SET
     w = env.get("EVAL_AT_SET") or A10_SET
-    return [{"tag": set_tag(p), "seedset": p, "eval_at": False, "primary": True},
-            {"tag": set_tag(w), "seedset": w, "eval_at": True, "primary": False}]
+    return [{"tag": set_tag(p), "seedset": p, "eval_at": False, "primary": True, "games": set_games(p)},
+            {"tag": set_tag(w), "seedset": w, "eval_at": True, "primary": False, "games": set_games(w)}]
 
 
-def ref_score(env: dict, seedset: str):
-    """The reference mean the start must reproduce in stage 0: line.env REF_A0 / REF_A10 (run 2: run 1's evaluation of
-    the start checkpoint on the same GPU type), else the CPU reference of the converted Silent student (run 1)."""
-    v = num(env.get(f"REF_{set_tag(seedset).upper()}"))
+def ref_knob(env: dict, seedset: str, primary=None):
+    """(knob name, value) of the stage-0 reference of a set: REF_EVAL (the periodic EVAL_SET) / REF_EVAL_AT (the watch
+    EVAL_AT_SET) when set, else REF_<TAG> (REF_A0 / REF_A10: runs 1 and 2, where the tag named the set), else (None,
+    None). `primary` None = decided from line.env's EVAL_SET."""
+    if primary is None:
+        primary = seedset == (env.get("EVAL_SET") or A0_SET)
+    for k in ("REF_EVAL" if primary else "REF_EVAL_AT", f"REF_{set_tag(seedset).upper()}"):
+        v = num(env.get(k))
+        if v is not None:
+            return k, v
+    return None, None
+
+
+def ref_score(env: dict, seedset: str, primary=None):
+    """The reference mean the start must reproduce in stage 0: line.env REF_EVAL / REF_EVAL_AT / REF_<TAG> (ref_knob;
+    run 2 on: the source run's own evaluation of the start checkpoint on the same GPU type), else the CPU reference of
+    the converted Silent student (run 1)."""
+    v = ref_knob(env, seedset, primary)[1]
     return v if v is not None else CPU_REF.get(seedset)
 
 

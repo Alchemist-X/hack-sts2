@@ -31,8 +31,10 @@ Actions, checked in this order (the first that applies wins):
   ok             none of the above
 
 RUN/phase.json (written by the chain): {"name", "lr", "start_update", "index", "last"}. Thresholds come from line.env
-(REG_GRACE_U 150, REG_MIN_DROP 0.01, REG_MIN_DROP_A0 / _A10, DROP 0, COLLAPSE_FRAC 0.4) and the baselines from
-RUN/evals/baseline/<tag> (tag a0 / a10 of the set).
+(REG_GRACE_U 150, REG_MIN_DROP 0.01, REG_MIN_DROP_<TAG> e.g. _A0 / _A10 / _A10AB, DROP 0, COLLAPSE_FRAC 0.4) and the
+baselines from RUN/evals/baseline/<tag> (fool_common.set_tag: a0 / a10 for the two dev sets, a10ab for fool-a10-ab-s512).
+Every paired rule works per game key over the keys both evaluations have (fool_common.paired, at least 32 common games):
+nothing assumes 128 games, a 512-game periodic set is handled the same way.
 --dry-run: the same decision, but nothing is written (guard.jsonl / guard_state.json untouched).
 """
 from __future__ import annotations

@@ -21,7 +21,14 @@ import sys
 import time
 from pathlib import Path
 
-A0, A10, AB = "fool-a0-dev-s128", "fool-a10-dev-s128", "fool-a10-ab-s512"
+A0, A10, AB, AB2 = "fool-a0-dev-s128", "fool-a10-dev-s128", "fool-a10-ab-s512", "fool-a10-ab2-s512"
+SEED_PREFIX = {A0: "D1A0FO", A10: "D1A10FO", AB: "E1A10FA", AB2: "F1A10FB"}
+
+
+def n_games(seedset: str) -> int:
+    """Games of a seed set by its name's -s<N> suffix (fool-a10-ab-s512 -> 512), else 128."""
+    m = re.search(r"-s(\d+)$", seedset or "")
+    return int(m.group(1)) if m else 128
 
 
 def progress_for(u: int) -> float:
@@ -30,9 +37,9 @@ def progress_for(u: int) -> float:
 
 
 def write_eval(d: Path, seedset: str, mean: float, seed: int):
-    tag = "D1A0FO" if seedset == A0 else ("E1A10FA" if seedset == AB else "D1A10FO")
+    tag = SEED_PREFIX.get(seedset, "D1A10FO")
     base = mean if seedset == A0 else mean - 0.104
-    n = 512 if seedset == AB else 128
+    n = n_games(seedset)
     (d / "games").mkdir(parents=True, exist_ok=True)
     rng = random.Random(seed)
     raw = [random.Random(1000 + i).uniform(-0.15, 0.15) + rng.uniform(-0.03, 0.03) for i in range(n)]
@@ -131,13 +138,15 @@ def train(argv):
         evs = []
         if ee and u % ee == 0:
             d = f"evals/u{u:07d}"
-            evs.append({"update": u, "seedset": flag(args, "--eval-seedset"), "dir": d, "games": 128, "wins": 0,
+            evs.append({"update": u, "seedset": flag(args, "--eval-seedset"), "dir": d,
+                        "games": n_games(flag(args, "--eval-seedset")), "wins": 0,
                         "progress_mean": write_eval(run / d, flag(args, "--eval-seedset"), progress_for(u), u),
                         "seconds": 1.0})
         if ea and u % ea == 0:
             d = f"evals/u{u:07d}/greedy-off"
             (run / "checkpoints" / f"pinned-{u:07d}.pt").write_text("x")
-            evs.append({"update": u, "seedset": flag(args, "--eval-at-seedset"), "dir": d, "games": 128, "wins": 0,
+            evs.append({"update": u, "seedset": flag(args, "--eval-at-seedset"), "dir": d,
+                        "games": n_games(flag(args, "--eval-at-seedset")), "wins": 0,
                         "eval_at": True, "mode": "greedy-off", "checkpoint": f"checkpoints/pinned-{u:07d}.pt",
                         "progress_mean": write_eval(run / d, flag(args, "--eval-at-seedset"), progress_for(u), u)})
         with open(run / "evals.jsonl", "a") as f:

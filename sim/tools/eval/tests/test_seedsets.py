@@ -31,6 +31,9 @@ FROZEN = {  # protocol v0.2 (docs/sts2-bench-protocol-v0.2-2026-11-01.md): never
     "fool-a10-dev-v1": ("fool-a10-dev-s128", "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7"),
     # the Fool A/B set (2026-11-15; Fool run 2's final-only comparison; E1A10FA001..512, role ab)
     "fool-a10-ab-v1": ("fool-a10-ab-s512", "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40"),
+    # the second Fool A/B set (2026-11-16; final-only test of runs fool-a10-10 / -11 after fool-a10-ab-v1 became the
+    # periodic in-training set; F1A10FB001..512, role ab)
+    "fool-a10-ab2-v1": ("fool-a10-ab2-s512", "10687db953b72c319203494cbb9f338c2489166ef076dd516e22936773a08041"),
 }
 
 
@@ -46,6 +49,30 @@ def test_fool_ab_set_disjoint_from_every_other_set():
     assert len(others) >= 12
     taken = {g["seed"] for d in others for g in d["games"]}
     assert not taken & {g["seed"] for g in ab["games"]}
+
+
+def test_fool_ab2_set_disjoint_from_every_other_set():
+    """fool-a10-ab2-v1 shares no seed text and no 64-bit run seed (sts2vec.protocol.run_seed: the game the seed plays)
+    with any other committed seed set."""
+    import glob
+    import os
+    ab2 = S.load("fool-a10-ab2-v1")
+    assert ab2["name"] == "fool-a10-ab2-s512" and ab2["role"] == "ab" and ab2["ascension"] == 10
+    assert ab2["content"] == "ported_only" and ab2["frozen"] == "2026-11-16"
+    assert ab2["games"] == [{"seed": f"F1A10FB{i:03d}", "character": "FOOL"} for i in range(1, 513)]
+    here = os.path.join(os.path.dirname(S.__file__), "..", "seedsets")
+    others = [json.load(open(f)) for f in glob.glob(os.path.join(here, "*.json"))]
+    others = [d for d in others if d["name"] != ab2["name"]]
+    assert len(others) >= 13 and any(d["name"] == "fool-a10-ab-s512" for d in others)
+    taken = {g["seed"] for d in others for g in d["games"]}
+    mine = {g["seed"] for g in ab2["games"]}
+    assert len(mine) == 512 and not taken & mine
+    try:
+        from sts2vec.protocol import run_seed
+    except ImportError:          # the eval venv without sts2vec: the text check above still holds
+        return
+    rs = {run_seed(s) for s in mine}
+    assert len(rs) == 512 and not rs & {run_seed(s) for s in taken}
 
 
 @pytest.mark.parametrize("sid", sorted(FROZEN))

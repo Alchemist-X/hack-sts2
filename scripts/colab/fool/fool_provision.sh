@@ -36,7 +36,8 @@
 # copied to the VM), BUCKET, STUDENT_BLOB (runs/k20-kick/checkpoints/ckpt-0004440.pt), STUDENT_SHA256, STUDENT_NAME
 # (student-k20-u4440.pt: the file name under /content/sts2/start), START_UPDATE (4440), and the plan knobs written to
 # line.env: LR_PLAN WARM_U WARM_LR EVAL_EVERY EVAL_AT_EVERY EXTRA STOP_MARGIN_S FINAL_S, plus (written only when set;
-# run 2) ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET
+# run 2) ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 REF_EVAL REF_EVAL_AT (stage-0 references of the periodic /
+# watch set by role, over REF_<TAG>; stage refuses a bundle that does not read them) SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET
 # REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S BASE_TOL (stage-0
 # baseline tolerance of fool_smoke_check.py; 0.03 when unset) INPUTS_V3 (1 = the start reads inputs v3: fool_chain.sh adds
 # --inputs-v3 to every trainer session, the stage-0 checks assert it; stage refuses a bundle that does not know the
@@ -172,6 +173,10 @@ stage)
       && tar -xOzf "$BT" "$BD/fool/fool_smoke_check.py" 2>/dev/null | grep -q INPUTS_V3 \
       || die "INPUTS_V3=1 but $BN's fool_chain.sh / fool_cuda_check.py / fool_smoke_check.py do not read it (the run would not be checked as an inputs-v3 run)"
   fi
+  if [ -n "${REF_EVAL:-}${REF_EVAL_AT:-}" ] && ! { tar -xOzf "$BT" "$BD/fool/fool_common.py" 2>/dev/null | grep -q REF_EVAL_AT \
+      && tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q REF_EVAL_AT; }; then
+    die "REF_EVAL / REF_EVAL_AT are set but $BN's fool_common.py / fool_chain.sh do not read them (stage 0 would compare with the wrong reference)"
+  fi
   if [ -n "${EFFECT_COLS:-}" ] && ! tar -xOzf "$BT" "$BD/fool/fool_chain.sh" 2>/dev/null | grep -q EFFECT_COLS; then
     die "EFFECT_COLS is set but $BN's fool_chain.sh does not read it (the knob would be ignored silently)"
   fi
@@ -200,7 +205,7 @@ EVAL_EVERY=${EVAL_EVERY:-100}
 EVAL_AT_EVERY=${EVAL_AT_EVERY:-300}
 EXTRA="${EXTRA:-}"
 EOF
-  for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
+  for k in ASCENSION START_MODE EVAL_SET EVAL_AT_SET REF_A0 REF_A10 REF_EVAL REF_EVAL_AT SMOKE_PLAN SMOKE_EVERY SMOKE_AT_EVERY AB_SET \
            REG_MIN_DROP REG_MIN_DROP_A0 REG_MIN_DROP_A10 DROP S_PER_UPDATE_REF START_DESC MIN_UPDATES AB_EV_S \
            ASCENSION_MIX BASE_TOL INPUTS_V3 EFFECT_COLS; do
     eval "v=\${$k:-}"; [ -n "$v" ] && printf '%s="%s"\n' "$k" "$v" >> "$T/line.env"

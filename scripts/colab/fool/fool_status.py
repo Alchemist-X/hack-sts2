@@ -3,8 +3,8 @@
 
 Writes RUN/fool-status.json (machine-readable) and RUN/fool-status.txt (a few plain lines) describing where the run
 stands: stage and learning-rate phase, update, updates per hour, the estimated units spent and left, the deadlines, the
-last training row (sampled progress, approx_kl, entropy, env steps/s), the last evaluations on both Fool sets with the
-paired difference against the start, the alert and guard counts with the latest ones, and how much the network uses
+last training row (sampled progress, approx_kl, entropy, env steps/s), the last evaluations on both in-training sets (EVAL_SET periodic, EVAL_AT_SET watch) with
+the paired difference against the start, the alert and guard counts with the latest ones, and how much the network uses
 the Fool inputs (ablation KL). The chain uploads both files with kick_upload.py, so the bucket always holds a status
 that the VM itself wrote. --print also prints the text; --dry-run prints and writes nothing.
 """
@@ -50,6 +50,7 @@ def build(run: Path, env: dict, now: float, stage: str | None = None) -> dict:
             e.update(last_update=r.get("update"), last=C.num(r["progress_mean"]), wins=r.get("wins"),
                      paired_vs_start=p, best=C.num(best["progress_mean"]), best_update=best.get("update"),
                      series=[[x.get("update"), round(C.num(x["progress_mean"]), 4)] for x in rows])
+        e.update(seedset=sset, role="periodic" if st_["primary"] else "watch")
         evals[tag] = e
     alerts = C.read_jsonl(run / "alerts.jsonl")
     guard = C.read_jsonl(run / "guard.jsonl")
@@ -78,15 +79,16 @@ def text(s: dict) -> str:
     if lr.get("update") is not None:
         L.append(f"last row u{lr['update']}: sampled progress {lr.get('progress_mean')}, approx_kl {lr.get('approx_kl')}, "
                  f"entropy {lr.get('entropy')}, env steps/s {lr.get('env_steps_per_s')}")
-    for tag in ("a0", "a10"):
-        e = s["evals"].get(tag) or {}
+    for tag, e in s["evals"].items():
+        name = f"{tag} ({e['seedset']}, {e['role']})" if e.get("seedset") else tag
         if e.get("n"):
             p = e.get("paired_vs_start") or {}
-            ps = (f"paired vs start {p['mean']:+.4f} [{p['lo']:+.4f}, {p['hi']:+.4f}]" if p else "no paired baseline")
-            L.append(f"{tag}: last u{e['last_update']} {e['last']:.4f} (start {e.get('baseline')}), {ps}; best "
+            ps = (f"paired vs start {p['mean']:+.4f} [{p['lo']:+.4f}, {p['hi']:+.4f}] on {p['n']} games" if p
+                  else "no paired baseline")
+            L.append(f"{name}: last u{e['last_update']} {e['last']:.4f} (start {e.get('baseline')}), {ps}; best "
                      f"{e['best']:.4f} at u{e['best_update']}; {e['n']} evals")
         else:
-            L.append(f"{tag}: no in-training evaluation yet (start {e.get('baseline')})")
+            L.append(f"{name}: no in-training evaluation yet (start {e.get('baseline')})")
     L.append(f"alerts {s['alerts']['n']}, guard actions {s['guard']['n']}"
              + (f"; last guard: {s['guard']['last'][-1].get('action')} {s['guard']['last'][-1].get('reason')}"
                 if s["guard"]["last"] else ""))

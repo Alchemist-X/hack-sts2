@@ -7,15 +7,17 @@ baseline evaluations (RUN/evals/baseline/{a0,a10}) and the CUDA load check (RUN/
 the main run may spend time. Every check is listed with ok / FAIL / WARN; any FAIL fails stage 0.
 Writes RUN/stage0.json and exactly one of RUN/STAGE0_PASS, RUN/STAGE0_FAIL (the other is removed); exit 0 on pass.
 The checks (what never ran on a GPU before):
-  baseline_a0 / baseline_a10   the converted start evaluated on the device: 128 games, mean within BASE_TOL (0.03) of
-                               the CPU reference (0.3660 / 0.2618): the converted checkpoint plays the same on CUDA
+  baseline_<tag> (one per set)  the start evaluated on the device: as many games as the set's name says (-s128 / -s512),
+                               mean within BASE_TOL (0.03) of the reference (REF_EVAL for the periodic set, REF_EVAL_AT for
+                               the watch set, else REF_<TAG>, else the CPU reference 0.3660 / 0.2618 of run 1): the start
+                               plays the same on CUDA
   cuda_load                    fool_cuda_check.py passed (arch, device placement, effect residual cache on the device)
   config                       device, amp, compile as expected; the three input sets in the run's arch; Fool, A0
   updates / finite             every update START+1 .. SMOKE_END logged; loss, approx_kl, grad_norm, entropy finite
   compile_check                with compile on: train.log has the "compiled ... vs eager" lines and no MISMATCH
   monitor                      inputs.fool_* (ablation KL), upd.in.fool_*, by_type.*, sys.* fields present
-  eval_a0 / eval_a10           in-training evaluation rows without error: periodic on fool-a0-dev-s128, the
-                               fixed-endpoint (eval-at) one on fool-a10-dev-s128 with its pinned checkpoint
+  eval_<tag> (one per set)     in-training evaluation rows without error: periodic on EVAL_SET (with the set's game
+                               count), the fixed-endpoint (eval-at) one on EVAL_AT_SET with its pinned checkpoint
   alert                        the probe rule fired (alerts.jsonl) and fool_alert_push.py uploaded it (alerts-pushed.jsonl
                                "uploaded"; "dry-run" accepted with --alert-dry)
   inputs_v3                    only with line.env INPUTS_V3=1: the CUDA check asserted inputs v3 (its "arch has
@@ -25,7 +27,8 @@ The checks (what never ran on a GPU before):
   throughput                   seconds per update after the first row of each session, and the projected number of
                                updates until the training deadline; FAIL under MIN_UPDATES (300)
 Run 2 (line.env): the sets come from EVAL_SET / EVAL_AT_SET, the references from REF_A0 / REF_A10 (run 1's own
-evaluations of the start checkpoint), the ascension from ASCENSION; a one-session smoke (SMOKE_PLAN="1") has no
+evaluations of the start checkpoint; since 2026-11-16 REF_EVAL / REF_EVAL_AT name the periodic / watch set's reference
+whatever the sets are called, and win over REF_<TAG>), the ascension from ASCENSION; a one-session smoke (SMOKE_PLAN="1") has no
 resume to check (resume passed on the GPU in run 1, and the main run's first session is itself a resume) and needs one
 periodic evaluation instead of two; its throughput comes from S_PER_UPDATE_REF (run 1's measured speed: the single
 row holds the compile, about 11 minutes in run 1), else from that row (errs slow).
@@ -63,11 +66,14 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
         if not ov:
             add(f"baseline_{tag}", False, "no baseline evaluation")
             continue
-        ref = C.ref_score(env, sset)
-        src = "line.env REF_" + tag.upper() if C.num(env.get("REF_" + tag.upper())) is not None else "CPU reference"
-        add(f"baseline_{tag}", ov["games"] == 128 and ref is not None and abs(ov["mean"] - ref) <= tol,
-            f"{ov['games']} games, mean {ov['mean']:.4f} ({src} {ref if ref is None else round(ref, 4)}, "
-            f"tolerance {tol})")
+        knob = C.ref_knob(env, sset, st_["primary"])[0]
+        ref = C.ref_score(env, sset, st_["primary"])
+        src = f"line.env {knob}" if knob else "CPU reference"
+        n_want = st_["games"]
+        n_ok = ov["games"] == n_want if n_want else ov["games"] > 0
+        add(f"baseline_{tag}", n_ok and ref is not None and abs(ov["mean"] - ref) <= tol,
+            f"{sset} ({'periodic' if st_['primary'] else 'watch'}): {ov['games']} games (want {n_want or 'any'}), "
+            f"mean {ov['mean']:.4f} ({src} {ref if ref is None else round(ref, 4)}, tolerance {tol})")
     cj = C.read_json(main / "stage0-cuda.json", {}) or {}
     add("cuda_load", bool(cj.get("ok")), f"weights hash {cj.get('weights_hash')}, "
         + "; ".join(f"{c['check']}: {'ok' if c['ok'] else 'no'}" for c in cj.get("checks", [])[:12]))
@@ -135,7 +141,9 @@ def check(smoke: Path, main: Path, env: dict, now: float, expect_device: str, ex
     pr, wa = sets
     a0 = C.eval_rows(smoke, pr["seedset"], eval_at=False)
     need = 2 if n_sessions >= 2 else 1
-    add(f"eval_{pr['tag']}", len(a0) >= need and all(int(r.get("games") or 0) == 128 for r in a0),
+    n_pr = pr["games"]
+    add(f"eval_{pr['tag']}", len(a0) >= need
+        and all((int(r.get("games") or 0) == n_pr) if n_pr else int(r.get("games") or 0) > 0 for r in a0),
         f"{pr['seedset']} (periodic): "
         + ("; ".join(f"u{r['update']} {C.num(r['progress_mean']):.4f} ({r.get('seconds')} s)" for r in a0) or "none"))
     a10 = C.eval_rows(smoke, wa["seedset"], eval_at=True)

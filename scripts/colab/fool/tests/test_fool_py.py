@@ -132,6 +132,106 @@ class TestCommon(unittest.TestCase):
         self.assertIn("1", ov["boss"])
 
 
+AB, AB2 = "fool-a10-ab-s512", "fool-a10-ab2-s512"
+R3_SETS = {"EVAL_SET": AB, "EVAL_AT_SET": C.A10_SET, "AB_SET": AB2}      # runs fool-a10-10 / -11 (2026-11-16)
+
+
+class Run3(Run):
+    """A run with the layout of fool-a10-10 / -11: periodic fool-a10-ab-s512 (512 games, tag a10ab), watch
+    fool-a10-dev-s128 (128 games, tag a10)."""
+    def __init__(self, base_p=0.559, base_w=0.564):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.run = Path(self.tmp.name) / "run"
+        (self.run / "evals").mkdir(parents=True)
+        write_eval(self.run / "evals" / "baseline" / "a10ab", AB, base_p, n=512)
+        write_eval(self.run / "evals" / "baseline" / "a10", C.A10_SET, base_w)
+
+    def add_eval(self, u, seedset, mean, at=False, **kw):
+        n = C.set_games(seedset) or 128
+        d = f"evals/u{u:07d}" + ("/greedy-off" if at else "")
+        write_eval(self.run / d, seedset, mean, seed=u, n=n, **kw)
+        with open(self.run / "evals.jsonl", "a") as f:
+            f.write(json.dumps({"update": u, "seedset": seedset, "progress_mean": mean, "dir": d, "games": n,
+                                "wins": 0, **({"eval_at": True, "mode": "greedy-off",
+                                                "checkpoint": f"checkpoints/pinned-{u:07d}.pt"} if at else {})}) + "\n")
+
+
+class TestSetsRun3(unittest.TestCase):
+    """Two A10 in-training sets (512-game periodic + 128-game watch) and a separate final-only set."""
+    def test_tags_games_refs(self):
+        self.assertEqual([C.set_tag(x) for x in (C.A0_SET, C.A10_SET, AB, AB2)], ["a0", "a10", "a10ab", "a10ab2"])
+        self.assertEqual([C.set_games(x) for x in (C.A0_SET, AB, "x")], [128, 512, None])
+        sets = C.run_sets(R3_SETS)
+        self.assertEqual([(x["tag"], x["games"], x["primary"], x["eval_at"]) for x in sets],
+                         [("a10ab", 512, True, False), ("a10", 128, False, True)])
+        env = dict(R3_SETS, REF_EVAL="0.559", REF_EVAL_AT="0.564", REF_A10="0.9", REF_A0="0.8")
+        self.assertEqual(C.ref_knob(env, AB), ("REF_EVAL", 0.559))
+        self.assertEqual(C.ref_knob(env, C.A10_SET), ("REF_EVAL_AT", 0.564))      # role knob beats REF_A10
+        self.assertEqual(C.ref_knob(dict(R3_SETS, REF_A10="0.9"), C.A10_SET), ("REF_A10", 0.9))
+        self.assertEqual(C.ref_knob(dict(R3_SETS, REF_A10="0.9"), AB), (None, None))
+        run2 = {"EVAL_SET": C.A10_SET, "EVAL_AT_SET": C.A0_SET, "REF_A10": "0.45", "REF_A0": "0.75"}
+        self.assertEqual((C.ref_score(run2, C.A10_SET), C.ref_score(run2, C.A0_SET)), (0.45, 0.75))   # run 2 unchanged
+        self.assertEqual(C.ref_score({}, C.A0_SET), C.CPU_REF[C.A0_SET])                               # run 1 unchanged
+
+    def test_guard_regression_on_512_periodic(self):
+        r = Run3()
+        for u in (9000, 9100):                          # both at least REG_GRACE_U (150) after the start
+            r.add_eval(u, AB, 0.52)                     # 0.039 below the start on all 512 games
+        d, _ = r.decide(env=env_for(START_UPDATE=8781, **R3_SETS))
+        self.assertEqual((d["action"], d["rule"]), ("stop_training", "regression_vs_start"))
+        self.assertTrue(d["reason"].startswith(AB + ": updates 9000 and 9100"))
+        r2 = Run3()
+        for u in (9000, 9100):
+            r2.add_eval(u, AB, 0.555)                   # within REG_MIN_DROP (0.01): no stop
+        self.assertEqual(r2.decide(env=env_for(START_UPDATE=8781, **R3_SETS))[0]["action"], "ok")
+
+    def test_guard_drop_from_best_uses_512_set(self):
+        r = Run3()
+        r.phase("M1", 8801)
+        for u, m in ((8900, 0.60), (9000, 0.56), (9100, 0.56)):
+            r.add_eval(u, AB, m)
+        r.add_eval(9000, C.A10_SET, 0.70, at=True)      # the watch set never feeds the drop rule
+        d, _ = r.decide(env=env_for(START_UPDATE=8781, **R3_SETS))
+        self.assertEqual((d["action"], d["rule"]), ("next_phase", "drop_from_best"))
+        self.assertTrue(d["reason"].startswith(AB))
+
+    def test_status_names_sets(self):
+        r = Run3()
+        r.add_rows(8782, 9100)
+        r.add_eval(9000, AB, 0.58)
+        r.add_eval(9000, C.A10_SET, 0.57, at=True)
+        s = fool_status.build(r.run, env_for(START_UPDATE=8781, **R3_SETS), NOW, "1")
+        self.assertEqual(sorted(s["evals"]), ["a10", "a10ab"])
+        self.assertEqual(s["evals"]["a10ab"]["paired_vs_start"]["n"], 512)
+        t = fool_status.text(s)
+        self.assertIn("a10ab (fool-a10-ab-s512, periodic): last u9000 0.5800", t)
+        self.assertIn("on 512 games", t)
+        self.assertIn("a10 (fool-a10-dev-s128, watch): last u9000 0.5700", t)
+
+    def test_report_names_sets(self):
+        r = Run3()
+        r.add_rows(8782, 9100)
+        write_eval(r.run / "evals" / "final" / "a10ab", AB, 0.60, n=512)
+        write_eval(r.run / "evals" / "final" / "a10", C.A10_SET, 0.564)
+        write_eval(r.run / "evals" / "final" / "ab-start", AB2, 0.55, n=512)
+        write_eval(r.run / "evals" / "final" / "ab-final", AB2, 0.58, n=512)
+        env = env_for(START_UPDATE=8781, ASCENSION=10, EVAL_EVERY=100, EVAL_AT_EVERY=300, **R3_SETS)
+        res = fool_report.build(r.run, env)
+        self.assertEqual(list(res["sets"]), ["a10ab", "a10"])
+        self.assertEqual(res["sets"]["a10ab"]["paired"]["n"], 512)
+        self.assertEqual(res["ab"]["seedset"], AB2)
+        md = fool_report.markdown(res)
+        self.assertIn("主结论（最终测试集 fool-a10-ab2-s512，512 个冻结种子，训练中从未使用，只在最后用一次）", md)
+        self.assertIn("训练中每 100 次更新在 fool-a10-ab-s512（512 局）上评测", md)
+        self.assertIn("fool-a10-dev-s128（128 局）每 300 次更新评测一次", md)
+        self.assertIn("最终测试集 fool-a10-ab2-s512 训练中从未使用", md)
+        self.assertIn("A10（进阶 10） 512 局集 fool-a10-ab2-s512（最终测试）", md)
+        self.assertIn("A10（进阶 10） 512 局集 fool-a10-ab-s512（训练中的定期评测集）", md)
+        self.assertIn("A10（进阶 10） 128 局集 fool-a10-dev-s128（训练中的对照集）", md)
+        self.assertNotIn("A0（基础难度）", md)
+        self.assertNotIn("/ 128，A10", md)
+
+
 class TestGuard(unittest.TestCase):
     def test_ok(self):
         r = Run()
@@ -376,7 +476,7 @@ class TestAlertStatusReport(unittest.TestCase):
         s = fool_status.build(r.run, env_for(), NOW, "1")
         self.assertEqual(s["evals"]["a0"]["last_update"], 4600)
         self.assertGreater(s["evals"]["a0"]["paired_vs_start"]["mean"], 0.02)
-        self.assertIn("a0: last u4600", fool_status.text(s))
+        self.assertIn("a0 (fool-a0-dev-s128, periodic): last u4600", fool_status.text(s))
 
     def test_report_full_and_empty(self):
         r = Run()
@@ -488,6 +588,37 @@ class TestSmokeCheck(unittest.TestCase):
         res = fool_smoke_check.check(sm, r.run, env_for(created=NOW - 1800), NOW, "cuda", "default", False)
         self.assertTrue(res["pass"])                               # knob unset: v3 run only warned about
         self.assertTrue([c for c in res["checks"] if c["check"] == "inputs_v3"][0]["warn_only"])
+
+    def test_run3_sets(self):
+        """Periodic fool-a10-ab-s512 (512 games) + watch fool-a10-dev-s128: the baselines live in a10ab / a10, need 512 /
+        128 games, and compare with REF_EVAL / REF_EVAL_AT (a decoy REF_A10 is ignored)."""
+        r, sm = self.make()
+        r3 = Run3(0.559, 0.564)
+        for d in ("evals",):
+            shutil.rmtree(r.run / d)
+            shutil.copytree(r3.run / d, r.run / d)
+        (sm / "evals.jsonl").unlink()
+        Rsm = Run3.__new__(Run3)
+        Rsm.run = sm
+        for u in (4443, 4446, 4449):
+            Rsm.add_eval(u, AB, 0.56)
+        Rsm.add_eval(4446, C.A10_SET, 0.56, at=True)
+        env = env_for(created=NOW - 1800, REF_EVAL="0.559", REF_EVAL_AT="0.564", REF_A10="0.9", **R3_SETS)
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        self.assertTrue(res["pass"], [c for c in res["checks"] if not c["ok"]])
+        det = {c["check"]: c["detail"] for c in res["checks"]}
+        self.assertIn("fool-a10-ab-s512 (periodic): 512 games (want 512), mean 0.5590 (line.env REF_EVAL 0.559",
+                      det["baseline_a10ab"])
+        self.assertIn("fool-a10-dev-s128 (watch): 128 games (want 128), mean 0.5640 (line.env REF_EVAL_AT 0.564",
+                      det["baseline_a10"])
+        self.assertIn("eval_a10ab", det)
+        env_old = env_for(created=NOW - 1800, REF_A10="0.564", **R3_SETS)      # no REF_EVAL: the 512 set has no ref
+        res = fool_smoke_check.check(sm, r.run, env_old, NOW, "cuda", "default", False)
+        self.assertIn("baseline_a10ab", [c["check"] for c in res["checks"] if not c["ok"]])
+        shutil.rmtree(r.run / "evals" / "baseline" / "a10ab")
+        write_eval(r.run / "evals" / "baseline" / "a10ab", AB, 0.559, n=128)     # a 128-game baseline on the 512 set
+        res = fool_smoke_check.check(sm, r.run, env, NOW, "cuda", "default", False)
+        self.assertIn("baseline_a10ab", [c["check"] for c in res["checks"] if not c["ok"]])
 
     def test_fail_baseline_off(self):
         r, sm = self.make()
@@ -698,6 +829,26 @@ class SecondSessionProvisionTests(unittest.TestCase):
         self.assertNotEqual(rc, 0); self.assertIn("EFFECT_COLS is set", out)
         rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env())
         self.assertEqual(rc, 0, out); self.assertNotIn("INPUTS_V3", out)
+
+    def test_stage_ref_eval_knobs(self):
+        def bundle(name, knows):
+            b = self.d / f"{name}.tar.gz"
+            src = self.d / ("src-" + name) / name / "fool"; src.mkdir(parents=True)
+            (src / "fool_chain.sh").write_text("REF_P=${REF_EVAL:-}; REF_W=${REF_EVAL_AT:-}\n" if knows else "echo\n")
+            (src / "fool_common.py").write_text("k = ('REF_EVAL', 'REF_EVAL_AT')\n" if knows else "x = 1\n")
+            with tarfile.open(b, "w:gz") as tf:
+                tf.add(src.parent, arcname=name)
+            return b
+        good, old = bundle("sts2fool-r3", True), bundle("sts2fool-oldr", False)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(good)],
+                           self.env(REF_EVAL="0.559", REF_EVAL_AT="0.564", EVAL_SET=AB, EVAL_AT_SET=C.A10_SET,
+                                    AB_SET=AB2))
+        self.assertEqual(rc, 0, out)
+        for kv in ('REF_EVAL="0.559"', 'REF_EVAL_AT="0.564"', 'EVAL_SET="fool-a10-ab-s512"',
+                   'EVAL_AT_SET="fool-a10-dev-s128"', 'AB_SET="fool-a10-ab2-s512"'):
+            self.assertIn(kv, out)
+        rc, out = run_prov(["--dry-run", "stage", "sts2f3", str(old)], self.env(REF_EVAL="0.559"))
+        self.assertNotEqual(rc, 0); self.assertIn("REF_EVAL / REF_EVAL_AT are set but", out)
 
 
 class CudaCheckV3Tests(unittest.TestCase):
