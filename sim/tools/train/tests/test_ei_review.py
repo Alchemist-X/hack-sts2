@@ -238,6 +238,17 @@ def test_gain_audit_fills_the_gate_statistic_and_the_gate_stops_learning(live):
         env.step([0, 0])
     assert rows, "no accepted label was audited in 40 steps"
     assert len(ei.gains) == len(rows) == ei.phase_metrics["ei_independent_gain_n"]
+    # the same gains by act and room type, with the same total count and mean, kept across a resume
+    by = ei.phase_metrics["ei_gain_by_stratum"]
+    assert sum(v["n"] for v in by.values()) == len(rows) and all(len(k.split("/")) == 2 for k in by)
+    np.testing.assert_allclose(sum(v["n"] * v["mean"] for v in by.values()), sum(ei.gains), rtol=1e-9, atol=1e-12)
+    assert ei.state_dict()["gain_strata"] == {k: list(v) for k, v in ei.gain_strata.items()}
+    from sts2train.ppo import TrainConfig
+    used = cfg.ei_shrink, cfg.ei_mix
+    cfg.ei_shrink, cfg.ei_mix = TrainConfig().ei_shrink, TrainConfig().ei_mix     # the rule `ei` was created with
+    again = ExpertIteration(raw, cfg.envs, model, cfg, torch.device("cpu"), False, ei.run, state=ei.state_dict())
+    assert again.gain_by_stratum() == ei.gain_by_stratum()
+    cfg.ei_shrink, cfg.ei_mix = used
     for r in rows:
         assert np.isfinite(r["independent_soft_gain"]) and abs(r["independent_soft_gain"]) <= 1.2
         assert r["independent_q"].shape == r["candidate_indices"].shape

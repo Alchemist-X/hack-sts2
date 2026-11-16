@@ -511,6 +511,10 @@ class ExpertIteration:
         self.no_labels = int((state or {}).get("no_labels", 0))
         # Independent gain of accepted labels (fresh R32 copies) and the gate it drives.
         self.gains = [float(x) for x in (state or {}).get("gains", [])]
+        # the same gains by act and room type ("2/Boss" -> [count, sum, sum of squares]) over the whole run: the
+        # pooled mean can hide a part of the game where the labels are bad
+        self.gain_strata = {str(k): [int(v[0]), float(v[1]), float(v[2])]
+                            for k, v in (state or {}).get("gain_strata", {}).items()}
         self.gate_off = bool((state or {}).get("gate_off", False))
         self.grad_ratios, self.grad_scales = [], []
         if state:
@@ -589,6 +593,15 @@ class ExpertIteration:
         if len(g) < 2:
             return (float(g.mean()) if len(g) else None), None
         return float(g.mean()), float(g.std(ddof=1) / math.sqrt(len(g)))
+
+    def gain_by_stratum(self):
+        """{"act/room": {"n", "mean", "se"}} of the independent gain of audited accepted labels since the run began."""
+        out = {}
+        for key, (n, total, squares) in sorted(self.gain_strata.items()):
+            mean = total / n
+            var = max(0.0, squares / n - mean * mean) * n / (n - 1) if n > 1 else None
+            out[key] = dict(n=n, mean=mean, se=math.sqrt(var / n) if var is not None else None)
+        return out
 
     def gate(self):
         """True = stop learning from labels: enough audits and their mean gain is below zero by TWO standard errors
@@ -715,6 +728,10 @@ class ExpertIteration:
                 row["independent_soft_gain"] = float((new - old) @ b / old.sum())
                 row["independent_best_gain"] = float(b[int(np.flatnonzero(c == row["search_choice"])[0])] - b[0])
                 update_gains.append(row["independent_soft_gain"])
+                part = self.gain_strata.setdefault("/".join(row["provenance"]["stratum"].split("/")[:2]), [0, 0.0, 0.0])
+                part[0] += 1
+                part[1] += row["independent_soft_gain"]
+                part[2] += row["independent_soft_gain"] ** 2
         self.gains = (self.gains + update_gains)[-2000:]
         gate = self.gate()
         gate_changed, self.gate_off = gate != self.gate_off, gate
@@ -759,7 +776,8 @@ class ExpertIteration:
                        ei_independent_gain_n=min(len(self.gains), 1000), ei_independent_gain_update=mean(update_gains),
                        ei_independent_best_gain_update=mean([r["independent_best_gain"] for r in records
                                                              if "independent_best_gain" in r]),
-                       ei_gain_audits=len(update_gains), ei_gate_off=self.gate_off, ei_gate_changed=gate_changed)
+                       ei_gain_audits=len(update_gains), ei_gate_off=self.gate_off, ei_gate_changed=gate_changed,
+                       ei_gain_by_stratum=self.gain_by_stratum())
         for field in ("candidate_mass", "gap", "paired_se", "runner_se", "target_entropy", "target_kl", "mc_best_gain", "mc_soft_gain",
                       "label_move"):
             metrics["ei_" + field] = mean([r[field] for r in accepted_rows])
@@ -869,4 +887,5 @@ class ExpertIteration:
                     selection_rng=self.select_rng.bit_generator.state, audit_rng=self.audit_rng.bit_generator.state,
                     replay=self.replay.state_dict(), diagnostic_rows=self.diagnostic_rows,
                     budget=self.budget.state_dict(), totals=dict(self.totals),
-                    no_labels=self.no_labels, gains=list(self.gains), gate_off=self.gate_off)
+                    no_labels=self.no_labels, gains=list(self.gains), gate_off=self.gate_off,
+                    gain_strata={k: list(v) for k, v in self.gain_strata.items()})
