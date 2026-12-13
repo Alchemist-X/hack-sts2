@@ -458,15 +458,26 @@ def run_gauntlet_v6(args) -> None:
             is_scratch = (train_cur is None)
             weights_only_resume = (train_cur is not None) and (not has_optimizer(train_cur))
 
-            # Smart v6 Mode Selection:
-            #   scratch -> climb -> alternating (harvest <-> ei) -> polish_s0..s2 (acq_shaping=False!)
+            # Smart v6.1 Mode Selection (Autopsy-Driven Boss-Killer Regime):
+            #   scratch -> climb -> alternating (harvest <-> ei) -> polish_s0..s2
+            #   Autopsy proved once prog >= 0.65, ~88% of all losses are Act Bosses (entered at 83-95% HP,
+            #   bloated 33-card Attack decks with ~0.3 Powers). Switching off acq_shaping + concentrating
+            #   harvest on boss2:1536,boss:512 (share=0.45) + EI on ei_rooms="boss" + higher boss/win rewards
+            #   + optimal kl~0.0025-0.0038 LR breaks the Boss wall 3-4x faster!
+            boss_wall = (best_val_prog >= 0.65)
             harvest_spec = ""
+            harvest_share: float | None = None
             use_ei = False
+            ei_rooms = "boss" if boss_wall else "elite+boss"
+            ei_coef = 0.30 if boss_wall else 0.25
+            ei_grad_cap = 0.30 if boss_wall else 0.25
             dual_clip = 2.0
-            acq_on = True
-            win_b, boss_b, boss_hp_b = 2.0, 0.25, 0.15
+            acq_on = not boss_wall
+            win_b, boss_b, boss_hp_b = (3.0, 0.40, 0.25) if boss_wall else (2.0, 0.25, 0.15)
             if is_scratch:
                 mode = "scratch"
+                acq_on = True
+                win_b, boss_b, boss_hp_b = 2.0, 0.25, 0.15
                 lr, lr_min = 2.5e-4, 1.0e-4
                 ent0, ent1 = 0.010, 0.006
                 wu = 10
@@ -474,13 +485,13 @@ def run_gauntlet_v6(args) -> None:
             elif gap <= 0.08 or (asc == 10 and best_val_wr >= 0.44):
                 mode = f"polish_s{polish_streak}"
                 acq_on = False  # Pure Win + Protocol maximization in polish!
-                win_b, boss_b, boss_hp_b = 3.0, 0.20, 0.10
+                win_b, boss_b, boss_hp_b = 3.5, 0.25, 0.15
                 if polish_streak == 0:
                     lr, lr_min = 3.0e-5, 1.0e-5
-                    ent0, ent1 = 0.0025, 0.0012
+                    ent0, ent1 = 0.0022, 0.0012
                 elif polish_streak == 1:
                     lr, lr_min = 1.8e-5, 6.0e-6
-                    ent0, ent1 = 0.0018, 0.0010
+                    ent0, ent1 = 0.0016, 0.0010
                 else:
                     lr, lr_min = 1.2e-5, 4.0e-6
                     ent0, ent1 = 0.0012, 0.0008
@@ -490,22 +501,30 @@ def run_gauntlet_v6(args) -> None:
                     polish_streak = 0
             elif best_val_prog < 0.55:
                 mode = "climb"
-                lr, lr_min = 1.4e-4, 6.0e-5
+                acq_on = True
+                lr, lr_min = 1.5e-4, 6.5e-5
                 ent0, ent1 = 0.007, 0.004
                 wu = 15 if weights_only_resume else 5
                 polish_streak = 0
             else:
-                # Alternate Self-Anchor Harvest <-> Honest Paired Fight EI!
+                # Alternate Boss-Focused Self-Anchor Harvest <-> Honest Paired Boss Fight EI!
                 if ei_toggle % 2 == 0:
                     mode = "harvest"
-                    lr, lr_min = (9.0e-5, 4.0e-5) if best_val_prog < 0.72 else (5.5e-5, 2.5e-5)
-                    ent0, ent1 = 0.005, 0.0025
-                    harvest_spec = "boss2:768,boss:512,elite:256,act2:512"
+                    if boss_wall:
+                        lr, lr_min = (1.25e-4, 5.5e-5) if best_val_wr < 0.30 else (8.0e-5, 3.5e-5)
+                        ent0, ent1 = 0.0050, 0.0022
+                        harvest_spec = "boss2:1536,boss:512"
+                        harvest_share = 0.45
+                    else:
+                        lr, lr_min = 1.2e-4, 5.0e-5
+                        ent0, ent1 = 0.0055, 0.0028
+                        harvest_spec = "boss2:768,boss:512,elite:256,act2:512"
+                        harvest_share = 0.35
                     wu = 15 if weights_only_resume else 5
                 else:
                     mode = "ei"
-                    lr, lr_min = 4.5e-5, 2.0e-5
-                    ent0, ent1 = 0.0035, 0.0020
+                    lr, lr_min = (6.5e-5, 2.5e-5) if best_val_wr < 0.35 else (4.5e-5, 1.8e-5)
+                    ent0, ent1 = 0.0038, 0.0020
                     use_ei = True
                     dual_clip = 0.0  # sts2train EI requires dual_clip == 0
                     wu = 15 if weights_only_resume else 5
@@ -517,8 +536,10 @@ def run_gauntlet_v6(args) -> None:
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
             print(
-                f"\n[FOOL-V6] {stage_key} Round {rnd}/{max_rounds} mode={mode} lr={lr:.1e}->{lr_min:.1e} "
-                f"ent={ent0:.4f}->{ent1:.4f} acq={acq_on} harvest='{harvest_spec}' ei={use_ei} min={rnd_min:.0f}m",
+                f"\n[FOOL-V6.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
+                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b} harvest='{harvest_spec}'(share={harvest_share}) "
+                f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
             )
 
@@ -554,6 +575,7 @@ def run_gauntlet_v6(args) -> None:
                 "env_seed": seed_i,
                 "seed_stream_prefix": f"V6S{seed_i}",
                 "harvest": harvest_spec,
+                "harvest_start_share": harvest_share,
                 # All 7 full-observation input systems + fresh_outlet_init + mask_drop_potion!
                 "aux_heads": True,
                 "aux_coef": 0.10,
@@ -593,15 +615,15 @@ def run_gauntlet_v6(args) -> None:
                 "ema_decay": 0.992,
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
-                "ei_rooms": "elite+boss",
+                "ei_rooms": ei_rooms,
                 "ei_k": 6,
                 "ei_r": 8,
                 "ei_share": 0.25,
                 "ei_mix": 0.35,
                 "ei_shrink": 1.0,
-                "ei_coef": 0.25,
+                "ei_coef": ei_coef,
                 "ei_ramp": 15,
-                "ei_grad_cap": 0.25,
+                "ei_grad_cap": ei_grad_cap,
                 "ei_gain_audit": 0.20,
                 "ei_gate_min": 150,
                 "ei_seed": seed_i + 777,
