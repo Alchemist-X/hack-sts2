@@ -123,7 +123,8 @@ from .isolation import IsolationGuard, check_blind_eval, check_legacy_pool, chec
 from .explore import LOGP_MODES as EXPLORE_LOGP_MODES
 from .explore import KindExplorer, format_kinds, parse_kinds
 from .loopbreak import LoopBreaker
-from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, PRESETS, Policy, activation_bytes_per_sample, arch_of, model_arch,
+from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, FOOL_OUTLETS, PRESETS, V2_OUTLETS, V3_OUTLETS, V4_OUTLETS, Policy,
+                    activation_bytes_per_sample, arch_of, model_arch,
                     param_count,
                     transplant_effects_state_dict, transplant_fool_state_dict, transplant_optimizer_state,
                     transplant_state_dict, transplant_v3_state_dict, transplant_v4_state_dict, widen_state_dict,
@@ -153,7 +154,10 @@ NEG_LIVE = -1e8                     # logits above this are live candidates (mas
 LOCAL_PARAM_LIMIT = 3_000_000       # above this (or the large preset) cpu / mps training needs --allow-big-local
 RNG_SCHEMES = ("legacy", "decoupled")
 SEED_FIELDS = ("init_seed", "sample_seed", "env_seed", "start_seed")
-NOT_INHERITED = ("allow_big_local", "allow_blind", "blind_purpose")   # never taken from a checkpoint's config
+NOT_INHERITED = (
+    "allow_big_local", "allow_blind", "blind_purpose",
+    "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
+)   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
 
@@ -207,6 +211,11 @@ class TrainConfig:
     epochs: int = 2
     minibatch: int = 4096
     lr: float = 3e-4
+    cosine_lr_min: float = 0.0      # > 0: smooth wall-clock/update cosine decay from lr -> cosine_lr_min within session
+    warmup_updates: int = 0         # > 0: linear LR ramp from 0.2*lr -> lr over first N session updates (smooth resume!)
+    fresh_outlet_init: bool = False  # fresh non-resume scratch init: orthogonal(gain=0.10) on v2/effects/fool/v3/v4 outlets
+    ema_decay: float = 0.0          # > 0: maintain Polyak EMA shadow weights on CPU and save checkpoints/ema.pt
+    live_best_path: str | None = None  # optional compact weights-only live best sync path for remote keeper
     gamma: float = 1.0
     lam: float = 0.95
     clip: float = 0.2
@@ -2489,6 +2498,14 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 if spec.resolved_v4 is None:
                     spec = v4_spec(spec, spec)
             model = Policy(spec, **arch)                   # on the CPU until the size guard has passed
+            if resume is None and cfg.fresh_outlet_init:
+                n_init_out = 0
+                for o_name in (V2_OUTLETS + EFFECT_OUTLETS + FOOL_OUTLETS + V3_OUTLETS + V4_OUTLETS):
+                    mod = getattr(model, o_name, None)
+                    if mod is not None and hasattr(mod, "weight"):
+                        torch.nn.init.orthogonal_(mod.weight, gain=0.10)
+                        n_init_out += 1
+                log(f"fresh_outlet_init: orthogonal(gain=0.10) applied to {n_init_out} v2/effects/fool/v3/v4 outlets")
         init_hash = weights_hash(model) if resume is None else None
         model.grad_ckpt = bool(cfg.grad_ckpt)
         model.set_mask_drop_potion(cfg.mask_drop_potion)   # runtime switch: before any compile traces the forward
@@ -2797,6 +2814,15 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                     last_eval=last_eval, inflight=track.inflight(), **extra)
             last_ckpt_path = ckpts.save(state, upd)
             last_ckpt_upd = upd
+            if ema_state is not None and ema_n >= 2:
+                ema_path = run / "checkpoints" / "ema.pt"
+                atomic_torch_save({
+                    "format": CKPT_FORMAT, "spec": spec.to_json(),
+                    "model": {k: v.clone() for k, v in ema_state.items()},
+                    "config": config_dict(cfg), "arch": model.arch,
+                    "updates": upd, "env_steps": c["env_steps"], "ema_updates": ema_n,
+                    **head_record(model),
+                }, ema_path)
             return last_ckpt_path
 
         def run_eval(upd: int) -> dict | None:
@@ -2847,6 +2873,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             if not cfg.no_best and is_new_best(row, best_eval):   # best.pt: the clean eval with the highest progress
                 best_eval = row
                 ckpts.mark_best(last_ckpt_path)
+                if cfg.live_best_path:
+                    save_checkpoint(Path(cfg.live_best_path), model, spec, cfg,
+                                    {"updates": upd, "env_steps": c["env_steps"], "best_eval": row})
             pm = row["progress_mean"]
             log(f"[eval u{upd}] {cfg.eval_seedset}: progress {'n/a' if pm is None else format(pm, '.4f')} "
                 f"wins {row['wins']}/{row['games']} floor {row['floor_mean']} ({row['seconds']:.1f} s)"
@@ -2966,6 +2995,11 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         train_start = time.monotonic()
         last_ckpt_t = train_start
         last_update_s = 0.0
+        ema_state: dict[str, torch.Tensor] | None = (
+            {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            if float(getattr(cfg, "ema_decay", 0.0)) > 0.0 else None
+        )
+        ema_n = 0
         upd = upd0
         reason = None
         write_status(upd, state)
@@ -3136,6 +3170,20 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             # PPO update: minibatches gathered on the device; every epoch's minibatch indices go up in one copy, row
             # cuts come from host counts and the statistics come back once, so the minibatches queue without a sync
             t_up = time.monotonic()
+            # Optional session cosine LR decay + warmup (cleanly disabled when both are 0!)
+            if cfg.cosine_lr_min > 0.0 or cfg.warmup_updates > 0:
+                s_u = (upd - upd0) + 1
+                f_u = (s_u - 1) / max(1, (cfg.max_updates - upd0)) if (cfg.max_updates and cfg.max_updates > upd0) else 0.0
+                f_t = (time.monotonic() - session_start) / max(1.0, cfg.max_hours * 3600.0) if cfg.max_hours > 0.0 else 0.0
+                frac_lr = min(1.0, max(f_u, f_t))
+                if cfg.cosine_lr_min > 0.0:
+                    lr_now = cfg.cosine_lr_min + 0.5 * (cfg.lr - cfg.cosine_lr_min) * (1.0 + math.cos(math.pi * frac_lr))
+                else:
+                    lr_now = cfg.lr
+                if cfg.warmup_updates > 0 and s_u <= cfg.warmup_updates:
+                    lr_now *= 0.2 + 0.8 * (s_u / float(cfg.warmup_updates))
+                for pg_opt in opt.param_groups:
+                    pg_opt["lr"] = lr_now
             if ent_sched:
                 ent_now = ent_coef_at(cfg, upd + 1)
                 updater.set_ent_coef(ent_now)
@@ -3199,6 +3247,16 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             stats = torch.stack(stats).cpu().numpy() if stats else None
             if ei is not None:
                 ei.after_learning()
+            if ema_state is not None:
+                ema_n += 1
+                d_ema = min(float(cfg.ema_decay), (ema_n + 1.0) / (ema_n + 10.0))
+                with torch.no_grad():
+                    for k_e, v_m in model.state_dict().items():
+                        v_cpu = v_m.detach().cpu()
+                        if v_cpu.is_floating_point():
+                            ema_state[k_e].lerp_(v_cpu, 1.0 - d_ema)
+                        else:
+                            ema_state[k_e].copy_(v_cpu)
             update_s = time.monotonic() - t_up
             ei_metrics = ei.metrics(upd + 1, time.monotonic() - t_iter - ei_search_s, len(mbs)) if ei is not None else {}
             if stats is not None and not np.isfinite(stats[:, STAT_NAMES.index("loss")]).all():

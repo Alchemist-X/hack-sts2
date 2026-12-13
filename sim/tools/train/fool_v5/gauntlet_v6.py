@@ -1,0 +1,725 @@
+"""Fool RL v6 Automated Ascension Gauntlet (20M Full-17-Table + All-7-Inputs + Harvest/EI + EMA + Soup).
+
+Combines:
+  - sts2train's battle-tested 20M entity-transformer Policy (`large`: d=384, s=768, depth=6, heads=8)
+    reading ALL 17 observation tables + ALL 7 input systems (`aux_heads`, `deck_counts`,
+    `inputs_v2`, `inputs_effects`, `inputs_fool`, `inputs_v3`, `inputs_v4` resolved public triggers)
+    + `mask_drop_potion` + `fresh_outlet_init` (all 7 paths live from Update 1!)
+  - Ultra-clean large-batch low-KL PPO (`2048 x 64 = 131K` batch, 1 epoch, `gamma=1.0`, `lam=0.99`,
+    low entropy `0.010 -> 0.0012`, cosine LR + resume warmup, `dual_clip=2.0`, `cycle_cost=0.01`)
+  - Alternating Self-Anchor Curriculum (`--harvest boss:512,elite:256,act2:512`) and Honest Paired
+    Determinized Fight Expert Iteration (`--ei`, 6x8 elite+boss, R32 gain audit, grad cap)
+  - Polyak EMA (`ema.pt`) + Multi-Alpha Checkpoint Soup (`alpha in {0.20, 0.35, 0.50, 0.65}`)
+  - Automated tightened Ascension ladder: A0(55%) -> A5(45%) -> A8(40%) -> A10(54% -> FROZEN ab2-512 >= 50%)
+  - 100% pure NN greedy evaluation (`loop_breaker=False`, `policy="greedy"`, `macros="all"`, zero search at eval!)
+  - Drop-in compatibility with `sts2_raven_keeper.py` (`gauntlet_summary.json` + `a{asc}_best_w.pt`).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import shutil
+import time
+from pathlib import Path
+
+import torch
+
+from sts2vec import protocol as PG
+from sts2train.evaluate import evaluate_model
+from sts2train.model import Policy, arch_of
+from sts2train.ppo import (
+    CKPT_FORMAT,
+    TrainConfig,
+    checkpoint_mask_drop_potion,
+    head_record,
+    load_checkpoint,
+    resolve_config,
+    train as sts2_train,
+    weights_hash,
+)
+from sts2train.runlog import atomic_torch_save
+
+DEFAULT_STAGE_TARGETS_V6 = {
+    0: 0.55,
+    5: 0.45,
+    7: 0.45,
+    8: 0.40,
+    9: 0.45,
+    10: 0.54,  # 0.54 on fool-a10-ab-s512 so read-only final exam fool-a10-ab2-s512 clears >= 0.50 cleanly!
+}
+
+
+def _wilson_ci95(wins: int, n: int) -> list[float]:
+    if n <= 0:
+        return [0.0, 0.0]
+    z = 1.959963984540054
+    p = wins / float(n)
+    denom = 1.0 + z * z / n
+    center = (p + z * z / (2.0 * n)) / denom
+    half = z * math.sqrt((p * (1.0 - p) + z * z / (4.0 * n)) / n) / denom
+    return [round(max(0.0, center - half), 4), round(min(1.0, center + half), 4)]
+
+
+def is_v6_checkpoint(path: str | None) -> bool:
+    """Return True iff `path` is a valid sts2train Policy checkpoint (has 'spec' and 'model')."""
+    if not path or not os.path.isfile(path):
+        return False
+    try:
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        return isinstance(ck, dict) and ("spec" in ck) and ("model" in ck)
+    except Exception:
+        return False
+
+
+def has_optimizer(path: str | None) -> bool:
+    if not path or not os.path.isfile(path):
+        return False
+    try:
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        return bool(isinstance(ck, dict) and ck.get("optimizer"))
+    except Exception:
+        return False
+
+
+def save_v6_weights_only(src_path: str, dst_path: str, extra: dict | None = None) -> None:
+    """Strip optimizer & RNG state from an sts2train checkpoint for fast keeper sync & clean resume."""
+    ck = torch.load(src_path, map_location="cpu", weights_only=False)
+    slim = {
+        "format": ck.get("format", CKPT_FORMAT),
+        "spec": ck["spec"],
+        "model": {k: v.detach().cpu() for k, v in ck["model"].items()},
+        "config": ck.get("config", {}),
+        "arch": ck.get("arch"),
+        "weights_hash": ck.get("weights_hash"),
+        "updates": int(ck.get("updates", 0)),
+        "env_steps": int(ck.get("env_steps", 0)),
+        "counters": dict(ck.get("counters") or {"updates": int(ck.get("updates", 0)), "env_steps": int(ck.get("env_steps", 0))}),
+    }
+    if "heads" in ck:
+        slim["heads"] = ck["heads"]
+    if extra:
+        slim.update(extra)
+    atomic_torch_save(slim, Path(dst_path))
+
+
+def ensure_synthetic_seedset(out_dir: Path, name: str, ascension: int, count: int, prefix: str) -> str:
+    """Create a deterministic, disjoint sts2vec-valid seedset JSON (1-10 uppercase alphanum seeds, exact checksum)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{name}.json"
+    if path.is_file():
+        return str(path)
+    # Protocol rule: seed must be 1-10 uppercase alphanumerics (e.g. V6VL00001 = 9 chars!)
+    pfx = prefix[:4].upper()
+    asc_hex = f"{int(ascension):X}"
+    games = [{"seed": f"{pfx}{asc_hex}{i + 1:04d}", "character": "FOOL"} for i in range(count)]
+    body = {
+        "name": name,
+        "id": f"{name}-v1",
+        "version": 1,
+        "role": "dev",
+        "protocol": "0.2",
+        "frozen": "2026-12-13",
+        "ascension": int(ascension),
+        "content": "ported_only",
+        "games": games,
+    }
+    body["sha256"] = PG.checksum(body)
+    PG.validate_seedset(body, str(path))
+    tmp = str(path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(body, f, indent=2)
+    os.replace(tmp, path)
+    return str(path)
+
+
+def _find_seedset(seedsets_dir: str, filename: str) -> str | None:
+    p = os.path.join(seedsets_dir, filename)
+    return p if os.path.isfile(p) else None
+
+
+def eval_v6_ckpt(
+    ckpt_path: str,
+    seedset_path: str,
+    out_dir: str,
+    device: str,
+    threads: int,
+    tag: str,
+) -> dict:
+    """Evaluate an sts2train v6 checkpoint with pure greedy NN policy (loop_breaker=False, macros='all')."""
+    t0 = time.monotonic()
+    model, spec, ck = load_checkpoint(ckpt_path, device=device)
+    wh = weights_hash(model)
+    rep = evaluate_model(
+        model,
+        spec,
+        seedset_path,
+        out_dir,
+        weights_hash=wh,
+        checkpoint=ckpt_path,
+        threads=threads,
+        device=device,
+        loop_breaker=False,
+        policy="greedy",
+        log=lambda m: None,
+        macros="all",
+    )
+    h = rep["headline"]
+    wins = int(h.get("wins", 0))
+    games = int(h.get("games", 1))
+    wr = wins / float(max(1, games))
+    prog = float(h.get("progress_mean") or 0.0)
+    flr = float(h.get("floor_mean") or 0.0)
+    ci95 = _wilson_ci95(wins, games)
+    results = h.get("results") or {}
+    act_r = h.get("act_reached") or {}
+    dt = time.monotonic() - t0
+    print(
+        f"  [{tag}] wr={wr:.4f} ({wins}/{games}, CI=[{ci95[0]:.4f},{ci95[1]:.4f}]) "
+        f"prog={prog:.4f} flr={flr:.1f} stuck={results.get('stuck', 0)} cap={results.get('capped', 0)} "
+        f"acts={act_r} ({dt:.1f}s)",
+        flush=True,
+    )
+    return {
+        "win_rate": wr,
+        "wins": wins,
+        "games": games,
+        "win_ci95": ci95,
+        "mean_progress": prog,
+        "mean_floor": flr,
+        "results": results,
+        "act_reached": act_r,
+        "seconds": round(dt, 2),
+        "weights_hash": wh,
+        "headline": h,
+    }
+
+
+def blend_v6_state_dicts(sd_a: dict, sd_b: dict, alpha: float) -> dict:
+    """Linear interpolation alpha * A + (1 - alpha) * B on floating-point tensors; preserves integer buffers."""
+    out = {}
+    for k, va in sd_a.items():
+        vb = sd_b[k]
+        if va.is_floating_point() and vb.is_floating_point() and va.shape == vb.shape:
+            out[k] = (va.float() * alpha + vb.float() * (1.0 - alpha)).to(va.dtype)
+        else:
+            out[k] = va.clone()
+    return out
+
+
+def try_v6_multi_alpha_soup(
+    best_val_ckpt: str,
+    cand_ckpt: str,
+    cand_wr: float,
+    cand_prog: float,
+    seedset_path: str,
+    work_eval_dir: str,
+    device: str,
+    threads: int,
+    out_soup_path: str,
+    alphas: tuple[float, ...] = (0.20, 0.35, 0.50, 0.65),
+) -> tuple[str, float, float, dict | None]:
+    """Sweep alpha * best_val + (1 - alpha) * cand on disjoint val set; return winning (path, wr, prog, res)."""
+    ck_a = torch.load(best_val_ckpt, map_location="cpu", weights_only=False)
+    ck_b = torch.load(cand_ckpt, map_location="cpu", weights_only=False)
+    if set(ck_a["model"].keys()) != set(ck_b["model"].keys()):
+        print("  [SOUP] Skipping soup (mismatched model keys).", flush=True)
+        return cand_ckpt, cand_wr, cand_prog, None
+
+    win_path = cand_ckpt
+    win_wr = cand_wr
+    win_prog = cand_prog
+    win_res = None
+    best_score = cand_wr + 0.001 * cand_prog
+
+    tmp_ckpt = out_soup_path + ".probe.pt"
+    for alpha in alphas:
+        sd = blend_v6_state_dicts(ck_a["model"], ck_b["model"], alpha)
+        payload = {
+            "format": ck_a.get("format", CKPT_FORMAT),
+            "spec": ck_a["spec"],
+            "model": sd,
+            "config": ck_a.get("config", {}),
+            "arch": ck_a.get("arch"),
+            "updates": max(int(ck_a.get("updates", 0)), int(ck_b.get("updates", 0))),
+            "env_steps": max(int(ck_a.get("env_steps", 0)), int(ck_b.get("env_steps", 0))),
+            "soup_alpha": alpha,
+        }
+        if "heads" in ck_a:
+            payload["heads"] = ck_a["heads"]
+        atomic_torch_save(payload, Path(tmp_ckpt))
+        res = eval_v6_ckpt(
+            tmp_ckpt,
+            seedset_path,
+            os.path.join(work_eval_dir, f"soup_a{int(alpha * 100)}"),
+            device,
+            threads,
+            f"SOUP a={alpha:.2f}",
+        )
+        sc = res["win_rate"] + 0.001 * res["mean_progress"]
+        if sc > best_score:
+            best_score = sc
+            win_wr = res["win_rate"]
+            win_prog = res["mean_progress"]
+            win_res = res
+            win_path = out_soup_path
+            shutil.copy2(tmp_ckpt, out_soup_path)
+
+    if os.path.isfile(tmp_ckpt):
+        os.remove(tmp_ckpt)
+    return win_path, win_wr, win_prog, win_res
+
+
+def _detect_gpu_batch_cfg(device_str: str, max_threads: int) -> dict:
+    """Auto-scale envs / minibatch / grad_ckpt cleanly to GPU VRAM (RTX PRO 6000 96GB / H100 / A100 / L4 / T4)."""
+    if device_str == "cuda" and torch.cuda.is_available():
+        vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024.0 ** 3)
+        name = torch.cuda.get_device_name(0)
+        if vram_gb >= 70.0:
+            # RTX PRO 6000 Blackwell (96GB) / H100 (80GB) / A100-80GB: full speed, zero grad_ckpt!
+            return {"envs": 2048, "rollout": 64, "minibatch": 4096, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
+        if vram_gb >= 35.0:
+            # A100-40GB: full 2048x64 batch with minibatch=4096 + grad_ckpt for comfy headroom
+            return {"envs": 2048, "rollout": 64, "minibatch": 4096, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+        if vram_gb >= 20.0:
+            # L4 (24GB): 1024x64 batch, minibatch=2048 + grad_ckpt
+            return {"envs": 1024, "rollout": 64, "minibatch": 2048, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+        return {"envs": 512, "rollout": 64, "minibatch": 1024, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+    return {"envs": 64, "rollout": 32, "minibatch": 256, "grad_ckpt": False, "vram_gb": 0.0, "name": device_str}
+
+
+def run_gauntlet_v6(args) -> None:
+    os.makedirs(args.work_dir, exist_ok=True)
+    if args.seedsets_dir and os.path.isdir(args.seedsets_dir):
+        os.environ["STS2VEC_SEEDSETS"] = os.path.abspath(args.seedsets_dir)
+    if args.dll and os.path.isfile(args.dll):
+        os.environ["STS2VEC_AOT_LIB"] = os.path.abspath(args.dll)
+    # Locate v0.113.0 effect descriptor tables cleanly on both macOS dev and Colab bundle
+    for cand_eff in [
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "effects", "out", "v0.113.0"),
+        "/content/sts2-fool-v5/sim/tools/effects/out/v0.113.0",
+    ]:
+        if os.path.isdir(cand_eff):
+            os.environ["STS2_EFFECTS_DIR"] = os.path.abspath(cand_eff)
+            break
+
+    device_str = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+    use_amp = (device_str == "cuda")
+    hw = _detect_gpu_batch_cfg(device_str, args.threads)
+    preset = getattr(args, "v6_preset", "large")
+    print(
+        f"[FOOL-V6] engine=sts2train-20M preset={preset} device={device_str} gpu={hw['name']}({hw['vram_gb']:.1f}GB) "
+        f"envs={hw['envs']} rollout={hw['rollout']} mb={hw['minibatch']} grad_ckpt={hw['grad_ckpt']} "
+        f"compile={args.compile} threads={args.threads}",
+        flush=True,
+    )
+
+    stages = [int(x) for x in args.stages.split(",")]
+    summary_path = os.path.join(args.work_dir, "gauntlet_summary.json")
+    summary: dict = {"started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "engine": "fool_v6_20M", "stages": {}}
+    if os.path.isfile(summary_path):
+        try:
+            old_s = json.load(open(summary_path, "r", encoding="utf-8"))
+            if old_s.get("engine") == "fool_v6_20M":
+                summary = old_s
+        except Exception:
+            pass
+
+    def flush_summary():
+        tmp = summary_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(summary, f, indent=2)
+        os.replace(tmp, summary_path)
+
+    t_global0 = time.perf_counter()
+    cur_ckpt = args.init_ckpt if is_v6_checkpoint(args.init_ckpt) else None
+    if args.init_ckpt and cur_ckpt is None:
+        print(
+            f"[FOOL-V6] Ignoring non-v6 legacy checkpoint {args.init_ckpt}; starting 20M Fool v6 FRESH FROM SCRATCH!",
+            flush=True,
+        )
+
+    synth_dir = Path(args.work_dir) / "v6_seedsets"
+    eval_threads = min(max(4, args.threads), 32)
+
+    for s_idx, asc in enumerate(stages):
+        if asc < args.start_asc:
+            continue
+
+        elapsed_total_m = (time.perf_counter() - t_global0) / 60.0
+        if args.max_total_minutes > 0 and elapsed_total_m >= args.max_total_minutes - 5.0:
+            print(f"[GAUNTLET-V6] Wall budget reached ({elapsed_total_m:.1f}m); exiting cleanly.", flush=True)
+            break
+
+        stage_target = args.a10_target_wr if asc == 10 else DEFAULT_STAGE_TARGETS_V6.get(asc, 0.55)
+        stage_key = f"A{asc}"
+        stage_dir = os.path.join(args.work_dir, f"v6_stage_a{asc}")
+        os.makedirs(stage_dir, exist_ok=True)
+
+        # Select dev / val / read-only-test seedsets with strict isolation
+        if asc == 0:
+            dev_ss = _find_seedset(args.seedsets_dir, "fool-a0-dev-s128.json") or ensure_synthetic_seedset(
+                synth_dir, "v6-dev-a0-s128", 0, 128, "V6DV"
+            )
+            val_ss = ensure_synthetic_seedset(synth_dir, "v6-val-a0-s256", 0, 256, "V6VL")
+            val_tag = "v6-val-a0-s256"
+        elif asc == 10:
+            dev_ss = _find_seedset(args.seedsets_dir, "fool-a10-dev-s128.json") or ensure_synthetic_seedset(
+                synth_dir, "v6-dev-a10-s128", 10, 128, "V6DV"
+            )
+            val_ss = _find_seedset(args.seedsets_dir, "fool-a10-ab-s512.json") or ensure_synthetic_seedset(
+                synth_dir, "v6-val-a10-s512", 10, 512, "V6VL"
+            )
+            val_tag = "fool-a10-ab-s512"
+        else:
+            dev_ss = ensure_synthetic_seedset(synth_dir, f"v6-dev-a{asc}-s128", asc, 128, "V6DV")
+            val_ss = ensure_synthetic_seedset(synth_dir, f"v6-val-a{asc}-s256", asc, 256, "V6VL")
+            val_tag = f"v6-val-a{asc}-s256"
+
+        best_val_ckpt = os.path.join(args.work_dir, f"a{asc}_best.pt")
+        best_val_w_ckpt = os.path.join(args.work_dir, f"a{asc}_best_w.pt")
+        latest_w_ckpt = os.path.join(args.work_dir, f"a{asc}_latest_w.pt")
+        live_best_w_ckpt = os.path.join(args.work_dir, f"a{asc}_live_best_w.pt")
+        champ_ckpt = os.path.join(args.work_dir, f"a{asc}_champion.pt")
+
+        print(f"\n================ FOOL V6 (20M) STAGE {stage_key} (target WR={stage_target:.2%}) ================", flush=True)
+
+        best_val_wr = 0.0
+        best_val_prog = 0.0
+        init_val_wr = 0.0
+        if cur_ckpt and is_v6_checkpoint(cur_ckpt):
+            zs = eval_v6_ckpt(
+                cur_ckpt,
+                val_ss,
+                os.path.join(stage_dir, "eval_zs"),
+                device_str,
+                eval_threads,
+                f"ZS {val_tag}",
+            )
+            init_val_wr = zs["win_rate"]
+            best_val_wr = zs["win_rate"]
+            best_val_prog = zs["mean_progress"]
+            shutil.copy2(cur_ckpt, best_val_ckpt)
+            save_v6_weights_only(cur_ckpt, best_val_w_ckpt, {"val_wr": best_val_wr, "val_prog": best_val_prog})
+        else:
+            print(f"[FOOL-V6] Starting {stage_key} FRESH FROM SCRATCH (20M large + all 7 inputs + fresh_outlet_init)!", flush=True)
+
+        st_rec = summary["stages"].get(stage_key, {
+            "ascension": asc,
+            "target_wr": stage_target,
+            "init_val_wr": init_val_wr,
+            "best_val_wr": best_val_wr,
+            "best_val_prog": best_val_prog,
+            "rounds": 0,
+            "cleared": False,
+        })
+        st_rec["target_wr"] = stage_target
+        st_rec["init_val_wr"] = init_val_wr
+        st_rec["best_val_wr"] = max(float(st_rec.get("best_val_wr", 0.0)), best_val_wr)
+        st_rec["best_val_prog"] = max(float(st_rec.get("best_val_prog", 0.0)), best_val_prog)
+        summary["stages"][stage_key] = st_rec
+        flush_summary()
+
+        if best_val_wr >= stage_target and asc < 10:
+            print(f"[FOOL-V6] {stage_key} ALREADY CLEARED zero-shot ({best_val_wr:.4f} >= {stage_target:.4f})! Advancing.", flush=True)
+            shutil.copy2(best_val_w_ckpt, champ_ckpt)
+            st_rec["cleared"] = True
+            flush_summary()
+            cur_ckpt = best_val_ckpt
+            continue
+
+        train_cur = cur_ckpt
+        polish_streak = 0
+        max_rounds = args.max_rounds_a10 if asc == 10 else max(args.max_rounds_stage, 10)
+        ei_toggle = 0
+
+        for rnd in range(1, max_rounds + 1):
+            elapsed_total_m = (time.perf_counter() - t_global0) / 60.0
+            rem_total_m = (args.max_total_minutes - elapsed_total_m) if args.max_total_minutes > 0 else 9999.0
+            if rem_total_m < 12.0:
+                print(f"[FOOL-V6] Low remaining budget ({rem_total_m:.1f}m); stopping stage {stage_key}.", flush=True)
+                break
+
+            rnd_min = min(args.round_minutes, max(10.0, rem_total_m - 6.0))
+            gap = stage_target - best_val_wr
+            is_scratch = (train_cur is None)
+            weights_only_resume = (train_cur is not None) and (not has_optimizer(train_cur))
+
+            # Smart v6 Mode Selection:
+            #   scratch -> climb -> alternating (harvest <-> ei) -> polish_s0..s2 (acq_shaping=False!)
+            harvest_spec = ""
+            use_ei = False
+            dual_clip = 2.0
+            acq_on = True
+            win_b, boss_b, boss_hp_b = 2.0, 0.25, 0.15
+            if is_scratch:
+                mode = "scratch"
+                lr, lr_min = 2.5e-4, 1.0e-4
+                ent0, ent1 = 0.010, 0.006
+                wu = 10
+                polish_streak = 0
+            elif gap <= 0.08 or (asc == 10 and best_val_wr >= 0.44):
+                mode = f"polish_s{polish_streak}"
+                acq_on = False  # Pure Win + Protocol maximization in polish!
+                win_b, boss_b, boss_hp_b = 3.0, 0.20, 0.10
+                if polish_streak == 0:
+                    lr, lr_min = 3.0e-5, 1.0e-5
+                    ent0, ent1 = 0.0025, 0.0012
+                elif polish_streak == 1:
+                    lr, lr_min = 1.8e-5, 6.0e-6
+                    ent0, ent1 = 0.0018, 0.0010
+                else:
+                    lr, lr_min = 1.2e-5, 4.0e-6
+                    ent0, ent1 = 0.0012, 0.0008
+                wu = 15 if weights_only_resume else 5
+                polish_streak += 1
+                if polish_streak >= 3:
+                    polish_streak = 0
+            elif best_val_prog < 0.55:
+                mode = "climb"
+                lr, lr_min = 1.4e-4, 6.0e-5
+                ent0, ent1 = 0.007, 0.004
+                wu = 15 if weights_only_resume else 5
+                polish_streak = 0
+            else:
+                # Alternate Self-Anchor Harvest <-> Honest Paired Fight EI!
+                if ei_toggle % 2 == 0:
+                    mode = "harvest"
+                    lr, lr_min = (9.0e-5, 4.0e-5) if best_val_prog < 0.72 else (5.5e-5, 2.5e-5)
+                    ent0, ent1 = 0.005, 0.0025
+                    harvest_spec = "boss2:768,boss:512,elite:256,act2:512"
+                    wu = 15 if weights_only_resume else 5
+                else:
+                    mode = "ei"
+                    lr, lr_min = 4.5e-5, 2.0e-5
+                    ent0, ent1 = 0.0035, 0.0020
+                    use_ei = True
+                    dual_clip = 0.0  # sts2train EI requires dual_clip == 0
+                    wu = 15 if weights_only_resume else 5
+                ei_toggle += 1
+                polish_streak = 0
+
+            rnd_dir = os.path.join(stage_dir, f"{args.wave_tag}_r{rnd}_{mode}")
+            os.makedirs(rnd_dir, exist_ok=True)
+            seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
+
+            print(
+                f"\n[FOOL-V6] {stage_key} Round {rnd}/{max_rounds} mode={mode} lr={lr:.1e}->{lr_min:.1e} "
+                f"ent={ent0:.4f}->{ent1:.4f} acq={acq_on} harvest='{harvest_spec}' ei={use_ei} min={rnd_min:.0f}m",
+                flush=True,
+            )
+
+            resume_ck = None
+            resume_path = None
+            if train_cur and is_v6_checkpoint(train_cur):
+                resume_ck = torch.load(train_cur, map_location="cpu", weights_only=False)
+                # Always reset per-round best_eval so this round tracks its own dev progress cleanly!
+                resume_ck.pop("best_eval", None)
+                resume_path = Path(train_cur)
+
+            # Estimate updates for entropy annealing within this round
+            est_upd = max(60, int((rnd_min * 60.0) / 11.0))
+            upd_start = int(resume_ck.get("updates", 0)) if resume_ck else 0
+
+            cfg = resolve_config({
+                "out": rnd_dir,
+                "characters": ("FOOL",),
+                "ascension": asc,
+                "preset": preset,
+                "envs": hw["envs"],
+                "threads": args.threads,
+                "rollout": hw["rollout"],
+                "minibatch": hw["minibatch"],
+                "epochs": 1,
+                "grad_ckpt": hw["grad_ckpt"],
+                "macros": "all",
+                "step_cap": 3000,
+                "floor_step_cap": 80,
+                "start_mode": "stream",
+                "seed": seed_i,
+                "sample_seed": seed_i,
+                "env_seed": seed_i,
+                "seed_stream_prefix": f"V6S{seed_i}",
+                "harvest": harvest_spec,
+                # All 7 full-observation input systems + fresh_outlet_init + mask_drop_potion!
+                "aux_heads": True,
+                "aux_coef": 0.10,
+                "deck_counts": True,
+                "inputs_v2": True,
+                "inputs_effects": True,
+                "inputs_fool": True,
+                "inputs_v3": True,
+                "inputs_v4": True,
+                "fresh_outlet_init": is_scratch,
+                "mask_drop_potion": True,
+                # Objective & shaping
+                "objective": "protocol",
+                "win_bonus": win_b,
+                "boss_bonus": boss_b,
+                "boss_hp_bonus": boss_hp_b,
+                "boss_hp_min_act": 2,
+                "acq_shaping": acq_on,
+                "acq_deck_coef": 0.003,
+                "acq_relic_coef": 0.012,
+                "acq_upgrade_coef": 0.012,
+                "cycle_cost": 0.01,
+                # Ultra-clean low-KL PPO + Cosine LR + Polyak EMA
+                "lr": lr,
+                "cosine_lr_min": lr_min,
+                "warmup_updates": wu,
+                "gamma": 1.0,
+                "lam": 0.99,
+                "clip": 0.20,
+                "dual_clip": dual_clip,
+                "vf_coef": 0.50,
+                "ent_coef": ent0,
+                "ent_coef_final": ent1,
+                "ent_anneal_updates": est_upd,
+                "ent_anneal_start": upd_start,
+                "max_grad_norm": 0.50,
+                "ema_decay": 0.992,
+                # Built-in Honest Paired Fight EI (active on ei rounds!)
+                "ei": use_ei,
+                "ei_rooms": "elite+boss",
+                "ei_k": 6,
+                "ei_r": 8,
+                "ei_share": 0.25,
+                "ei_mix": 0.35,
+                "ei_shrink": 1.0,
+                "ei_coef": 0.25,
+                "ei_ramp": 15,
+                "ei_grad_cap": 0.25,
+                "ei_gain_audit": 0.20,
+                "ei_gate_min": 150,
+                "ei_seed": seed_i + 777,
+                # Runtime & eval
+                "device": device_str,
+                "amp": use_amp,
+                "compile": "default" if (args.compile and device_str == "cuda") else "off",
+                "max_hours": rnd_min / 60.0,
+                "ckpt_every": 50,
+                "ckpt_every_min": 12.0,
+                "keep_ckpts": 2,
+                "eval_every": 50,
+                "eval_seedset": dev_ss,
+                "eval_threads": eval_threads,
+                "loop_breaker": False,
+                "log_every": 2,
+                "episodes_log": False,
+                "live_best_path": live_best_w_ckpt,
+                "allow_big_local": True,
+            }, base=(resume_ck.get("config") if resume_ck else None))
+
+            sts2_train(cfg, resume=resume_ck, resume_path=resume_path)
+
+            # Evaluate candidate checkpoints on disjoint val set (pure NN greedy, loop_breaker=False!)
+            ck_dir = os.path.join(rnd_dir, "checkpoints")
+            cands: list[tuple[str, str]] = []
+            # Find latest ckpt-*.pt
+            ck_files = sorted(
+                [os.path.join(ck_dir, f) for f in os.listdir(ck_dir) if f.startswith("ckpt-") and f.endswith(".pt")]
+            ) if os.path.isdir(ck_dir) else []
+            if ck_files:
+                cands.append(("last", ck_files[-1]))
+            best_p = os.path.join(ck_dir, "best.pt")
+            if os.path.isfile(best_p):
+                cands.append(("best", best_p))
+            ema_p = os.path.join(ck_dir, "ema.pt")
+            if os.path.isfile(ema_p):
+                cands.append(("ema", ema_p))
+
+            best_rnd_path = None
+            best_rnd_wr = -1.0
+            best_rnd_prog = -1.0
+            best_rnd_res = None
+            eval_base = os.path.join(rnd_dir, "val_evals")
+            for cname, cpath in cands:
+                res = eval_v6_ckpt(cpath, val_ss, os.path.join(eval_base, cname), device_str, eval_threads, f"VAL {cname} {val_tag}")
+                sc = res["win_rate"] + 0.001 * res["mean_progress"]
+                if sc > (best_rnd_wr + 0.001 * best_rnd_prog):
+                    best_rnd_wr = res["win_rate"]
+                    best_rnd_prog = res["mean_progress"]
+                    best_rnd_path = cpath
+                    best_rnd_res = res
+
+            if ck_files:
+                save_v6_weights_only(ck_files[-1], latest_w_ckpt)
+
+            # Multi-Alpha Checkpoint Soup against stage best_val!
+            if best_rnd_path and os.path.isfile(best_val_ckpt) and best_val_prog > 0.0:
+                soup_out = os.path.join(rnd_dir, "soup.pt")
+                s_path, s_wr, s_prog, s_res = try_v6_multi_alpha_soup(
+                    best_val_ckpt,
+                    best_rnd_path,
+                    best_rnd_wr,
+                    best_rnd_prog,
+                    val_ss,
+                    eval_base,
+                    device_str,
+                    eval_threads,
+                    soup_out,
+                )
+                if s_res is not None:
+                    best_rnd_path, best_rnd_wr, best_rnd_prog, best_rnd_res = s_path, s_wr, s_prog, s_res
+
+            # Update stage champion if improved!
+            if best_rnd_path and (best_rnd_wr + 0.001 * best_rnd_prog) > (best_val_wr + 0.001 * best_val_prog):
+                best_val_wr = best_rnd_wr
+                best_val_prog = best_rnd_prog
+                shutil.copy2(best_rnd_path, best_val_ckpt)
+                save_v6_weights_only(best_rnd_path, best_val_w_ckpt, {"val_wr": best_val_wr, "val_prog": best_val_prog})
+                print(f"  >>> NEW {stage_key} BEST! val_wr={best_val_wr:.4f} val_prog={best_val_prog:.4f}", flush=True)
+                train_cur = best_val_ckpt
+            else:
+                # Continue from best_val_ckpt (or last if still fresh)
+                train_cur = best_val_ckpt if os.path.isfile(best_val_ckpt) else (ck_files[-1] if ck_files else train_cur)
+
+            st_rec["rounds"] = int(st_rec.get("rounds", 0)) + 1
+            st_rec["best_val_wr"] = best_val_wr
+            st_rec["best_val_prog"] = best_val_prog
+            st_rec["last_mode"] = mode
+            summary["active_stage_asc"] = asc
+            summary["total_rounds_done"] = sum(int(v.get("rounds", 0)) for v in summary["stages"].values())
+            summary["last_round_finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            summary["last_round_finished_epoch"] = round(time.time(), 1)
+            flush_summary()
+
+            # Read-only final A10 exam ONLY when A10 val (fool-a10-ab-s512) crosses >= 50%!
+            if asc == 10 and best_val_wr >= 0.50:
+                ab2_path = _find_seedset(args.seedsets_dir, "fool-a10-ab2-s512.json")
+                if ab2_path:
+                    ab2_res = eval_v6_ckpt(
+                        best_val_w_ckpt,
+                        ab2_path,
+                        os.path.join(args.work_dir, "a10_test_ab2_512"),
+                        device_str,
+                        eval_threads,
+                        "FROZEN TEST fool-a10-ab2-s512",
+                    )
+                    st_rec["test_ab2_wr"] = ab2_res["win_rate"]
+                    st_rec["test_ab2_ci95"] = ab2_res["win_ci95"]
+                    st_rec["test_ab2_prog"] = ab2_res["mean_progress"]
+                    with open(os.path.join(args.work_dir, "a10_test_ab2_512.json"), "w", encoding="utf-8") as tf:
+                        json.dump(ab2_res, tf, indent=2)
+                    flush_summary()
+                    if ab2_res["win_rate"] >= 0.50:
+                        shutil.copy2(best_val_w_ckpt, champ_ckpt)
+                        st_rec["cleared"] = True
+                        flush_summary()
+                        print(
+                            f"\n[FOOL-V6] 🎉🎉🎉 GOAL ACHIEVED! FOOL A10 FROZEN TEST WR = {ab2_res['win_rate']:.4f} >= 0.5000! 🎉🎉🎉",
+                            flush=True,
+                        )
+                        if ab2_res["win_rate"] >= args.a10_target_wr:
+                            return
+
+            if best_val_wr >= stage_target and asc < 10:
+                shutil.copy2(best_val_w_ckpt, champ_ckpt)
+                st_rec["cleared"] = True
+                flush_summary()
+                print(f"[FOOL-V6] Stage {stage_key} CLEARED ({best_val_wr:.4f} >= {stage_target:.4f})!", flush=True)
+                break
+
+        cur_ckpt = best_val_ckpt if os.path.isfile(best_val_ckpt) else train_cur

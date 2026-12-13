@@ -523,9 +523,15 @@ def main():
     p.add_argument("--ei-k", type=int, default=4)
     p.add_argument("--ei-r", type=int, default=4)
     p.add_argument("--ei-coef", type=float, default=0.25)
+    p.add_argument("--engine", default="v6", choices=["v5", "v6"])
+    p.add_argument("--v6-preset", default="large")
     p.add_argument("--compile", action="store_true")
     args = p.parse_args()
-    run_gauntlet(args)
+    if args.engine == "v6":
+        from .gauntlet_v6 import run_gauntlet_v6
+        run_gauntlet_v6(args)
+    else:
+        run_gauntlet(args)
 
 
 if __name__ == "__main__":
