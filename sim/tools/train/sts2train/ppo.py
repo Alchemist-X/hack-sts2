@@ -123,6 +123,7 @@ from .isolation import IsolationGuard, check_blind_eval, check_legacy_pool, chec
 from .explore import LOGP_MODES as EXPLORE_LOGP_MODES
 from .explore import KindExplorer, format_kinds, parse_kinds
 from .loopbreak import LoopBreaker
+from .macro_mc import MacroMCTracker
 from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, FOOL_OUTLETS, PRESETS, V2_OUTLETS, V3_OUTLETS, V4_OUTLETS, Policy,
                     activation_bytes_per_sample, arch_of, model_arch,
                     param_count,
@@ -157,6 +158,7 @@ SEED_FIELDS = ("init_seed", "sample_seed", "env_seed", "start_seed")
 NOT_INHERITED = (
     "allow_big_local", "allow_blind", "blind_purpose",
     "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
+    "macro_mc_lr_scale",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
@@ -216,6 +218,7 @@ class TrainConfig:
     fresh_outlet_init: bool = False  # fresh non-resume scratch init: orthogonal(gain=0.10) on v2/effects/fool/v3/v4 outlets
     ema_decay: float = 0.0          # > 0: maintain Polyak EMA shadow weights on CPU and save checkpoints/ema.pt
     live_best_path: str | None = None  # optional compact weights-only live best sync path for remote keeper
+    macro_mc_lr_scale: float = 0.0  # > 0: full-episode unbootstrapped macro MC credit assignment (lr * scale)
     gamma: float = 1.0
     lam: float = 0.95
     clip: float = 0.2
@@ -2978,6 +2981,13 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             rewards.reset(obs["aux"], start_entry=env.info()["start_entry"], obs=obs)
         if harvester is not None:                       # --harvest is refused with --overlap double
             harvester.reset(obs, env.info()["start_entry"])
+        macro_mc = None
+        if ov is None and float(getattr(cfg, "macro_mc_lr_scale", 0.0)) > 0.0:
+            macro_mc = MacroMCTracker(spec, cfg.envs, store.buffers, cfg.max_rows)
+            init_anc = harvester.is_anchor(env.info()["start_entry"]) if harvester is not None else None
+            macro_mc.reset_all(init_anc)
+            log(f"macro_mc: full-episode unbootstrapped macro credit assignment enabled "
+                f"(lr_scale={cfg.macro_mc_lr_scale:g})")
         r_obj = None
         if shaper is not None:
             if ov is None:
@@ -3067,6 +3077,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     store.logp[t] = logp.cpu().numpy()
                     store.values[t] = value.cpu().numpy()
                     store.valid[t] = valid
+                    if macro_mc is not None:
+                        macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid)
                     t1 = time.monotonic()
                     obs, rew, term, trunc, status, info = env.step(a_np)
                     t2 = time.monotonic()
@@ -3077,6 +3089,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         breaker.reset(done)
                     r, fin = rewards.step(rew, done, info["last_episode"], obs["aux"], start_entry=info["start_entry"],
                                           obs=obs)
+                    if macro_mc is not None:
+                        nxt_anc = harvester.is_anchor(info["start_entry"]) if harvester is not None else None
+                        macro_mc.record_after_step(r, term, trunc, fin, nxt_anc)
                     if done.any():
                         track.count_starts(done, info)          # pool mode: the auto-reset starts
                     if fin:
@@ -3248,6 +3263,16 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             stats = torch.stack(stats).cpu().numpy() if stats else None
             if ei is not None:
                 ei.after_learning()
+            mc_st = None
+            if macro_mc is not None:
+                mc_st = macro_mc.step_update(
+                    model, opt, device,
+                    amp=amp, clip=cfg.clip, dual_clip=cfg.dual_clip,
+                    vf_coef=cfg.vf_coef, aux_coef=cfg.aux_coef,
+                    ent_coef=ent_now if ent_sched else cfg.ent_coef,
+                    max_grad_norm=cfg.max_grad_norm,
+                    lr_scale=float(cfg.macro_mc_lr_scale),
+                )
             if ema_state is not None:
                 ema_n += 1
                 d_ema = min(float(cfg.ema_decay), (ema_n + 1.0) / (ema_n + 10.0))
@@ -3428,6 +3453,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        + f" eps={ss['harvest_episodes']} gain={fmt(ss['harvest_progress_gain_mean'], '.4f')} share "
                        f"step={fmt(hs['harvest_step_share'], '.3f')} ep={fmt(ss['harvest_start_share'], '.3f')}"
                        if harvester is not None else "")
+                    + (f" | mc n={int(mc_st['n'])} eps={int(mc_st['eps'])} w={int(mc_st['wins'])} "
+                       f"kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
+                       if mc_st is not None else "")
                     + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if device.type == "cuda" else ""))
 
         # session end: checkpoint, final eval (budget stops only), status, summary

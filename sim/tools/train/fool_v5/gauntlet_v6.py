@@ -513,8 +513,8 @@ def run_gauntlet_v6(args) -> None:
                 if not run_ei_now:
                     mode = "harvest"
                     if boss_wall:
-                        lr, lr_min = (1.25e-4, 5.5e-5) if best_val_wr < 0.30 else (8.0e-5, 3.5e-5)
-                        ent0, ent1 = 0.0050, 0.0022
+                        lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.30 else (6.0e-5, 2.5e-5)
+                        ent0, ent1 = 0.0035, 0.0018
                         harvest_spec = "boss2:1536,boss:512"
                         harvest_share = 0.45
                     else:
@@ -538,8 +538,8 @@ def run_gauntlet_v6(args) -> None:
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
             print(
-                f"\n[FOOL-V6.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
-                f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
+                f"\n[FOOL-V6.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} macro_mc=0.30 "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b} harvest='{harvest_spec}'(share={harvest_share}) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
@@ -615,6 +615,7 @@ def run_gauntlet_v6(args) -> None:
                 "ent_anneal_start": upd_start,
                 "max_grad_norm": 0.50,
                 "ema_decay": 0.992,
+                "macro_mc_lr_scale": 0.30,
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,
