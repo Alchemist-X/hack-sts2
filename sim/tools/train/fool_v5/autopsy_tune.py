@@ -127,8 +127,9 @@ def tune_next_round(
     # 3. Frontier Snapshot Curriculum (Act 2/3 mid-run snapshots!)
     # Activates automatically once Act 1 is being cleared reasonably (>=35%) and WR hasn't entered polish!
     if not is_polish and not is_scratch:
-        a1_ent = int((val_res or {}).get("act1_boss_entered", 0))
-        a1_won = int((val_res or {}).get("act1_boss_won", 0))
+        fun = (val_res or {}).get("funnel") or (val_res or {})
+        a1_ent = int(fun.get("act1_boss_entered", 0))
+        a1_won = int(fun.get("act1_boss_won", 0))
         a1_rate = (a1_won / float(a1_ent)) if a1_ent >= 10 else (0.5 if best_val_wr >= 0.05 else 0.0)
         if best_val_wr < 0.25 and (a1_rate >= 0.35 or ascension >= 5):
             frontier_frac = 0.30
