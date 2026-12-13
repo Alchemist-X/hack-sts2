@@ -185,24 +185,53 @@ class CombatExpertIterator:
         is_c = (gi[:, 56] == 1) & (gi[:, 57] != 0) & (cn >= 3) & (~slot_is_replay)
         if not is_c.any():
             return 0
-        cand_slots = np.flatnonzero(is_c)
-        top1_p = probs_np[cand_slots].max(axis=1)
-        uncertain = top1_p < self.max_top1_prob
-        if not uncertain.any():
-            return 0
-        cand_slots = cand_slots[uncertain]
-        top1_p = top1_p[uncertain]
-
-        # Priority score: Boss (4.0) > Elite (3.0) > Act 2/3 Combat (2.0 + 0.5*act) > Act 1 Combat (0.2) + uncertainty
+        # Priority score (v5.4.3): Act 2/3 & Boss focus + Blindspot harvest (Power in hand, Shoot fizzle, DiscardPotion!)
         gf = packed["global_f"]
+        cf = packed["cand_f"]
+        cids = packed["cand_ids"]
+        cm = packed["cand_mask"]
+        cand_slots = np.flatnonzero(is_c)
+        top1_idx = probs_np[cand_slots].argmax(axis=1)
+        top1_p = probs_np[cand_slots, top1_idx]
+        g0_kind = cids[cand_slots, top1_idx, 0]
+        g0_fizzle = (g0_kind == 0) & (cf[cand_slots, top1_idx, 27] > 0.5)
+        g0_disc_pot = (g0_kind == 3)
+        # Playable Power card in hand that policy is NOT already confident about playing (< 0.70 prob)!
+        is_pwr_cand = (cids[cand_slots, :, 0] == 0) & (cf[cand_slots, :, 9] > 0.5) & cm[cand_slots]
+        pwr_prob = np.where(is_pwr_cand, probs_np[cand_slots], 0.0).max(axis=1)
+        has_ignored_pwr = is_pwr_cand.any(axis=1) & (pwr_prob < 0.70)
+        is_blindspot = g0_fizzle | g0_disc_pot | has_ignored_pwr
+
+        keep = (top1_p < self.max_top1_prob) | is_blindspot
+        if not keep.any():
+            return 0
+        cand_slots = cand_slots[keep]
+        top1_p = top1_p[keep]
+        g0_fizzle = g0_fizzle[keep]
+        g0_disc_pot = g0_disc_pot[keep]
+        has_ignored_pwr = has_ignored_pwr[keep]
+
         is_boss = gf[cand_slots, 11] > 0.5
         is_elite = gf[cand_slots, 10] > 0.5
         act_idx = gi[cand_slots, 3].astype(np.float32)
-        prio = (
-            np.where(is_boss, 4.0, np.where(is_elite, 3.0, np.where(act_idx >= 1.0, 2.0 + 0.5 * act_idx, 0.2)))
-            + (1.0 - top1_p)
-            + self._rng.uniform(0.0, 0.25, size=cand_slots.size)
+        base_prio = np.where(
+            is_boss & (act_idx >= 1.0), 5.5,
+            np.where(
+                is_elite & (act_idx >= 2.0), 4.6,
+                np.where(
+                    act_idx >= 2.0, 3.8,
+                    np.where(
+                        is_elite & (act_idx >= 1.0), 3.2,
+                        np.where(
+                            is_boss, 2.8,
+                            np.where(act_idx >= 1.0, 2.4, np.where(is_elite, 1.5, 0.2)),
+                        ),
+                    ),
+                ),
+            ),
         )
+        blind_bonus = np.where(g0_fizzle | g0_disc_pot, 2.5, 0.0) + np.where(has_ignored_pwr, 2.2, 0.0)
+        prio = base_prio + blind_bonus + (1.0 - top1_p) + self._rng.uniform(0.0, 0.25, size=cand_slots.size)
         order = np.argsort(-prio)[:want]
         taken = 0
         for oi in order:
@@ -214,8 +243,38 @@ class CombatExpertIterator:
                 continue
             p_row = p_row / p_sum
             k_eff = min(self.K, c_n)
-            # Top-K candidate indices (col 0 is guaranteed greedy argmax!)
-            top_k = np.argsort(-p_row, kind="stable")[:k_eff].astype(np.int32)
+            # Blindspot-aware Top-K: col 0 is ALWAYS greedy argmax; deprioritize DiscardPotion;
+            # inject 1 high-leverage blindspot candidate (Power / UsePotion / non-fizzle PlayCard) when outside top-(K-1)!
+            g0 = int(np.argmax(p_row))
+            ck_row = cids[si, :c_n, 0]
+            cf_row = cf[si, :c_n]
+            rank_score = p_row.copy()
+            rank_score[g0] = 2.0  # force col 0 = greedy argmax
+            rank_score[ck_row == 3] -= 1.0  # never waste a search slot on DiscardPotion unless no other option
+            sorted_idx = np.argsort(-rank_score, kind="stable")
+            top_k = sorted_idx[:k_eff].astype(np.int32)
+            if k_eff >= 4 and c_n >= k_eff:
+                in_pre = set(int(x) for x in top_k[: k_eff - 1])
+                blind_cand = -1
+                # Priority 1: playable Power card not in top-(K-1)
+                pwr_cands = [j for j in range(c_n) if j not in in_pre and int(ck_row[j]) == 0 and float(cf_row[j, 9]) > 0.5]
+                if pwr_cands:
+                    blind_cand = max(pwr_cands, key=lambda j: float(p_row[j]))
+                else:
+                    # Priority 2: UsePotion on Boss / Elite / HP < 65% not in top-(K-1)
+                    hp_frac_s = float(gf[si, 17])
+                    if bool(is_boss[oi]) or bool(is_elite[oi]) or hp_frac_s < 0.65:
+                        pot_cands = [j for j in range(c_n) if j not in in_pre and int(ck_row[j]) == 2]
+                        if pot_cands:
+                            blind_cand = max(pot_cands, key=lambda j: float(p_row[j]))
+                if blind_cand < 0 and (bool(g0_fizzle[oi]) or bool(g0_disc_pot[oi])):
+                    # Priority 3: non-fizzle PlayCard if greedy argmax is a Shoot fizzle or DiscardPotion
+                    ok_cands = [j for j in range(c_n) if j not in in_pre and int(ck_row[j]) == 0 and float(cf_row[j, 27]) < 0.5]
+                    if ok_cands:
+                        blind_cand = max(ok_cands, key=lambda j: float(p_row[j]))
+                if blind_cand >= 0:
+                    top_k[k_eff - 1] = blind_cand
+
             eid = int(self.vec.snapshot(si))
             p_one = {k: packed[k][si : si + 1].copy() for k in PACK_KEYS}
             self._pending.append({
@@ -225,6 +284,7 @@ class CombatExpertIterator:
                 "top_k": top_k,
                 "k_eff": k_eff,
                 "cand_n": c_n,
+                "is_boss": bool(is_boss[oi]),
             })
             taken += 1
         return taken
@@ -267,10 +327,12 @@ class CombatExpertIterator:
         roll_dsts = self.roll_slots[:n_roll]
         obs_full = self.vec.branch(roll_srcs, roll_dsts, determinized=False, seed=0)
 
-        # Record initial enemy effective HP per rollout for rare step-cap tie-breaking
+        # Record initial enemy effective HP & potion counts per rollout (for tie-break & non-boss potion conservation)
         en_init = obs_full["enemies"][roll_dsts]
         init_ehp = np.where(en_init[:, :, 0] > 0, en_init[:, :, 3] + en_init[:, :, 5], 0).sum(axis=1).astype(np.float32)
         init_ehp = np.maximum(init_ehp, 1.0)
+        init_pots = (obs_full["potions"][roll_dsts, :4, 0] > 0).sum(axis=1).astype(np.float64)
+        is_boss_roll = np.repeat(np.array([bool(it.get("is_boss", False)) for it in items], dtype=bool), R * K)
 
         # Build first-step actions & valid branch mask [m, R, K]
         valid_branch = np.zeros((m, R, K), dtype=bool)
@@ -317,7 +379,10 @@ class CombatExpertIterator:
                 w_g = roll_dsts[w_loc]
                 hp_w = np.maximum(obs_f["global_i"][w_g, 9].astype(np.float64), 0.0)
                 mhp_w = np.maximum(obs_f["global_i"][w_g, 10].astype(np.float64), 1.0)
-                leaf[w_loc] = 1.0 + 0.35 * np.clip(hp_w / mhp_w, 0.0, 1.0)
+                pots_now = (obs_f["potions"][w_g, :4, 0] > 0).sum(axis=1).astype(np.float64)
+                pots_spent = np.maximum(0.0, init_pots[w_loc] - pots_now)
+                pot_pen = np.where(is_boss_roll[w_loc], 0.0, 0.05 * pots_spent)
+                leaf[w_loc] = 1.0 + 0.35 * np.clip(hp_w / mhp_w, 0.0, 1.0) - pot_pen
                 active[w_loc] = False
                 finished[w_loc] = True
 

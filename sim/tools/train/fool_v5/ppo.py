@@ -350,7 +350,8 @@ def train(args: argparse.Namespace) -> dict:
             base_actor_p.append(p)
     actor_groups = [{"params": base_actor_p, "lr": args.lr, "lr_mult": 1.0}]
     if eff_actor_p:
-        actor_groups.append({"params": eff_actor_p, "lr": args.lr * 0.30, "lr_mult": 0.30})
+        # v5.4.3: Dual-Clip PPO + target_kl=0.025 safely guard KL, so wake EffectEncoder/eff_*_proj at 1.25x LR!
+        actor_groups.append({"params": eff_actor_p, "lr": args.lr * 1.25, "lr_mult": 1.25})
     actor_opt = torch.optim.AdamW(actor_groups, lr=args.lr, eps=1e-5, weight_decay=args.weight_decay, fused=use_fused)
     critic_opt = torch.optim.AdamW(critic_params, lr=args.lr * args.critic_lr_mult, eps=1e-5, weight_decay=args.weight_decay, fused=use_fused)
     keep_optim_active = False
@@ -358,6 +359,10 @@ def train(args: argparse.Namespace) -> dict:
         try:
             actor_opt.load_state_dict(loaded_ckpt["actor_opt"])
             critic_opt.load_state_dict(loaded_ckpt["critic_opt"])
+            # Explicitly apply current lr_mult values (don't inherit stale 0.30 from v5.4.2 checkpoints!)
+            actor_opt.param_groups[0]["lr_mult"] = 1.0
+            if len(actor_opt.param_groups) > 1:
+                actor_opt.param_groups[1]["lr_mult"] = 1.25
             keep_optim_active = True
             print("[FOOL-V5] Restored Actor & Critic AdamW optimizer states (--keep-optim)")
         except Exception as e:
@@ -657,7 +662,13 @@ def train(args: argparse.Namespace) -> dict:
                     is_offer_cand = ((cids_t[:, :, 0] == 21) | (cids_t[:, :, 0] == 7)) & cm_t
                     if rare_skip_now > 0.0:
                         has_offer_row = is_offer_cand.any(dim=1, keepdim=True)
-                        is_skip = ((cids_t[:, :, 0] == 8) | (cids_t[:, :, 0] == 6)) & cm_t & has_offer_row & (gf_t[:, 72:73] >= (20.0 / 35.0))
+                        # Guard ProceedRewards (kind==6) so we NEVER boost skipping unclaimed Gold/Relic/Potion (kind==5)!
+                        has_claim_row = ((cids_t[:, :, 0] == 5) & cm_t).any(dim=1, keepdim=True)
+                        is_skip = (
+                            (cids_t[:, :, 0] == 8)
+                            | (cids_t[:, :, 0] == 22)
+                            | ((cids_t[:, :, 0] == 6) & (~has_claim_row))
+                        ) & cm_t & has_offer_row & (gf_t[:, 72:73] >= (18.0 / 35.0))
                         sk_cnt = is_skip.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_skip & (sk_cnt > 0), rare_skip_now / sk_cnt.clamp(min=1.0), 0.0)
                     if rare_power_now > 0.0:
@@ -677,9 +688,13 @@ def train(args: argparse.Namespace) -> dict:
                         pp_cnt = is_play_pwr.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_play_pwr & (pp_cnt > 0), rare_play_pwr_now / pp_cnt.clamp(min=1.0), 0.0)
                     if rare_relic_now > 0.0:
+                        # Shop Relic purchase (cids[:,:,3]==1) OR Shop Strike/Defend/Curse Removal (cf[:,:,36]>0.5 & cf[:,:,38]>0.5)
                         is_srel = (cids_t[:, :, 0] == 9) & (cids_t[:, :, 3] == 1) & cm_t
                         sr_cnt = is_srel.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_srel & (sr_cnt > 0), rare_relic_now / sr_cnt.clamp(min=1.0), 0.0)
+                        is_srem = (cids_t[:, :, 0] == 9) & (cf_t[:, :, 36] > 0.5) & (cf_t[:, :, 38] > 0.5) & cm_t & (gf_t[:, 72:73] >= (16.0 / 35.0))
+                        rm_cnt = is_srem.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_srem & (rm_cnt > 0), rare_relic_now / rm_cnt.clamp(min=1.0), 0.0)
 
                     bsum = boost.sum(dim=1, keepdim=True).clamp(max=0.40)
                     beh_probs = probs * (1.0 - bsum) + boost
@@ -1028,12 +1043,15 @@ def train(args: argparse.Namespace) -> dict:
                     log_ratio = (new_lp - b_old_lp).clamp(-6.0, 6.0)
                     ratio = log_ratio.exp()
 
-                    # v5.4.2 Dual-Clip PPO (Ye et al. 2020): prevents off-policy rare-action ratio explosion when adv < 0!
+                    # v5.4.2 Dual-Clip PPO + v5.4.3 Optimistic Positive-Advantage IS:
+                    # Never 4x-downweight rare exploratory actions (Power draft, Skip, Shop Removal, Smith, Elite)
+                    # that BEAT their same-seed siblings (adv > 0); still strictly PPO-clipped & KL-guarded!
                     surr1 = ratio * b_adv
                     surr2 = ratio.clamp(1.0 - args.clip_coef, 1.0 + args.clip_coef) * b_adv
                     surr_min = torch.min(surr1, surr2)
                     surr_dc = torch.where(b_adv < 0.0, torch.max(surr_min, 2.0 * b_adv), surr_min)
-                    pg_loss_t = -(b_is_w * surr_dc).mean()
+                    eff_is_w = torch.where(b_adv > 0.0, torch.maximum(b_is_w, torch.ones_like(b_is_w)), b_is_w)
+                    pg_loss_t = -(eff_is_w * surr_dc).mean()
 
                     # Per-phase entropy strictly on multi-choice states (cand_n >= 2)
                     ent_per = -(probs_mb * log_probs.clamp(min=-25.0)).sum(dim=-1)
@@ -1090,8 +1108,9 @@ def train(args: argparse.Namespace) -> dict:
                         with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                             e_logits = fn_logits(*e_in, *mb_tables)
                         e_lp = F.log_softmax(e_logits.float(), dim=-1).clamp(min=-20.0)
-                        e_ce = -(e_tp * e_lp).sum(dim=-1)
-                        ei_loss_t = (e_w * e_ce).sum() / e_w.sum().clamp(min=1e-6)
+                        # Excess KL(target || pi) (identical gradient to CE, clean 0.000 floor for telemetry!)
+                        e_kl = (e_tp * (torch.log(e_tp.clamp(min=1e-8)) - e_lp)).sum(dim=-1).clamp(min=0.0)
+                        ei_loss_t = (e_w * e_kl).sum() / e_w.sum().clamp(min=1e-6)
                         actor_loss = actor_loss + args.ei_coef * ei_loss_t
                         n_ei_steps += 1
 

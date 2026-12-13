@@ -42,7 +42,7 @@ class RewardConfig:
     elite_bonus: float = 0.60
     loss_base_penalty: float = 0.0
     loss_early_act_penalty: float = 0.0
-    potion_hoard_penalty: float = -1.20   # per unused usable potion on combat death (loss-only)
+    potion_hoard_penalty: float = -0.40   # mild loss-only penalty (+ includes mid-combat discards to prevent DiscardPotion exploit!)
     gold_hoard_scale: float = -0.012      # * clamp(gold - 100, 0, 250) on Act 2+ death (loss-only)
     trunc_penalty: float = -8.0
     reward_scale: float = 0.025           # scales win +60.0 -> +1.50, floor +0.80 -> +0.020
@@ -210,6 +210,7 @@ class FoolGroupVecEnv:
         self._ep_heals = np.zeros(self.num_envs, dtype=np.int32)
         self._ep_removals = np.zeros(self.num_envs, dtype=np.int32)
         self._ep_shoot_fizzles = np.zeros(self.num_envs, dtype=np.int32)
+        self._combat_pot_discards = np.zeros(self.num_envs, dtype=np.int32)
 
         # Lookup column indices
         self._gi = self.schema.cols("global_i")
@@ -361,6 +362,7 @@ class FoolGroupVecEnv:
         self._ep_heals[:] = 0
         self._ep_removals[:] = 0
         self._ep_shoot_fizzles[:] = 0
+        self._combat_pot_discards[:] = 0
         return obs
 
     def _record_action_telemetry(self, actions: np.ndarray) -> None:
@@ -379,6 +381,11 @@ class FoolGroupVecEnv:
         arr_ret = obs["arrows"][:, 1]
         fizzle = is_play & (self.packer.tag_shoot[cid] > 0.5) & (arr_ret == 0)
         self._ep_shoot_fizzles += fizzle.astype(np.int32)
+
+        # Anti-exploit: track mid-combat DiscardPotion so discarding cannot dodge potion_hoard_penalty!
+        in_comb_now = obs["global_i"][:, 57] != 0
+        self._combat_pot_discards += ((kind == 3) & in_comb_now).astype(np.int32)
+        self._combat_pot_discards[~in_comb_now] = 0
 
         # Rest HEAL / SMITH
         is_rest = (kind == 11)
@@ -513,8 +520,10 @@ class FoolGroupVecEnv:
                 else:
                     act1 = max(1, ep_act0 + 1)
                     term_r = rc.loss_base_penalty + rc.loss_early_act_penalty * max(0, 3 - act1)
-                    if self._prev_is_combat[i] and self._prev_usable_pots[i] > 0:
-                        term_r += rc.potion_hoard_penalty * float(self._prev_usable_pots[i])
+                    if self._prev_is_combat[i]:
+                        eff_pots = min(4, int(self._prev_usable_pots[i]) + int(self._combat_pot_discards[i]))
+                        if eff_pots > 0:
+                            term_r += rc.potion_hoard_penalty * float(eff_pots)
                     if act1 >= 2 and self._prev_gold[i] > 100:
                         term_r += rc.gold_hoard_scale * float(min(250, max(0, int(self._prev_gold[i]) - 100)))
 
@@ -580,6 +589,7 @@ class FoolGroupVecEnv:
                 self._ep_heals[i] = 0
                 self._ep_removals[i] = 0
                 self._ep_shoot_fizzles[i] = 0
+                self._combat_pot_discards[i] = 0
 
             # Reset ONLY the finished slots onto their new group-shared seeds
             if self.ei_scratch_slots > 0:
