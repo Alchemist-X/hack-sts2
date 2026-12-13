@@ -267,7 +267,7 @@ def train(args: argparse.Namespace) -> dict:
 
     print(
         f"[FOOL-V5] device={device} amp={use_amp}({amp_dtype}) compile={args.compile and device.type=='cuda'} "
-        f"asc=A{args.ascension} replay={args.replay_ascension}({args.replay_frac:.2f}) "
+        f"asc=A{args.ascension} replay={args.replay_ascension}({args.replay_frac:.2f}) frontier={args.frontier_frac:.2f} "
         f"envs={args.num_envs}(G={args.group_size}) T={args.rollout_len} mb={args.minibatch_size} ep={args.ppo_epochs}"
     )
 
@@ -286,6 +286,7 @@ def train(args: argparse.Namespace) -> dict:
         ascension=args.ascension,
         replay_ascension=args.replay_ascension,
         replay_frac=args.replay_frac,
+        frontier_frac=args.frontier_frac,
         seed_epoch=args.seed_epoch,
         threads=args.threads,
         step_cap=args.step_cap,
@@ -376,6 +377,7 @@ def train(args: argparse.Namespace) -> dict:
     seed_outcomes: OrderedDict[int, list[tuple[float, float, float]]] = OrderedDict()
     pending_wins: dict[int, list[tuple[dict[str, np.ndarray], np.ndarray, float, int]]] = {}
     recent_wins: deque[float] = deque(maxlen=512)
+    recent_front_wins: deque[float] = deque(maxlen=512)
     recent_progs: deque[float] = deque(maxlen=512)
     recent_floors: deque[float] = deque(maxlen=512)
     recent_lens: deque[float] = deque(maxlen=512)
@@ -445,7 +447,19 @@ def train(args: argparse.Namespace) -> dict:
     next_ep_uid = N + 1
 
     sample_p = env.packer.pack(raw_obs, compact_k=False)
-    hist_ring_len = max(2, min(8, (args.frame_cap + T - 1) // T + 2))
+    # Cap rollout snapshot ring cleanly on smaller-RAM VMs (e.g. 12GB Standard T4) while keeping full 8 on L4/A100!
+    max_ring = 8
+    try:
+        if os.path.isfile("/proc/meminfo"):
+            for _ln in open("/proc/meminfo"):
+                if _ln.startswith("MemTotal:"):
+                    _kb = int(_ln.split()[1])
+                    if _kb < 20_000_000:  # < 20 GB RAM
+                        max_ring = 3
+                    break
+    except Exception:
+        pass
+    hist_ring_len = max(2, min(max_ring, (args.frame_cap + T - 1) // T + 2))
     ring_obs: list[dict[str, np.ndarray]] = []
     for _ in range(hist_ring_len):
         b_o: dict[str, np.ndarray] = {}
@@ -518,10 +532,10 @@ def train(args: argparse.Namespace) -> dict:
         pe_targets = [t * ent_scale for t in pe_targets_init]
 
         # Rare-action IS exploration decay
-        if args.rare_eps > 0.0 and frac < args.rare_decay_frac:
-            rare_eps_now = args.rare_eps * (1.0 - frac / max(1e-6, args.rare_decay_frac))
-        else:
-            rare_eps_now = 0.0
+        decay_f = (1.0 - frac / max(1e-6, args.rare_decay_frac)) if frac < args.rare_decay_frac else 0.0
+        rare_eps_now = args.rare_eps * decay_f if args.rare_eps > 0.0 else 0.0
+        rare_skip_now = args.rare_skip_eps * decay_f if args.rare_skip_eps > 0.0 else 0.0
+        rare_relic_now = args.rare_relic_eps * decay_f if args.rare_relic_eps > 0.0 else 0.0
 
         # ===================== ROLLOUT PHASE (T steps x N envs) =====================
         t_roll0 = time.perf_counter()
@@ -563,21 +577,35 @@ def train(args: argparse.Namespace) -> dict:
                     logits, val = fn_rollout(*t_in)
 
                 probs = torch.softmax(logits.float(), dim=-1)
-                if rare_eps_now > 0.0:
-                    # Unbiased rare-action IS exploration on SMITH (HP>=65%) and Map Elite (HP>=60%)
+                if rare_eps_now > 0.0 or rare_skip_now > 0.0 or rare_relic_now > 0.0:
+                    # Unbiased rare-action IS exploration: SMITH (HP>=65%), Map Elite (HP>=60%),
+                    # SkipCard when deck>=20, and Shop Relic purchase!
                     gf_t = t_in[0]
                     cf_t = t_in[14]
                     cids_t = t_in[12]
                     cm_t = t_in[15]
                     boost = torch.zeros_like(probs)
-                    # Rest SMITH: kind==11 & cand_f[:,:,34]>0.5 (smith flag) & hp_frac>=0.65 & not rest_heal(cand_f[:,:,36]<0.5)
-                    is_smith = (cids_t[:, :, 0] == 11) & (cf_t[:, :, 34] > 0.5) & (cf_t[:, :, 36] < 0.5) & cm_t & (gf_t[:, 17:18] >= 0.65)
-                    sm_cnt = is_smith.float().sum(dim=1, keepdim=True)
-                    boost = boost + torch.where(is_smith & (sm_cnt > 0), rare_eps_now / sm_cnt.clamp(min=1.0), 0.0)
-                    # Map Elite: kind==4 & cand_f[:,:,34]>0.5 (elite node) & hp_frac>=0.60
-                    is_elt = (cids_t[:, :, 0] == 4) & (cf_t[:, :, 34] > 0.5) & cm_t & (gf_t[:, 17:18] >= 0.60)
-                    el_cnt = is_elt.float().sum(dim=1, keepdim=True)
-                    boost = boost + torch.where(is_elt & (el_cnt > 0), rare_eps_now / el_cnt.clamp(min=1.0), 0.0)
+                    if rare_eps_now > 0.0:
+                        # Rest SMITH: kind==11 & cand_f[:,:,34]>0.5 (smith flag) & hp_frac>=0.65 & not rest_heal
+                        is_smith = (cids_t[:, :, 0] == 11) & (cf_t[:, :, 34] > 0.5) & (cf_t[:, :, 36] < 0.5) & cm_t & (gf_t[:, 17:18] >= 0.65)
+                        sm_cnt = is_smith.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_smith & (sm_cnt > 0), rare_eps_now / sm_cnt.clamp(min=1.0), 0.0)
+                        # Map Elite: kind==4 & cand_f[:,:,34]>0.5 (elite node) & hp_frac>=0.60
+                        is_elt = (cids_t[:, :, 0] == 4) & (cf_t[:, :, 34] > 0.5) & cm_t & (gf_t[:, 17:18] >= 0.60)
+                        el_cnt = is_elt.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_elt & (el_cnt > 0), rare_eps_now / el_cnt.clamp(min=1.0), 0.0)
+                    if rare_skip_now > 0.0:
+                        # SkipCardReward (kind==8) or ProceedFromRewards (kind==6) when card offer exists & deck>=20 (gf[:,72]=deck_n/35)
+                        has_offer = ((cids_t[:, :, 0] == 21) | (cids_t[:, :, 0] == 7)) & cm_t
+                        has_offer_row = has_offer.any(dim=1, keepdim=True)
+                        is_skip = ((cids_t[:, :, 0] == 8) | (cids_t[:, :, 0] == 6)) & cm_t & has_offer_row & (gf_t[:, 72:73] >= (20.0 / 35.0))
+                        sk_cnt = is_skip.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_skip & (sk_cnt > 0), rare_skip_now / sk_cnt.clamp(min=1.0), 0.0)
+                    if rare_relic_now > 0.0:
+                        # Shop BuyRelic: kind==9 & aux_type==1 (relic)
+                        is_srel = (cids_t[:, :, 0] == 9) & (cids_t[:, :, 3] == 1) & cm_t
+                        sr_cnt = is_srel.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_srel & (sr_cnt > 0), rare_relic_now / sr_cnt.clamp(min=1.0), 0.0)
 
                     bsum = boost.sum(dim=1, keepdim=True).clamp(max=0.35)
                     beh_probs = probs * (1.0 - bsum) + boost
@@ -618,10 +646,16 @@ def train(args: argparse.Namespace) -> dict:
                             seed_outcomes.move_to_end(suid)
                         seed_outcomes[suid].append((ep["win"], ep["ext_progress"], ep["ep_return"]))
 
-                        # Feed complete episode to unbiased Dual-Critic outcome_buf (non-replay only!)
+                        # Feed complete episode to unbiased Dual-Critic outcome_buf (Markov-exact on target asc + Frontier!)
+                        is_fr_ep = bool(ep.get("is_frontier", False))
                         want_outcome = (not ep["is_replay"]) and (rng.random() < args.outcome_keep_prob)
+                        # Frontier snapshots feed REAL FULL ACT 3 WINS into SIL (never Act2 bootstrap spam!)
                         want_sil = (ep["win"] > 0.5) or (
-                            args.sil_bootstrap_bosses > 0 and ep["bosses_killed"] >= args.sil_bootstrap_bosses and len(recent_wins) >= 16 and float(np.mean(recent_wins)) < 0.05
+                            (not is_fr_ep)
+                            and args.sil_bootstrap_bosses > 0
+                            and ep["bosses_killed"] >= args.sil_bootstrap_bosses
+                            and len(recent_wins) >= 16
+                            and float(np.mean(recent_wins)) < 0.05
                         )
                         if want_outcome or want_sil:
                             p_ep, a_ep = _harvest_episode(s_i, uid_done, cur_ring, t)
@@ -638,8 +672,8 @@ def train(args: argparse.Namespace) -> dict:
                         if len(seed_outcomes[suid]) >= args.group_size:
                             flush_pending_seed(suid)
 
-                        # Update rolling stats (non-replay target tier only!)
-                        if not ep["is_replay"]:
+                        # Update rolling stats (strictly Floor-1 target tier only! Frontier tracked separately in fwr)
+                        if (not ep["is_replay"]) and (not is_fr_ep):
                             recent_wins.append(ep["win"])
                             recent_progs.append(ep["progress"])
                             recent_floors.append(float(ep["floor"]))
@@ -648,6 +682,8 @@ def train(args: argparse.Namespace) -> dict:
                             recent_elites.append(float(ep["elites_won"]))
                             recent_smith_num.append(ep["smiths"])
                             recent_smith_den.append(ep["smiths"] + ep["heals"])
+                        elif is_fr_ep:
+                            recent_front_wins.append(ep["win"])
 
                         # Assign fresh ep_uid for the new episode on slot s_i
                         slot_ep_uid[s_i] = next_ep_uid
@@ -1000,6 +1036,7 @@ def train(args: argparse.Namespace) -> dict:
 
         # Log row
         wr_roll = float(np.mean(recent_wins)) if recent_wins else 0.0
+        fwr_roll = float(np.mean(recent_front_wins)) if recent_front_wins else 0.0
         pr_roll = float(np.mean(recent_progs)) if recent_progs else 0.0
         fl_roll = float(np.mean(recent_floors)) if recent_floors else 0.0
         ln_roll = float(np.mean(recent_lens)) if recent_lens else 0.0
@@ -1020,9 +1057,10 @@ def train(args: argparse.Namespace) -> dict:
 
         if upd == 1 or upd % args.log_every == 0 or upd == total_updates:
             pe_str = "/".join(f"{x:.2f}" for x in pe_means)
+            fr_str = f" fwr={fwr_roll:.3f}({len(env._front_q_act2)}/{len(env._front_q_act3)})" if args.frontier_frac > 0.0 else ""
             print(
                 f"[PPO {upd:4d}/{total_updates}] step={global_step:9,d} | "
-                f"wr={wr_roll:.3f} prg={pr_roll:.3f} flr={fl_roll:4.1f} len={ln_roll:4.0f} | "
+                f"wr={wr_roll:.3f}{fr_str} prg={pr_roll:.3f} flr={fl_roll:4.1f} len={ln_roll:4.0f} | "
                 f"pg={pg_m:+.4f} vf={vf_m:.4f} wb={wb_m:.3f} ev={ev:.3f} kl={kl_m:.4f} "
                 f"agn={agn_m:.2f} cgn={cgn_m:.2f} aux={aux_m:.3f} sil={sil_m:.3f}({sil_buf.size}) "
                 f"ent={ent_m:.3f} pe={pe_str} | fiz={fz_roll:.2f} elt={el_roll:.2f} sm={sm_rat:.2f} "
@@ -1115,6 +1153,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--ascension", type=int, default=0)
     p.add_argument("--replay-ascension", type=int, default=None)
     p.add_argument("--replay-frac", type=float, default=0.0)
+    p.add_argument("--frontier-frac", type=float, default=0.0)
     p.add_argument("--resume", default=None)
     p.add_argument("--keep-optim", action="store_true")
     p.add_argument("--seed", type=int, default=42)
@@ -1176,6 +1215,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--phase-ent-targets", default="0.55,0.65,0.45,0.65,0.55")
     p.add_argument("--phase-ent-end-scale", type=float, default=1.0)
     p.add_argument("--rare-eps", type=float, default=0.05)
+    p.add_argument("--rare-skip-eps", type=float, default=0.0)
+    p.add_argument("--rare-relic-eps", type=float, default=0.0)
     p.add_argument("--rare-decay-frac", type=float, default=1.0)
     p.add_argument("--ema-decay", type=float, default=0.992)
 

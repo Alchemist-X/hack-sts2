@@ -90,6 +90,8 @@ class FoolGroupVecEnv:
         ascension: int = 0,
         replay_ascension: int | None = None,
         replay_frac: float = 0.0,
+        frontier_frac: float = 0.0,
+        frontier_act3_prob: float = 0.70,
         seed_epoch: int = 1,
         threads: int = 12,
         step_cap: int = 2000,
@@ -108,22 +110,35 @@ class FoolGroupVecEnv:
         self.ascension = int(ascension)
         self.replay_ascension = int(replay_ascension) if replay_ascension is not None else None
         self.replay_frac = float(replay_frac)
+        self.frontier_frac = float(max(0.0, min(0.50, frontier_frac)))
+        self.frontier_act3_prob = float(max(0.0, min(1.0, frontier_act3_prob)))
         self.seed_epoch = int(seed_epoch)
         self.reward_cfg = reward_cfg or RewardConfig()
         self.forbidden_seeds = load_forbidden_seeds(seedsets_dir)
 
-        # Assign per-group ascension (tail groups = replay tier for apples-to-apples RLOO!)
+        # Assign per-group ascension & Frontier Snapshot groups (strictly apples-to-apples G=8 RLOO!)
+        # Layout: [regular Floor-1 target groups | frontier snapshot groups | replay lower-asc groups]
         self.group_asc = np.full(self.num_groups, self.ascension, dtype=np.int32)
         self.group_is_replay = np.zeros(self.num_groups, dtype=bool)
+        self.group_is_frontier = np.zeros(self.num_groups, dtype=bool)
+        n_rep = 0
         if self.replay_ascension is not None and self.replay_ascension != self.ascension and self.replay_frac > 0.0:
             n_rep = max(1, int(round(self.num_groups * self.replay_frac)))
-            n_rep = min(n_rep, self.num_groups - 1)
-            self.group_asc[self.num_groups - n_rep :] = self.replay_ascension
-            self.group_is_replay[self.num_groups - n_rep :] = True
+            n_rep = min(n_rep, max(0, self.num_groups - 2))
+            if n_rep > 0:
+                self.group_asc[self.num_groups - n_rep :] = self.replay_ascension
+                self.group_is_replay[self.num_groups - n_rep :] = True
+        avail_for_front = self.num_groups - n_rep
+        if self.frontier_frac > 0.0 and avail_for_front >= 2:
+            n_front = max(1, int(round(self.num_groups * self.frontier_frac)))
+            n_front = min(n_front, avail_for_front // 2)  # keep >= 50% Floor-1 target runs!
+            f_end = self.num_groups - n_rep
+            self.group_is_frontier[f_end - n_front : f_end] = True
 
         self.slot_group = np.repeat(np.arange(self.num_groups, dtype=np.int32), self.group_size)
         self.slot_asc = self.group_asc[self.slot_group]
         self.slot_is_replay = self.group_is_replay[self.slot_group]
+        self.slot_is_frontier = self.group_is_frontier[self.slot_group]
 
         # Empty initial PoolSpec (we manage warmed StartPool entries explicitly!)
         self.env = VecEnv(
@@ -141,14 +156,26 @@ class FoolGroupVecEnv:
         self.schema = self.env.schema
         self.packer = ObsPacker(self.schema, max_cands=max_cands)
 
-        # Seed / pool management
+        # Seed / pool management + strict pool-entry refcounting (supports Frontier Snapshots with zero leaks!)
         self._seed_counter = 0
         self._warm_queues: dict[int, deque[tuple[int, int]]] = {}  # asc -> deque[(seed_uid, pool_entry_id)]
-        self._group_gen_entries: list[dict[int, tuple[int, int]]] = [{} for _ in range(self.num_groups)]
+        self._group_gen_entries: list[dict[int, tuple[int, int, bool]]] = [{} for _ in range(self.num_groups)]
         self._group_gen_rem: list[dict[int, int]] = [{} for _ in range(self.num_groups)]
         self._slot_gen = np.zeros(self.num_envs, dtype=np.int32)
         self._slot_seed_uid = np.zeros(self.num_envs, dtype=np.int64)
+        self._slot_ep_is_frontier = np.zeros(self.num_envs, dtype=bool)
+        self._eid_ref: dict[int, int] = {}
         self._pending_release: list[int] = []
+
+        # Frontier Snapshot Curriculum pools (bounded rolling legal Act 2/3 snapshots from current policy!)
+        self._front_cap = 64
+        self._front_q_act2: deque[tuple[int, int]] = deque()  # (snap_uid, pool_eid)
+        self._front_q_act3: deque[tuple[int, int]] = deque()
+        self._snap_counter = 0
+        self._snap_use_counter = 0
+        self._front_rng = np.random.default_rng(self.seed_epoch * 1337 + self.ascension * 17 + 7)
+        self.frontier_harvested_act2 = 0
+        self.frontier_harvested_act3 = 0
 
         # Per-slot tracking for monotone reward deltas & episode telemetry
         self._prev_floor = np.ones(self.num_envs, dtype=np.int32)
@@ -158,6 +185,7 @@ class FoolGroupVecEnv:
         self._prev_bosses = np.zeros(self.num_envs, dtype=np.int32)
         self._prev_combats = np.zeros(self.num_envs, dtype=np.int32)
         self._prev_is_elite = np.zeros(self.num_envs, dtype=bool)
+        self._prev_in_boss = np.zeros(self.num_envs, dtype=bool)
         self._prev_is_combat = np.zeros(self.num_envs, dtype=bool)
         self._prev_usable_pots = np.zeros(self.num_envs, dtype=np.int32)
         self._prev_gold = np.full(self.num_envs, 99, dtype=np.int32)
@@ -204,19 +232,61 @@ class FoolGroupVecEnv:
         self.env.pool.warm()
         q.extend(added)
 
-    def _get_group_entry(self, g: int, gen: int) -> tuple[int, int]:
+    def _inc_eid_ref(self, eid: int) -> None:
+        self._eid_ref[eid] = self._eid_ref.get(eid, 0) + 1
+
+    def _dec_eid_ref(self, eid: int) -> None:
+        r = self._eid_ref.get(eid, 0) - 1
+        if r <= 0:
+            self._eid_ref.pop(eid, None)
+            self._pending_release.append(eid)
+        else:
+            self._eid_ref[eid] = r
+
+    def _push_frontier_snapshot(self, slot_i: int, tier: int) -> None:
+        """Capture legal live mid-run state into bounded Frontier Snapshot queue (tier 2=Act2/Boss, 3=Act3/Boss)."""
+        q = self._front_q_act3 if tier >= 3 else self._front_q_act2
+        snap_eid = int(self.env.snapshot(slot_i))
+        self._snap_counter += 1
+        snap_uid = (self.seed_epoch * 100_000_000) + 90_000_000 + self._snap_counter
+        self._inc_eid_ref(snap_eid)
+        q.append((snap_uid, snap_eid))
+        if tier >= 3:
+            self.frontier_harvested_act3 += 1
+        else:
+            self.frontier_harvested_act2 += 1
+        while len(q) > self._front_cap:
+            _, ev_eid = q.popleft()
+            self._dec_eid_ref(ev_eid)
+
+    def _get_group_entry(self, g: int, gen: int) -> tuple[int, int, bool]:
         entries = self._group_gen_entries[g]
         if gen in entries:
             return entries[gen]
+        # Frontier groups pull from live Act 2/3 snapshots when available!
+        if self.group_is_frontier[g] and (self._front_q_act3 or self._front_q_act2):
+            use_a3 = bool(self._front_q_act3) and ((not self._front_q_act2) or (float(self._front_rng.random()) < self.frontier_act3_prob))
+            q_f = self._front_q_act3 if use_a3 else self._front_q_act2
+            pick_i = int(self._front_rng.integers(0, len(q_f)))
+            snap_uid, snap_eid = q_f[pick_i]
+            self._inc_eid_ref(snap_eid)
+            self._snap_use_counter += 1
+            # Unique seed_uid per group-generation so G=8 siblings get an isolated RLOO group!
+            gen_uid = (snap_uid * 10000) + (self._snap_use_counter % 10000)
+            entries[gen] = (gen_uid, snap_eid, True)
+            self._group_gen_rem[g][gen] = self.group_size
+            return gen_uid, snap_eid, True
+
         asc = int(self.group_asc[g])
         q = self._warm_queues.setdefault(asc, deque())
         if not q:
             batch = max(64, self.num_groups)
             self._refill_warm_queue(asc, count=batch)
         uid, eid = q.popleft()
-        entries[gen] = (uid, eid)
+        self._inc_eid_ref(eid)
+        entries[gen] = (uid, eid, False)
         self._group_gen_rem[g][gen] = self.group_size
-        return uid, eid
+        return uid, eid, False
 
     def _sync_slot_trackers(self, obs: dict[str, np.ndarray], mask: np.ndarray | None = None) -> None:
         gi = obs["global_i"]
@@ -237,6 +307,7 @@ class FoolGroupVecEnv:
         has_c = (gi[ar, 7] >= 0) & (gi[ar, 8] >= 0)
         rtype = np.where(has_c, map_nodes[ar, r, c, 0], 0)
         self._prev_is_elite[ar] = (rtype == 6)
+        self._prev_in_boss[ar] = (rtype == 7)
         self._prev_is_combat[ar] = (gi[ar, 57] != 0)
         self._prev_usable_pots[ar] = (potions[ar, :4, 1] > 0).sum(axis=1)
         self._prev_gold[ar] = gi[ar, 11]
@@ -253,11 +324,12 @@ class FoolGroupVecEnv:
         for g in range(self.num_groups):
             self._group_gen_entries[g].clear()
             self._group_gen_rem[g].clear()
-            uid, eid = self._get_group_entry(g, 0)
+            uid, eid, is_fr = self._get_group_entry(g, 0)
             s0 = g * self.group_size
             s1 = s0 + self.group_size
             start_ids[s0:s1] = eid
             self._slot_seed_uid[s0:s1] = uid
+            self._slot_ep_is_frontier[s0:s1] = is_fr
 
         obs = self.env.reset(mask=None, start_ids=start_ids)
         self._raw_obs = obs
@@ -357,6 +429,31 @@ class FoolGroupVecEnv:
             raw_rew += elite_won.astype(np.float32) * rc.elite_bonus
             self._ep_elites += elite_won.astype(np.int32)
 
+        # Harvest legal mid-run Frontier Snapshots from regular Floor-1 target slots BEFORE updating _prev_*!
+        if self.frontier_frac > 0.0:
+            reg_live = live & (~self.slot_is_replay) & (~self._slot_ep_is_frontier)
+            if reg_live.any():
+                r_c = np.clip(gi[:, 7], 0, 17)
+                c_c = np.clip(gi[:, 8], 0, 6)
+                has_rc = (gi[:, 7] >= 0) & (gi[:, 8] >= 0)
+                cur_rt = np.where(has_rc, obs["map_nodes"][np.arange(self.num_envs), r_c, c_c, 0], 0)
+                cur_act = gi[:, 3]
+                # Tier 3 (highest value): Act 2 Boss just killed (entering Act 3!) OR entering Act 3 Boss room!
+                a3_trig = reg_live & (
+                    ((self._prev_bosses < 2) & (cur_bosses >= 2))
+                    | ((cur_act == 2) & (cur_rt == 7) & (~self._prev_in_boss))
+                )
+                for si in np.flatnonzero(a3_trig):
+                    self._push_frontier_snapshot(int(si), tier=3)
+                # Tier 2: Entering Act 2 Boss room, OR clearing Act 1 Boss (throttled once pool >= 32)
+                a2_boss_trig = reg_live & (cur_act == 1) & (cur_rt == 7) & (~self._prev_in_boss) & (~a3_trig)
+                for si in np.flatnonzero(a2_boss_trig):
+                    self._push_frontier_snapshot(int(si), tier=2)
+                if len(self._front_q_act2) < 32:
+                    a1_clr_trig = reg_live & (self._prev_bosses < 1) & (cur_bosses >= 1) & (~a3_trig) & (~a2_boss_trig)
+                    for si in np.flatnonzero(a1_clr_trig):
+                        self._push_frontier_snapshot(int(si), tier=2)
+
         # Update live trackers
         self._ep_return_raw += raw_rew
         self._sync_slot_trackers(obs, live)
@@ -407,6 +504,7 @@ class FoolGroupVecEnv:
                     "seed_uid": seed_uid,
                     "ascension": asc_i,
                     "is_replay": is_rep_i,
+                    "is_frontier": bool(self._slot_ep_is_frontier[i]),
                     "win": 1.0 if win else 0.0,
                     "progress": prog,
                     "ext_progress": ext_prog,
@@ -426,23 +524,24 @@ class FoolGroupVecEnv:
                     "last_encounter_id": last_enc,
                 })
 
-                # Decrement remaining siblings on old generation; release StartPool entry when all G finish!
+                # Decrement remaining siblings on old generation; refcount-release StartPool entry when all G finish!
                 g = int(self.slot_group[i])
                 old_gen = int(self._slot_gen[i])
                 rem = self._group_gen_rem[g].get(old_gen, 1) - 1
                 if rem <= 0:
-                    _, old_eid = self._group_gen_entries[g].pop(old_gen, (0, -1))
+                    _, old_eid, _ = self._group_gen_entries[g].pop(old_gen, (0, -1, False))
                     self._group_gen_rem[g].pop(old_gen, None)
                     if old_eid >= 0:
-                        self._pending_release.append(old_eid)
+                        self._dec_eid_ref(old_eid)
                 else:
                     self._group_gen_rem[g][old_gen] = rem
 
                 # Advance this slot immediately to gen + 1 (shared across all G siblings of group g!)
                 new_gen = old_gen + 1
                 self._slot_gen[i] = new_gen
-                new_uid, new_eid = self._get_group_entry(g, new_gen)
+                new_uid, new_eid, new_is_fr = self._get_group_entry(g, new_gen)
                 self._slot_seed_uid[i] = new_uid
+                self._slot_ep_is_frontier[i] = new_is_fr
                 reset_start_ids[i] = new_eid
 
                 # Reset episode accumulators
@@ -457,10 +556,11 @@ class FoolGroupVecEnv:
             obs = self.env.reset(mask=dones, start_ids=reset_start_ids)
             self._sync_slot_trackers(obs, dones)
 
-            # Batch-release retired pool entries periodically
+            # Batch-release retired pool entries periodically (deduplicated safety)
             if len(self._pending_release) >= 32:
-                self.env.pool.release(self._pending_release)
+                rel_ids = list(dict.fromkeys(self._pending_release))
                 self._pending_release.clear()
+                self.env.pool.release(rel_ids)
 
         self._raw_obs = obs
         scaled_rew = raw_rew * rc.reward_scale

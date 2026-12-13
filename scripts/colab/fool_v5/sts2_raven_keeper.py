@@ -245,8 +245,10 @@ def launch_on_session(
         opt_lines.append("  --compile \\\\")
     opt_block = ("\n".join(opt_lines) + "\n") if opt_lines else ""
 
-    # Auto-scale minibatch for 16GB T4 vs 24-80GB L4/A100/H100
-    mb_eff = min(args.minibatch_size, 2048) if "T4" in label.upper() else args.minibatch_size
+    # Auto-scale minibatch & .NET GC memory budget for 16GB/12GB-RAM T4 vs 24-80GB L4/A100/H100
+    is_t4 = "T4" in label.upper()
+    mb_eff = min(args.minibatch_size, 2048) if is_t4 else args.minibatch_size
+    dotnet_mem = "4294967296" if is_t4 else "17179869184"
     cmd_mb = str(mb_eff)
     launch_py = Path("/tmp/sts2_fool_v5_launch.py")
     launch_py.write_text(f"""import os, shutil, subprocess
@@ -262,7 +264,7 @@ sh = f'''#!/usr/bin/env bash
 set -euo pipefail
 trap 'touch /content/sts2_fool_v5.done' EXIT
 export PYTHONUNBUFFERED=1
-export DOTNET_GCTotalPhysicalMemory=17179869184
+export DOTNET_GCTotalPhysicalMemory={dotnet_mem}
 export STS2VEC_AOT_LIB=/content/sts2-fool-v5/lib/Sts2Sim.Vec.so
 export PYTHONPATH=/content/sts2-fool-v5/sim/tools/vec:/content/sts2-fool-v5/sim/tools/train
 echo "=== [STS2 Fool v5 {args.wave_tag} {label} ncpu={{ncpu}} start=A{start_asc} seed_epoch={seed_epoch_eff}] $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
@@ -423,33 +425,8 @@ def try_upgrade_gpu(
         log(f"*** [GPU-UPGRADE SUCCESS] Migrated {old_sess} ({cur_label}) -> {new_sess} ({label}); slower VM stopped! ***")
         return new_sess
 
-    # Path 2: At a clean round boundary, if we couldn't snatch while holding L4 (or slot limit blocked),
-    # briefly release our L4 slot to deploy the newest bundle + retry A100+ with instant L4 fallback!
-    if at_round_boundary:
-        log(
-            f"*** [GPU-UPGRADE @ ROUND BOUNDARY] Active={n_act} ({names}, slot_blocked={slot_blocked}); "
-            f"syncing {old_sess} ({cur_label}) then probing A100+ with instant L4 fallback! ***"
-        )
-        sync_all(old_sess, work_dir, state, args)
-        stop_session(old_sess)
-        time.sleep(3)
-        _, u_base, _ = run(["colab", "--auth=adc", "usage"], timeout=25)
-        _, other_rate, _ = parse_usage_cu(u_base)
-        other_rate_f = float(other_rate or 0.0)
-        new_sess = provision_and_launch(work_dir, state, rem_min, args, baseline_other_rate=other_rate_f)
-        if new_sess is not None:
-            new_lbl = str(state.get("gpu_label") or "")
-            if gpu_rank(new_lbl) < cur_rank:
-                state["gpu_upgrades"] = int(state.get("gpu_upgrades", 0)) + 1
-                log(f"*** [GPU-UPGRADE SUCCESS @ BOUNDARY] Upgraded {cur_label} -> {new_lbl} ({new_sess})! ***")
-            else:
-                log(f"[GPU-UPGRADE @ BOUNDARY] Faster GPUs busy; cleanly resumed with latest bundle on {new_lbl} ({new_sess}).")
-            return new_sess
-        log("[GPU-UPGRADE @ BOUNDARY] Provision deferred; keeper will retry on next tick.")
-        state["session"] = "auto"
-        return "auto"
-
-    log(f"[GPU-UPGRADE] No A100+ available yet; continuing smoothly on {old_sess} ({cur_label}).")
+    # Strictly zero-downtime: NEVER drop a healthy running GPU before securing a faster one!
+    log(f"[GPU-UPGRADE] No faster GPU available yet; keeping {old_sess} ({cur_label}) running smoothly.")
     return None
 
 

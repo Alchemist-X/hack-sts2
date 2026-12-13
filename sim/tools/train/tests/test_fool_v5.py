@@ -152,3 +152,70 @@ def test_ppo_end_to_end_smoke_and_eval():
         sd_blend = blend_state_dicts(ck["model"], ck["model"], 0.5)
         for k in ck["model"]:
             assert torch.allclose(sd_blend[k], ck["model"][k])
+
+
+def test_frontier_snapshot_curriculum_and_auto_autopsy():
+    """Verify v5.2 Frontier Snapshot refcounting (env.snapshot + pool.release) and Auto-Autopsy tuning."""
+    from fool_v5.autopsy_tune import tune_next_round
+
+    # 1) Test Frontier Snapshot push, group consumption, eviction, and pool.release with zero leaks
+    env = FoolGroupVecEnv(
+        num_envs=16, group_size=8, ascension=0, frontier_frac=0.50,
+        seed_epoch=777, threads=4, step_cap=200,
+    )
+    obs = env.reset()
+    # Manually push 3 snapshots into act2/act3 queues to verify refcounting + eviction + release
+    env._front_cap = 2
+    env._push_frontier_snapshot(0, tier=2)
+    env._push_frontier_snapshot(1, tier=3)
+    env._push_frontier_snapshot(2, tier=3)
+    env._push_frontier_snapshot(3, tier=3)  # forces eviction of first act3 snapshot!
+    assert len(env._front_q_act3) == 2
+    assert len(env._pending_release) >= 1
+    rng = np.random.default_rng(7)
+    saw_frontier_ep = False
+    for _ in range(120):
+        cn = np.maximum(obs["cand_n"], 1)
+        acts = (rng.integers(0, 1000, size=16) % cn).astype(np.int32)
+        obs, rew, dones, eps = env.step(acts)
+        for ep in eps:
+            if ep.get("is_frontier"):
+                saw_frontier_ep = True
+    # Force a frontier group generation transition directly to verify snapshot assignment & refcount decrement
+    uid, eid, is_fr = env._get_group_entry(1, 999)
+    assert is_fr is True
+    assert env._eid_ref.get(eid, 0) >= 2
+    env._dec_eid_ref(eid)
+    assert env._eid_ref.get(eid, 0) >= 1
+    env.close()
+
+    # 2) Test Auto-Autopsy Closed-Loop Controller triggers cleanly on R2-like autopsy
+    with tempfile.TemporaryDirectory() as tmp:
+        mp = os.path.join(tmp, "metrics.jsonl")
+        with open(mp, "w", encoding="utf-8") as f:
+            for i in range(25):
+                f.write('{"kl": 0.004, "ev": 0.78, "pe": [0.46, 0.58, 0.39, 0.55, 0.47]}\n')
+        val_res = {
+            "win_rate": 0.0, "act1_boss_entered": 227, "act1_boss_won": 150,
+            "autopsy": {"smith_ratio": 0.13, "avg_final_deck": 23.5, "elites_won_per_game": 1.48},
+        }
+        tuned, reasons = tune_next_round(
+            ascension=0, mode="explore", base_lr=1.2e-4, base_lr_min=2.5e-5, base_clip=0.16,
+            base_pe_targets="0.50,0.58,0.40,0.58,0.48", base_rare_eps=0.05, base_crit_wu=0,
+            val_res=val_res, best_val_wr=0.0, latest_val_wr=0.0, metrics_path=mp,
+        )
+        assert tuned["lr"] > 1.2e-4, "low KL should boost lr"
+        assert tuned["frontier_frac"] == 0.30, "A1B=66% & WR=0% should activate frontier_frac=0.30"
+        assert tuned["rare_skip_eps"] > 0.0, "deck 23.5 should activate unbiased SkipCard IS"
+        assert tuned["rare_relic_eps"] > 0.0, "non-polish should activate unbiased ShopRelic IS"
+        assert tuned["rare_eps"] >= 0.065, "low smith_ratio should boost rare_eps"
+        assert len(reasons) >= 4
+        # Polish mode must cleanly turn OFF frontier_frac and rare_skip/relic!
+        tuned_p, _ = tune_next_round(
+            ascension=10, mode="polish_s0", base_lr=3.5e-5, base_lr_min=5e-6, base_clip=0.13,
+            base_pe_targets="0.30,0.34,0.22,0.34,0.28", base_rare_eps=0.0, base_crit_wu=0,
+            val_res=val_res, best_val_wr=0.48, latest_val_wr=0.48, metrics_path=mp,
+        )
+        assert tuned_p["frontier_frac"] == 0.0
+        assert tuned_p["rare_skip_eps"] == 0.0
+        assert tuned_p["rare_relic_eps"] == 0.0

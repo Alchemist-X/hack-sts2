@@ -33,6 +33,7 @@ from .eval_fool import (
 )
 from .net import FoolNetV5, FoolNetConfig
 from .ppo import save_weights_only
+from .autopsy_tune import tune_next_round
 
 
 DEFAULT_STAGE_TARGETS = {
@@ -183,11 +184,16 @@ def run_gauntlet(args: argparse.Namespace) -> None:
         best_val_wr = 0.0
         best_val_prog = 0.0
         init_val_wr = 0.0
+        last_val_res = None
+        last_latest_wr = -1.0
+        last_metrics_path = None
         if cur_ckpt and os.path.isfile(cur_ckpt):
             zs = eval_ckpt_on_games(cur_ckpt, val_games, device, amp_dtype, args.threads, args.dll, f"ZS {val_tag}")
             init_val_wr = zs["win_rate"]
             best_val_wr = zs["win_rate"]
             best_val_prog = zs["mean_progress"]
+            last_val_res = zs
+            last_latest_wr = zs["win_rate"]
             shutil.copy2(cur_ckpt, best_val_ckpt)
             save_weights_only(cur_ckpt, best_val_w_ckpt)
         else:
@@ -261,6 +267,35 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 rare_eps, grpo_c, sil_c, crit_wu = 0.0, 0.12, 0.008, 0
                 polish_streak += 1
 
+            # Auto-Autopsy Closed-Loop Controller (v5.2): tune A-class hyperparams, IS exploration & Frontier Snapshots!
+            tuned, tune_reasons = tune_next_round(
+                ascension=asc,
+                mode=mode,
+                base_lr=lr,
+                base_lr_min=lr_min,
+                base_clip=clip,
+                base_pe_targets=pe_t,
+                base_rare_eps=rare_eps,
+                base_crit_wu=crit_wu,
+                val_res=last_val_res,
+                best_val_wr=best_val_wr,
+                latest_val_wr=last_latest_wr,
+                metrics_path=last_metrics_path,
+            )
+            lr = tuned["lr"]
+            lr_min = tuned["lr_min"]
+            clip = tuned["clip_coef"]
+            pe_t = tuned["phase_ent_targets"]
+            rare_eps = tuned["rare_eps"]
+            rare_skip_eps = tuned["rare_skip_eps"]
+            rare_relic_eps = tuned["rare_relic_eps"]
+            crit_wu = tuned["critic_warmup_updates"]
+            critic_lr_mult = tuned["critic_lr_mult"]
+            frontier_frac = tuned["frontier_frac"]
+            sil_late_boost = tuned["sil_late_boost"]
+            if tune_reasons:
+                print(f"[AUTO-AUTOPSY] {stage_key} R{rnd}: " + " | ".join(tune_reasons), flush=True)
+
             # Smart replay tier on hard Ascension jumps
             rep_asc = None
             rep_frac = 0.0
@@ -291,14 +326,19 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 "--max-minutes", f"{rnd_min:.1f}",
                 "--lr", f"{lr:.2e}",
                 "--lr-min", f"{lr_min:.2e}",
+                "--critic-lr-mult", f"{critic_lr_mult:.2f}",
                 "--clip-coef", f"{clip:.2f}",
                 "--critic-warmup-updates", str(crit_wu),
                 "--grpo-coef", f"{grpo_c:.3f}",
                 "--sil-coef", f"{sil_c:.4f}",
+                "--sil-late-boost", f"{sil_late_boost:.2f}",
+                "--frontier-frac", f"{frontier_frac:.3f}",
                 "--aux-buf-every", str(aux_every),
                 "--phase-ent-targets", pe_t,
                 "--phase-ent-end-scale", f"{pe_end:.2f}",
                 "--rare-eps", f"{rare_eps:.3f}",
+                "--rare-skip-eps", f"{rare_skip_eps:.3f}",
+                "--rare-relic-eps", f"{rare_relic_eps:.3f}",
                 "--eval-every", str(args.eval_every),
                 "--dev-games", str(args.dev_games),
                 "--ema-decay", "0.992",
@@ -319,7 +359,7 @@ def run_gauntlet(args: argparse.Namespace) -> None:
 
             print(
                 f"\n[GAUNTLET] {stage_key} Round {rnd}/{max_rounds} mode={mode} "
-                f"lr={lr:.1e}->{lr_min:.1e} rep={rep_asc}({rep_frac:.2f}) min={rnd_min:.0f}m",
+                f"lr={lr:.1e}->{lr_min:.1e} rep={rep_asc}({rep_frac:.2f}) frontier={frontier_frac:.2f} min={rnd_min:.0f}m",
                 flush=True,
             )
             rc = subprocess.run(cmd).returncode
@@ -389,6 +429,11 @@ def run_gauntlet(args: argparse.Namespace) -> None:
             st_rec["best_val_prog"] = best_val_prog
             if best_rnd_res and "autopsy" in best_rnd_res:
                 st_rec["last_autopsy"] = best_rnd_res["autopsy"]
+            if tune_reasons:
+                st_rec["last_auto_tune"] = tune_reasons
+            last_val_res = best_rnd_res or last_val_res
+            last_latest_wr = latest_val_wr
+            last_metrics_path = os.path.join(rnd_dir, "metrics.jsonl")
             summary["active_stage_asc"] = asc
             summary["total_rounds_done"] = sum(int(v.get("rounds", 0)) for v in summary.get("stages", {}).values())
             summary["last_round_finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
