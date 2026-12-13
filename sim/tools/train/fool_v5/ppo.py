@@ -516,8 +516,12 @@ def train(args: argparse.Namespace) -> dict:
         time_frac = (elapsed_m / args.max_minutes) if args.max_minutes > 0 else 0.0
         frac = min(1.0, max(step_frac, time_frac))
         lr_now = args.lr_min + 0.5 * (args.lr - args.lr_min) * (1.0 + math.cos(math.pi * frac))
-        if keep_optim_active and upd <= 8:
-            lr_now *= 0.2 + 0.8 * (upd / 8.0)
+        # Always warm up Actor LR for 8 updates after critic_warmup whenever resuming pretrained weights!
+        # Prevents fresh-AdamW KL spikes (e.g. kl=0.049) right after weights-only GPU handoff!
+        if args.resume and upd > args.critic_warmup_updates:
+            actor_upd = upd - args.critic_warmup_updates
+            if actor_upd <= 8:
+                lr_now *= 0.2 + 0.8 * (actor_upd / 8.0)
 
         for pg in actor_opt.param_groups:
             pg["lr"] = lr_now
