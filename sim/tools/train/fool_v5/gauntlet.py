@@ -248,7 +248,7 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 mode = "explore"
                 lr, lr_min, clip = 8.0e-5, 2.0e-5, 0.16
                 pe_t, pe_end, rare_eps = "0.26,0.56,0.36,0.54,0.44", 1.0, 0.05
-                grpo_c, sil_c, crit_wu = 0.18, 0.020, 5 if rnd == 1 else 0
+                grpo_c, sil_c, crit_wu = 0.18, 0.025, 8 if rnd == 1 else 0
                 polish_streak = 0
             elif gap > 0.08:
                 mode = "adapt"
@@ -320,8 +320,10 @@ def run_gauntlet(args: argparse.Namespace) -> None:
             if mode.startswith("polish"):
                 ei_coef_rnd = 0.08 if mode == "polish_s0" else 0.04
                 ei_states_rnd = min(ei_states_rnd, 4)
+                strat_c = 0.10
             else:
                 ei_coef_rnd = args.ei_coef
+                strat_c = 0.25
             cmd = [
                 sys.executable, "-u", "-m", "fool_v5.ppo",
                 "--save-dir", rnd_dir,
@@ -342,6 +344,7 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 "--clip-coef", f"{clip:.2f}",
                 "--critic-warmup-updates", str(crit_wu),
                 "--grpo-coef", f"{grpo_c:.3f}",
+                "--strat-rloo-coef", f"{strat_c:.3f}",
                 "--sil-coef", f"{sil_c:.4f}",
                 "--sil-late-boost", f"{sil_late_boost:.2f}",
                 "--sil-bootstrap-bosses", "0",
@@ -516,10 +519,10 @@ def main():
     p.add_argument("--d-model", type=int, default=256)
     p.add_argument("--eval-every", type=int, default=25)
     p.add_argument("--dev-games", type=int, default=128)
-    p.add_argument("--ei-states", type=int, default=16)
+    p.add_argument("--ei-states", type=int, default=20)
     p.add_argument("--ei-k", type=int, default=4)
     p.add_argument("--ei-r", type=int, default=4)
-    p.add_argument("--ei-coef", type=float, default=0.22)
+    p.add_argument("--ei-coef", type=float, default=0.25)
     p.add_argument("--compile", action="store_true")
     args = p.parse_args()
     run_gauntlet(args)

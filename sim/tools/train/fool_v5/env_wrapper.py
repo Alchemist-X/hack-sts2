@@ -30,22 +30,24 @@ from .pack import ObsPacker, MAX_CANDS
 
 @dataclass
 class RewardConfig:
-    # v5.4 Uncompressed Strictly-Positive Monotone Scale:
-    # Floor1->Act1Boss (~0.44) -> Act2Boss (~0.96) -> Act3Boss1 (~1.54) -> Win (~3.05)
-    # 3.2x stronger per-floor critic gradient in Act 2/3, zero flat negative death cliff,
-    # and Win (+1.50) still strictly dominates dying at Act 2/3!
-    win_reward: float = 60.0
+    # v5.5 Win-Dominant + Strictly-Monotone Act 3 Boss Credit Scale:
+    # Act1Clear (~0.29) -> Act2Clear (~0.72) -> Act3Boss1 (~1.29) -> Win (~3.79)
+    # Winning (+2.50 bonus) strictly crushes Act 1/2 floor-farming (+0.011/floor) so long-term
+    # Power drafting & deck discipline strictly dominate Act-1 common-attack bloat!
+    win_reward: float = 100.0
     act1_boss_bonus: float = 4.0
-    act2_boss_bonus: float = 7.2
-    act3_boss1_bonus: float = 10.0
-    floor_reward: float = 0.80
-    elite_bonus: float = 0.60
+    act2_boss_bonus: float = 10.0
+    act3_boss1_bonus: float = 16.0
+    act3_boss_dmg_bonus: float = 12.0     # death-only partial credit in Act 3 Boss (max +0.30 << +2.50 Win, zero inversion!)
+    floor_reward: float = 0.45
+    elite_bonus: float = 0.70
     loss_base_penalty: float = 0.0
     loss_early_act_penalty: float = 0.0
     potion_hoard_penalty: float = -0.40   # mild loss-only penalty (+ includes mid-combat discards to prevent DiscardPotion exploit!)
-    gold_hoard_scale: float = -0.012      # * clamp(gold - 100, 0, 250) on Act 2+ death (loss-only)
+    gold_hoard_scale: float = -0.010      # * clamp(gold - 100, 0, 250) on Act 2+ death (loss-only)
+    shoot_fizzle_penalty: float = -0.10   # tiny exact no-op penalty strictly on 0-arrow Shoot fizzles (-0.0025 scaled)
     trunc_penalty: float = -8.0
-    reward_scale: float = 0.025           # scales win +60.0 -> +1.50, floor +0.80 -> +0.020
+    reward_scale: float = 0.025           # scales win +100.0 -> +2.50, floor +0.45 -> +0.01125
 
 
 def load_forbidden_seeds(seedsets_dir: str | None = None) -> set[str]:
@@ -211,6 +213,9 @@ class FoolGroupVecEnv:
         self._ep_removals = np.zeros(self.num_envs, dtype=np.int32)
         self._ep_shoot_fizzles = np.zeros(self.num_envs, dtype=np.int32)
         self._combat_pot_discards = np.zeros(self.num_envs, dtype=np.int32)
+        self._last_step_fizzle = np.zeros(self.num_envs, dtype=np.float32)
+        self._prev_a3_boss_hp = np.zeros(self.num_envs, dtype=np.float32)
+        self._ep_a3_boss_dmg = np.zeros(self.num_envs, dtype=np.float32)
 
         # Lookup column indices
         self._gi = self.schema.cols("global_i")
@@ -327,6 +332,10 @@ class FoolGroupVecEnv:
         self._prev_is_combat[ar] = (gi[ar, 57] != 0)
         self._prev_usable_pots[ar] = (potions[ar, :4, 1] > 0).sum(axis=1)
         self._prev_gold[ar] = gi[ar, 11]
+        en_ar = obs["enemies"][ar]
+        en_hp_ar = np.where(en_ar[:, :, 0] > 0, np.maximum(0, en_ar[:, :, 3]), 0).sum(axis=1).astype(np.float32)
+        in_a3b_ar = (gi[ar, 3] == 2) & (rtype == 7) & (gi[ar, 57] != 0)
+        self._prev_a3_boss_hp[ar] = np.where(in_a3b_ar, en_hp_ar, 0.0)
 
     def reset(self) -> dict[str, np.ndarray]:
         """Reset all N slots to initial group-shared seeds and return raw obs."""
@@ -363,6 +372,8 @@ class FoolGroupVecEnv:
         self._ep_removals[:] = 0
         self._ep_shoot_fizzles[:] = 0
         self._combat_pot_discards[:] = 0
+        self._last_step_fizzle[:] = 0.0
+        self._ep_a3_boss_dmg[:] = 0.0
         return obs
 
     def _record_action_telemetry(self, actions: np.ndarray) -> None:
@@ -381,6 +392,7 @@ class FoolGroupVecEnv:
         arr_ret = obs["arrows"][:, 1]
         fizzle = is_play & (self.packer.tag_shoot[cid] > 0.5) & (arr_ret == 0)
         self._ep_shoot_fizzles += fizzle.astype(np.int32)
+        self._last_step_fizzle = fizzle.astype(np.float32)
 
         # Anti-exploit: track mid-combat DiscardPotion so discarding cannot dodge potion_hoard_penalty!
         in_comb_now = obs["global_i"][:, 57] != 0
@@ -438,6 +450,19 @@ class FoolGroupVecEnv:
 
         raw_rew = np.zeros(self.num_envs, dtype=np.float32)
         live = ~dones
+
+        # Exact 0-arrow Shoot no-op penalty (tiny, mathematically strictly dominated action!)
+        if rc.shoot_fizzle_penalty != 0.0:
+            raw_rew += self._last_step_fizzle * rc.shoot_fizzle_penalty
+
+        # Accumulate cumulative Act 3 Boss HP stripped (counts multi-phase TestSubject 100+200+300=600 HP cleanly!)
+        in_a3b_prev = live & (self._prev_act == 2) & self._prev_in_boss & self._prev_is_combat
+        if in_a3b_prev.any():
+            en_cur = obs["enemies"]
+            cur_ehp = np.where(en_cur[:, :, 0] > 0, np.maximum(0, en_cur[:, :, 3]), 0).sum(axis=1).astype(np.float32)
+            # Only accumulate positive drops (boss respawn raises cur_ehp > prev -> 0 delta, then strips next phase!)
+            d_boss_dmg = np.where(in_a3b_prev & (self._prev_a3_boss_hp > 0.0), np.maximum(0.0, self._prev_a3_boss_hp - cur_ehp), 0.0)
+            self._ep_a3_boss_dmg += d_boss_dmg
 
         # Floor delta
         d_floor = np.where(live, np.maximum(0, cur_floor - self._prev_floor), 0)
@@ -526,6 +551,9 @@ class FoolGroupVecEnv:
                             term_r += rc.potion_hoard_penalty * float(eff_pots)
                     if act1 >= 2 and self._prev_gold[i] > 100:
                         term_r += rc.gold_hoard_scale * float(min(250, max(0, int(self._prev_gold[i]) - 100)))
+                    if ep_act0 == 2 and self._prev_in_boss[i] and self._ep_a3_boss_dmg[i] > 0.0 and rc.act3_boss_dmg_bonus > 0.0:
+                        a3_dmg_f = min(1.0, float(self._ep_a3_boss_dmg[i]) / 600.0)
+                        term_r += rc.act3_boss_dmg_bonus * a3_dmg_f
 
                 raw_rew[i] += term_r
                 tot_raw = float(self._ep_return_raw[i] + term_r)
@@ -536,6 +564,7 @@ class FoolGroupVecEnv:
                 act_r = int(self._prev_act_rooms[i])
                 prog = compute_protocol_progress(win, ep_act0, act_f, act_r, asc_i)
                 ext_prog = 1.0 if win else (0.985 if (asc_i >= 10 and bosses_i >= 3) else prog)
+                a3_dmg_frac_ep = 1.0 if win else min(1.0, float(self._ep_a3_boss_dmg[i]) / 600.0)
 
                 completed_eps.append({
                     "slot": i,
@@ -546,6 +575,7 @@ class FoolGroupVecEnv:
                     "win": 1.0 if win else 0.0,
                     "progress": prog,
                     "ext_progress": ext_prog,
+                    "a3_boss_dmg_frac": a3_dmg_frac_ep,
                     "ep_return": tot_scaled,
                     "floor": ep_floor,
                     "act": ep_act0 + 1,
@@ -590,6 +620,7 @@ class FoolGroupVecEnv:
                 self._ep_removals[i] = 0
                 self._ep_shoot_fizzles[i] = 0
                 self._combat_pot_discards[i] = 0
+                self._ep_a3_boss_dmg[i] = 0.0
 
             # Reset ONLY the finished slots onto their new group-shared seeds
             if self.ei_scratch_slots > 0:

@@ -194,6 +194,111 @@ class CompactRingBuffer:
         return t_obs, t_act, t_tgt
 
 
+class StratRLOOBuffer:
+    """Fresh FIFO buffer for Full-Horizon Strategic Same-Seed RLOO (v5.5).
+
+    Stores ONLY non-combat strategic decisions (CardReward, Rewards, Shop, RestSite, Map,
+    Treasure, Event, Prompt) from completed Floor-1 episodes along with their exact rollout
+    `old_lp`, `is_w`, and full-run undiscounted same-seed G=8 RLOO advantage `a_rloo`.
+    Fixes the 128-step horizon truncation & 10:1 combat step dilution so Act 1/2 deckbuilding
+    receives direct counterfactual credit from Act 3 Boss damage & Victory!
+    """
+
+    def __init__(self, capacity: int = 8192, max_cands: int = MAX_CANDS):
+        self.capacity = int(capacity)
+        self.max_cands = int(max_cands)
+        self.size = 0
+        self.ptr = 0
+        self._allocated = False
+        self.data: dict[str, np.ndarray] = {}
+        self.actions = np.zeros(self.capacity, dtype=np.int64)
+        self.old_lp = np.zeros(self.capacity, dtype=np.float32)
+        self.is_w = np.ones(self.capacity, dtype=np.float32)
+        self.adv = np.zeros(self.capacity, dtype=np.float32)
+
+    def _ensure_alloc(self, sample_packed: dict[str, np.ndarray]) -> None:
+        if self._allocated:
+            return
+        for k in PACK_KEYS:
+            arr = sample_packed[k]
+            shape = list(arr.shape)
+            shape[0] = self.capacity
+            if k in CAND_PACK_KEYS:
+                shape[1] = self.max_cands
+            dtype = np.float16 if k in FLOAT_PACK_KEYS else arr.dtype
+            self.data[k] = np.zeros(tuple(shape), dtype=dtype)
+        self._allocated = True
+
+    def add_batch(
+        self,
+        packed_s: dict[str, np.ndarray],
+        actions: np.ndarray,
+        old_lp: np.ndarray,
+        is_w: np.ndarray,
+        adv: np.ndarray,
+    ) -> None:
+        m = int(actions.shape[0])
+        if m <= 0:
+            return
+        self._ensure_alloc(packed_s)
+        if m >= self.capacity:
+            sl = slice(m - self.capacity, m)
+            packed_s = {k: v[sl] for k, v in packed_s.items()}
+            actions, old_lp, is_w, adv = actions[sl], old_lp[sl], is_w[sl], adv[sl]
+            m = self.capacity
+        end = self.ptr + m
+        if end <= self.capacity:
+            sl = slice(self.ptr, end)
+            for k in PACK_KEYS:
+                v = _pad_cand_to_max(packed_s[k], self.max_cands) if k in CAND_PACK_KEYS else packed_s[k]
+                self.data[k][sl] = v.astype(np.float16) if k in FLOAT_PACK_KEYS else v
+            self.actions[sl] = actions
+            self.old_lp[sl] = old_lp
+            self.is_w[sl] = is_w
+            self.adv[sl] = adv
+        else:
+            first = self.capacity - self.ptr
+            second = m - first
+            for k in PACK_KEYS:
+                v = _pad_cand_to_max(packed_s[k], self.max_cands) if k in CAND_PACK_KEYS else packed_s[k]
+                if k in FLOAT_PACK_KEYS:
+                    v = v.astype(np.float16)
+                self.data[k][self.ptr :] = v[:first]
+                self.data[k][:second] = v[first:]
+            self.actions[self.ptr :] = actions[:first]
+            self.actions[:second] = actions[first:]
+            self.old_lp[self.ptr :] = old_lp[:first]
+            self.old_lp[:second] = old_lp[first:]
+            self.is_w[self.ptr :] = is_w[:first]
+            self.is_w[:second] = is_w[first:]
+            self.adv[self.ptr :] = adv[:first]
+            self.adv[:second] = adv[first:]
+        self.ptr = (self.ptr + m) % self.capacity
+        self.size = min(self.capacity, self.size + m)
+
+    def sample(
+        self, batch_size: int, rng: np.random.Generator, device: torch.device
+    ) -> tuple[list[torch.Tensor], torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        idx = rng.integers(0, self.size, size=batch_size)
+        cm_s = self.data["cand_mask"][idx]
+        k_raw = int(cm_s.sum(axis=1).max())
+        k_mb = 16 if k_raw <= 16 else (32 if k_raw <= 32 else (48 if k_raw <= 48 else self.max_cands))
+        nb = (device.type == "cuda")
+        t_obs: list[torch.Tensor] = []
+        for k in PACK_KEYS:
+            arr = self.data[k][idx]
+            if k in CAND_PACK_KEYS and arr.shape[1] > k_mb:
+                arr = arr[:, :k_mb]
+            if k in FLOAT_PACK_KEYS:
+                arr = arr.astype(np.float32)
+            t_obs.append(torch.from_numpy(np.ascontiguousarray(arr)).to(device, non_blocking=nb))
+        t_act = torch.from_numpy(np.ascontiguousarray(self.actions[idx])).to(device, non_blocking=nb)
+        t_lp = torch.from_numpy(np.ascontiguousarray(self.old_lp[idx])).to(device, non_blocking=nb)
+        t_iw = torch.from_numpy(np.ascontiguousarray(self.is_w[idx])).to(device, non_blocking=nb)
+        t_adv = torch.from_numpy(np.ascontiguousarray(self.adv[idx])).to(device, non_blocking=nb)
+        return t_obs, t_act, t_lp, t_iw, t_adv
+
+
 def save_weights_only(ckpt_path: str, out_path: str) -> None:
     """Write a compact weights+cfg+meta checkpoint (no optimizer states) for fast upload/resume."""
     ck = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -279,8 +384,10 @@ def train(args: argparse.Namespace) -> dict:
         act1_boss_bonus=args.act1_boss_bonus,
         act2_boss_bonus=args.act2_boss_bonus,
         act3_boss1_bonus=args.act3_boss1_bonus,
+        act3_boss_dmg_bonus=args.act3_boss_dmg_bonus,
         floor_reward=args.floor_reward,
         elite_bonus=args.elite_bonus,
+        shoot_fizzle_penalty=args.shoot_fizzle_penalty,
         reward_scale=args.reward_scale,
     )
     env = FoolGroupVecEnv(
@@ -350,8 +457,8 @@ def train(args: argparse.Namespace) -> dict:
             base_actor_p.append(p)
     actor_groups = [{"params": base_actor_p, "lr": args.lr, "lr_mult": 1.0}]
     if eff_actor_p:
-        # v5.4.3: Dual-Clip PPO + target_kl=0.025 safely guard KL, so wake EffectEncoder/eff_*_proj at 1.25x LR!
-        actor_groups.append({"params": eff_actor_p, "lr": args.lr * 1.25, "lr_mult": 1.25})
+        # v5.5: Dual-Clip PPO + target_kl=0.025 safely guard KL; wake EffectEncoder/eff_*_proj at 2.0x LR!
+        actor_groups.append({"params": eff_actor_p, "lr": args.lr * 2.0, "lr_mult": 2.0})
     actor_opt = torch.optim.AdamW(actor_groups, lr=args.lr, eps=1e-5, weight_decay=args.weight_decay, fused=use_fused)
     critic_opt = torch.optim.AdamW(critic_params, lr=args.lr * args.critic_lr_mult, eps=1e-5, weight_decay=args.weight_decay, fused=use_fused)
     keep_optim_active = False
@@ -359,10 +466,9 @@ def train(args: argparse.Namespace) -> dict:
         try:
             actor_opt.load_state_dict(loaded_ckpt["actor_opt"])
             critic_opt.load_state_dict(loaded_ckpt["critic_opt"])
-            # Explicitly apply current lr_mult values (don't inherit stale 0.30 from v5.4.2 checkpoints!)
             actor_opt.param_groups[0]["lr_mult"] = 1.0
             if len(actor_opt.param_groups) > 1:
-                actor_opt.param_groups[1]["lr_mult"] = 1.25
+                actor_opt.param_groups[1]["lr_mult"] = 2.0
             keep_optim_active = True
             print("[FOOL-V5] Restored Actor & Critic AdamW optimizer states (--keep-optim)")
         except Exception as e:
@@ -398,9 +504,10 @@ def train(args: argparse.Namespace) -> dict:
         dev_games = make_disjoint_val_games(args.ascension, args.dev_games, prefix="V5DEV")
         dev_tag = f"dev-a{args.ascension}-s{args.dev_games}"
 
-    # Ring buffers for Dual-Critic outcome_buf, Pivotal-Seed SIL, and Online Combat EI
+    # Ring buffers for Dual-Critic outcome_buf, Pivotal-Seed SIL, Online Combat EI, and Full-Horizon Strat RLOO
     outcome_buf = CompactRingBuffer(args.outcome_cap, max_cands=MAX_CANDS, uniform_weights=True)
     sil_buf = CompactRingBuffer(args.sil_cap, max_cands=MAX_CANDS, uniform_weights=False)
+    strat_buf = StratRLOOBuffer(capacity=args.strat_cap, max_cands=MAX_CANDS)
     ei_buf = EIBuffer(capacity=args.ei_cap, max_cands=MAX_CANDS)
     ei_runner: CombatExpertIterator | None = None
     if args.ei_states > 0 and ei_scratch > 0:
@@ -418,8 +525,9 @@ def train(args: argparse.Namespace) -> dict:
         )
 
     # Same-Seed RLOO/GRPO outcome tracker (LRU capped at 8192 seeds)
-    seed_outcomes: OrderedDict[int, list[tuple[float, float, float]]] = OrderedDict()
-    pending_wins: dict[int, list[tuple[dict[str, np.ndarray], np.ndarray, float, int]]] = {}
+    seed_outcomes: OrderedDict[int, list[tuple[float, float, float, float]]] = OrderedDict()
+    pending_wins: dict[int, list[tuple[dict[str, np.ndarray], np.ndarray, np.ndarray, float, int, bool]]] = {}
+    pending_strat: dict[int, list[tuple[dict[str, np.ndarray], np.ndarray, np.ndarray, np.ndarray, float]]] = {}
     recent_wins: deque[float] = deque(maxlen=512)
     recent_front_wins: deque[float] = deque(maxlen=512)
     recent_progs: deque[float] = deque(maxlen=512)
@@ -442,36 +550,66 @@ def train(args: argparse.Namespace) -> dict:
     def flush_pending_seed(suid: int) -> None:
         outs = seed_outcomes.get(suid)
         pws = pending_wins.pop(suid, None)
+        pstr = pending_strat.pop(suid, None)
+
+        # v5.5 Full-Horizon Strategic Same-Seed RLOO: push Floor 1->51 non-combat choices with exact G=8 LOO advantage!
+        # Frame-weighted zero-centering guarantees longer surviving siblings cannot bias mean(adv) > 0!
+        if pstr and len(pstr) >= 4:
+            scores = np.array([item[4] for item in pstr], dtype=np.float32)
+            lens = np.array([int(item[1].shape[0]) for item in pstr], dtype=np.float32)
+            m_s = scores.shape[0]
+            sum_s = float(scores.sum())
+            loo_adv = (scores - (sum_s - scores) / max(1, m_s - 1)).astype(np.float32)
+            tot_l = float(lens.sum())
+            if tot_l > 0.0:
+                w_mean = float((loo_adv * lens).sum()) / tot_l
+                loo_c = loo_adv - w_mean
+                w_std = float(np.sqrt(float(((loo_c ** 2) * lens).sum()) / tot_l))
+                if w_std > 1e-4:
+                    loo_norm = np.clip(loo_c / (w_std + 1e-6), -2.5, 2.5)
+                    for idx_s, (ps_ep, as_ep, lps_ep, iws_ep, _) in enumerate(pstr):
+                        L_s = as_ep.shape[0]
+                        if L_s > 0:
+                            strat_buf.add_batch(ps_ep, as_ep, lps_ep, iws_ep, np.full(L_s, float(loo_norm[idx_s]), dtype=np.float32))
+
         if not outs or not pws:
             return
         m = len(outs)
-        k_wins = sum(1 for w, _, _ in outs if w > 0.5)
+        k_wins = sum(1 for w, _, _, _ in outs if w > 0.5)
         cur_wr = float(np.mean(recent_wins)) if len(recent_wins) >= 32 else 0.0
 
-        # Separate real wins vs bootstrap Act 2+ boss clears
-        real_wins = [item for item in pws if item[2] > 0.5]
+        # Separate genuine Floor-1 full-run wins vs Act-3 Frontier snapshot wins (v5.5: never let Frontier drown Floor-1!)
+        real_wins = [item for item in pws if item[3] > 0.5]
         if real_wins:
             if k_wins >= m and m >= 4:
-                base_wt = 0.15
-                kp = 0.10
+                base_wt = 0.20
+                kp = 0.12
             else:
-                base_wt = 1.5 * (1.0 - k_wins / max(1, m)) + 0.25
+                base_wt = 2.0 * (1.0 - k_wins / max(1, m)) + 0.35
                 kp = 1.0
-            for p_ep, a_ep, _, _ in real_wins:
-                if kp < 1.0 and rng.random() > kp:
-                    continue
+            for p_ep, a_ep, ep_ep, _, _, is_fr_win in real_wins:
+                if is_fr_win:
+                    # Throttle Frontier wins to 8% & low weight so Floor-1 full-run winning decks dominate sil_buf!
+                    if rng.random() > 0.08:
+                        continue
+                    wt0 = 0.35
+                else:
+                    if kp < 1.0 and rng.random() > kp:
+                        continue
+                    wt0 = base_wt
                 L = a_ep.shape[0]
-                wts = np.full(L, base_wt, dtype=np.float32)
-                # Act 2-3 late-game 1.8x SIL boost (global_f[:, 14] = act_idx / 2.0 >= 0.49 => Act 2/3!)
+                wts = np.full(L, wt0, dtype=np.float32)
                 late_mask = p_ep["global_f"][:, 14] >= 0.49
                 wts[late_mask] *= args.sil_late_boost
+                if not is_fr_win:
+                    # 2x weight on non-combat deckbuilding steps inside genuine Floor-1 winning runs!
+                    wts[ep_ep != 0] *= 2.0
                 sil_buf.add_batch(p_ep, a_ep, np.ones(L, dtype=np.float32), wts)
         elif cur_wr < 0.05 and args.sil_bootstrap_bosses > 0:
-            # Bootstrap fallback when WR < 5%: imitate best Act 2+ boss-clear trajectory on this seed
-            cands = [item for item in pws if item[3] >= args.sil_bootstrap_bosses]
+            cands = [item for item in pws if (not item[5]) and item[4] >= args.sil_bootstrap_bosses]
             if cands and rng.random() < 0.50:
-                best_item = max(cands, key=lambda x: x[3])
-                p_ep, a_ep, _, _ = best_item
+                best_item = max(cands, key=lambda x: x[4])
+                p_ep, a_ep, ep_ep, _, _, _ = best_item
                 L = a_ep.shape[0]
                 wts = np.full(L, 0.50, dtype=np.float32)
                 late_mask = p_ep["global_f"][:, 14] >= 0.49
@@ -514,6 +652,9 @@ def train(args: argparse.Namespace) -> dict:
         ring_obs.append(b_o)
     ring_act = [np.empty((T, N), dtype=np.int64) for _ in range(hist_ring_len)]
     ring_uid = [np.zeros((T, N), dtype=np.int64) for _ in range(hist_ring_len)]
+    ring_logp = [np.empty((T, N), dtype=np.float32) for _ in range(hist_ring_len)]
+    ring_is_w = [np.ones((T, N), dtype=np.float32) for _ in range(hist_ring_len)]
+    ring_ep = [np.zeros((T, N), dtype=np.int64) for _ in range(hist_ring_len)]
     hist_order: deque[int] = deque(maxlen=hist_ring_len)
 
     buf_logp = np.empty((T, N), dtype=np.float32)
@@ -525,8 +666,8 @@ def train(args: argparse.Namespace) -> dict:
     buf_step_act = np.empty((T, N), dtype=np.int32)
     buf_step_ff = np.empty((T, N), dtype=np.float32)
 
-    def _harvest_episode(slot_i: int, target_uid: int, cur_ring_idx: int, cur_t: int) -> tuple[dict[str, np.ndarray], np.ndarray]:
-        chunks_local: list[tuple[dict[str, np.ndarray], np.ndarray]] = []
+    def _harvest_episode(slot_i: int, target_uid: int, cur_ring_idx: int, cur_t: int) -> tuple[dict[str, np.ndarray], np.ndarray, np.ndarray]:
+        chunks_local: list[tuple[dict[str, np.ndarray], np.ndarray, np.ndarray]] = []
         for r_idx in hist_order:
             uid_col = ring_uid[r_idx][: cur_t + 1, slot_i] if r_idx == cur_ring_idx else ring_uid[r_idx][:, slot_i]
             rows = np.flatnonzero(uid_col == target_uid)
@@ -534,13 +675,50 @@ def train(args: argparse.Namespace) -> dict:
                 r0, r1 = int(rows[0]), int(rows[-1]) + 1
                 p_seg = {k: ring_obs[r_idx][k][r0:r1, slot_i] for k in PACK_KEYS}
                 a_seg = ring_act[r_idx][r0:r1, slot_i]
-                chunks_local.append((p_seg, a_seg))
+                ep_seg = ring_ep[r_idx][r0:r1, slot_i]
+                chunks_local.append((p_seg, a_seg, ep_seg))
         if not chunks_local:
-            # Fallback empty safety (should never trigger)
             p_seg = {k: ring_obs[cur_ring_idx][k][cur_t : cur_t + 1, slot_i] for k in PACK_KEYS}
             a_seg = ring_act[cur_ring_idx][cur_t : cur_t + 1, slot_i]
-            chunks_local.append((p_seg, a_seg))
-        return _concat_slot_chunks(chunks_local, args.frame_cap)
+            ep_seg = ring_ep[cur_ring_idx][cur_t : cur_t + 1, slot_i]
+            chunks_local.append((p_seg, a_seg, ep_seg))
+        p_out, a_out = _concat_slot_chunks([(c[0], c[1]) for c in chunks_local], args.frame_cap)
+        ep_all = chunks_local[0][2] if len(chunks_local) == 1 else np.concatenate([c[2] for c in chunks_local], axis=0)
+        if ep_all.shape[0] > args.frame_cap:
+            ep_all = ep_all[ep_all.shape[0] - args.frame_cap :]
+        return p_out, a_out, ep_all
+
+    def _harvest_strat(
+        slot_i: int, target_uid: int, cur_ring_idx: int, cur_t: int
+    ) -> tuple[dict[str, np.ndarray], np.ndarray, np.ndarray, np.ndarray] | None:
+        """Harvest ALL non-combat strategic decisions (ent_phase != 0) from Floor 1 -> End of episode!"""
+        chunks_s: list[tuple[dict[str, np.ndarray], np.ndarray, np.ndarray, np.ndarray]] = []
+        for r_idx in hist_order:
+            if r_idx == cur_ring_idx:
+                uid_col = ring_uid[r_idx][: cur_t + 1, slot_i]
+                ep_col = ring_ep[r_idx][: cur_t + 1, slot_i]
+            else:
+                uid_col = ring_uid[r_idx][:, slot_i]
+                ep_col = ring_ep[r_idx][:, slot_i]
+            rows = np.flatnonzero((uid_col == target_uid) & (ep_col != 0))
+            if rows.size > 0:
+                p_seg = {k: ring_obs[r_idx][k][rows, slot_i] for k in PACK_KEYS}
+                chunks_s.append((
+                    p_seg,
+                    ring_act[r_idx][rows, slot_i].copy(),
+                    ring_logp[r_idx][rows, slot_i].copy(),
+                    ring_is_w[r_idx][rows, slot_i].copy(),
+                ))
+        if not chunks_s:
+            return None
+        if len(chunks_s) == 1:
+            return chunks_s[0]
+        return (
+            {k: np.concatenate([c[0][k] for c in chunks_s], axis=0) for k in PACK_KEYS},
+            np.concatenate([c[1] for c in chunks_s], axis=0),
+            np.concatenate([c[2] for c in chunks_s], axis=0),
+            np.concatenate([c[3] for c in chunks_s], axis=0),
+        )
 
     t_start = time.perf_counter()
     best_dev_score = -1.0  # tuple proxy: win_rate + 0.001 * mean_progress
@@ -596,6 +774,9 @@ def train(args: argparse.Namespace) -> dict:
         buf_obs = ring_obs[cur_ring]
         buf_act = ring_act[cur_ring]
         buf_ep_uid = ring_uid[cur_ring]
+        buf_logp = ring_logp[cur_ring]
+        buf_is_w = ring_is_w[cur_ring]
+        buf_ent_phase = ring_ep[cur_ring]
         buf_ep_uid[:] = 0
         hist_order.append(cur_ring)
         roll_completed: list[tuple[int, dict]] = []  # (t, ep_info)
@@ -662,13 +843,20 @@ def train(args: argparse.Namespace) -> dict:
                     is_offer_cand = ((cids_t[:, :, 0] == 21) | (cids_t[:, :, 0] == 7)) & cm_t
                     if rare_skip_now > 0.0:
                         has_offer_row = is_offer_cand.any(dim=1, keepdim=True)
-                        # Guard ProceedRewards (kind==6) so we NEVER boost skipping unclaimed Gold/Relic/Potion (kind==5)!
-                        has_claim_row = ((cids_t[:, :, 0] == 5) & cm_t).any(dim=1, keepdim=True)
+                        # v5.5 Fix: On Rewards screen with unclaimed Gold/Relic/Potion (kind==5) + Card offers,
+                        # boost ClaimReward FIRST so gold/relics are never skipped; then once ~has_claim_row,
+                        # boost ProceedRewards/Skip cleanly! Fixes 96% missed skip triggers when policy drafts first!
+                        is_claim_cand = (cids_t[:, :, 0] == 5) & cm_t
+                        has_claim_row = is_claim_cand.any(dim=1, keepdim=True)
+                        deck_bloated = gf_t[:, 72:73] >= (18.0 / 35.0)
+                        is_claim_first = is_claim_cand & has_offer_row & deck_bloated
+                        cf_cnt = is_claim_first.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_claim_first & (cf_cnt > 0), rare_skip_now / cf_cnt.clamp(min=1.0), 0.0)
                         is_skip = (
                             (cids_t[:, :, 0] == 8)
                             | (cids_t[:, :, 0] == 22)
                             | ((cids_t[:, :, 0] == 6) & (~has_claim_row))
-                        ) & cm_t & has_offer_row & (gf_t[:, 72:73] >= (18.0 / 35.0))
+                        ) & cm_t & has_offer_row & deck_bloated
                         sk_cnt = is_skip.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_skip & (sk_cnt > 0), rare_skip_now / sk_cnt.clamp(min=1.0), 0.0)
                     if rare_power_now > 0.0:
@@ -745,12 +933,13 @@ def train(args: argparse.Namespace) -> dict:
                             seed_outcomes[suid] = []
                         else:
                             seed_outcomes.move_to_end(suid)
-                        seed_outcomes[suid].append((ep["win"], ep["ext_progress"], ep["ep_return"]))
+                        seed_outcomes[suid].append((
+                            ep["win"], ep["ext_progress"], ep["ep_return"], float(ep.get("a3_boss_dmg_frac", 0.0))
+                        ))
 
                         # Feed complete episode to unbiased Dual-Critic outcome_buf (Markov-exact on target asc + Frontier!)
                         is_fr_ep = bool(ep.get("is_frontier", False))
                         want_outcome = (not ep["is_replay"]) and (rng.random() < args.outcome_keep_prob)
-                        # Frontier snapshots feed REAL FULL ACT 3 WINS into SIL (never Act2 bootstrap spam!)
                         want_sil = (ep["win"] > 0.5) or (
                             (not is_fr_ep)
                             and args.sil_bootstrap_bosses > 0
@@ -759,7 +948,7 @@ def train(args: argparse.Namespace) -> dict:
                             and float(np.mean(recent_wins)) < 0.05
                         )
                         if want_outcome or want_sil:
-                            p_ep, a_ep = _harvest_episode(s_i, uid_done, cur_ring, t)
+                            p_ep, a_ep, ep_ep = _harvest_episode(s_i, uid_done, cur_ring, t)
                             if want_outcome:
                                 L = a_ep.shape[0]
                                 outcome_buf.add_batch(
@@ -768,7 +957,22 @@ def train(args: argparse.Namespace) -> dict:
                                     np.ones(L, dtype=np.float32),
                                 )
                             if want_sil:
-                                pending_wins.setdefault(suid, []).append((p_ep, a_ep, ep["win"], ep["bosses_killed"]))
+                                pending_wins.setdefault(suid, []).append(
+                                    (p_ep, a_ep, ep_ep, ep["win"], ep["bosses_killed"], is_fr_ep)
+                                )
+
+                        # v5.5 Full-Horizon Strategic Same-Seed RLOO: harvest non-combat frames from ALL Floor-1 target runs!
+                        if args.strat_rloo_coef > 0.0 and (not ep["is_replay"]) and (not is_fr_ep):
+                            hs = _harvest_strat(s_i, uid_done, cur_ring, t)
+                            if hs is not None:
+                                ps_ep, as_ep, lps_ep, iws_ep = hs
+                                strat_score = (
+                                    2.0 * float(ep["win"])
+                                    + 0.60 * float(ep.get("a3_boss_dmg_frac", 0.0))
+                                    + 0.50 * float(ep["ext_progress"])
+                                    + 0.15 * float(ep["ep_return"])
+                                )
+                                pending_strat.setdefault(suid, []).append((ps_ep, as_ep, lps_ep, iws_ep, strat_score))
 
                         if len(seed_outcomes[suid]) >= args.group_size:
                             flush_pending_seed(suid)
@@ -824,7 +1028,7 @@ def train(args: argparse.Namespace) -> dict:
                 suid = ep["seed_uid"]
                 outs = seed_outcomes.get(suid, ())
                 m = len(outs)
-                wi, pi, ri = ep["win"], ep["ext_progress"], ep["ep_return"]
+                wi, pi, ri, di = ep["win"], ep["ext_progress"], ep["ep_return"], float(ep.get("a3_boss_dmg_frac", 0.0))
                 sum_w = sum(x[0] for x in outs)
                 # Empirical-Bayes shrunk LOO baseline (Balatro v4.0)
                 k0 = 2.0
@@ -833,9 +1037,11 @@ def train(args: argparse.Namespace) -> dict:
                 if m >= 2:
                     sum_p = sum(x[1] for x in outs)
                     sum_r = sum(x[2] for x in outs)
+                    sum_d = sum(x[3] for x in outs)
                     p_other = (sum_p - pi) / (m - 1)
                     r_other = (sum_r - ri) / (m - 1)
-                    a_rloo += 0.40 * (pi - p_other) + 0.15 * (ri - r_other)
+                    d_other = (sum_d - di) / (m - 1)
+                    a_rloo += 0.45 * (di - d_other) + 0.40 * (pi - p_other) + 0.15 * (ri - r_other)
                 ep_map[ep["ep_uid"]] = (a_rloo, pi, min(1.0, ep["floor"] / 49.0), ep["bosses_killed"])
 
             # Vectorized broadcast onto [T, N] via unique completed uids
@@ -928,8 +1134,8 @@ def train(args: argparse.Namespace) -> dict:
             gpu_am = torch.from_numpy(flat_aux_m).to(device, non_blocking=True)
 
         # Zero-sync GPU metric accumulators (Balatro v4.3!)
-        acc = torch.zeros(11, device=device, dtype=torch.float32)
-        # 0:pg, 1:vf, 2:wb, 3:aux, 4:sil, 5:kl, 6:clip, 7:ent, 8:agn, 9:cgn, 10:ei
+        acc = torch.zeros(12, device=device, dtype=torch.float32)
+        # 0:pg, 1:vf, 2:wb, 3:aux, 4:sil, 5:kl, 6:clip, 7:ent, 8:agn, 9:cgn, 10:ei, 11:strat
         pe_sum_t = torch.zeros(NUM_ENT_PHASES, device=device, dtype=torch.float32)
         pe_cnt_t = torch.zeros(NUM_ENT_PHASES, device=device, dtype=torch.float32)
         pe_coef_t = torch.tensor(pe_coef, device=device, dtype=torch.float32)
@@ -937,6 +1143,7 @@ def train(args: argparse.Namespace) -> dict:
         n_wb_steps = 0
         n_sil_steps = 0
         n_ei_steps = 0
+        n_strat_steps = 0
         mb_counter = 0
 
         for ep_idx in range(args.ppo_epochs):
@@ -1033,6 +1240,7 @@ def train(args: argparse.Namespace) -> dict:
                     aux_loss_t = torch.zeros((), device=device)
                     sil_loss_t = torch.zeros((), device=device)
                     ei_loss_t = torch.zeros((), device=device)
+                    strat_loss_t = torch.zeros((), device=device)
                     kl_t = torch.zeros((), device=device)
                     clip_t = torch.zeros((), device=device)
                     ent_mean_t = torch.zeros((), device=device)
@@ -1114,6 +1322,24 @@ def train(args: argparse.Namespace) -> dict:
                         actor_loss = actor_loss + args.ei_coef * ei_loss_t
                         n_ei_steps += 1
 
+                    # v5.5 Full-Horizon Strategic Same-Seed RLOO PPO (Act 1/2/3 CardReward/Shop/Rest/Map -> Act 3 Outcome!)
+                    strat_loss_t = torch.zeros((), device=device)
+                    if args.strat_rloo_coef > 0.0 and (mb_counter % args.aux_buf_every == 0) and strat_buf.size >= args.strat_mb_size:
+                        st_in, st_act, st_old_lp, st_is_w, st_adv = strat_buf.sample(args.strat_mb_size, rng, device)
+                        st_adv = (st_adv - st_adv.mean()) / (st_adv.std() + 1e-6)
+                        with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
+                            st_logits = fn_logits(*st_in, *mb_tables)
+                        st_lp = F.log_softmax(st_logits.float(), dim=-1).gather(1, st_act.unsqueeze(-1)).squeeze(-1)
+                        st_ratio = (st_lp - st_old_lp).clamp(-4.0, 4.0).exp()
+                        st_s1 = st_ratio * st_adv
+                        st_s2 = st_ratio.clamp(1.0 - args.clip_coef, 1.0 + args.clip_coef) * st_adv
+                        st_smin = torch.min(st_s1, st_s2)
+                        st_sdc = torch.where(st_adv < 0.0, torch.max(st_smin, 2.0 * st_adv), st_smin)
+                        st_eff_iw = torch.where(st_adv > 0.0, torch.maximum(st_is_w, torch.ones_like(st_is_w)), st_is_w)
+                        strat_loss_t = -(st_eff_iw * st_sdc).mean()
+                        actor_loss = actor_loss + args.strat_rloo_coef * strat_loss_t
+                        n_strat_steps += 1
+
                     # Strictly decoupled Actor + Critic total loss (zero cross-gradient!)
                     total_loss = actor_loss + critic_loss
 
@@ -1152,6 +1378,7 @@ def train(args: argparse.Namespace) -> dict:
                 acc[8] += agn_t.detach()
                 acc[9] += cgn_t.detach()
                 acc[10] += ei_loss_t.detach()
+                acc[11] += strat_loss_t.detach()
                 ep_kl_sum += kl_t.detach()
                 ep_kl_cnt += 1
                 n_steps_opt += 1
@@ -1210,16 +1437,18 @@ def train(args: argparse.Namespace) -> dict:
         agn_m = acc_cpu[8] / max(1, n_steps_opt)
         cgn_m = acc_cpu[9] / max(1, n_steps_opt)
         ei_m = acc_cpu[10] / max(1, n_ei_steps) if n_ei_steps > 0 else 0.0
+        st_m = acc_cpu[11] / max(1, n_strat_steps) if n_strat_steps > 0 else 0.0
 
         if upd == 1 or upd % args.log_every == 0 or upd == total_updates:
             pe_str = "/".join(f"{x:.2f}" for x in pe_means)
             fr_str = f" fwr={fwr_roll:.3f}({len(env._front_q_act2)}/{len(env._front_q_act3)})" if args.frontier_frac > 0.0 else ""
             ei_str = f" ei={ei_m:.3f}({ei_buf.size},+{ei_stats['accepted']}/{ei_stats['searched']})" if args.ei_states > 0 else ""
+            st_str = f" sr={st_m:+.3f}({strat_buf.size})" if args.strat_rloo_coef > 0.0 else ""
             print(
                 f"[PPO {upd:4d}/{total_updates}] step={global_step:9,d} | "
                 f"wr={wr_roll:.3f}{fr_str} prg={pr_roll:.3f} flr={fl_roll:4.1f} len={ln_roll:4.0f} | "
                 f"pg={pg_m:+.4f} vf={vf_m:.4f} wb={wb_m:.3f} ev={ev:.3f} kl={kl_m:.4f} "
-                f"agn={agn_m:.2f} cgn={cgn_m:.2f} aux={aux_m:.3f} sil={sil_m:.3f}({sil_buf.size}){ei_str} "
+                f"agn={agn_m:.2f} cgn={cgn_m:.2f} aux={aux_m:.3f} sil={sil_m:.3f}({sil_buf.size}){ei_str}{st_str} "
                 f"ent={ent_m:.3f} pe={pe_str} | fiz={fz_roll:.2f} elt={el_roll:.2f} sm={sm_rat:.2f} "
                 f"| lr={lr_now:.1e} {sps:,.0f}sps ({t_roll:.1f}+{t_opt:.1f}s)"
             )
@@ -1352,20 +1581,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--critic-max-grad-norm", type=float, default=1.0)
     p.add_argument("--critic-warmup-updates", type=int, default=3)
 
-    # Rewards (v5.4 uncompressed strictly-positive monotone scale!)
-    p.add_argument("--win-reward", type=float, default=60.0)
+    # Rewards (v5.5 Win-Dominant + Strictly-Monotone Act 3 Boss Damage Credit!)
+    p.add_argument("--win-reward", type=float, default=100.0)
     p.add_argument("--act1-boss-bonus", type=float, default=4.0)
-    p.add_argument("--act2-boss-bonus", type=float, default=7.2)
-    p.add_argument("--act3-boss1-bonus", type=float, default=10.0)
-    p.add_argument("--floor-reward", type=float, default=0.80)
-    p.add_argument("--elite-bonus", type=float, default=0.60)
+    p.add_argument("--act2-boss-bonus", type=float, default=10.0)
+    p.add_argument("--act3-boss1-bonus", type=float, default=16.0)
+    p.add_argument("--act3-boss-dmg-bonus", type=float, default=12.0)
+    p.add_argument("--floor-reward", type=float, default=0.45)
+    p.add_argument("--elite-bonus", type=float, default=0.70)
+    p.add_argument("--shoot-fizzle-penalty", type=float, default=-0.10)
     p.add_argument("--reward-scale", type=float, default=0.025)
 
-    # Dual-Critic, GRPO, SIL, Aux, Online Combat EI, Entropy, IS, EMA
+    # Dual-Critic, GRPO, Full-Horizon Strat RLOO, SIL, Aux, Online Combat EI, Entropy, IS, EMA
     p.add_argument("--win-bce-coef", type=float, default=0.30)
     p.add_argument("--outcome-cap", type=int, default=24576)
     p.add_argument("--outcome-keep-prob", type=float, default=0.25)
     p.add_argument("--grpo-coef", type=float, default=0.18)
+    p.add_argument("--strat-rloo-coef", type=float, default=0.25)
+    p.add_argument("--strat-cap", type=int, default=8192)
+    p.add_argument("--strat-mb-size", type=int, default=512)
     p.add_argument("--sil-coef", type=float, default=0.020)
     p.add_argument("--sil-cap", type=int, default=32768)
     p.add_argument("--sil-late-boost", type=float, default=1.8)
@@ -1373,7 +1607,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--ei-states", type=int, default=8)
     p.add_argument("--ei-k", type=int, default=4)
     p.add_argument("--ei-r", type=int, default=4)
-    p.add_argument("--ei-max-steps", type=int, default=80)
+    p.add_argument("--ei-max-steps", type=int, default=100)
     p.add_argument("--ei-every", type=int, default=1)
     p.add_argument("--ei-coef", type=float, default=0.18)
     p.add_argument("--ei-mix", type=float, default=0.55)

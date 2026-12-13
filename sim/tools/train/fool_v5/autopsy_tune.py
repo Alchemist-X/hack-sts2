@@ -124,14 +124,14 @@ def tune_next_round(
             rare_eps = max(rare_eps, 0.060)
             reasons.append(f"low_elites({elt_g:.2f})->rare_eps={rare_eps:.3f}")
         if avg_dk > 21.5:
-            rare_skip_eps = 0.120 if avg_dk > 24.0 else 0.080
+            rare_skip_eps = 0.140 if avg_dk > 23.0 else 0.090
             pe[1] = min(0.64, pe[1] + 0.03)
             reasons.append(f"deck_bloat({avg_dk:.1f})->rare_skip={rare_skip_eps:.3f},pe1={pe[1]:.2f}")
-        if avg_pwr < 2.0:
-            rare_power_eps = 0.12
+        if avg_pwr < 2.2:
+            rare_power_eps = 0.15
             rare_play_power_eps = 0.12
             rare_rare_eps = 0.06
-            reasons.append(f"low_powers({avg_pwr:.2f})->pwr_is=0.12,play_pwr=0.12,rare_is=0.06")
+            reasons.append(f"low_powers({avg_pwr:.2f})->pwr_is=0.15,play_pwr=0.12,rare_is=0.06")
         else:
             rare_power_eps = 0.05
             rare_play_power_eps = 0.05
