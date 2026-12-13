@@ -406,7 +406,7 @@ class FoolNetV5(nn.Module):
         self._eff_cache = None
         return super()._apply(fn)
 
-    def _compute_item_tables(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    def compute_item_tables(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         c_w = self.card_emb.weight
         r_w = self.relic_emb.weight
         pt_w = self.potion_emb.weight
@@ -423,6 +423,8 @@ class FoolNetV5(nn.Module):
         pt_tbl = (pt_w + e_pt.to(pt_w.dtype)) * self._eff_nz_potions.to(pt_w.dtype)
         pw_tbl = (pw_w + e_pw.to(pw_w.dtype)) * self._eff_nz_powers.to(pw_w.dtype)
         return c_tbl, r_tbl, pt_tbl, pw_tbl
+
+    _compute_item_tables = compute_item_tables
 
     def _item_tables(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         if self.effect_enc is None:
@@ -495,9 +497,14 @@ class FoolNetV5(nn.Module):
         cand_f: torch.Tensor,
         cand_mask: torch.Tensor,
         deck_bag: torch.Tensor | None = None,
+        card_tbl: torch.Tensor | None = None,
+        relic_tbl: torch.Tensor | None = None,
+        potion_tbl: torch.Tensor | None = None,
+        power_tbl: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         B, K, _ = cand_f.shape
-        card_tbl, relic_tbl, potion_tbl, power_tbl = self._item_tables()
+        if card_tbl is None or relic_tbl is None or potion_tbl is None or power_tbl is None:
+            card_tbl, relic_tbl, potion_tbl, power_tbl = self._item_tables()
 
         # 1. Global token + v5.4 Deck Bag-of-Cards residual
         g_cat = self._encode_global_cat(global_f, global_ids, self.global_in_norm)
@@ -597,6 +604,10 @@ class FoolNetV5(nn.Module):
         cand_f: torch.Tensor,
         cand_mask: torch.Tensor,
         deck_bag: torch.Tensor | None = None,
+        card_tbl: torch.Tensor | None = None,
+        relic_tbl: torch.Tensor | None = None,
+        potion_tbl: torch.Tensor | None = None,
+        power_tbl: torch.Tensor | None = None,
         *,
         need_critic: bool = True,
         need_actor_heads: bool = True,
@@ -604,16 +615,18 @@ class FoolNetV5(nn.Module):
     ) -> tuple[torch.Tensor | None, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None]:
         if detach_actor:
             with torch.no_grad():
-                s_ctx, ent_mean, c_h, c_mean, c_max, _, card_tbl = self._actor_trunk(
+                s_ctx, ent_mean, c_h, c_mean, c_max, _, card_tbl_eff = self._actor_trunk(
                     global_f, global_ids, hand_ids, hand_f, enemy_ids, enemy_f,
                     relic_ids, relic_f, power_ids, power_f, potion_ids, potion_f,
                     cand_ids, cand_ptrs, cand_f, cand_mask, deck_bag,
+                    card_tbl, relic_tbl, potion_tbl, power_tbl,
                 )
         else:
-            s_ctx, ent_mean, c_h, c_mean, c_max, _, card_tbl = self._actor_trunk(
+            s_ctx, ent_mean, c_h, c_mean, c_max, _, card_tbl_eff = self._actor_trunk(
                 global_f, global_ids, hand_ids, hand_f, enemy_ids, enemy_f,
                 relic_ids, relic_f, power_ids, power_f, potion_ids, potion_f,
                 cand_ids, cand_ptrs, cand_f, cand_mask, deck_bag,
+                card_tbl, relic_tbl, potion_tbl, power_tbl,
             )
 
         logits = None
@@ -667,7 +680,7 @@ class FoolNetV5(nn.Module):
                 vc_m, vc_x = _masked_mean_max(F.silu(self.v_cand_enc(cand_f)), cand_mask)
                 vs_emb = vs_emb + self.v_extra_proj(torch.cat([vh_m, vh_x, ve_m, ve_x, vc_m, vc_x], dim=-1))
                 if self.v_deck_bag_proj is not None and deck_bag is not None:
-                    v_dk = self._encode_deck_bag(deck_bag, card_tbl.detach())
+                    v_dk = self._encode_deck_bag(deck_bag, card_tbl_eff.detach())
                     if v_dk is not None:
                         vs_emb = vs_emb + self.v_deck_bag_proj(v_dk)
 
@@ -684,6 +697,10 @@ class FoolNetV5(nn.Module):
     def forward_rollout(self, *tensors: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Fast inference forward for rollouts: computes ONLY policy logits and scalar value (skips aux & win heads)."""
         deck_bag = tensors[16] if len(tensors) > 16 else None
+        c_tbl = tensors[17] if len(tensors) > 20 else None
+        r_tbl = tensors[18] if len(tensors) > 20 else None
+        pt_tbl = tensors[19] if len(tensors) > 20 else None
+        pw_tbl = tensors[20] if len(tensors) > 20 else None
         (
             global_f, global_ids, hand_ids, hand_f, enemy_ids, enemy_f,
             relic_ids, relic_f, power_ids, power_f, potion_ids, potion_f,
@@ -693,6 +710,7 @@ class FoolNetV5(nn.Module):
             global_f, global_ids, hand_ids, hand_f, enemy_ids, enemy_f,
             relic_ids, relic_f, power_ids, power_f, potion_ids, potion_f,
             cand_ids, cand_ptrs, cand_f, cand_mask, deck_bag,
+            c_tbl, r_tbl, pt_tbl, pw_tbl,
         )
         c_norm = self.policy_norm(c_h)
         s_exp = s_ctx.unsqueeze(1).expand_as(c_norm)

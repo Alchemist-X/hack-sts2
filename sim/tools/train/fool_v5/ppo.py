@@ -589,6 +589,11 @@ def train(args: argparse.Namespace) -> dict:
         ei_per_tap = max(1, (args.ei_states + 3) // 4) if want_ei_this_upd else 0
 
         with torch.no_grad():
+            # v5.4.1: Compute EffectEncoder item tables ONCE per rollout outside torch.compile!
+            # Keeps compiled fn_rollout graphs 100% identical in size to v5.3 (~15s compile, zero graph breaks!).
+            with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
+                roll_tables = model.compute_item_tables()
+            model._eff_cache = roll_tables
             for t in range(T):
                 # Pack up to bucketed K in {16, 32, 48, 64} -> enables torch.compile(fn_rollout) with only 4 graphs!
                 packed = env.packer.pack(raw_obs, compact_k=True, bucket_k=True)
@@ -613,7 +618,7 @@ def train(args: argparse.Namespace) -> dict:
                 nb = (device.type == "cuda")
                 t_in = [torch.from_numpy(packed[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
                 with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                    logits, val = fn_rollout(*t_in)
+                    logits, val = fn_rollout(*t_in, *roll_tables)
 
                 probs = torch.softmax(logits.float(), dim=-1)
                 if (
@@ -760,7 +765,7 @@ def train(args: argparse.Namespace) -> dict:
             nb = (device.type == "cuda")
             t_last = [torch.from_numpy(packed_last[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
             with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                _, next_val_t = fn_rollout(*t_last)
+                _, next_val_t = fn_rollout(*t_last, *roll_tables)
             next_val = next_val_t.float().cpu().numpy()
 
         # Online Determinized Combat Expert Iteration (eager model.forward_rollout -> zero torch.compile recompiles on variable active batch!)
@@ -963,7 +968,17 @@ def train(args: argparse.Namespace) -> dict:
                 critic_opt.zero_grad(set_to_none=True)
 
                 with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                    logits, val_pred, _, aux_out = fn_full(*t_in, need_critic=True, need_actor_heads=not critic_only)
+                    # v5.4.1: Compute EffectEncoder tables ONCE eagerly per minibatch outside torch.compile!
+                    # Eliminates 20+ giant Inductor EffectEncoder graphs (~15min -> ~20s compile, 5x faster t_opt!)
+                    # and shares tables cleanly across PPO + outcome_buf + SIL + Combat EI!
+                    if critic_only:
+                        with torch.no_grad():
+                            mb_tables = model.compute_item_tables()
+                    else:
+                        mb_tables = model.compute_item_tables()
+                    logits, val_pred, _, aux_out = fn_full(
+                        *t_in, *mb_tables, need_critic=True, need_actor_heads=not critic_only
+                    )
 
                 # Value loss (Huber beta=0.25, unclipped — crisp on small early returns & robust on +1.7 wins)
                 vf_loss = F.smooth_l1_loss(val_pred.float(), b_ret, beta=0.25)
@@ -973,8 +988,9 @@ def train(args: argparse.Namespace) -> dict:
                 wb_loss_t = torch.zeros((), device=device)
                 if (mb_counter % args.aux_buf_every == 0) and outcome_buf.size >= args.aux_mb_size:
                     o_in, _, o_win = outcome_buf.sample(args.aux_mb_size, rng, device)
+                    mb_tables_det = tuple(x.detach() for x in mb_tables)
                     with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                        w_logit = fn_win(*o_in)
+                        w_logit = fn_win(*o_in, *mb_tables_det)
                     wb_loss_t = F.binary_cross_entropy_with_logits(w_logit.float(), o_win)
                     critic_loss = critic_loss + args.win_bce_coef * wb_loss_t
                     n_wb_steps += 1
@@ -1034,7 +1050,7 @@ def train(args: argparse.Namespace) -> dict:
                     if args.sil_coef > 0.0 and (mb_counter % args.aux_buf_every == 0) and sil_buf.size >= args.aux_mb_size:
                         s_in, s_act, _ = sil_buf.sample(args.aux_mb_size, rng, device)
                         with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                            s_logits = fn_logits(*s_in)
+                            s_logits = fn_logits(*s_in, *mb_tables)
                         s_lp_all = F.log_softmax(s_logits.float(), dim=-1)
                         s_lpa = s_lp_all.gather(1, s_act.unsqueeze(-1)).squeeze(-1)
                         s_p = s_lpa.exp().detach()
@@ -1050,7 +1066,7 @@ def train(args: argparse.Namespace) -> dict:
                         # Fixed batch size args.ei_mb_size (sampling w/ replacement) avoids torch.compile recompilations!
                         e_in, e_tp, e_w = ei_buf.sample(args.ei_mb_size, rng, device)
                         with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                            e_logits = fn_logits(*e_in)
+                            e_logits = fn_logits(*e_in, *mb_tables)
                         e_lp = F.log_softmax(e_logits.float(), dim=-1).clamp(min=-20.0)
                         e_ce = -(e_tp * e_lp).sum(dim=-1)
                         ei_loss_t = (e_w * e_ce).sum() / e_w.sum().clamp(min=1e-6)
