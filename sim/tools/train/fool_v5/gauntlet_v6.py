@@ -507,9 +507,9 @@ def run_gauntlet_v6(args) -> None:
                 wu = 15 if weights_only_resume else 5
                 polish_streak = 0
             else:
-                # Boss-Focused Self-Anchor Harvest (2:1 with Boss Fight EI once val_wr >= 0.15; pure Boss-Harvest below 0.15
-                # so full-run deckbuilding/Power-drafting + direct Act 2/3 Boss reps run at full speed & optimal KL!)
-                run_ei_now = (best_val_wr >= 0.15) and (ei_toggle % 3 == 2)
+                # Boss-Focused Self-Anchor Harvest (2:1 with Boss Fight EI once val_wr >= 0.12; pure Boss-Harvest below 0.12
+                # so full-run deckbuilding + direct Act 2/3 Boss reps run at full speed & optimal KL!)
+                run_ei_now = (best_val_wr >= 0.12) and (ei_toggle % 3 == 2)
                 if not run_ei_now:
                     mode = "harvest"
                     if boss_wall:
@@ -728,10 +728,18 @@ def run_gauntlet_v6(args) -> None:
                 shutil.copy2(best_rnd_path, best_val_ckpt)
                 save_v6_weights_only(best_rnd_path, best_val_w_ckpt, {"val_wr": best_val_wr, "val_prog": best_val_prog})
                 print(f"  >>> NEW {stage_key} BEST! val_wr={best_val_wr:.4f} val_prog={best_val_prog:.4f}", flush=True)
-                train_cur = best_val_ckpt
+                train_cur = ck_files[-1] if (ck_files and best_rnd_path == ck_files[-1]) else best_val_ckpt
             else:
-                # Continue from best_val_ckpt (or last if still fresh)
-                train_cur = best_val_ckpt if os.path.isfile(best_val_ckpt) else (ck_files[-1] if ck_files else train_cur)
+                # NEVER discard a productive round on 256-game eval noise (~+-3% SE)!
+                # Only roll back train_cur to best_val_ckpt on genuine regression (>4% WR AND >3% prog drop);
+                # otherwise continue forward from this round's end (ck_files[-1], preserving Adam moments & updates!).
+                regressed = (best_rnd_wr < best_val_wr - 0.04) and (best_rnd_prog < best_val_prog - 0.03)
+                if regressed and os.path.isfile(best_val_ckpt):
+                    print(f"  [ROLLBACK] Round regressed ({best_rnd_wr:.4f}/{best_rnd_prog:.4f} vs best {best_val_wr:.4f}/{best_val_prog:.4f}); rolling train_cur back to best.", flush=True)
+                    train_cur = best_val_ckpt
+                else:
+                    train_cur = ck_files[-1] if ck_files else (best_val_ckpt if os.path.isfile(best_val_ckpt) else train_cur)
+                    print(f"  [CONTINUE] Keeping forward momentum from latest round checkpoint ({os.path.basename(str(train_cur))})!", flush=True)
 
             st_rec["rounds"] = int(st_rec.get("rounds", 0)) + 1
             st_rec["best_val_wr"] = best_val_wr
