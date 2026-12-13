@@ -246,13 +246,13 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 polish_streak = 0
             elif gap > 0.14 or (polish_streak >= 3):
                 mode = "explore"
-                lr, lr_min, clip = 1.4e-4, 3.0e-5, 0.17
+                lr, lr_min, clip = 8.0e-5, 2.0e-5, 0.16
                 pe_t, pe_end, rare_eps = "0.26,0.56,0.36,0.54,0.44", 1.0, 0.05
                 grpo_c, sil_c, crit_wu = 0.18, 0.020, 5 if rnd == 1 else 0
                 polish_streak = 0
             elif gap > 0.08:
                 mode = "adapt"
-                lr, lr_min, clip = 8.0e-5, 1.5e-5, 0.15
+                lr, lr_min, clip = 5.5e-5, 1.2e-5, 0.15
                 pe_t, pe_end, rare_eps = "0.21,0.46,0.30,0.45,0.36", 0.90, 0.03
                 grpo_c, sil_c, crit_wu = 0.18, 0.018, 4 if rnd == 1 else 0
                 polish_streak = 0

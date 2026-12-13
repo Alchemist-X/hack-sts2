@@ -126,8 +126,8 @@ class CombatExpertIterator:
         r: int = 4,
         max_roll_steps: int = 80,
         ei_mix: float = 0.55,
-        ei_shrink: float = 1.0,
-        max_top1_prob: float = 0.94,
+        ei_shrink: float = 0.50,
+        max_top1_prob: float = 0.985,
         seed: int = 2026,
     ):
         self.vec = vec_env
@@ -193,13 +193,13 @@ class CombatExpertIterator:
         cand_slots = cand_slots[uncertain]
         top1_p = top1_p[uncertain]
 
-        # Priority score: Boss (3.0) > Elite (2.0) > Act 2/3 Combat (1.0 + 0.5*act) > Act 1 Combat (0.3) + uncertainty
+        # Priority score: Boss (4.0) > Elite (3.0) > Act 2/3 Combat (2.0 + 0.5*act) > Act 1 Combat (0.2) + uncertainty
         gf = packed["global_f"]
         is_boss = gf[cand_slots, 11] > 0.5
         is_elite = gf[cand_slots, 10] > 0.5
         act_idx = gi[cand_slots, 3].astype(np.float32)
         prio = (
-            np.where(is_boss, 3.0, np.where(is_elite, 2.0, np.where(act_idx >= 1.0, 1.0 + 0.5 * act_idx, 0.3)))
+            np.where(is_boss, 4.0, np.where(is_elite, 3.0, np.where(act_idx >= 1.0, 2.0 + 0.5 * act_idx, 0.2)))
             + (1.0 - top1_p)
             + self._rng.uniform(0.0, 0.25, size=cand_slots.size)
         )

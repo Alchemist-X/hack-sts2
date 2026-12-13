@@ -128,14 +128,14 @@ def tune_next_round(
             pe[1] = min(0.64, pe[1] + 0.03)
             reasons.append(f"deck_bloat({avg_dk:.1f})->rare_skip={rare_skip_eps:.3f},pe1={pe[1]:.2f}")
         if avg_pwr < 1.8:
-            rare_power_eps = 0.16
-            rare_play_power_eps = 0.16
-            rare_rare_eps = 0.10
-            reasons.append(f"low_powers({avg_pwr:.2f})->pwr_is=0.16,play_pwr=0.16,rare_is=0.10")
+            rare_power_eps = 0.10
+            rare_play_power_eps = 0.10
+            rare_rare_eps = 0.06
+            reasons.append(f"low_powers({avg_pwr:.2f})->pwr_is=0.10,play_pwr=0.10,rare_is=0.06")
         else:
-            rare_power_eps = 0.06
-            rare_play_power_eps = 0.06
-            rare_rare_eps = 0.04
+            rare_power_eps = 0.05
+            rare_play_power_eps = 0.05
+            rare_rare_eps = 0.03
 
     # 3. Frontier Snapshot Curriculum (Act 2/3 mid-run snapshots!)
     # Activates automatically once Act 1 is being cleared reasonably (>=35%) and WR hasn't entered polish!

@@ -336,7 +336,22 @@ def train(args: argparse.Namespace) -> dict:
     print(f"[FOOL-V5] Model params: total={n_a+n_c:,} (actor={n_a:,}, critic={n_c:,})")
 
     use_fused = (device.type == "cuda")
-    actor_opt = torch.optim.AdamW(actor_params, lr=args.lr, eps=1e-5, weight_decay=args.weight_decay, fused=use_fused)
+    # Separate gentle 0.3x LR group for EffectEncoder/eff_*_proj so fresh AdamW moments cannot shock all 719 cards at once!
+    eff_prefixes = ("effect_enc.", "eff_card_proj.", "eff_relic_proj.", "eff_potion_proj.", "eff_power_proj.")
+    c_pref = model.critic_module_prefixes()
+    base_actor_p: list[nn.Parameter] = []
+    eff_actor_p: list[nn.Parameter] = []
+    for name, p in model.named_parameters():
+        if not p.requires_grad or name.startswith(c_pref):
+            continue
+        if name.startswith(eff_prefixes):
+            eff_actor_p.append(p)
+        else:
+            base_actor_p.append(p)
+    actor_groups = [{"params": base_actor_p, "lr": args.lr, "lr_mult": 1.0}]
+    if eff_actor_p:
+        actor_groups.append({"params": eff_actor_p, "lr": args.lr * 0.30, "lr_mult": 0.30})
+    actor_opt = torch.optim.AdamW(actor_groups, lr=args.lr, eps=1e-5, weight_decay=args.weight_decay, fused=use_fused)
     critic_opt = torch.optim.AdamW(critic_params, lr=args.lr * args.critic_lr_mult, eps=1e-5, weight_decay=args.weight_decay, fused=use_fused)
     keep_optim_active = False
     if args.keep_optim and loaded_ckpt is not None and "actor_opt" in loaded_ckpt and "critic_opt" in loaded_ckpt:
@@ -549,7 +564,7 @@ def train(args: argparse.Namespace) -> dict:
                 lr_now *= 0.2 + 0.8 * (actor_upd / 8.0)
 
         for pg in actor_opt.param_groups:
-            pg["lr"] = lr_now
+            pg["lr"] = lr_now * float(pg.get("lr_mult", 1.0))
         for pg in critic_opt.param_groups:
             pg["lr"] = lr_now * args.critic_lr_mult
 
@@ -910,6 +925,8 @@ def train(args: argparse.Namespace) -> dict:
         mb_counter = 0
 
         for ep_idx in range(args.ppo_epochs):
+            ep_kl_sum = torch.zeros((), device=device, dtype=torch.float32)
+            ep_kl_cnt = 0
             for b in non_empty_bkts:
                 rng.shuffle(b)
             ordered = np.concatenate(non_empty_bkts)
@@ -1008,12 +1025,15 @@ def train(args: argparse.Namespace) -> dict:
                     log_probs = F.log_softmax(logits.float(), dim=-1)
                     probs_mb = log_probs.exp()
                     new_lp = log_probs.gather(1, b_act.unsqueeze(-1)).squeeze(-1)
-                    log_ratio = (new_lp - b_old_lp).clamp(-10.0, 10.0)
+                    log_ratio = (new_lp - b_old_lp).clamp(-6.0, 6.0)
                     ratio = log_ratio.exp()
 
+                    # v5.4.2 Dual-Clip PPO (Ye et al. 2020): prevents off-policy rare-action ratio explosion when adv < 0!
                     surr1 = ratio * b_adv
                     surr2 = ratio.clamp(1.0 - args.clip_coef, 1.0 + args.clip_coef) * b_adv
-                    pg_loss_t = -(b_is_w * torch.min(surr1, surr2)).mean()
+                    surr_min = torch.min(surr1, surr2)
+                    surr_dc = torch.where(b_adv < 0.0, torch.max(surr_min, 2.0 * b_adv), surr_min)
+                    pg_loss_t = -(b_is_w * surr_dc).mean()
 
                     # Per-phase entropy strictly on multi-choice states (cand_n >= 2)
                     ent_per = -(probs_mb * log_probs.clamp(min=-25.0)).sum(dim=-1)
@@ -1030,7 +1050,9 @@ def train(args: argparse.Namespace) -> dict:
                         pe_cnt_t[pid] += cnt_p.detach()
 
                     ent_mean_t = (ent_per * multi.float()).sum() / multi.float().sum().clamp(min=1.0)
-                    kl_t = ((ratio - 1.0) - log_ratio).mean()
+                    # Measure KL strictly on on-policy / near-on-policy samples (exclude extreme rare-IS tail ratio spikes)
+                    kl_elem = ((ratio - 1.0) - log_ratio).clamp(max=2.0)
+                    kl_t = kl_elem.mean()
                     clip_t = ((ratio - 1.0).abs() > args.clip_coef).float().mean()
 
                     # Dense Actor Aux Heads (masked to completed episodes!)
@@ -1111,7 +1133,14 @@ def train(args: argparse.Namespace) -> dict:
                 acc[8] += agn_t.detach()
                 acc[9] += cgn_t.detach()
                 acc[10] += ei_loss_t.detach()
+                ep_kl_sum += kl_t.detach()
+                ep_kl_cnt += 1
                 n_steps_opt += 1
+
+            # v5.4.2 Per-epoch target-KL guard: stop remaining PPO epochs if policy moved too far!
+            if (not critic_only) and args.target_kl > 0.0 and ep_kl_cnt > 0:
+                if float((ep_kl_sum / ep_kl_cnt).item()) > args.target_kl:
+                    break
 
         # Free GPU rollout buffer immediately after optimization epochs
         if use_gpu_buf:
@@ -1329,10 +1358,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--ei-every", type=int, default=1)
     p.add_argument("--ei-coef", type=float, default=0.18)
     p.add_argument("--ei-mix", type=float, default=0.55)
-    p.add_argument("--ei-shrink", type=float, default=1.0)
+    p.add_argument("--ei-shrink", type=float, default=0.50)
     p.add_argument("--ei-cap", type=int, default=2048)
     p.add_argument("--ei-mb-size", type=int, default=128)
-    p.add_argument("--ei-min-buf", type=int, default=64)
+    p.add_argument("--ei-min-buf", type=int, default=32)
+    p.add_argument("--target-kl", type=float, default=0.025)
     p.add_argument("--aux-coef", type=float, default=0.05)
     p.add_argument("--aux-mb-size", type=int, default=384)
     p.add_argument("--aux-buf-every", type=int, default=2)
