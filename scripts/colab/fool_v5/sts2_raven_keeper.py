@@ -558,7 +558,7 @@ def main() -> None:
     ap.add_argument("--work-dir", type=Path, default=Path("/data/raven/hack-sts2-fool-v5"))
     ap.add_argument("--session", default="auto")
     ap.add_argument("--wave-tag", default="v5w1")
-    ap.add_argument("--stages", default="0,5,7,8,9,10")
+    ap.add_argument("--stages", default="0,5,8,10")
     ap.add_argument("--start-asc", type=int, default=0)
     ap.add_argument("--a10-target-wr", type=float, default=0.54)
     ap.add_argument("--init-ckpt", default=None)

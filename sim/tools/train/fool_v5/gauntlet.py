@@ -36,11 +36,11 @@ from .ppo import save_weights_only
 
 
 DEFAULT_STAGE_TARGETS = {
-    0: 0.72,
-    5: 0.60,
-    7: 0.56,
-    8: 0.54,
-    9: 0.52,
+    0: 0.55,
+    5: 0.45,
+    7: 0.45,
+    8: 0.40,
+    9: 0.45,
     10: 0.54,  # 0.54 on val-512 so frozen ab2-512 clears >= 0.50 with strong margin!
 }
 
@@ -431,7 +431,7 @@ def main():
     p.add_argument("--work-dir", required=True)
     p.add_argument("--seedsets-dir", required=True)
     p.add_argument("--wave-tag", default="w1")
-    p.add_argument("--stages", default="0,5,7,8,9,10")
+    p.add_argument("--stages", default="0,5,8,10")
     p.add_argument("--start-asc", type=int, default=0)
     p.add_argument("--a10-target-wr", type=float, default=0.54)
     p.add_argument("--init-ckpt", default=None)
