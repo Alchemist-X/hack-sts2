@@ -31,6 +31,8 @@ GPU_CANDIDATES = [
     ("A100", False, "sts2-fool-a100-v5"),
     ("A100", True,  "sts2-fool-a100hm-v5"),
     ("L4",   False, "sts2-fool-l4-v5"),
+    ("T4",   True,  "sts2-fool-t4hm-v5"),
+    ("T4",   False, "sts2-fool-t4-v5"),
 ]
 
 
@@ -186,6 +188,9 @@ def launch_on_session(
     init_flag = "--init-ckpt /content/resume_init.pt \\\\" if ckpt_path is not None else ""
     compile_flag = "--compile \\\\" if args.compile else ""
 
+    # Auto-scale minibatch for 16GB T4 vs 24-80GB L4/A100/H100
+    mb_eff = min(args.minibatch_size, 2048) if "T4" in label.upper() else args.minibatch_size
+    cmd_mb = str(mb_eff)
     launch_py = Path("/tmp/sts2_fool_v5_launch.py")
     launch_py.write_text(f"""import os, subprocess
 os.makedirs("/content/sts2-fool-v5", exist_ok=True)
@@ -215,7 +220,7 @@ python3 -u -m fool_v5.gauntlet \\\\
   --num-envs {args.num_envs} \\\\
   --group-size {args.group_size} \\\\
   --rollout-len {args.rollout_len} \\\\
-  --minibatch-size {args.minibatch_size} \\\\
+  --minibatch-size {cmd_mb} \\\\
   --ppo-epochs {args.ppo_epochs} \\\\
   --threads {{ncpu}} \\\\
   --d-model {args.d_model} \\\\

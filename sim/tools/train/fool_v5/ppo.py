@@ -175,10 +175,16 @@ class CompactRingBuffer:
             idx = np.searchsorted(self._cdf, u, side="right")
             idx = np.minimum(idx, n - 1)
 
+        cm_s = self.data["cand_mask"][idx]
+        k_raw = int(cm_s.sum(axis=1).max())
+        k_mb = 16 if k_raw <= 16 else (32 if k_raw <= 32 else (48 if k_raw <= 48 else self.max_cands))
+
         nb = (device.type == "cuda")
         t_obs: list[torch.Tensor] = []
         for k in PACK_KEYS:
             arr = self.data[k][idx]
+            if k in CAND_PACK_KEYS and arr.shape[1] > k_mb:
+                arr = arr[:, :k_mb]
             if k in FLOAT_PACK_KEYS:
                 arr = arr.astype(np.float32)
             t_obs.append(torch.from_numpy(arr).to(device, non_blocking=nb))
@@ -250,6 +256,10 @@ def train(args: argparse.Namespace) -> dict:
         use_amp = not args.no_amp
         amp_dtype = torch.bfloat16 if cc[0] >= 8 else torch.float16
         use_scaler = use_amp and (amp_dtype == torch.float16)
+    elif device.type == "mps":
+        use_amp = not args.no_amp
+        amp_dtype = torch.bfloat16
+        use_scaler = False
     else:
         use_amp = False
         amp_dtype = torch.float32
@@ -507,11 +517,13 @@ def train(args: argparse.Namespace) -> dict:
                 buf_step_ff[t] = raw_obs["global_f"][:, 2]
 
                 nb = (device.type == "cuda")
-                t_in = [torch.from_numpy(packed[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
-                if use_amp:
-                    with torch.amp.autocast("cuda", dtype=amp_dtype):
-                        logits, val, _, _ = model.forward_full(*t_in, need_critic=True, need_actor_heads=True)
-                else:
+                k_raw_r = int(packed["cand_mask"].sum(axis=1).max())
+                k_r = 16 if k_raw_r <= 16 else (32 if k_raw_r <= 32 else (48 if k_raw_r <= 48 else MAX_CANDS))
+                t_in = [
+                    torch.from_numpy(packed[k][:, :k_r] if (k in CAND_PACK_KEYS and packed[k].shape[1] > k_r) else packed[k]).to(device, non_blocking=nb)
+                    for k in PACK_KEYS
+                ]
+                with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                     logits, val, _, _ = model.forward_full(*t_in, need_critic=True, need_actor_heads=True)
 
                 probs = torch.softmax(logits.float(), dim=-1)
@@ -628,11 +640,13 @@ def train(args: argparse.Namespace) -> dict:
             # Bootstrap next_value at T
             packed_last = env.packer.pack(raw_obs, compact_k=False)
             nb = (device.type == "cuda")
-            t_last = [torch.from_numpy(packed_last[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
-            if use_amp:
-                with torch.amp.autocast("cuda", dtype=amp_dtype):
-                    _, next_val_t, _, _ = model.forward_full(*t_last, need_critic=True, need_actor_heads=False)
-            else:
+            k_raw_l = int(packed_last["cand_mask"].sum(axis=1).max())
+            k_l = 16 if k_raw_l <= 16 else (32 if k_raw_l <= 32 else (48 if k_raw_l <= 48 else MAX_CANDS))
+            t_last = [
+                torch.from_numpy(packed_last[k][:, :k_l] if (k in CAND_PACK_KEYS and packed_last[k].shape[1] > k_l) else packed_last[k]).to(device, non_blocking=nb)
+                for k in PACK_KEYS
+            ]
+            with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                 _, next_val_t, _, _ = model.forward_full(*t_last, need_critic=True, need_actor_heads=False)
             next_val = next_val_t.float().cpu().numpy()
 
@@ -746,9 +760,13 @@ def train(args: argparse.Namespace) -> dict:
                 mb_counter += 1
                 idx = perm[mb_i * mb_size : (mb_i + 1) * mb_size]
                 nb = (device.type == "cuda")
+                k_raw_m = int(flat_obs["cand_mask"][idx].sum(axis=1).max())
+                k_mb = 16 if k_raw_m <= 16 else (32 if k_raw_m <= 32 else (48 if k_raw_m <= 48 else MAX_CANDS))
                 t_in = []
                 for k in PACK_KEYS:
                     arr = flat_obs[k][idx]
+                    if k in CAND_PACK_KEYS and arr.shape[1] > k_mb:
+                        arr = arr[:, :k_mb]
                     if k in FLOAT_PACK_KEYS:
                         arr = arr.astype(np.float32)
                     t_in.append(torch.from_numpy(arr).to(device, non_blocking=nb))
@@ -767,7 +785,7 @@ def train(args: argparse.Namespace) -> dict:
                 actor_opt.zero_grad(set_to_none=True)
                 critic_opt.zero_grad(set_to_none=True)
 
-                with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
+                with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                     logits, val_pred, _, aux_out = fn_full(*t_in, need_critic=True, need_actor_heads=not critic_only)
 
                 # Value loss (Huber beta=0.25, unclipped — crisp on small early returns & robust on +1.7 wins)
@@ -778,7 +796,7 @@ def train(args: argparse.Namespace) -> dict:
                 wb_loss_t = torch.zeros((), device=device)
                 if (mb_counter % args.aux_buf_every == 0) and outcome_buf.size >= args.aux_mb_size:
                     o_in, _, o_win = outcome_buf.sample(args.aux_mb_size, rng, device)
-                    with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
+                    with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                         w_logit = fn_win(*o_in)
                     wb_loss_t = F.binary_cross_entropy_with_logits(w_logit.float(), o_win)
                     critic_loss = critic_loss + args.win_bce_coef * wb_loss_t
@@ -837,7 +855,7 @@ def train(args: argparse.Namespace) -> dict:
                     sil_loss_t = torch.zeros((), device=device)
                     if args.sil_coef > 0.0 and (mb_counter % args.aux_buf_every == 0) and sil_buf.size >= args.aux_mb_size:
                         s_in, s_act, _ = sil_buf.sample(args.aux_mb_size, rng, device)
-                        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
+                        with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                             s_logits = fn_logits(*s_in)
                         s_lp_all = F.log_softmax(s_logits.float(), dim=-1)
                         s_lpa = s_lp_all.gather(1, s_act.unsqueeze(-1)).squeeze(-1)
