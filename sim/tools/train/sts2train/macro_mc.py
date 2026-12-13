@@ -214,10 +214,36 @@ class MacroMCTracker:
         self._ep_done_window = 0
         self._ep_wins_window = 0
 
-        # Shuffle uniformly across ALL ~260 episodes finished this update so every winning & losing run is represented!
-        perm = np.random.permutation(len(items))
+        # Compute unbiased advantage mean/std across ALL ~250 finished fresh episodes BEFORE sampling!
+        all_adv = np.array([r.adv_mc for r in items], dtype=np.float32)
+        adv_mean = float(all_adv.mean())
+        adv_std = max(float(all_adv.std()), 1e-6)
+
+        # Win-preserving stratified sampling: keep 100% of winning episodes' macro decisions (capped at 25% of batch
+        # so high-WR stages stay balanced) + uniform random sample of losing episodes' macro decisions.
+        # Because (adv_mean, adv_std) come from the full unbiased population, every winning deck's macro choices get
+        # trained without shifting the advantage baseline!
         cap = min(len(items), int(max_batch) * max(1, int(max_steps)))
-        sel = [items[int(i)] for i in perm[:cap]]
+        win_idxs = [idx for idx, r in enumerate(items) if r.won > 0.5]
+        loss_idxs = [idx for idx, r in enumerate(items) if r.won <= 0.5]
+        win_cap = max(1, cap // 4)
+        if len(win_idxs) > win_cap:
+            win_sel = [win_idxs[int(i)] for i in np.random.permutation(len(win_idxs))[:win_cap]]
+        else:
+            win_sel = list(win_idxs)
+        rem_cap = max(0, cap - len(win_sel))
+        if len(loss_idxs) > rem_cap:
+            loss_sel = [loss_idxs[int(i)] for i in np.random.permutation(len(loss_idxs))[:rem_cap]]
+        else:
+            loss_sel = list(loss_idxs)
+        comb = win_sel + loss_sel
+        np.random.shuffle(comb)
+        # Exact importance weights for V(s) and win_prob BCE so oversampling wins NEVER biases value/win calibration!
+        n_all = float(len(items))
+        n_sel = float(len(comb))
+        w_win_val = (len(win_idxs) / n_all) / max(1e-6, len(win_sel) / n_sel) if win_sel else 1.0
+        w_loss_val = (len(loss_idxs) / n_all) / max(1e-6, len(loss_sel) / n_sel) if loss_sel else 1.0
+        sel = [items[i] for i in comb]
         chunks = [sel[k:k + int(max_batch)] for k in range(0, len(sel), int(max_batch)) if len(sel[k:k + int(max_batch)]) >= min_batch]
         if not chunks:
             return None
@@ -247,7 +273,7 @@ class MacroMCTracker:
                 adv_raw = torch.tensor([r.adv_mc for r in batch], dtype=torch.float32, device=device)
                 won = torch.tensor([r.won for r in batch], dtype=torch.float32, device=device)
 
-                adv = (adv_raw - adv_raw.mean()) / (adv_raw.std().clamp_min(1e-6))
+                adv = (adv_raw - adv_mean) / adv_std
 
                 opt.zero_grad(set_to_none=True)
                 if amp and device.type == "cuda":
@@ -278,12 +304,13 @@ class MacroMCTracker:
                 pg_loss = -surr.mean()
 
                 v_f = v.float()
-                vl = 0.5 * ((v_f - g_true) ** 2).mean()
+                w_cal = torch.where(won > 0.5, torch.full_like(won, w_win_val), torch.full_like(won, w_loss_val))
+                vl = 0.5 * (w_cal * ((v_f - g_true) ** 2)).mean()
 
                 loss = pg_loss + float(vf_coef) * vl - float(ent_coef) * ent
                 wb_val = 0.0
                 if heads is not None and "win_logit" in heads:
-                    wl = F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won)
+                    wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
                     loss = loss + max(float(aux_coef), 0.15) * wl
                     wb_val = float(wl.detach().item())
 

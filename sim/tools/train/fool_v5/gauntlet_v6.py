@@ -661,7 +661,19 @@ def run_gauntlet_v6(args) -> None:
                 cands.append(("last", ck_files[-1]))
             best_p = os.path.join(ck_dir, "best.pt")
             if os.path.isfile(best_p):
-                cands.append(("best", best_p))
+                # Skip duplicate VAL eval when best.pt is identical (same symlink/real path or exact weights_hash) to last!
+                same_as_last = False
+                if ck_files:
+                    try:
+                        same_as_last = (os.path.realpath(best_p) == os.path.realpath(ck_files[-1]))
+                        if not same_as_last and os.path.getsize(best_p) == os.path.getsize(ck_files[-1]):
+                            ck_b0 = torch.load(best_p, map_location="cpu", weights_only=False)
+                            ck_l0 = torch.load(ck_files[-1], map_location="cpu", weights_only=False)
+                            same_as_last = (ck_b0.get("updates") == ck_l0.get("updates") and ck_b0.get("weights_hash") == ck_l0.get("weights_hash"))
+                    except Exception:
+                        same_as_last = False
+                if not same_as_last:
+                    cands.append(("best", best_p))
             ema_p = os.path.join(ck_dir, "ema.pt")
             if os.path.isfile(ema_p):
                 cands.append(("ema", ema_p))
@@ -687,9 +699,10 @@ def run_gauntlet_v6(args) -> None:
             if ck_files:
                 save_v6_weights_only(ck_files[-1], latest_w_ckpt)
 
-            # Multi-Alpha Checkpoint Soup against stage best_val!
+            # Multi-Alpha Checkpoint Soup against stage best_val! (2 fast alphas on intermediate stages, 4 full on A10)
             if best_rnd_path and os.path.isfile(best_val_ckpt) and best_val_prog > 0.0:
                 soup_out = os.path.join(rnd_dir, "soup.pt")
+                soup_alphas = (0.20, 0.35, 0.50, 0.65) if asc == 10 else (0.20, 0.40)
                 try:
                     s_path, s_wr, s_prog, s_res = try_v6_multi_alpha_soup(
                         best_val_ckpt,
@@ -701,6 +714,7 @@ def run_gauntlet_v6(args) -> None:
                         device_str,
                         eval_threads,
                         soup_out,
+                        alphas=soup_alphas,
                     )
                     if s_res is not None:
                         best_rnd_path, best_rnd_wr, best_rnd_prog, best_rnd_res = s_path, s_wr, s_prog, s_res
