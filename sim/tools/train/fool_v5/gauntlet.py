@@ -321,7 +321,8 @@ def run_gauntlet(args: argparse.Namespace) -> None:
             )
             rc = subprocess.run(cmd).returncode
             if rc != 0:
-                print(f"[GAUNTLET] Warning: ppo subprocess exited with rc={rc}", flush=True)
+                print(f"[GAUNTLET] ERROR: ppo subprocess exited with rc={rc}; aborting gauntlet!", flush=True)
+                sys.exit(rc if rc > 0 else 1)
 
             # Evaluate candidate checkpoints (best.pt, latest.pt, ema.pt) on disjoint val set!
             cands: list[tuple[str, str]] = []

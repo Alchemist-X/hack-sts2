@@ -185,8 +185,13 @@ def launch_on_session(
         if not ok:
             return False
 
-    init_flag = "--init-ckpt /content/resume_init.pt \\\\" if ckpt_path is not None else ""
-    compile_flag = "--compile \\\\" if args.compile else ""
+    # Build optional flags cleanly with no blank lines in shell script
+    opt_lines = []
+    if ckpt_path is not None:
+        opt_lines.append("  --init-ckpt /content/resume_init.pt \\\\")
+    if args.compile:
+        opt_lines.append("  --compile \\\\")
+    opt_block = ("\n".join(opt_lines) + "\n") if opt_lines else ""
 
     # Auto-scale minibatch for 16GB T4 vs 24-80GB L4/A100/H100
     mb_eff = min(args.minibatch_size, 2048) if "T4" in label.upper() else args.minibatch_size
@@ -201,6 +206,7 @@ print(spec.strip())
 sh = f'''#!/usr/bin/env bash
 set -euo pipefail
 export PYTHONUNBUFFERED=1
+export DOTNET_GCTotalPhysicalMemory=17179869184
 export STS2VEC_AOT_LIB=/content/sts2-fool-v5/lib/Sts2Sim.Vec.so
 export PYTHONPATH=/content/sts2-fool-v5/sim/tools/vec:/content/sts2-fool-v5/sim/tools/train
 echo "=== [STS2 Fool v5 {args.wave_tag} {label} ncpu={{ncpu}} start=A{start_asc} seed_epoch={seed_epoch_eff}] $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
@@ -225,9 +231,7 @@ python3 -u -m fool_v5.gauntlet \\\\
   --threads {{ncpu}} \\\\
   --d-model {args.d_model} \\\\
   --eval-every {args.eval_every} \\\\
-  {init_flag}
-  {compile_flag}
-  --dev-games 128
+{opt_block}  --dev-games 128
 touch /content/sts2_fool_v5.done
 '''
 open("/content/run_sts2_fool_v5.sh", "w").write(sh)
@@ -393,6 +397,7 @@ def main() -> None:
     ap.add_argument("--interval", type=int, default=300)
     ap.add_argument("--max-wall-hours", type=float, default=24.0)
     ap.add_argument("--auto-resume", action="store_true")
+    ap.add_argument("--launch-existing", action="store_true", help="Upload & launch onto --session before entering sync loop")
     args = ap.parse_args()
 
     work_dir: Path = args.work_dir
@@ -417,6 +422,15 @@ def main() -> None:
     t0 = time.time()
     max_wall_s = args.max_wall_hours * 3600.0
     log(f"=== STS2 FOOL V5 KEEPER STARTED wave={args.wave_tag} stages={args.stages} max_wall={args.max_wall_hours}h ===")
+
+    if args.launch_existing and args.session != "auto":
+        if launch_on_session(args.session, args.session, work_dir, state, max_wall_s / 60.0, args):
+            save_state()
+            time.sleep(min(90, args.interval))
+        else:
+            log(f"Failed initial launch on existing session {args.session}; falling back to auto.")
+            state["session"] = "auto"
+            save_state()
 
     while True:
         elapsed_s = time.time() - t0
