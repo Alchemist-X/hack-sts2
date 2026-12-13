@@ -507,8 +507,10 @@ def run_gauntlet_v6(args) -> None:
                 wu = 15 if weights_only_resume else 5
                 polish_streak = 0
             else:
-                # Alternate Boss-Focused Self-Anchor Harvest <-> Honest Paired Boss Fight EI!
-                if ei_toggle % 2 == 0:
+                # Boss-Focused Self-Anchor Harvest (2:1 with Boss Fight EI once val_wr >= 0.15; pure Boss-Harvest below 0.15
+                # so full-run deckbuilding/Power-drafting + direct Act 2/3 Boss reps run at full speed & optimal KL!)
+                run_ei_now = (best_val_wr >= 0.15) and (ei_toggle % 3 == 2)
+                if not run_ei_now:
                     mode = "harvest"
                     if boss_wall:
                         lr, lr_min = (1.25e-4, 5.5e-5) if best_val_wr < 0.30 else (8.0e-5, 3.5e-5)
