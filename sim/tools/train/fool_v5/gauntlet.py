@@ -234,36 +234,36 @@ def run_gauntlet(args: argparse.Namespace) -> None:
             gap = stage_target - best_val_wr
             is_scratch = (train_cur is None)
 
-            # Mode selection matrix (Balatro v4.3 proven progressive cooling!)
+            # Mode selection matrix (v5.3: sharp Balatro-style Combat entropy 0.26->0.10 + healthy strategic entropy!)
             if is_scratch:
                 mode = "scratch"
                 lr, lr_min, clip = 4.0e-4, 8.0e-5, 0.20
-                pe_t, pe_end, rare_eps = "0.55,0.65,0.45,0.65,0.55", 1.0, 0.06
+                pe_t, pe_end, rare_eps = "0.36,0.62,0.42,0.60,0.50", 1.0, 0.06
                 grpo_c, sil_c, crit_wu = 0.18, 0.015, 3
                 polish_streak = 0
             elif gap > 0.14 or (polish_streak >= 3):
                 mode = "explore"
                 lr, lr_min, clip = 1.2e-4, 2.5e-5, 0.16
-                pe_t, pe_end, rare_eps = "0.50,0.58,0.40,0.58,0.48", 1.0, 0.05
+                pe_t, pe_end, rare_eps = "0.26,0.56,0.36,0.54,0.44", 1.0, 0.05
                 grpo_c, sil_c, crit_wu = 0.18, 0.015, 2 if rnd == 1 else 0
                 polish_streak = 0
             elif gap > 0.08:
                 mode = "adapt"
                 lr, lr_min, clip = 7.0e-5, 1.5e-5, 0.15
-                pe_t, pe_end, rare_eps = "0.42,0.48,0.32,0.48,0.40", 0.90, 0.03
+                pe_t, pe_end, rare_eps = "0.21,0.46,0.30,0.45,0.36", 0.90, 0.03
                 grpo_c, sil_c, crit_wu = 0.18, 0.014, 2 if rnd == 1 else 0
                 polish_streak = 0
             else:
                 mode = f"polish_s{polish_streak}"
                 if polish_streak == 0:
                     lr, lr_min, clip = 3.5e-5, 5.0e-6, 0.13
-                    pe_t, pe_end = "0.30,0.34,0.22,0.34,0.28", 0.72
+                    pe_t, pe_end = "0.16,0.32,0.22,0.32,0.26", 0.72
                 elif polish_streak == 1:
                     lr, lr_min, clip = 2.0e-5, 3.0e-6, 0.12
-                    pe_t, pe_end = "0.23,0.26,0.17,0.26,0.22", 0.80
+                    pe_t, pe_end = "0.13,0.24,0.17,0.24,0.20", 0.80
                 else:
                     lr, lr_min, clip = 1.2e-5, 2.0e-6, 0.12
-                    pe_t, pe_end = "0.18,0.20,0.14,0.20,0.17", 0.85
+                    pe_t, pe_end = "0.10,0.18,0.14,0.18,0.15", 0.85
                 rare_eps, grpo_c, sil_c, crit_wu = 0.0, 0.12, 0.008, 0
                 polish_streak += 1
 
@@ -289,6 +289,9 @@ def run_gauntlet(args: argparse.Namespace) -> None:
             rare_eps = tuned["rare_eps"]
             rare_skip_eps = tuned["rare_skip_eps"]
             rare_relic_eps = tuned["rare_relic_eps"]
+            rare_power_eps = tuned["rare_power_eps"]
+            rare_rare_eps = tuned["rare_rare_eps"]
+            rare_play_power_eps = tuned["rare_play_power_eps"]
             crit_wu = tuned["critic_warmup_updates"]
             critic_lr_mult = tuned["critic_lr_mult"]
             frontier_frac = tuned["frontier_frac"]
@@ -339,6 +342,9 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 "--rare-eps", f"{rare_eps:.3f}",
                 "--rare-skip-eps", f"{rare_skip_eps:.3f}",
                 "--rare-relic-eps", f"{rare_relic_eps:.3f}",
+                "--rare-power-eps", f"{rare_power_eps:.3f}",
+                "--rare-rare-eps", f"{rare_rare_eps:.3f}",
+                "--rare-play-power-eps", f"{rare_play_power_eps:.3f}",
                 "--eval-every", str(args.eval_every),
                 "--dev-games", str(args.dev_games),
                 "--ema-decay", "0.992",

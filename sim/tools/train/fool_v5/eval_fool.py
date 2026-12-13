@@ -149,6 +149,7 @@ def evaluate_policy(
     removals_list: list[int] = []
     fizzles_list: list[int] = []
     deck_sizes: list[int] = []
+    deck_powers_list: list[int] = []
     unused_pots_loss: list[int] = []
     death_encounters: Counter[str] = Counter()
     final_deck_cards: Counter[str] = Counter()
@@ -319,12 +320,16 @@ def evaluate_policy(
                                 unused_pots_loss.append(int(prev_usable_pots[j]))
                             if 0 < last_enc_id < len(enc_vocab):
                                 death_encounters[enc_vocab[last_enc_id]] += 1
+                        n_pwr_d = 0
                         for row_idx in range(min(int(prev_deck_n[j]), 96)):
                             cid_d = int(prev_deck[j, row_idx, 0])
                             if 0 < cid_d < len(card_vocab):
+                                if packer.card_is_power[cid_d] > 0.5:
+                                    n_pwr_d += 1
                                 cname = card_vocab[cid_d]
                                 if cname not in ("STRIKE_FOOL", "DEFEND_FOOL", "FOOLISH_SHOT", "ASCENDERS_BANE"):
                                     final_deck_cards[cname] += 1
+                        deck_powers_list.append(n_pwr_d)
 
                     per_game_results.append({
                         "seed": seed, "ascension": asc, "win": int(win),
@@ -374,6 +379,7 @@ def evaluate_policy(
             "smith_ratio": round(tot_s / max(1, tot_h + tot_s), 3),
             "removals_per_game": round(float(np.mean(removals_list)), 3) if removals_list else 0.0,
             "avg_final_deck": round(float(np.mean(deck_sizes)), 2) if deck_sizes else 0.0,
+            "avg_powers_per_game": round(float(np.mean(deck_powers_list)), 2) if deck_powers_list else 0.0,
             "shoot_fizzles_per_game": round(float(np.mean(fizzles_list)), 3) if fizzles_list else 0.0,
             "unused_pots_per_combat_death": round(float(np.mean(unused_pots_loss)), 3) if unused_pots_loss else 0.0,
             "top_death_encounters": death_encounters.most_common(10),
@@ -395,7 +401,7 @@ def format_eval_line(tag: str, res: dict) -> str:
         a = res["autopsy"]
         s += (
             f" | elt={a['elites_won_per_game']:.2f} smth={a['smith_ratio']:.2f} "
-            f"rem={a['removals_per_game']:.2f} dk={a['avg_final_deck']:.1f} "
+            f"rem={a['removals_per_game']:.2f} dk={a['avg_final_deck']:.1f} pwr={a.get('avg_powers_per_game', 0.0):.2f} "
             f"fiz={a['shoot_fizzles_per_game']:.2f} potL={a['unused_pots_per_combat_death']:.2f}"
         )
     return s

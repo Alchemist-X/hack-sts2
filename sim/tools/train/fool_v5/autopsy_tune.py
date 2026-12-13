@@ -68,7 +68,10 @@ def tune_next_round(
     pe = [float(x) for x in base_pe_targets.split(",")]
     rare_eps = float(base_rare_eps)
     rare_skip_eps = 0.0
-    rare_relic_eps = 0.0 if (is_polish or is_scratch) else 0.07
+    rare_relic_eps = 0.0 if (is_polish or is_scratch) else 0.08
+    rare_power_eps = 0.0 if is_polish else (0.12 if is_scratch else 0.14)
+    rare_rare_eps = 0.0 if is_polish else (0.06 if is_scratch else 0.08)
+    rare_play_power_eps = 0.0 if is_polish else (0.12 if is_scratch else 0.14)
     crit_wu = int(base_crit_wu)
     critic_lr_mult = 1.5
     frontier_frac = 0.0
@@ -111,18 +114,28 @@ def tune_next_round(
     if aut and not is_polish:
         sm_rat = float(aut.get("smith_ratio", 0.25))
         avg_dk = float(aut.get("avg_final_deck", 20.0))
+        avg_pwr = float(aut.get("avg_powers_per_game", 0.5))
         elt_g = float(aut.get("elites_won_per_game", 1.3))
-        if sm_rat < 0.20:
+        if sm_rat < 0.22:
             rare_eps = max(rare_eps, 0.065)
-            pe[3] = min(0.70, pe[3] + 0.04)
+            pe[3] = min(0.62, pe[3] + 0.04)
             reasons.append(f"low_smith({sm_rat:.2f})->rare_eps={rare_eps:.3f},pe3={pe[3]:.2f}")
         if elt_g < 1.15:
             rare_eps = max(rare_eps, 0.060)
             reasons.append(f"low_elites({elt_g:.2f})->rare_eps={rare_eps:.3f}")
         if avg_dk > 21.5:
-            rare_skip_eps = 0.075
-            pe[1] = min(0.72, pe[1] + 0.04)
+            rare_skip_eps = 0.080
+            pe[1] = min(0.64, pe[1] + 0.03)
             reasons.append(f"deck_bloat({avg_dk:.1f})->rare_skip={rare_skip_eps:.3f},pe1={pe[1]:.2f}")
+        if avg_pwr < 1.8:
+            rare_power_eps = 0.16
+            rare_play_power_eps = 0.16
+            rare_rare_eps = 0.10
+            reasons.append(f"low_powers({avg_pwr:.2f})->pwr_is=0.16,play_pwr=0.16,rare_is=0.10")
+        else:
+            rare_power_eps = 0.06
+            rare_play_power_eps = 0.06
+            rare_rare_eps = 0.04
 
     # 3. Frontier Snapshot Curriculum (Act 2/3 mid-run snapshots!)
     # Activates automatically once Act 1 is being cleared reasonably (>=35%) and WR hasn't entered polish!
@@ -152,6 +165,9 @@ def tune_next_round(
         "rare_eps": rare_eps,
         "rare_skip_eps": rare_skip_eps,
         "rare_relic_eps": rare_relic_eps,
+        "rare_power_eps": rare_power_eps,
+        "rare_rare_eps": rare_rare_eps,
+        "rare_play_power_eps": rare_play_power_eps,
         "critic_warmup_updates": crit_wu,
         "critic_lr_mult": critic_lr_mult,
         "frontier_frac": frontier_frac,

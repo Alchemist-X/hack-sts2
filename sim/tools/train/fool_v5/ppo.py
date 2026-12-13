@@ -392,7 +392,7 @@ def train(args: argparse.Namespace) -> dict:
     pe_targets_init = [float(x) for x in args.phase_ent_targets.split(",")]
     assert len(pe_targets_init) == NUM_ENT_PHASES, f"Need {NUM_ENT_PHASES} phase entropy targets"
     pe_coef = [min(0.004, t * 0.03) for t in pe_targets_init]
-    pe_lo = [-0.008, -0.008, -0.006, -0.008, -0.006]
+    pe_lo = [-0.015, -0.008, -0.006, -0.008, -0.006]
     pe_hi = [0.018, 0.035, 0.030, 0.035, 0.030]
 
     def flush_pending_seed(suid: int) -> None:
@@ -540,6 +540,9 @@ def train(args: argparse.Namespace) -> dict:
         rare_eps_now = args.rare_eps * decay_f if args.rare_eps > 0.0 else 0.0
         rare_skip_now = args.rare_skip_eps * decay_f if args.rare_skip_eps > 0.0 else 0.0
         rare_relic_now = args.rare_relic_eps * decay_f if args.rare_relic_eps > 0.0 else 0.0
+        rare_power_now = args.rare_power_eps * decay_f if args.rare_power_eps > 0.0 else 0.0
+        rare_rare_now = args.rare_rare_eps * decay_f if args.rare_rare_eps > 0.0 else 0.0
+        rare_play_pwr_now = args.rare_play_power_eps * decay_f if args.rare_play_power_eps > 0.0 else 0.0
 
         # ===================== ROLLOUT PHASE (T steps x N envs) =====================
         t_roll0 = time.perf_counter()
@@ -581,37 +584,52 @@ def train(args: argparse.Namespace) -> dict:
                     logits, val = fn_rollout(*t_in)
 
                 probs = torch.softmax(logits.float(), dim=-1)
-                if rare_eps_now > 0.0 or rare_skip_now > 0.0 or rare_relic_now > 0.0:
-                    # Unbiased rare-action IS exploration: SMITH (HP>=65%), Map Elite (HP>=60%),
-                    # SkipCard when deck>=20, and Shop Relic purchase!
+                if (
+                    rare_eps_now > 0.0 or rare_skip_now > 0.0 or rare_relic_now > 0.0
+                    or rare_power_now > 0.0 or rare_rare_now > 0.0 or rare_play_pwr_now > 0.0
+                ):
+                    # Unbiased rare-action IS exploration: SMITH, Elite, SkipCard (deck>=20), ShopRelic,
+                    # plus v5.3 Power/Rare Card Drafting & Turn 1-4 Non-Lethal Power Playing in Combat!
                     gf_t = t_in[0]
                     cf_t = t_in[14]
                     cids_t = t_in[12]
                     cm_t = t_in[15]
                     boost = torch.zeros_like(probs)
                     if rare_eps_now > 0.0:
-                        # Rest SMITH: kind==11 & cand_f[:,:,34]>0.5 (smith flag) & hp_frac>=0.65 & not rest_heal
                         is_smith = (cids_t[:, :, 0] == 11) & (cf_t[:, :, 34] > 0.5) & (cf_t[:, :, 36] < 0.5) & cm_t & (gf_t[:, 17:18] >= 0.65)
                         sm_cnt = is_smith.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_smith & (sm_cnt > 0), rare_eps_now / sm_cnt.clamp(min=1.0), 0.0)
-                        # Map Elite: kind==4 & cand_f[:,:,34]>0.5 (elite node) & hp_frac>=0.60
                         is_elt = (cids_t[:, :, 0] == 4) & (cf_t[:, :, 34] > 0.5) & cm_t & (gf_t[:, 17:18] >= 0.60)
                         el_cnt = is_elt.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_elt & (el_cnt > 0), rare_eps_now / el_cnt.clamp(min=1.0), 0.0)
+                    is_offer_cand = ((cids_t[:, :, 0] == 21) | (cids_t[:, :, 0] == 7)) & cm_t
                     if rare_skip_now > 0.0:
-                        # SkipCardReward (kind==8) or ProceedFromRewards (kind==6) when card offer exists & deck>=20 (gf[:,72]=deck_n/35)
-                        has_offer = ((cids_t[:, :, 0] == 21) | (cids_t[:, :, 0] == 7)) & cm_t
-                        has_offer_row = has_offer.any(dim=1, keepdim=True)
+                        has_offer_row = is_offer_cand.any(dim=1, keepdim=True)
                         is_skip = ((cids_t[:, :, 0] == 8) | (cids_t[:, :, 0] == 6)) & cm_t & has_offer_row & (gf_t[:, 72:73] >= (20.0 / 35.0))
                         sk_cnt = is_skip.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_skip & (sk_cnt > 0), rare_skip_now / sk_cnt.clamp(min=1.0), 0.0)
+                    if rare_power_now > 0.0:
+                        # Offered Power card (cf[:,:,9]>0.5) when deck has < 5 powers (gf[:,84]*gf[:,72]*35 < 5)
+                        deck_pwrs = gf_t[:, 84:85] * gf_t[:, 72:73] * 35.0
+                        is_pwr_off = is_offer_cand & (cf_t[:, :, 9] > 0.5) & (deck_pwrs < 5.0)
+                        pw_cnt = is_pwr_off.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_pwr_off & (pw_cnt > 0), rare_power_now / pw_cnt.clamp(min=1.0), 0.0)
+                    if rare_rare_now > 0.0:
+                        # Offered Rare card (cf[:,:,12]>0.5)
+                        is_rar_off = is_offer_cand & (cf_t[:, :, 12] > 0.5)
+                        rr_cnt = is_rar_off.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_rar_off & (rr_cnt > 0), rare_rare_now / rr_cnt.clamp(min=1.0), 0.0)
+                    if rare_play_pwr_now > 0.0:
+                        # Playable Power card in hand (kind==0 & cf[:,:,9]>0.5) on turns 1-4 (gf[:,27]<=0.47) & non-lethal (gf[:,36]<0.5)
+                        is_play_pwr = (cids_t[:, :, 0] == 0) & (cf_t[:, :, 9] > 0.5) & cm_t & (gf_t[:, 27:28] <= 0.47) & (gf_t[:, 36:37] < 0.5)
+                        pp_cnt = is_play_pwr.float().sum(dim=1, keepdim=True)
+                        boost = boost + torch.where(is_play_pwr & (pp_cnt > 0), rare_play_pwr_now / pp_cnt.clamp(min=1.0), 0.0)
                     if rare_relic_now > 0.0:
-                        # Shop BuyRelic: kind==9 & aux_type==1 (relic)
                         is_srel = (cids_t[:, :, 0] == 9) & (cids_t[:, :, 3] == 1) & cm_t
                         sr_cnt = is_srel.float().sum(dim=1, keepdim=True)
                         boost = boost + torch.where(is_srel & (sr_cnt > 0), rare_relic_now / sr_cnt.clamp(min=1.0), 0.0)
 
-                    bsum = boost.sum(dim=1, keepdim=True).clamp(max=0.35)
+                    bsum = boost.sum(dim=1, keepdim=True).clamp(max=0.40)
                     beh_probs = probs * (1.0 - bsum) + boost
                     beh_probs = beh_probs / beh_probs.sum(dim=1, keepdim=True).clamp(min=1e-8)
                     act_t = torch.multinomial(beh_probs, 1).squeeze(-1)
@@ -1187,7 +1205,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--lr-min", type=float, default=3.0e-5)
     p.add_argument("--critic-lr-mult", type=float, default=1.5)
     p.add_argument("--weight-decay", type=float, default=1e-4)
-    p.add_argument("--gamma", type=float, default=0.999)
+    p.add_argument("--gamma", type=float, default=0.9995)
     p.add_argument("--gae-lambda", type=float, default=0.98)
     p.add_argument("--clip-coef", type=float, default=0.18)
     p.add_argument("--actor-max-grad-norm", type=float, default=0.5)
@@ -1221,6 +1239,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--rare-eps", type=float, default=0.05)
     p.add_argument("--rare-skip-eps", type=float, default=0.0)
     p.add_argument("--rare-relic-eps", type=float, default=0.0)
+    p.add_argument("--rare-power-eps", type=float, default=0.0)
+    p.add_argument("--rare-rare-eps", type=float, default=0.0)
+    p.add_argument("--rare-play-power-eps", type=float, default=0.0)
     p.add_argument("--rare-decay-frac", type=float, default=1.0)
     p.add_argument("--ema-decay", type=float, default=0.992)
 
