@@ -342,10 +342,12 @@ def train(args: argparse.Namespace) -> dict:
 
     # Optional torch.compile on CUDA (compiled wrappers keep raw `model` untouched for saving/EMA)
     fn_full = model.forward_full
+    fn_rollout = model.forward_rollout
     fn_logits = model.forward_logits
     fn_win = model.forward_win_logit
     if args.compile and device.type == "cuda":
         fn_full = torch.compile(model.forward_full, mode="default")
+        fn_rollout = torch.compile(model.forward_rollout, mode="default")
         fn_logits = torch.compile(model.forward_logits, mode="default")
         fn_win = torch.compile(model.forward_win_logit, mode="default")
 
@@ -437,27 +439,49 @@ def train(args: argparse.Namespace) -> dict:
     batch_size = N * T
     total_updates = max(1, args.total_steps // batch_size)
 
-    # Carry-over episode slices for in-progress episodes across rollouts
-    carry_ep: list[list[tuple[dict[str, np.ndarray], np.ndarray]]] = [[] for _ in range(N)]
+    # Preallocated ring of rollout snapshots for zero-copy-waste episode harvesting (v5.1!)
+    # Eliminates copying 512 x 16 strided slices at end of every rollout; only harvests ~25% selected episodes.
     slot_ep_uid = np.arange(1, N + 1, dtype=np.int64)
     next_ep_uid = N + 1
 
-    # Preallocate rollout storage arrays (CPU contiguous, compact fp16 for floats!)
     sample_p = env.packer.pack(raw_obs, compact_k=False)
-    buf_obs: dict[str, np.ndarray] = {}
-    for k in PACK_KEYS:
-        arr = sample_p[k]
-        dtype = np.float16 if k in FLOAT_PACK_KEYS else arr.dtype
-        buf_obs[k] = np.empty((T, N) + arr.shape[1:], dtype=dtype)
-    buf_act = np.empty((T, N), dtype=np.int64)
+    hist_ring_len = max(2, min(8, (args.frame_cap + T - 1) // T + 2))
+    ring_obs: list[dict[str, np.ndarray]] = []
+    for _ in range(hist_ring_len):
+        b_o: dict[str, np.ndarray] = {}
+        for k in PACK_KEYS:
+            arr = sample_p[k]
+            dtype = np.float16 if k in FLOAT_PACK_KEYS else arr.dtype
+            b_o[k] = np.empty((T, N) + arr.shape[1:], dtype=dtype)
+        ring_obs.append(b_o)
+    ring_act = [np.empty((T, N), dtype=np.int64) for _ in range(hist_ring_len)]
+    ring_uid = [np.zeros((T, N), dtype=np.int64) for _ in range(hist_ring_len)]
+    hist_order: deque[int] = deque(maxlen=hist_ring_len)
+
     buf_logp = np.empty((T, N), dtype=np.float32)
     buf_val = np.empty((T, N), dtype=np.float32)
     buf_rew = np.empty((T, N), dtype=np.float32)
     buf_done = np.empty((T, N), dtype=bool)
-    buf_ep_uid = np.empty((T, N), dtype=np.int64)
     buf_ent_phase = np.empty((T, N), dtype=np.int64)
     buf_step_act = np.empty((T, N), dtype=np.int32)
     buf_step_ff = np.empty((T, N), dtype=np.float32)
+
+    def _harvest_episode(slot_i: int, target_uid: int, cur_ring_idx: int, cur_t: int) -> tuple[dict[str, np.ndarray], np.ndarray]:
+        chunks_local: list[tuple[dict[str, np.ndarray], np.ndarray]] = []
+        for r_idx in hist_order:
+            uid_col = ring_uid[r_idx][: cur_t + 1, slot_i] if r_idx == cur_ring_idx else ring_uid[r_idx][:, slot_i]
+            rows = np.flatnonzero(uid_col == target_uid)
+            if rows.size > 0:
+                r0, r1 = int(rows[0]), int(rows[-1]) + 1
+                p_seg = {k: ring_obs[r_idx][k][r0:r1, slot_i] for k in PACK_KEYS}
+                a_seg = ring_act[r_idx][r0:r1, slot_i]
+                chunks_local.append((p_seg, a_seg))
+        if not chunks_local:
+            # Fallback empty safety (should never trigger)
+            p_seg = {k: ring_obs[cur_ring_idx][k][cur_t : cur_t + 1, slot_i] for k in PACK_KEYS}
+            a_seg = ring_act[cur_ring_idx][cur_t : cur_t + 1, slot_i]
+            chunks_local.append((p_seg, a_seg))
+        return _concat_slot_chunks(chunks_local, args.frame_cap)
 
     t_start = time.perf_counter()
     best_dev_score = -1.0  # tuple proxy: win_rate + 0.001 * mean_progress
@@ -502,14 +526,22 @@ def train(args: argparse.Namespace) -> dict:
         # ===================== ROLLOUT PHASE (T steps x N envs) =====================
         t_roll0 = time.perf_counter()
         model.eval()
+        cur_ring = (upd - 1) % hist_ring_len
+        buf_obs = ring_obs[cur_ring]
+        buf_act = ring_act[cur_ring]
+        buf_ep_uid = ring_uid[cur_ring]
+        buf_ep_uid[:] = 0
+        hist_order.append(cur_ring)
         roll_completed: list[tuple[int, dict]] = []  # (t, ep_info)
-        slot_start_t = np.zeros(N, dtype=np.int32)
+        k_roll_max = 16
 
         with torch.no_grad():
             for t in range(T):
-                # Pack ONLY up to active max cand_n (3-4x faster CPU pack on Xeon!)
-                packed = env.packer.pack(raw_obs, compact_k=True)
+                # Pack up to bucketed K in {16, 32, 48, 64} -> enables torch.compile(fn_rollout) with only 4 graphs!
+                packed = env.packer.pack(raw_obs, compact_k=True, bucket_k=True)
                 k_act = packed["cand_mask"].shape[1]
+                if k_act > k_roll_max:
+                    k_roll_max = k_act
                 for k in PACK_KEYS:
                     v = packed[k]
                     if k in CAND_PACK_KEYS:
@@ -528,7 +560,7 @@ def train(args: argparse.Namespace) -> dict:
                 nb = (device.type == "cuda")
                 t_in = [torch.from_numpy(packed[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
                 with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                    logits, val, _, _ = model.forward_full(*t_in, need_critic=True, need_actor_heads=True)
+                    logits, val = fn_rollout(*t_in)
 
                 probs = torch.softmax(logits.float(), dim=-1)
                 if rare_eps_now > 0.0:
@@ -571,17 +603,9 @@ def train(args: argparse.Namespace) -> dict:
                 if eps:
                     for ep in eps:
                         s_i = ep["slot"]
-                        ep["ep_uid"] = int(slot_ep_uid[s_i])
+                        uid_done = int(slot_ep_uid[s_i])
+                        ep["ep_uid"] = uid_done
                         roll_completed.append((t, ep))
-
-                        # Extract episode trajectory slice [slot_start_t[s_i] .. t] + carry_ep[s_i]
-                        st = int(slot_start_t[s_i])
-                        seg_p = {k: buf_obs[k][st : t + 1, s_i].copy() for k in PACK_KEYS}
-                        seg_a = buf_act[st : t + 1, s_i].copy()
-                        chunks = carry_ep[s_i]
-                        chunks.append((seg_p, seg_a))
-                        carry_ep[s_i] = []
-                        slot_start_t[s_i] = t + 1
 
                         # Record seed outcome for Same-Seed RLOO/GRPO
                         suid = ep["seed_uid"]
@@ -600,7 +624,7 @@ def train(args: argparse.Namespace) -> dict:
                             args.sil_bootstrap_bosses > 0 and ep["bosses_killed"] >= args.sil_bootstrap_bosses and len(recent_wins) >= 16 and float(np.mean(recent_wins)) < 0.05
                         )
                         if want_outcome or want_sil:
-                            p_ep, a_ep = _concat_slot_chunks(chunks, args.frame_cap)
+                            p_ep, a_ep = _harvest_episode(s_i, uid_done, cur_ring, t)
                             if want_outcome:
                                 L = a_ep.shape[0]
                                 outcome_buf.add_batch(
@@ -629,24 +653,12 @@ def train(args: argparse.Namespace) -> dict:
                         slot_ep_uid[s_i] = next_ep_uid
                         next_ep_uid += 1
 
-            # Carry over in-progress episodes at end of rollout
-            for s_i in range(N):
-                st = int(slot_start_t[s_i])
-                if st < T:
-                    seg_p = {k: buf_obs[k][st:T, s_i].copy() for k in PACK_KEYS}
-                    seg_a = buf_act[st:T, s_i].copy()
-                    carry_ep[s_i].append((seg_p, seg_a))
-                    # Trim carry if exceeding frame_cap
-                    tot_c = sum(c[1].shape[0] for c in carry_ep[s_i])
-                    while tot_c > args.frame_cap + T and len(carry_ep[s_i]) > 1:
-                        tot_c -= carry_ep[s_i].pop(0)[1].shape[0]
-
-            # Bootstrap next_value at T
-            packed_last = env.packer.pack(raw_obs, compact_k=True)
+            # Bootstrap next_value at T (bucketed + compiled fn_rollout!)
+            packed_last = env.packer.pack(raw_obs, compact_k=True, bucket_k=True)
             nb = (device.type == "cuda")
             t_last = [torch.from_numpy(packed_last[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
             with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
-                _, next_val_t, _, _ = model.forward_full(*t_last, need_critic=True, need_actor_heads=False)
+                _, next_val_t = fn_rollout(*t_last)
             next_val = next_val_t.float().cpu().numpy()
 
         t_roll = time.perf_counter() - t_roll0
@@ -742,6 +754,35 @@ def train(args: argparse.Namespace) -> dict:
         mb_size = args.minibatch_size
         n_mbs = batch_size // mb_size
 
+        # v5.1 Speedup #1: Bucket indices by cand_n (98%+ of STS2 steps have cand_n <= 16!)
+        # Shuffles within each bucket and shuffles minibatch order -> 93%+ of minibatches run at K=16 (~3x faster GPU!)
+        flat_cn = flat_obs["cand_mask"][:, :k_roll_max].sum(axis=1)
+        bkt_16 = np.flatnonzero(flat_cn <= 16)
+        bkt_32 = np.flatnonzero((flat_cn > 16) & (flat_cn <= 32))
+        bkt_48 = np.flatnonzero((flat_cn > 32) & (flat_cn <= 48))
+        bkt_64 = np.flatnonzero(flat_cn > 48)
+        non_empty_bkts = [b for b in (bkt_16, bkt_32, bkt_48, bkt_64) if b.size > 0]
+
+        # v5.1 Speedup #2: Upload full rollout (~250-470MB fp16) to GPU ONCE before 3 PPO epochs!
+        # Eliminates 48 x 25 unpinned CPU->GPU copies and CPU fp16->fp32 conversions!
+        use_gpu_buf = (device.type == "cuda")
+        if use_gpu_buf:
+            gpu_obs: dict[str, torch.Tensor] = {}
+            for k in PACK_KEYS:
+                arr = flat_obs[k]
+                if k in CAND_PACK_KEYS and arr.shape[1] > k_roll_max:
+                    arr = np.ascontiguousarray(arr[:, :k_roll_max])
+                gpu_obs[k] = torch.from_numpy(arr).to(device, non_blocking=True)
+            gpu_act = torch.from_numpy(flat_act).to(device, non_blocking=True)
+            gpu_old_lp = torch.from_numpy(flat_logp).to(device, non_blocking=True)
+            gpu_ret = torch.from_numpy(flat_ret).to(device, non_blocking=True)
+            gpu_adv = torch.from_numpy(flat_adv).to(device, non_blocking=True)
+            gpu_ep = torch.from_numpy(flat_ep).to(device, non_blocking=True)
+            gpu_a0 = torch.from_numpy(flat_aux_t0).to(device, non_blocking=True)
+            gpu_a1 = torch.from_numpy(flat_aux_t1).to(device, non_blocking=True)
+            gpu_a2 = torch.from_numpy(flat_aux_t2).to(device, non_blocking=True)
+            gpu_am = torch.from_numpy(flat_aux_m).to(device, non_blocking=True)
+
         # Zero-sync GPU metric accumulators (Balatro v4.3!)
         acc = torch.zeros(10, device=device, dtype=torch.float32)
         # 0:pg, 1:vf, 2:wb, 3:aux, 4:sil, 5:kl, 6:clip, 7:ent, 8:agn, 9:cgn
@@ -754,31 +795,56 @@ def train(args: argparse.Namespace) -> dict:
         mb_counter = 0
 
         for ep_idx in range(args.ppo_epochs):
-            perm = rng.permutation(batch_size)
-            for mb_i in range(n_mbs):
+            for b in non_empty_bkts:
+                rng.shuffle(b)
+            ordered = np.concatenate(non_empty_bkts)
+            mb_order = rng.permutation(n_mbs)
+            for mb_slot in mb_order:
                 mb_counter += 1
-                idx = perm[mb_i * mb_size : (mb_i + 1) * mb_size]
+                idx = ordered[mb_slot * mb_size : (mb_slot + 1) * mb_size]
                 nb = (device.type == "cuda")
-                k_raw_m = int(flat_obs["cand_mask"][idx].sum(axis=1).max())
+                k_raw_m = int(flat_cn[idx].max())
                 k_mb = 16 if k_raw_m <= 16 else (32 if k_raw_m <= 32 else (48 if k_raw_m <= 48 else MAX_CANDS))
-                t_in = []
-                for k in PACK_KEYS:
-                    arr = flat_obs[k][idx]
-                    if k in CAND_PACK_KEYS and arr.shape[1] > k_mb:
-                        arr = arr[:, :k_mb]
-                    if k in FLOAT_PACK_KEYS:
-                        arr = arr.astype(np.float32)
-                    t_in.append(torch.from_numpy(arr).to(device, non_blocking=nb))
+                k_mb = min(k_mb, k_roll_max)
 
-                b_act = torch.from_numpy(flat_act[idx]).to(device, non_blocking=nb)
-                b_old_lp = torch.from_numpy(flat_logp[idx]).to(device, non_blocking=nb)
-                b_ret = torch.from_numpy(flat_ret[idx]).to(device, non_blocking=nb)
-                b_adv = torch.from_numpy(flat_adv[idx]).to(device, non_blocking=nb)
-                b_ep = torch.from_numpy(flat_ep[idx]).to(device, non_blocking=nb)
-                b_a0 = torch.from_numpy(flat_aux_t0[idx]).to(device, non_blocking=nb)
-                b_a1 = torch.from_numpy(flat_aux_t1[idx]).to(device, non_blocking=nb)
-                b_a2 = torch.from_numpy(flat_aux_t2[idx]).to(device, non_blocking=nb)
-                b_am = torch.from_numpy(flat_aux_m[idx]).to(device, non_blocking=nb)
+                if use_gpu_buf:
+                    idx_t = torch.from_numpy(idx).to(device, non_blocking=True)
+                    t_in = []
+                    for k in PACK_KEYS:
+                        t_k = gpu_obs[k][idx_t]
+                        if k in CAND_PACK_KEYS and t_k.shape[1] > k_mb:
+                            t_k = t_k[:, :k_mb]
+                        if k in FLOAT_PACK_KEYS:
+                            t_k = t_k.float()
+                        t_in.append(t_k)
+                    b_act = gpu_act[idx_t]
+                    b_old_lp = gpu_old_lp[idx_t]
+                    b_ret = gpu_ret[idx_t]
+                    b_adv = gpu_adv[idx_t]
+                    b_ep = gpu_ep[idx_t]
+                    b_a0 = gpu_a0[idx_t]
+                    b_a1 = gpu_a1[idx_t]
+                    b_a2 = gpu_a2[idx_t]
+                    b_am = gpu_am[idx_t]
+                else:
+                    t_in = []
+                    for k in PACK_KEYS:
+                        arr = flat_obs[k][idx]
+                        if k in CAND_PACK_KEYS and arr.shape[1] > k_mb:
+                            arr = arr[:, :k_mb]
+                        if k in FLOAT_PACK_KEYS:
+                            arr = arr.astype(np.float32)
+                        t_in.append(torch.from_numpy(arr).to(device, non_blocking=nb))
+
+                    b_act = torch.from_numpy(flat_act[idx]).to(device, non_blocking=nb)
+                    b_old_lp = torch.from_numpy(flat_logp[idx]).to(device, non_blocking=nb)
+                    b_ret = torch.from_numpy(flat_ret[idx]).to(device, non_blocking=nb)
+                    b_adv = torch.from_numpy(flat_adv[idx]).to(device, non_blocking=nb)
+                    b_ep = torch.from_numpy(flat_ep[idx]).to(device, non_blocking=nb)
+                    b_a0 = torch.from_numpy(flat_aux_t0[idx]).to(device, non_blocking=nb)
+                    b_a1 = torch.from_numpy(flat_aux_t1[idx]).to(device, non_blocking=nb)
+                    b_a2 = torch.from_numpy(flat_aux_t2[idx]).to(device, non_blocking=nb)
+                    b_am = torch.from_numpy(flat_aux_m[idx]).to(device, non_blocking=nb)
                 cm_mb = t_in[15]  # cand_mask
 
                 actor_opt.zero_grad(set_to_none=True)
@@ -903,6 +969,10 @@ def train(args: argparse.Namespace) -> dict:
                 acc[8] += agn_t.detach()
                 acc[9] += cgn_t.detach()
                 n_steps_opt += 1
+
+        # Free GPU rollout buffer immediately after optimization epochs
+        if use_gpu_buf:
+            del gpu_obs, gpu_act, gpu_old_lp, gpu_ret, gpu_adv, gpu_ep, gpu_a0, gpu_a1, gpu_a2, gpu_am
 
         # Single D2H sync for all update metrics (Balatro v4.3!)
         acc_cpu = acc.cpu().tolist()

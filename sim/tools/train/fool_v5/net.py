@@ -536,6 +536,61 @@ class FoolNetV5(nn.Module):
 
         return logits, value, win_logit, aux_out
 
+    def forward_rollout(self, *tensors: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Fast inference forward for rollouts: computes ONLY policy logits and scalar value (skips aux & win heads)."""
+        (
+            global_f, global_ids, hand_ids, hand_f, enemy_ids, enemy_f,
+            relic_ids, relic_f, power_ids, power_f, potion_ids, potion_f,
+            cand_ids, cand_ptrs, cand_f, cand_mask,
+        ) = tensors
+        s_ctx, ent_mean, c_h, c_mean, c_max, _ = self._actor_trunk(
+            global_f, global_ids, hand_ids, hand_f, enemy_ids, enemy_f,
+            relic_ids, relic_f, power_ids, power_f, potion_ids, potion_f,
+            cand_ids, cand_ptrs, cand_f, cand_mask,
+        )
+        c_norm = self.policy_norm(c_h)
+        s_exp = s_ctx.unsqueeze(1).expand_as(c_norm)
+        p_in = torch.cat([c_norm, s_exp, c_norm * s_exp], dim=-1)
+        raw_logits = self.policy_head(p_in).squeeze(-1).float()
+        cap = self.cfg.logit_softcap
+        if cap > 0.0:
+            raw_logits = cap * torch.tanh(raw_logits / cap)
+        has_any = cand_mask.any(dim=1, keepdim=True)
+        col0 = torch.zeros_like(cand_mask)
+        col0[:, 0] = True
+        safe_cm = cand_mask | ((~has_any) & col0)
+        logits = raw_logits.masked_fill(~safe_cm, -1e9)
+
+        if self.cfg.decouple_value:
+            gids = global_ids.long()
+            v_id_embs = torch.cat([
+                self.act_emb(gids[:, 0]),
+                self.encounter_emb(gids[:, 1]),
+                self.encounter_emb(gids[:, 2]),
+                self.event_emb(gids[:, 3]),
+                self.event_emb(gids[:, 4]),
+                self.prompt_kind_emb(gids[:, 5]),
+                self.prompt_site_emb(gids[:, 6]),
+                self.room_type_emb(gids[:, 7]),
+            ], dim=-1)
+            base_d = self.cfg.global_base_ln_dim
+            vg_base = self.v_global_in_norm(global_f[:, :base_d])
+            if global_f.shape[1] > base_d:
+                vg_cat = torch.cat([vg_base, v_id_embs, global_f[:, base_d:]], dim=-1)
+            else:
+                vg_cat = torch.cat([vg_base, v_id_embs], dim=-1)
+            vs_emb = self.v_global_blocks(F.silu(self.v_global_in(vg_cat)))
+            vh_m, vh_x = _masked_mean_max(F.silu(self.v_hand_enc(hand_f)), hand_f[:, :, 0] > 0.5)
+            ve_m, ve_x = _masked_mean_max(F.silu(self.v_enemy_enc(enemy_f)), enemy_f[:, :, 0] > 0.5)
+            vc_m, vc_x = _masked_mean_max(F.silu(self.v_cand_enc(cand_f)), cand_mask)
+            vs_emb = vs_emb + self.v_extra_proj(torch.cat([vh_m, vh_x, ve_m, ve_x, vc_m, vc_x], dim=-1))
+            v_feat = torch.cat([vs_emb, s_ctx, ent_mean, c_mean, c_max], dim=-1)
+        else:
+            v_feat = torch.cat([s_ctx, ent_mean, c_mean, c_max], dim=-1)
+
+        value = self.value_head(v_feat).squeeze(-1).float()
+        return logits, value
+
     def forward_logits(self, *tensors: torch.Tensor) -> torch.Tensor:
         logits, _, _, _ = self.forward_full(*tensors, need_critic=False, need_actor_heads=True, detach_actor=False)
         assert logits is not None

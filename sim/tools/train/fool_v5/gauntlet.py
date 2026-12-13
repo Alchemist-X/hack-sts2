@@ -174,6 +174,7 @@ def run_gauntlet(args: argparse.Namespace) -> None:
 
         best_val_ckpt = os.path.join(args.work_dir, f"a{asc}_best.pt")
         best_val_w_ckpt = os.path.join(args.work_dir, f"a{asc}_best_w.pt")
+        latest_w_ckpt = os.path.join(args.work_dir, f"a{asc}_latest_w.pt")
         champ_ckpt = os.path.join(args.work_dir, f"a{asc}_champion.pt")
 
         print(f"\n================ GAUNTLET STAGE {stage_key} (target WR={stage_target:.2%}) ================", flush=True)
@@ -273,6 +274,7 @@ def run_gauntlet(args: argparse.Namespace) -> None:
             os.makedirs(rnd_dir, exist_ok=True)
             seed_ep = args.seed_epoch + s_idx * 100 + rnd
 
+            aux_every = 4 if args.num_envs >= 512 else 2
             cmd = [
                 sys.executable, "-u", "-m", "fool_v5.ppo",
                 "--save-dir", rnd_dir,
@@ -293,6 +295,7 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 "--critic-warmup-updates", str(crit_wu),
                 "--grpo-coef", f"{grpo_c:.3f}",
                 "--sil-coef", f"{sil_c:.4f}",
+                "--aux-buf-every", str(aux_every),
                 "--phase-ent-targets", pe_t,
                 "--phase-ent-end-scale", f"{pe_end:.2f}",
                 "--rare-eps", f"{rare_eps:.3f}",
@@ -378,12 +381,18 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 train_cur = latest_p
             else:
                 train_cur = best_val_ckpt
+            if train_cur and os.path.isfile(train_cur):
+                save_weights_only(train_cur, latest_w_ckpt)
 
             st_rec["rounds"] = int(st_rec.get("rounds", 0)) + 1
             st_rec["best_val_wr"] = best_val_wr
             st_rec["best_val_prog"] = best_val_prog
             if best_rnd_res and "autopsy" in best_rnd_res:
                 st_rec["last_autopsy"] = best_rnd_res["autopsy"]
+            summary["active_stage_asc"] = asc
+            summary["total_rounds_done"] = sum(int(v.get("rounds", 0)) for v in summary.get("stages", {}).values())
+            summary["last_round_finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            summary["last_round_finished_epoch"] = round(time.time(), 1)
             flush_summary()
 
             # Read-only final A10 exam check whenever A10 val crosses >= 0.50!

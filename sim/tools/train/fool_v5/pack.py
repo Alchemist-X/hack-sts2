@@ -229,6 +229,8 @@ class ObsPacker:
         self.gx = schema.cols("global_x")
         self.hc = schema.cols("hand")
         self.aux_c = schema.cols("aux")
+        self._ar_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        self._k_idx_full = np.arange(self.max_cands, dtype=np.int32)[None, :]
 
     def vocab_sizes(self) -> dict[str, int]:
         return {
@@ -253,7 +255,7 @@ class ObsPacker:
         out[(dk == 4) | (dk == 5)] = 3  # Shop / RestSite
         return out
 
-    def pack(self, obs: dict[str, np.ndarray], *, compact_k: bool = False) -> dict[str, np.ndarray]:
+    def pack(self, obs: dict[str, np.ndarray], *, compact_k: bool = False, bucket_k: bool = False) -> dict[str, np.ndarray]:
         """Pack raw sts2vec obs dict into compact Fool v5 feature dict.
 
         All arrays are contiguous numpy arrays (fp16 for floats except where precision matters,
@@ -301,9 +303,19 @@ class ObsPacker:
 
         N = gi.shape[0]
         K = self.max_cands
-        if compact_k:
+        if compact_k or bucket_k:
             k_act = int(cand_n.max()) if N > 0 else 1
-            K = max(1, min(self.max_cands, k_act))
+            if bucket_k:
+                K = 16 if k_act <= 16 else (32 if k_act <= 32 else (48 if k_act <= 48 else self.max_cands))
+                K = min(self.max_cands, K)
+            else:
+                K = max(1, min(self.max_cands, k_act))
+        ar_pair = self._ar_cache.get(N)
+        if ar_pair is None:
+            ar_1d = np.arange(N, dtype=np.intp)
+            ar_pair = (ar_1d, ar_1d[:, None])
+            self._ar_cache[N] = ar_pair
+        arN, arN2 = ar_pair
 
         # --- Extract key global scalars ---
         phase = gi[:, 0]
@@ -616,7 +628,6 @@ class ObsPacker:
         cur_r = np.clip(gi[:, 7], 0, 17)
         cur_c = np.clip(gi[:, 8], 0, 6)
         has_coord = (gi[:, 7] >= 0) & (gi[:, 8] >= 0)
-        arN = np.arange(N)
         cur_room_type = np.where(has_coord, map_nodes[arN, cur_r, cur_c, 0], 0)
         is_elite_room = (cur_room_type == 6).astype(np.float32)
         is_boss_room = (cur_room_type == 7).astype(np.float32)
@@ -744,7 +755,7 @@ class ObsPacker:
         c_opt = c_sub[:, :, 6]
         c_cid = np.clip(c_sub[:, :, 7], 0, self.n_cards - 1)
 
-        k_idx = np.arange(K, dtype=np.int32)[None, :]
+        k_idx = self._k_idx_full[:, :K]
         cand_mask = k_idx < np.minimum(cand_n[:, None], K)  # [N, K] bool
         cm_f = cand_mask.astype(np.float32)
 
@@ -758,7 +769,6 @@ class ObsPacker:
         c_aux_id = np.zeros((N, K), dtype=np.int16)
         c_aux_type = np.zeros((N, K), dtype=np.int16)  # 0=none, 1=relic, 2=potion, 3=monster
 
-        arN2 = arN[:, None]  # [N, 1]
         h_safe = np.clip(c_hslot, 0, MAX_HAND - 1)
         t_safe = np.clip(c_tslot, 0, MAX_ENEMIES - 1)
         p_safe = np.clip(c_pslot, 0, MAX_POTIONS - 1)
@@ -994,9 +1004,11 @@ class ObsPacker:
 
         # Defense-in-depth: guarantee ALL float outputs are finite and strictly within [-50, 50]
         # so casting to fp16 in ring/rollout buffers can NEVER overflow (e.g. 999,999 HP/damage bosses!)
+        # Fast path: np.clip clamps +/-inf -> +/-50 in 1 pass; check isnan only once!
         def _safe_f32(a: np.ndarray) -> np.ndarray:
-            np.nan_to_num(a, copy=False, nan=0.0, posinf=50.0, neginf=-50.0)
             np.clip(a, -50.0, 50.0, out=a)
+            if np.isnan(a).any():
+                a[np.isnan(a)] = 0.0
             return a
 
         return {
