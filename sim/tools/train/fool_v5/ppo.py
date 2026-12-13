@@ -30,7 +30,8 @@ import torch.nn.functional as F
 
 from .pack import MAX_CANDS, NUM_ENT_PHASES, ObsPacker
 from .env_wrapper import FoolGroupVecEnv, RewardConfig
-from .net import FoolNetV5, FoolNetConfig
+from .net import FoolNetV5, FoolNetConfig, load_weights_compat
+from .combat_ei import CombatExpertIterator, EIBuffer, required_scratch_slots
 from .eval_fool import (
     PACK_KEYS,
     evaluate_policy,
@@ -265,9 +266,11 @@ def train(args: argparse.Namespace) -> dict:
         amp_dtype = torch.float32
         use_scaler = False
 
+    ei_scratch = required_scratch_slots(args.ei_states, args.ei_k, args.ei_r) if args.ei_states > 0 else 0
     print(
         f"[FOOL-V5] device={device} amp={use_amp}({amp_dtype}) compile={args.compile and device.type=='cuda'} "
         f"asc=A{args.ascension} replay={args.replay_ascension}({args.replay_frac:.2f}) frontier={args.frontier_frac:.2f} "
+        f"ei={args.ei_states}x{args.ei_k}x{args.ei_r}(c={args.ei_coef:.2f}) "
         f"envs={args.num_envs}(G={args.group_size}) T={args.rollout_len} mb={args.minibatch_size} ep={args.ppo_epochs}"
     )
 
@@ -287,6 +290,7 @@ def train(args: argparse.Namespace) -> dict:
         replay_ascension=args.replay_ascension,
         replay_frac=args.replay_frac,
         frontier_frac=args.frontier_frac,
+        ei_scratch_slots=ei_scratch,
         seed_epoch=args.seed_epoch,
         threads=args.threads,
         step_cap=args.step_cap,
@@ -313,13 +317,18 @@ def train(args: argparse.Namespace) -> dict:
         decouple_value=True,
         use_dual_critic=True,
         use_aux_heads=True,
+        use_effects=not args.no_effects,
+        use_deck_bag=not args.no_deck_bag,
     )
     model = FoolNetV5(cfg).to(device)
     loaded_ckpt = None
     if args.resume:
         loaded_ckpt = torch.load(args.resume, map_location="cpu", weights_only=False)
-        model.load_state_dict(loaded_ckpt["model"], strict=True)
-        print(f"[FOOL-V5] Resumed weights from {args.resume}")
+        miss, _ = load_weights_compat(model, loaded_ckpt["model"])
+        if miss:
+            print(f"[FOOL-V5] Transplanted weights from {args.resume} (+{len(miss)} zero-init v5.4 effect/deck_bag tensors!)")
+        else:
+            print(f"[FOOL-V5] Resumed weights from {args.resume}")
 
     actor_params, critic_params = model.actor_critic_params()
     n_a = sum(p.numel() for p in actor_params)
@@ -369,9 +378,24 @@ def train(args: argparse.Namespace) -> dict:
         dev_games = make_disjoint_val_games(args.ascension, args.dev_games, prefix="V5DEV")
         dev_tag = f"dev-a{args.ascension}-s{args.dev_games}"
 
-    # Ring buffers for Dual-Critic outcome_buf and Pivotal-Seed SIL
+    # Ring buffers for Dual-Critic outcome_buf, Pivotal-Seed SIL, and Online Combat EI
     outcome_buf = CompactRingBuffer(args.outcome_cap, max_cands=MAX_CANDS, uniform_weights=True)
     sil_buf = CompactRingBuffer(args.sil_cap, max_cands=MAX_CANDS, uniform_weights=False)
+    ei_buf = EIBuffer(capacity=args.ei_cap, max_cands=MAX_CANDS)
+    ei_runner: CombatExpertIterator | None = None
+    if args.ei_states > 0 and ei_scratch > 0:
+        ei_runner = CombatExpertIterator(
+            env.env,
+            env.packer,
+            env.ei_start,
+            max_states=args.ei_states,
+            k=args.ei_k,
+            r=args.ei_r,
+            max_roll_steps=args.ei_max_steps,
+            ei_mix=args.ei_mix,
+            ei_shrink=args.ei_shrink,
+            seed=args.seed + args.seed_epoch * 7919,
+        )
 
     # Same-Seed RLOO/GRPO outcome tracker (LRU capped at 8192 seeds)
     seed_outcomes: OrderedDict[int, list[tuple[float, float, float]]] = OrderedDict()
@@ -473,6 +497,7 @@ def train(args: argparse.Namespace) -> dict:
     hist_order: deque[int] = deque(maxlen=hist_ring_len)
 
     buf_logp = np.empty((T, N), dtype=np.float32)
+    buf_is_w = np.ones((T, N), dtype=np.float32)
     buf_val = np.empty((T, N), dtype=np.float32)
     buf_rew = np.empty((T, N), dtype=np.float32)
     buf_done = np.empty((T, N), dtype=bool)
@@ -555,6 +580,13 @@ def train(args: argparse.Namespace) -> dict:
         hist_order.append(cur_ring)
         roll_completed: list[tuple[int, dict]] = []  # (t, ep_info)
         k_roll_max = 16
+        want_ei_this_upd = (
+            ei_runner is not None
+            and upd > args.critic_warmup_updates
+            and (args.ei_every <= 1 or (upd % args.ei_every == 0))
+        )
+        ei_harvest_steps = {max(0, T // 4 - 1), max(0, T // 2 - 1), max(0, (3 * T) // 4 - 1), T - 1} if want_ei_this_upd else set()
+        ei_per_tap = max(1, (args.ei_states + 3) // 4) if want_ei_this_upd else 0
 
         with torch.no_grad():
             for t in range(T):
@@ -633,18 +665,30 @@ def train(args: argparse.Namespace) -> dict:
                     beh_probs = probs * (1.0 - bsum) + boost
                     beh_probs = beh_probs / beh_probs.sum(dim=1, keepdim=True).clamp(min=1e-8)
                     act_t = torch.multinomial(beh_probs, 1).squeeze(-1)
-                    lp_t = torch.log(beh_probs.gather(1, act_t.unsqueeze(-1)).squeeze(-1).clamp(min=1e-8))
+                    # v5.4 Decoupled-IS PPO Fix:
+                    # Store TRUE on-policy log pi_old(a) for PPO clipping & true KL (starts at ratio=1.0, kl=0.0!),
+                    # and separately weight the surrogate by safely clipped IS ratio rho = clamp(pi_old / beh, 0.25, 1.50).
+                    pi_p = probs.gather(1, act_t.unsqueeze(-1)).squeeze(-1).clamp(min=1e-8)
+                    beh_p = beh_probs.gather(1, act_t.unsqueeze(-1)).squeeze(-1).clamp(min=1e-8)
+                    lp_t = torch.log(pi_p)
+                    is_w_t = (pi_p / beh_p).clamp(0.25, 1.50)
                 else:
                     dist = torch.distributions.Categorical(probs=probs)
                     act_t = dist.sample()
                     lp_t = dist.log_prob(act_t)
+                    is_w_t = torch.ones_like(lp_t)
+
+                # Harvest high-leverage Combat roots for Online Determinized Combat EI (4 taps per rollout)
+                if want_ei_this_upd and (t in ei_harvest_steps):
+                    ei_runner.maybe_harvest(raw_obs, packed, probs.float().cpu().numpy(), env.slot_is_replay, max_new=ei_per_tap)
 
                 # Single stacked D2H sync per step (Balatro v4.3 zero-sync rollout!)
-                packed_out = torch.stack([act_t.float(), lp_t, val.float()], dim=0).cpu().numpy()
+                packed_out = torch.stack([act_t.float(), lp_t, is_w_t, val.float()], dim=0).cpu().numpy()
                 acts_np = packed_out[0].astype(np.int32)
                 buf_act[t] = acts_np
                 buf_logp[t] = packed_out[1]
-                buf_val[t] = packed_out[2]
+                buf_is_w[t] = packed_out[2]
+                buf_val[t] = packed_out[3]
 
                 raw_obs, rew, dones, eps = env.step(acts_np)
                 buf_rew[t] = rew
@@ -719,6 +763,11 @@ def train(args: argparse.Namespace) -> dict:
                 _, next_val_t = fn_rollout(*t_last)
             next_val = next_val_t.float().cpu().numpy()
 
+        # Online Determinized Combat Expert Iteration (eager model.forward_rollout -> zero torch.compile recompiles on variable active batch!)
+        ei_stats = {"searched": 0, "accepted": 0, "mean_gain": 0.0, "time_s": 0.0}
+        if want_ei_this_upd and ei_runner is not None:
+            ei_stats = ei_runner.run_search_and_fill(model.forward_rollout, device, amp_dtype, use_amp, ei_buf)
+
         t_roll = time.perf_counter() - t_roll0
         global_step += batch_size
 
@@ -778,6 +827,7 @@ def train(args: argparse.Namespace) -> dict:
         flat_obs = {k: buf_obs[k].reshape(batch_size, *buf_obs[k].shape[2:]) for k in PACK_KEYS}
         flat_act = buf_act.reshape(batch_size)
         flat_logp = buf_logp.reshape(batch_size)
+        flat_is_w = buf_is_w.reshape(batch_size)
         flat_ret = returns.reshape(batch_size)
         flat_val = buf_val.reshape(batch_size)
         flat_adv = gae_adv.reshape(batch_size)
@@ -833,6 +883,7 @@ def train(args: argparse.Namespace) -> dict:
                 gpu_obs[k] = torch.from_numpy(arr).to(device, non_blocking=True)
             gpu_act = torch.from_numpy(flat_act).to(device, non_blocking=True)
             gpu_old_lp = torch.from_numpy(flat_logp).to(device, non_blocking=True)
+            gpu_is_w = torch.from_numpy(flat_is_w).to(device, non_blocking=True)
             gpu_ret = torch.from_numpy(flat_ret).to(device, non_blocking=True)
             gpu_adv = torch.from_numpy(flat_adv).to(device, non_blocking=True)
             gpu_ep = torch.from_numpy(flat_ep).to(device, non_blocking=True)
@@ -842,14 +893,15 @@ def train(args: argparse.Namespace) -> dict:
             gpu_am = torch.from_numpy(flat_aux_m).to(device, non_blocking=True)
 
         # Zero-sync GPU metric accumulators (Balatro v4.3!)
-        acc = torch.zeros(10, device=device, dtype=torch.float32)
-        # 0:pg, 1:vf, 2:wb, 3:aux, 4:sil, 5:kl, 6:clip, 7:ent, 8:agn, 9:cgn
+        acc = torch.zeros(11, device=device, dtype=torch.float32)
+        # 0:pg, 1:vf, 2:wb, 3:aux, 4:sil, 5:kl, 6:clip, 7:ent, 8:agn, 9:cgn, 10:ei
         pe_sum_t = torch.zeros(NUM_ENT_PHASES, device=device, dtype=torch.float32)
         pe_cnt_t = torch.zeros(NUM_ENT_PHASES, device=device, dtype=torch.float32)
         pe_coef_t = torch.tensor(pe_coef, device=device, dtype=torch.float32)
         n_steps_opt = 0
         n_wb_steps = 0
         n_sil_steps = 0
+        n_ei_steps = 0
         mb_counter = 0
 
         for ep_idx in range(args.ppo_epochs):
@@ -877,6 +929,7 @@ def train(args: argparse.Namespace) -> dict:
                         t_in.append(t_k)
                     b_act = gpu_act[idx_t]
                     b_old_lp = gpu_old_lp[idx_t]
+                    b_is_w = gpu_is_w[idx_t]
                     b_ret = gpu_ret[idx_t]
                     b_adv = gpu_adv[idx_t]
                     b_ep = gpu_ep[idx_t]
@@ -896,6 +949,7 @@ def train(args: argparse.Namespace) -> dict:
 
                     b_act = torch.from_numpy(flat_act[idx]).to(device, non_blocking=nb)
                     b_old_lp = torch.from_numpy(flat_logp[idx]).to(device, non_blocking=nb)
+                    b_is_w = torch.from_numpy(flat_is_w[idx]).to(device, non_blocking=nb)
                     b_ret = torch.from_numpy(flat_ret[idx]).to(device, non_blocking=nb)
                     b_adv = torch.from_numpy(flat_adv[idx]).to(device, non_blocking=nb)
                     b_ep = torch.from_numpy(flat_ep[idx]).to(device, non_blocking=nb)
@@ -930,6 +984,7 @@ def train(args: argparse.Namespace) -> dict:
                     pg_loss_t = torch.zeros((), device=device)
                     aux_loss_t = torch.zeros((), device=device)
                     sil_loss_t = torch.zeros((), device=device)
+                    ei_loss_t = torch.zeros((), device=device)
                     kl_t = torch.zeros((), device=device)
                     clip_t = torch.zeros((), device=device)
                     ent_mean_t = torch.zeros((), device=device)
@@ -942,7 +997,7 @@ def train(args: argparse.Namespace) -> dict:
 
                     surr1 = ratio * b_adv
                     surr2 = ratio.clamp(1.0 - args.clip_coef, 1.0 + args.clip_coef) * b_adv
-                    pg_loss_t = -torch.min(surr1, surr2).mean()
+                    pg_loss_t = -(b_is_w * torch.min(surr1, surr2)).mean()
 
                     # Per-phase entropy strictly on multi-choice states (cand_n >= 2)
                     ent_per = -(probs_mb * log_probs.clamp(min=-25.0)).sum(dim=-1)
@@ -989,6 +1044,19 @@ def train(args: argparse.Namespace) -> dict:
                         actor_loss = actor_loss + args.sil_coef * sil_loss_t
                         n_sil_steps += 1
 
+                    # Online Determinized Combat Expert Iteration Distillation (pure NN policy!)
+                    ei_loss_t = torch.zeros((), device=device)
+                    if args.ei_coef > 0.0 and (mb_counter % args.aux_buf_every == 0) and ei_buf.size >= args.ei_min_buf:
+                        # Fixed batch size args.ei_mb_size (sampling w/ replacement) avoids torch.compile recompilations!
+                        e_in, e_tp, e_w = ei_buf.sample(args.ei_mb_size, rng, device)
+                        with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
+                            e_logits = fn_logits(*e_in)
+                        e_lp = F.log_softmax(e_logits.float(), dim=-1).clamp(min=-20.0)
+                        e_ce = -(e_tp * e_lp).sum(dim=-1)
+                        ei_loss_t = (e_w * e_ce).sum() / e_w.sum().clamp(min=1e-6)
+                        actor_loss = actor_loss + args.ei_coef * ei_loss_t
+                        n_ei_steps += 1
+
                     # Strictly decoupled Actor + Critic total loss (zero cross-gradient!)
                     total_loss = actor_loss + critic_loss
 
@@ -1026,11 +1094,12 @@ def train(args: argparse.Namespace) -> dict:
                 acc[7] += ent_mean_t.detach()
                 acc[8] += agn_t.detach()
                 acc[9] += cgn_t.detach()
+                acc[10] += ei_loss_t.detach()
                 n_steps_opt += 1
 
         # Free GPU rollout buffer immediately after optimization epochs
         if use_gpu_buf:
-            del gpu_obs, gpu_act, gpu_old_lp, gpu_ret, gpu_adv, gpu_ep, gpu_a0, gpu_a1, gpu_a2, gpu_am
+            del gpu_obs, gpu_act, gpu_old_lp, gpu_is_w, gpu_ret, gpu_adv, gpu_ep, gpu_a0, gpu_a1, gpu_a2, gpu_am
 
         # Single D2H sync for all update metrics (Balatro v4.3!)
         acc_cpu = acc.cpu().tolist()
@@ -1076,15 +1145,17 @@ def train(args: argparse.Namespace) -> dict:
         ent_m = acc_cpu[7] / max(1, n_steps_opt)
         agn_m = acc_cpu[8] / max(1, n_steps_opt)
         cgn_m = acc_cpu[9] / max(1, n_steps_opt)
+        ei_m = acc_cpu[10] / max(1, n_ei_steps) if n_ei_steps > 0 else 0.0
 
         if upd == 1 or upd % args.log_every == 0 or upd == total_updates:
             pe_str = "/".join(f"{x:.2f}" for x in pe_means)
             fr_str = f" fwr={fwr_roll:.3f}({len(env._front_q_act2)}/{len(env._front_q_act3)})" if args.frontier_frac > 0.0 else ""
+            ei_str = f" ei={ei_m:.3f}({ei_buf.size},+{ei_stats['accepted']}/{ei_stats['searched']})" if args.ei_states > 0 else ""
             print(
                 f"[PPO {upd:4d}/{total_updates}] step={global_step:9,d} | "
                 f"wr={wr_roll:.3f}{fr_str} prg={pr_roll:.3f} flr={fl_roll:4.1f} len={ln_roll:4.0f} | "
                 f"pg={pg_m:+.4f} vf={vf_m:.4f} wb={wb_m:.3f} ev={ev:.3f} kl={kl_m:.4f} "
-                f"agn={agn_m:.2f} cgn={cgn_m:.2f} aux={aux_m:.3f} sil={sil_m:.3f}({sil_buf.size}) "
+                f"agn={agn_m:.2f} cgn={cgn_m:.2f} aux={aux_m:.3f} sil={sil_m:.3f}({sil_buf.size}){ei_str} "
                 f"ent={ent_m:.3f} pe={pe_str} | fiz={fz_roll:.2f} elt={el_roll:.2f} sm={sm_rat:.2f} "
                 f"| lr={lr_now:.1e} {sps:,.0f}sps ({t_roll:.1f}+{t_opt:.1f}s)"
             )
@@ -1095,6 +1166,7 @@ def train(args: argparse.Namespace) -> dict:
             "len_roll": round(ln_roll, 1), "pg": round(pg_m, 5), "vf": round(vf_m, 5), "wb": round(wb_m, 4),
             "ev": round(ev, 4), "kl": round(kl_m, 5), "clip": round(clp_m, 4), "aux": round(aux_m, 4),
             "sil": round(sil_m, 4), "sil_n": sil_buf.size, "out_n": outcome_buf.size,
+            "ei": round(ei_m, 4), "ei_n": ei_buf.size, "ei_acc": ei_stats["accepted"], "ei_t": round(ei_stats["time_s"], 2),
             "ent": round(ent_m, 4), "pe": [round(x, 3) for x in pe_means], "pe_coef": [round(x, 5) for x in pe_coef],
             "agn": round(agn_m, 3), "cgn": round(cgn_m, 3), "fiz": round(fz_roll, 3),
             "elt": round(el_roll, 3), "smith_ratio": round(sm_rat, 3), "lr": lr_now, "sps": round(sps, 1),
@@ -1160,6 +1232,8 @@ def train(args: argparse.Namespace) -> dict:
         save_checkpoint(os.path.join(args.save_dir, "ema.pt"), ema_model, None, None, {**final_meta, "ema_updates": ema_updates}, weights_only=True)
         print(f"[FOOL-V5] Saved ema.pt (ema_updates={ema_updates})")
 
+    if ei_runner is not None:
+        ei_runner.clear_pending()
     env.close()
     return {
         "best_dev_wr": best_dev_wr,
@@ -1199,6 +1273,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--entity-layers", type=int, default=2)
     p.add_argument("--cand-layers", type=int, default=2)
     p.add_argument("--logit-softcap", type=float, default=15.0)
+    p.add_argument("--no-effects", action="store_true")
+    p.add_argument("--no-deck-bag", action="store_true")
 
     # RL hyperparams
     p.add_argument("--lr", type=float, default=2.5e-4)
@@ -1212,24 +1288,35 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--critic-max-grad-norm", type=float, default=1.0)
     p.add_argument("--critic-warmup-updates", type=int, default=3)
 
-    # Rewards
-    p.add_argument("--win-reward", type=float, default=40.0)
-    p.add_argument("--act1-boss-bonus", type=float, default=3.0)
-    p.add_argument("--act2-boss-bonus", type=float, default=6.0)
-    p.add_argument("--act3-boss1-bonus", type=float, default=8.0)
-    p.add_argument("--floor-reward", type=float, default=0.25)
-    p.add_argument("--elite-bonus", type=float, default=0.50)
+    # Rewards (v5.4 uncompressed strictly-positive monotone scale!)
+    p.add_argument("--win-reward", type=float, default=60.0)
+    p.add_argument("--act1-boss-bonus", type=float, default=4.0)
+    p.add_argument("--act2-boss-bonus", type=float, default=7.2)
+    p.add_argument("--act3-boss1-bonus", type=float, default=10.0)
+    p.add_argument("--floor-reward", type=float, default=0.80)
+    p.add_argument("--elite-bonus", type=float, default=0.60)
     p.add_argument("--reward-scale", type=float, default=0.025)
 
-    # Dual-Critic, GRPO, SIL, Aux, Entropy, IS, EMA
+    # Dual-Critic, GRPO, SIL, Aux, Online Combat EI, Entropy, IS, EMA
     p.add_argument("--win-bce-coef", type=float, default=0.30)
     p.add_argument("--outcome-cap", type=int, default=24576)
     p.add_argument("--outcome-keep-prob", type=float, default=0.25)
     p.add_argument("--grpo-coef", type=float, default=0.18)
-    p.add_argument("--sil-coef", type=float, default=0.015)
+    p.add_argument("--sil-coef", type=float, default=0.020)
     p.add_argument("--sil-cap", type=int, default=32768)
     p.add_argument("--sil-late-boost", type=float, default=1.8)
-    p.add_argument("--sil-bootstrap-bosses", type=int, default=2)
+    p.add_argument("--sil-bootstrap-bosses", type=int, default=0)
+    p.add_argument("--ei-states", type=int, default=8)
+    p.add_argument("--ei-k", type=int, default=4)
+    p.add_argument("--ei-r", type=int, default=4)
+    p.add_argument("--ei-max-steps", type=int, default=80)
+    p.add_argument("--ei-every", type=int, default=1)
+    p.add_argument("--ei-coef", type=float, default=0.18)
+    p.add_argument("--ei-mix", type=float, default=0.55)
+    p.add_argument("--ei-shrink", type=float, default=1.0)
+    p.add_argument("--ei-cap", type=int, default=2048)
+    p.add_argument("--ei-mb-size", type=int, default=128)
+    p.add_argument("--ei-min-buf", type=int, default=64)
     p.add_argument("--aux-coef", type=float, default=0.05)
     p.add_argument("--aux-mb-size", type=int, default=384)
     p.add_argument("--aux-buf-every", type=int, default=2)

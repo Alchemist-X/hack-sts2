@@ -219,3 +219,104 @@ def test_frontier_snapshot_curriculum_and_auto_autopsy():
         assert tuned_p["frontier_frac"] == 0.0
         assert tuned_p["rare_skip_eps"] == 0.0
         assert tuned_p["rare_relic_eps"] == 0.0
+
+
+def test_v54_effects_deck_bag_transplant_and_combat_ei():
+    """Verify v5.4 EffectEncoder + DeckBag zero-diff transplant, Decoupled-IS PPO, and Combat EI."""
+    from fool_v5.net import load_weights_compat
+    from fool_v5.combat_ei import CombatExpertIterator, EIBuffer, required_scratch_slots
+
+    # 1. Exact 0.00e+00 Step-0 transplant from legacy v5.3 (use_effects=False, use_deck_bag=False) -> v5.4!
+    env = FoolGroupVecEnv(16, group_size=4, ascension=0, threads=2, ei_scratch_slots=required_scratch_slots(2, 3, 2))
+    try:
+        obs = env.reset()
+        vs = env.packer.vocab_sizes()
+        cfg_old = FoolNetConfig(
+            n_cards=vs["cards"], n_relics=vs["relics"], n_potions=vs["potions"],
+            n_powers=vs["powers"], n_monsters=vs["monsters"], n_encounters=vs["encounters"],
+            n_events=vs["events"], n_acts=vs["acts"], d_model=128, num_heads=4,
+            num_entity_layers=1, num_cand_layers=1, use_effects=False, use_deck_bag=False,
+        )
+        cfg_new = FoolNetConfig(
+            n_cards=vs["cards"], n_relics=vs["relics"], n_potions=vs["potions"],
+            n_powers=vs["powers"], n_monsters=vs["monsters"], n_encounters=vs["encounters"],
+            n_events=vs["events"], n_acts=vs["acts"], d_model=128, num_heads=4,
+            num_entity_layers=1, num_cand_layers=1, use_effects=True, use_deck_bag=True,
+        )
+        net_old = FoolNetV5(cfg_old)
+        net_new = FoolNetV5(cfg_new)
+        assert net_new.effect_enc is not None, "v0.113.0 effect tables must load!"
+        miss, unexp = load_weights_compat(net_new, net_old.state_dict())
+        assert len(miss) > 0 and len(unexp) == 0
+
+        p = env.packer.pack(obs, compact_k=False)
+        t_in = [torch.from_numpy(p[k]) for k in PACK_KEYS]
+        net_old.eval()
+        net_new.eval()
+        with torch.no_grad():
+            l_old, v_old = net_old.forward_rollout(*t_in)
+            l_new, v_new = net_new.forward_rollout(*t_in)
+            assert torch.allclose(l_old, l_new, atol=1e-5), f"max diff={(l_old - l_new).abs().max().item()}"
+            assert torch.allclose(v_old, v_new, atol=1e-5), f"max vdiff={(v_old - v_new).abs().max().item()}"
+            assert net_new._eff_cache is not None, "eval() must populate _eff_cache!"
+
+        # 2. Verify CombatExpertIterator runs cleanly end-to-end on live combat states with zero leaks!
+        ei_runner = CombatExpertIterator(env.env, env.packer, env.ei_start, max_states=2, k=3, r=2, max_roll_steps=30)
+        ei_buf = EIBuffer(capacity=128, max_cands=MAX_CANDS)
+        rng = np.random.default_rng(123)
+        harvested = 0
+        for _ in range(40):
+            p_step = env.packer.pack(obs, compact_k=True, bucket_k=True)
+            t_s = [torch.from_numpy(p_step[k]) for k in PACK_KEYS]
+            with torch.no_grad():
+                lg, _ = net_new.forward_rollout(*t_s)
+                pr = torch.softmax(lg, dim=-1).numpy()
+            if harvested < 2:
+                harvested += ei_runner.maybe_harvest(obs, p_step, pr, env.slot_is_replay, max_new=2)
+            acts = lg.argmax(dim=-1).numpy().astype(np.int32)
+            obs, _, _, _ = env.step(acts)
+            if harvested >= 2:
+                break
+        assert harvested > 0, "must harvest live combat states"
+        st = ei_runner.run_search_and_fill(net_new.forward_rollout, torch.device("cpu"), None, False, ei_buf)
+        assert st["searched"] == harvested
+    finally:
+        env.close()
+
+    # 3. End-to-end PPO smoke with v5.4 Effects + DeckBag + Combat EI + Strong Rare-IS verifying low KL!
+    with tempfile.TemporaryDirectory() as tmp:
+        ap = build_arg_parser()
+        args = ap.parse_args([
+            "--save-dir", tmp,
+            "--ascension", "0",
+            "--num-envs", "16",
+            "--group-size", "4",
+            "--rollout-len", "32",
+            "--minibatch-size", "256",
+            "--ppo-epochs", "2",
+            "--threads", "4",
+            "--d-model", "128",
+            "--num-heads", "4",
+            "--entity-layers", "1",
+            "--cand-layers", "1",
+            "--total-steps", "2048",
+            "--critic-warmup-updates", "1",
+            "--rare-eps", "0.08",
+            "--rare-power-eps", "0.16",
+            "--rare-play-power-eps", "0.16",
+            "--ei-states", "2",
+            "--ei-k", "3",
+            "--ei-r", "2",
+            "--ei-min-buf", "1",
+            "--ei-coef", "0.15",
+            "--eval-every", "4",
+            "--dev-games", "4",
+            "--log-every", "1",
+            "--no-amp",
+        ])
+        res = train(args)
+        assert res["global_step"] == 2048
+        import json
+        rows = [json.loads(ln) for ln in open(os.path.join(tmp, "metrics.jsonl"))]
+        # Post-warmup KL must NOT explode to 0.08+ despite strong rare_power_eps + rare_play_power_eps!
+        assert max(r["kl"] for r in rows[1:]) < 0.03, f"KL exploded: {[r['kl'] for r in rows]}"

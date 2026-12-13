@@ -30,18 +30,22 @@ from .pack import ObsPacker, MAX_CANDS
 
 @dataclass
 class RewardConfig:
-    win_reward: float = 40.0
-    act1_boss_bonus: float = 3.0
-    act2_boss_bonus: float = 6.0
-    act3_boss1_bonus: float = 8.0
-    floor_reward: float = 0.25
-    elite_bonus: float = 0.50
-    loss_base_penalty: float = -2.0
-    loss_early_act_penalty: float = -1.5  # * max(0, 3 - act_1based)
-    potion_hoard_penalty: float = -1.25   # per unused usable potion on combat death (loss-only)
+    # v5.4 Uncompressed Strictly-Positive Monotone Scale:
+    # Floor1->Act1Boss (~0.44) -> Act2Boss (~0.96) -> Act3Boss1 (~1.54) -> Win (~3.05)
+    # 3.2x stronger per-floor critic gradient in Act 2/3, zero flat negative death cliff,
+    # and Win (+1.50) still strictly dominates dying at Act 2/3!
+    win_reward: float = 60.0
+    act1_boss_bonus: float = 4.0
+    act2_boss_bonus: float = 7.2
+    act3_boss1_bonus: float = 10.0
+    floor_reward: float = 0.80
+    elite_bonus: float = 0.60
+    loss_base_penalty: float = 0.0
+    loss_early_act_penalty: float = 0.0
+    potion_hoard_penalty: float = -1.20   # per unused usable potion on combat death (loss-only)
     gold_hoard_scale: float = -0.012      # * clamp(gold - 100, 0, 250) on Act 2+ death (loss-only)
-    trunc_penalty: float = -5.0
-    reward_scale: float = 0.025           # scales win +40.0 -> +1.0
+    trunc_penalty: float = -8.0
+    reward_scale: float = 0.025           # scales win +60.0 -> +1.50, floor +0.80 -> +0.020
 
 
 def load_forbidden_seeds(seedsets_dir: str | None = None) -> set[str]:
@@ -92,6 +96,7 @@ class FoolGroupVecEnv:
         replay_frac: float = 0.0,
         frontier_frac: float = 0.0,
         frontier_act3_prob: float = 0.70,
+        ei_scratch_slots: int = 0,
         seed_epoch: int = 1,
         threads: int = 12,
         step_cap: int = 2000,
@@ -141,8 +146,18 @@ class FoolGroupVecEnv:
         self.slot_is_frontier = self.group_is_frontier[self.slot_group]
 
         # Empty initial PoolSpec (we manage warmed StartPool entries explicitly!)
+        # Optional EI scratch suffix lives in slots [num_envs .. num_envs + ei_scratch_slots - 1]
+        self.ei_scratch_slots = int(max(0, ei_scratch_slots))
+        self.total_vec_slots = self.num_envs + self.ei_scratch_slots
+        self.ei_start = self.num_envs
+        self._main_mask = np.zeros(self.total_vec_slots, dtype=bool)
+        self._main_mask[: self.num_envs] = True
+        self._full_acts = np.zeros(self.total_vec_slots, dtype=np.int32)
+        self._full_reset_mask = np.zeros(self.total_vec_slots, dtype=bool)
+        self._full_reset_ids = np.full(self.total_vec_slots, -1, dtype=np.int32)
+
         self.env = VecEnv(
-            self.num_envs,
+            self.total_vec_slots,
             threads=threads,
             step_cap=step_cap,
             auto_reset=False,  # explicit group-seed reset on finished slots!
@@ -331,7 +346,13 @@ class FoolGroupVecEnv:
             self._slot_seed_uid[s0:s1] = uid
             self._slot_ep_is_frontier[s0:s1] = is_fr
 
-        obs = self.env.reset(mask=None, start_ids=start_ids)
+        if self.ei_scratch_slots > 0:
+            self._full_reset_ids.fill(-1)
+            self._full_reset_ids[: self.num_envs] = start_ids
+            raw_full = self.env.reset(mask=self._main_mask, start_ids=self._full_reset_ids)
+            obs = {k: v[: self.num_envs] for k, v in raw_full.items()}
+        else:
+            obs = self.env.reset(mask=None, start_ids=start_ids)
         self._raw_obs = obs
         self._sync_slot_trackers(obs, None)
         self._ep_return_raw[:] = 0.0
@@ -384,7 +405,16 @@ class FoolGroupVecEnv:
             completed_eps: list of dicts describing every episode that ended on this step
         """
         self._record_action_telemetry(actions)
-        obs, _raw_win_rew, term, trunc, status, info = self.env.step(actions)
+        if self.ei_scratch_slots > 0:
+            self._full_acts[: self.num_envs] = actions
+            raw_full, _raw_win_rew, term_f, trunc_f, status_f, info_f = self.env.step_masked(self._full_acts, self._main_mask)
+            obs = {k: v[: self.num_envs] for k, v in raw_full.items()}
+            term = term_f[: self.num_envs]
+            trunc = trunc_f[: self.num_envs]
+            le = info_f["last_episode"][: self.num_envs]
+        else:
+            obs, _raw_win_rew, term, trunc, status, info = self.env.step(actions)
+            le = info["last_episode"]
         rc = self.reward_cfg
 
         term_b = term.astype(bool)
@@ -393,7 +423,6 @@ class FoolGroupVecEnv:
 
         gi = obs["global_i"]
         aux = obs["aux"]
-        le = info["last_episode"]
 
         # Monotone step deltas for live (non-terminal) slots
         cur_floor = gi[:, 5]
@@ -553,7 +582,15 @@ class FoolGroupVecEnv:
                 self._ep_shoot_fizzles[i] = 0
 
             # Reset ONLY the finished slots onto their new group-shared seeds
-            obs = self.env.reset(mask=dones, start_ids=reset_start_ids)
+            if self.ei_scratch_slots > 0:
+                self._full_reset_mask.fill(False)
+                self._full_reset_mask[: self.num_envs] = dones
+                self._full_reset_ids.fill(-1)
+                self._full_reset_ids[: self.num_envs] = reset_start_ids
+                raw_full = self.env.reset(mask=self._full_reset_mask, start_ids=self._full_reset_ids)
+                obs = {k: v[: self.num_envs] for k, v in raw_full.items()}
+            else:
+                obs = self.env.reset(mask=dones, start_ids=reset_start_ids)
             self._sync_slot_trackers(obs, dones)
 
             # Batch-release retired pool entries periodically (deduplicated safety)

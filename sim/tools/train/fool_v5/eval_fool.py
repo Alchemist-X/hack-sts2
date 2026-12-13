@@ -18,13 +18,13 @@ import torch
 from sts2vec import VecEnv, PoolSpec, FreshEntry, FLOOR_STEP_CAP
 from .pack import ObsPacker, MAX_CANDS
 from .env_wrapper import compute_protocol_progress
-from .net import FoolNetV5, FoolNetConfig
+from .net import FoolNetV5, FoolNetConfig, load_weights_compat
 
 
 PACK_KEYS = (
     "global_f", "global_ids", "hand_ids", "hand_f", "enemy_ids", "enemy_f",
     "relic_ids", "relic_f", "power_ids", "power_f", "potion_ids", "potion_f",
-    "cand_ids", "cand_ptrs", "cand_f", "cand_mask",
+    "cand_ids", "cand_ptrs", "cand_f", "cand_mask", "deck_bag",
 )
 
 
@@ -67,7 +67,7 @@ def load_checkpoint_model(ckpt_path: str, device: torch.device) -> tuple[FoolNet
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     cfg = FoolNetConfig.from_dict(ckpt["cfg"])
     model = FoolNetV5(cfg).to(device)
-    model.load_state_dict(ckpt["model"], strict=True)
+    load_weights_compat(model, ckpt["model"])
     model.eval()
     return model, ckpt
 

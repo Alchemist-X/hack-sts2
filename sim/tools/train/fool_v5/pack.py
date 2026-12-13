@@ -32,6 +32,7 @@ MAX_RELICS = 20
 MAX_POWERS = 16
 MAX_POTIONS = 4
 MAX_CANDS = 64
+MAX_DECK_BAG = 48
 
 GLOBAL_F_DIM = 96
 GLOBAL_ID_DIM = 8
@@ -1011,6 +1012,11 @@ class ObsPacker:
                 a[np.isnan(a)] = 0.0
             return a
 
+        # Compact Deck Bag-of-Cards [N, 48] int16: +cid (unupgraded), -cid (upgraded), 0 (empty)
+        dk_sub_cid = np.clip(deck[:, :MAX_DECK_BAG, 0], 0, self.n_cards - 1).astype(np.int16)
+        dk_sub_up = (deck[:, :MAX_DECK_BAG, 1] > 0) & (dk_sub_cid > 0)
+        deck_bag = np.where(dk_sub_up, -dk_sub_cid, dk_sub_cid).astype(np.int16)
+
         return {
             "global_f": _safe_f32(global_f),
             "global_ids": global_ids,
@@ -1028,4 +1034,5 @@ class ObsPacker:
             "cand_ptrs": cand_ptrs,
             "cand_f": _safe_f32(cand_f),
             "cand_mask": cand_mask,
+            "deck_bag": deck_bag,
         }

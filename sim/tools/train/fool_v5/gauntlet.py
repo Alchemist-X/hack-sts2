@@ -78,6 +78,9 @@ def try_multi_alpha_soup(
     """Sweep alpha * best_val + (1 - alpha) * cand on val set; return winning (path, wr, prog, res)."""
     ck_a = torch.load(best_val_ckpt, map_location="cpu", weights_only=False)
     ck_b = torch.load(cand_ckpt, map_location="cpu", weights_only=False)
+    if set(ck_a["model"].keys()) != set(ck_b["model"].keys()):
+        print("  [SOUP] Skipping cross-architecture soup (new v5.4 effect/deck_bag params).", flush=True)
+        return cand_ckpt, cand_wr, cand_prog, None
     cfg = FoolNetConfig.from_dict(ck_a["cfg"])
     model = FoolNetV5(cfg).to(device)
 
@@ -243,15 +246,15 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 polish_streak = 0
             elif gap > 0.14 or (polish_streak >= 3):
                 mode = "explore"
-                lr, lr_min, clip = 1.2e-4, 2.5e-5, 0.16
+                lr, lr_min, clip = 1.4e-4, 3.0e-5, 0.17
                 pe_t, pe_end, rare_eps = "0.26,0.56,0.36,0.54,0.44", 1.0, 0.05
-                grpo_c, sil_c, crit_wu = 0.18, 0.015, 2 if rnd == 1 else 0
+                grpo_c, sil_c, crit_wu = 0.18, 0.020, 5 if rnd == 1 else 0
                 polish_streak = 0
             elif gap > 0.08:
                 mode = "adapt"
-                lr, lr_min, clip = 7.0e-5, 1.5e-5, 0.15
+                lr, lr_min, clip = 8.0e-5, 1.5e-5, 0.15
                 pe_t, pe_end, rare_eps = "0.21,0.46,0.30,0.45,0.36", 0.90, 0.03
-                grpo_c, sil_c, crit_wu = 0.18, 0.014, 2 if rnd == 1 else 0
+                grpo_c, sil_c, crit_wu = 0.18, 0.018, 4 if rnd == 1 else 0
                 polish_streak = 0
             else:
                 mode = f"polish_s{polish_streak}"
@@ -313,6 +316,12 @@ def run_gauntlet(args: argparse.Namespace) -> None:
             seed_ep = args.seed_epoch + s_idx * 100 + rnd
 
             aux_every = 4 if args.num_envs >= 512 else 2
+            ei_states_rnd = args.ei_states
+            if mode.startswith("polish"):
+                ei_coef_rnd = 0.08 if mode == "polish_s0" else 0.04
+                ei_states_rnd = min(ei_states_rnd, 4)
+            else:
+                ei_coef_rnd = args.ei_coef
             cmd = [
                 sys.executable, "-u", "-m", "fool_v5.ppo",
                 "--save-dir", rnd_dir,
@@ -335,7 +344,12 @@ def run_gauntlet(args: argparse.Namespace) -> None:
                 "--grpo-coef", f"{grpo_c:.3f}",
                 "--sil-coef", f"{sil_c:.4f}",
                 "--sil-late-boost", f"{sil_late_boost:.2f}",
+                "--sil-bootstrap-bosses", "0",
                 "--frontier-frac", f"{frontier_frac:.3f}",
+                "--ei-states", str(ei_states_rnd),
+                "--ei-k", str(args.ei_k),
+                "--ei-r", str(args.ei_r),
+                "--ei-coef", f"{ei_coef_rnd:.3f}",
                 "--aux-buf-every", str(aux_every),
                 "--phase-ent-targets", pe_t,
                 "--phase-ent-end-scale", f"{pe_end:.2f}",
@@ -502,6 +516,10 @@ def main():
     p.add_argument("--d-model", type=int, default=256)
     p.add_argument("--eval-every", type=int, default=25)
     p.add_argument("--dev-games", type=int, default=128)
+    p.add_argument("--ei-states", type=int, default=12)
+    p.add_argument("--ei-k", type=int, default=4)
+    p.add_argument("--ei-r", type=int, default=4)
+    p.add_argument("--ei-coef", type=float, default=0.20)
     p.add_argument("--compile", action="store_true")
     args = p.parse_args()
     run_gauntlet(args)
