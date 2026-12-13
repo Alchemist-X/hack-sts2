@@ -992,21 +992,28 @@ class ObsPacker:
         # Mask out invalid candidate rows completely
         cand_f *= cm_f[:, :, None]
 
+        # Defense-in-depth: guarantee ALL float outputs are finite and strictly within [-50, 50]
+        # so casting to fp16 in ring/rollout buffers can NEVER overflow (e.g. 999,999 HP/damage bosses!)
+        def _safe_f32(a: np.ndarray) -> np.ndarray:
+            np.nan_to_num(a, copy=False, nan=0.0, posinf=50.0, neginf=-50.0)
+            np.clip(a, -50.0, 50.0, out=a)
+            return a
+
         return {
-            "global_f": global_f,
+            "global_f": _safe_f32(global_f),
             "global_ids": global_ids,
             "hand_ids": h_ids,
-            "hand_f": hand_f,
+            "hand_f": _safe_f32(hand_f),
             "enemy_ids": e_ids,
-            "enemy_f": enemy_f,
+            "enemy_f": _safe_f32(enemy_f),
             "relic_ids": relic_ids,
-            "relic_f": relic_f,
+            "relic_f": _safe_f32(relic_f),
             "power_ids": power_ids,
-            "power_f": power_f,
+            "power_f": _safe_f32(power_f),
             "potion_ids": potion_ids,
-            "potion_f": potion_f,
+            "potion_f": _safe_f32(potion_f),
             "cand_ids": cand_ids,
             "cand_ptrs": cand_ptrs,
-            "cand_f": cand_f,
+            "cand_f": _safe_f32(cand_f),
             "cand_mask": cand_mask,
         }

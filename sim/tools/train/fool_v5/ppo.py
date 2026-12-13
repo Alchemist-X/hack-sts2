@@ -507,22 +507,26 @@ def train(args: argparse.Namespace) -> dict:
 
         with torch.no_grad():
             for t in range(T):
-                packed = env.packer.pack(raw_obs, compact_k=False)
+                # Pack ONLY up to active max cand_n (3-4x faster CPU pack on Xeon!)
+                packed = env.packer.pack(raw_obs, compact_k=True)
+                k_act = packed["cand_mask"].shape[1]
                 for k in PACK_KEYS:
                     v = packed[k]
-                    buf_obs[k][t] = v.astype(np.float16) if k in FLOAT_PACK_KEYS else v
+                    if k in CAND_PACK_KEYS:
+                        if k_act < MAX_CANDS:
+                            buf_obs[k][t, :, :k_act] = v.astype(np.float16) if k in FLOAT_PACK_KEYS else v
+                            buf_obs[k][t, :, k_act:] = -1 if v.dtype == np.int8 else 0
+                        else:
+                            buf_obs[k][t] = v.astype(np.float16) if k in FLOAT_PACK_KEYS else v
+                    else:
+                        buf_obs[k][t] = v.astype(np.float16) if k in FLOAT_PACK_KEYS else v
                 buf_ep_uid[t] = slot_ep_uid
                 buf_ent_phase[t] = env.packer.ent_phase_of(raw_obs)
                 buf_step_act[t] = raw_obs["global_i"][:, 3]
                 buf_step_ff[t] = raw_obs["global_f"][:, 2]
 
                 nb = (device.type == "cuda")
-                k_raw_r = int(packed["cand_mask"].sum(axis=1).max())
-                k_r = 16 if k_raw_r <= 16 else (32 if k_raw_r <= 32 else (48 if k_raw_r <= 48 else MAX_CANDS))
-                t_in = [
-                    torch.from_numpy(packed[k][:, :k_r] if (k in CAND_PACK_KEYS and packed[k].shape[1] > k_r) else packed[k]).to(device, non_blocking=nb)
-                    for k in PACK_KEYS
-                ]
+                t_in = [torch.from_numpy(packed[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
                 with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                     logits, val, _, _ = model.forward_full(*t_in, need_critic=True, need_actor_heads=True)
 
@@ -638,14 +642,9 @@ def train(args: argparse.Namespace) -> dict:
                         tot_c -= carry_ep[s_i].pop(0)[1].shape[0]
 
             # Bootstrap next_value at T
-            packed_last = env.packer.pack(raw_obs, compact_k=False)
+            packed_last = env.packer.pack(raw_obs, compact_k=True)
             nb = (device.type == "cuda")
-            k_raw_l = int(packed_last["cand_mask"].sum(axis=1).max())
-            k_l = 16 if k_raw_l <= 16 else (32 if k_raw_l <= 32 else (48 if k_raw_l <= 48 else MAX_CANDS))
-            t_last = [
-                torch.from_numpy(packed_last[k][:, :k_l] if (k in CAND_PACK_KEYS and packed_last[k].shape[1] > k_l) else packed_last[k]).to(device, non_blocking=nb)
-                for k in PACK_KEYS
-            ]
+            t_last = [torch.from_numpy(packed_last[k]).to(device, non_blocking=nb) for k in PACK_KEYS]
             with torch.amp.autocast(device.type, dtype=amp_dtype, enabled=use_amp):
                 _, next_val_t, _, _ = model.forward_full(*t_last, need_critic=True, need_actor_heads=False)
             next_val = next_val_t.float().cpu().numpy()

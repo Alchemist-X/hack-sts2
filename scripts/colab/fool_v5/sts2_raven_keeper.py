@@ -205,6 +205,7 @@ spec = subprocess.check_output("nvidia-smi --query-gpu=name,memory.total --forma
 print(spec.strip())
 sh = f'''#!/usr/bin/env bash
 set -euo pipefail
+trap 'touch /content/sts2_fool_v5.done' EXIT
 export PYTHONUNBUFFERED=1
 export DOTNET_GCTotalPhysicalMemory=17179869184
 export STS2VEC_AOT_LIB=/content/sts2-fool-v5/lib/Sts2Sim.Vec.so
@@ -304,9 +305,13 @@ def sync_all(session: str, work_dir: Path, state: dict, args: argparse.Namespace
     if any("Status: IDLE" in ln for ln in lines_s):
         ka = Path("/tmp/sts2_fool_v5_ka.py")
         ka.write_text(
-            "import os; p=open('/content/sts2_fool_v5.pid').read().strip() if os.path.exists('/content/sts2_fool_v5.pid') else ''; "
-            "print('KA', 'pid='+p, 'alive='+str(p.isdigit() and os.path.exists(f'/proc/{p}')), "
-            "'done='+str(os.path.exists('/content/sts2_fool_v5.done')))\n"
+            "import os\n"
+            "p=open('/content/sts2_fool_v5.pid').read().strip() if os.path.exists('/content/sts2_fool_v5.pid') else ''\n"
+            "alive=False\n"
+            "if p.isdigit() and os.path.exists(f'/proc/{p}/status'):\n"
+            "    st=open(f'/proc/{p}/status').read()\n"
+            "    alive=('State:\\tZ' not in st)\n"
+            "print('KA', 'pid='+p, 'alive='+str(alive), 'done='+str(os.path.exists('/content/sts2_fool_v5.done')))\n"
         )
         rk, kout, kerr = run(["colab", "--auth=adc", "exec", "-s", session, "-f", str(ka)], timeout=35)
         klines = clean_lines(kout)
