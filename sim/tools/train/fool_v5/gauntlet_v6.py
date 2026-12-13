@@ -295,7 +295,7 @@ def _detect_gpu_batch_cfg(device_str: str, max_threads: int) -> dict:
         if vram_gb >= 20.0:
             # L4 (24GB): 1024x64 batch, minibatch=2048 + grad_ckpt
             return {"envs": 1024, "rollout": 64, "minibatch": 2048, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
-        return {"envs": 512, "rollout": 64, "minibatch": 1024, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+        return {"envs": 256, "rollout": 64, "minibatch": 512, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
     return {"envs": 64, "rollout": 32, "minibatch": 256, "grad_ckpt": False, "vram_gb": 0.0, "name": device_str}
 
 
@@ -351,7 +351,7 @@ def run_gauntlet_v6(args) -> None:
         )
 
     synth_dir = Path(args.work_dir) / "v6_seedsets"
-    eval_threads = min(max(4, args.threads), 32)
+    eval_threads = max(2, min(args.threads, 32))
 
     for s_idx, asc in enumerate(stages):
         if asc < args.start_asc:
