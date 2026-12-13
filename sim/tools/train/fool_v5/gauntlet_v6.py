@@ -197,12 +197,13 @@ def eval_v6_ckpt(
     }
 
 
-def blend_v6_state_dicts(sd_a: dict, sd_b: dict, alpha: float) -> dict:
-    """Linear interpolation alpha * A + (1 - alpha) * B on floating-point tensors; preserves integer buffers."""
+def blend_v6_state_dicts(sd_a: dict, sd_b: dict, alpha: float, skip_keys: set[str] | None = None) -> dict:
+    """Linear interpolation alpha * A + (1 - alpha) * B on learnable float parameters; copies buffers bit-identically."""
+    skip = skip_keys or set()
     out = {}
     for k, va in sd_a.items():
         vb = sd_b[k]
-        if va.is_floating_point() and vb.is_floating_point() and va.shape == vb.shape:
+        if (k not in skip) and va.is_floating_point() and vb.is_floating_point() and va.shape == vb.shape:
             out[k] = (va.float() * alpha + vb.float() * (1.0 - alpha)).to(va.dtype)
         else:
             out[k] = va.clone()
@@ -228,6 +229,14 @@ def try_v6_multi_alpha_soup(
         print("  [SOUP] Skipping soup (mismatched model keys).", flush=True)
         return cand_ckpt, cand_wr, cand_prog, None
 
+    # Never interpolate persistent buffers (e.g. eff_rows_* / v4 rule tables) — only learnable parameters!
+    try:
+        m_ref, _, _ = load_checkpoint(best_val_ckpt, device="cpu")
+        buf_keys = {k for k, _ in m_ref.named_buffers()}
+        del m_ref
+    except Exception:
+        buf_keys = {k for k in ck_a["model"].keys() if k.startswith(("eff_", "card_", "v4_", "_v4"))}
+
     win_path = cand_ckpt
     win_wr = cand_wr
     win_prog = cand_prog
@@ -236,7 +245,7 @@ def try_v6_multi_alpha_soup(
 
     tmp_ckpt = out_soup_path + ".probe.pt"
     for alpha in alphas:
-        sd = blend_v6_state_dicts(ck_a["model"], ck_b["model"], alpha)
+        sd = blend_v6_state_dicts(ck_a["model"], ck_b["model"], alpha, skip_keys=buf_keys)
         payload = {
             "format": ck_a.get("format", CKPT_FORMAT),
             "spec": ck_a["spec"],
@@ -306,7 +315,7 @@ def run_gauntlet_v6(args) -> None:
             break
 
     device_str = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
-    use_amp = (device_str == "cuda")
+    use_amp = bool(device_str == "cuda" and torch.cuda.is_bf16_supported())
     hw = _detect_gpu_batch_cfg(device_str, args.threads)
     preset = getattr(args, "v6_preset", "large")
     print(
@@ -636,7 +645,11 @@ def run_gauntlet_v6(args) -> None:
             best_rnd_res = None
             eval_base = os.path.join(rnd_dir, "val_evals")
             for cname, cpath in cands:
-                res = eval_v6_ckpt(cpath, val_ss, os.path.join(eval_base, cname), device_str, eval_threads, f"VAL {cname} {val_tag}")
+                try:
+                    res = eval_v6_ckpt(cpath, val_ss, os.path.join(eval_base, cname), device_str, eval_threads, f"VAL {cname} {val_tag}")
+                except Exception as exc:
+                    print(f"  [WARN] Skipping VAL candidate {cname} due to error: {exc}", flush=True)
+                    continue
                 sc = res["win_rate"] + 0.001 * res["mean_progress"]
                 if sc > (best_rnd_wr + 0.001 * best_rnd_prog):
                     best_rnd_wr = res["win_rate"]
@@ -650,19 +663,22 @@ def run_gauntlet_v6(args) -> None:
             # Multi-Alpha Checkpoint Soup against stage best_val!
             if best_rnd_path and os.path.isfile(best_val_ckpt) and best_val_prog > 0.0:
                 soup_out = os.path.join(rnd_dir, "soup.pt")
-                s_path, s_wr, s_prog, s_res = try_v6_multi_alpha_soup(
-                    best_val_ckpt,
-                    best_rnd_path,
-                    best_rnd_wr,
-                    best_rnd_prog,
-                    val_ss,
-                    eval_base,
-                    device_str,
-                    eval_threads,
-                    soup_out,
-                )
-                if s_res is not None:
-                    best_rnd_path, best_rnd_wr, best_rnd_prog, best_rnd_res = s_path, s_wr, s_prog, s_res
+                try:
+                    s_path, s_wr, s_prog, s_res = try_v6_multi_alpha_soup(
+                        best_val_ckpt,
+                        best_rnd_path,
+                        best_rnd_wr,
+                        best_rnd_prog,
+                        val_ss,
+                        eval_base,
+                        device_str,
+                        eval_threads,
+                        soup_out,
+                    )
+                    if s_res is not None:
+                        best_rnd_path, best_rnd_wr, best_rnd_prog, best_rnd_res = s_path, s_wr, s_prog, s_res
+                except Exception as exc:
+                    print(f"  [WARN] Multi-Alpha Soup failed cleanly (keeping best candidate): {exc}", flush=True)
 
             # Update stage champion if improved!
             if best_rnd_path and (best_rnd_wr + 0.001 * best_rnd_prog) > (best_val_wr + 0.001 * best_val_prog):

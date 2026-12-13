@@ -2995,6 +2995,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         train_start = time.monotonic()
         last_ckpt_t = train_start
         last_update_s = 0.0
+        ema_param_keys = {k for k, _ in model.named_parameters()}
         ema_state: dict[str, torch.Tensor] | None = (
             {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
             if float(getattr(cfg, "ema_decay", 0.0)) > 0.0 else None
@@ -3253,7 +3254,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 with torch.no_grad():
                     for k_e, v_m in model.state_dict().items():
                         v_cpu = v_m.detach().cpu()
-                        if v_cpu.is_floating_point():
+                        if (k_e in ema_param_keys) and v_cpu.is_floating_point():
                             ema_state[k_e].lerp_(v_cpu, 1.0 - d_ema)
                         else:
                             ema_state[k_e].copy_(v_cpu)
