@@ -12,6 +12,7 @@ Modeled directly on hack-balatro's battle-tested raven_keeper.py, with strict is
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -26,10 +27,10 @@ SESSION_PREFIX = "sts2-fool-"
 MAX_TOTAL_SESSIONS = 2
 
 GPU_CANDIDATES = [
-    ("H100", False, "sts2-fool-h100-v5"),
-    ("G4",   False, "sts2-fool-g4-v5"),
     ("A100", False, "sts2-fool-a100-v5"),
     ("A100", True,  "sts2-fool-a100hm-v5"),
+    ("G4",   False, "sts2-fool-g4-v5"),
+    ("H100", False, "sts2-fool-h100-v5"),
     ("L4",   False, "sts2-fool-l4-v5"),
     ("T4",   True,  "sts2-fool-t4hm-v5"),
     ("T4",   False, "sts2-fool-t4-v5"),
@@ -135,11 +136,17 @@ def ensure_shared_perms(work_dir: Path) -> None:
     subprocess.run(["chmod", "-R", "a+rX,g+rwX", str(work_dir)], check=False, stderr=subprocess.DEVNULL)
 
 
-def dl(session: str, rem: str, loc: Path, timeout: int = 120) -> tuple[bool, int | str]:
+def dl(session: str, rem: str, loc: Path, timeout: int = 120, only_if_changed: bool = False) -> tuple[bool, int | str]:
     loc.parent.mkdir(parents=True, exist_ok=True)
     tmp = loc.with_name(loc.name + ".part")
     rc, _, err = run(["colab", "--auth=adc", "download", "-s", session, rem, str(tmp)], timeout=timeout)
     if rc == 0 and tmp.exists() and tmp.stat().st_size > 0:
+        if only_if_changed and loc.exists() and loc.stat().st_size == tmp.stat().st_size:
+            h_old = hashlib.sha256(loc.read_bytes()).hexdigest()
+            h_new = hashlib.sha256(tmp.read_bytes()).hexdigest()
+            if h_old == h_new:
+                tmp.unlink()
+                return True, loc.stat().st_size
         os.replace(tmp, loc)
         os.chmod(loc, 0o664)
         return True, loc.stat().st_size
@@ -171,10 +178,17 @@ def pick_resume(work_dir: Path, state: dict, args: argparse.Namespace) -> tuple[
                 return next_stages[0], champ
             return asc, champ
         bw = ckpt_dir / f"a{asc}_best_w.pt"
-        if bw.exists() and bw.stat().st_size > 1_000_000:
-            return asc, bw
         lbw = ckpt_dir / f"a{asc}_live_best_w.pt"
-        if lbw.exists() and lbw.stat().st_size > 1_000_000:
+        bw_ok = bw.exists() and bw.stat().st_size > 1_000_000
+        lbw_ok = lbw.exists() and lbw.stat().st_size > 1_000_000
+        if bw_ok and lbw_ok:
+            # Prefer mid-round live_best_w.pt if it is meaningfully newer than end-of-round best_w.pt
+            if lbw.stat().st_mtime > bw.stat().st_mtime + 60.0:
+                return asc, lbw
+            return asc, bw
+        if bw_ok:
+            return asc, bw
+        if lbw_ok:
             return asc, lbw
     if args.init_ckpt and Path(args.init_ckpt).exists():
         return args.start_asc, Path(args.init_ckpt)
@@ -346,12 +360,15 @@ def try_upgrade_gpu(
     *,
     at_round_boundary: bool = False,
 ) -> str | None:
-    """Automatic GPU upgrade detector (L4/T4 -> H100/G4/A100/A100-hm), strictly 2-slot safe!
+    """Fast automatic GPU upgrade detector targeting A100 (and A100-hm/G4/H100), every --upgrade-interval seconds!
 
-    - If active_sessions < MAX_TOTAL_SESSIONS: zero-downtime probe (Balatro v4.3 style) while old_sess keeps running.
-    - If active_sessions >= MAX_TOTAL_SESSIONS (e.g., balatro-a100-v4 holds slot #1): ONLY probes at a clean
-      round boundary after full weight/summary sync, briefly releasing our own sts2-fool-* slot to check
-      H100/G4/A100/A100-hm with immediate fallback back to L4/T4 if unavailable. NEVER touches non-sts2-fool sessions!
+    - Always attempts a zero-downtime probe FIRST (never interrupts old_sess on miss!).
+      On snatch, verifies net self rate <= max_self_rate, syncs latest weights from old_sess,
+      launches v5.1 on the faster VM, and IMMEDIATELY stops old_sess so steady-state active sessions
+      remains strictly <= MAX_TOTAL_SESSIONS.
+    - If zero-downtime probe fails due to session-slot limits AND we are at a clean round boundary,
+      briefly releases ONLY our own sts2-fool-* slot to probe A100/A100-hm/G4/H100 with immediate L4 fallback.
+      NEVER touches non-sts2-fool sessions (e.g. balatro-*)!
     """
     cur_label = str(state.get("gpu_label") or "")
     cur_rank = gpu_rank(cur_label)
@@ -365,72 +382,75 @@ def try_upgrade_gpu(
         return None
 
     n_act, names = count_active_sessions()
-    if n_act >= MAX_TOTAL_SESSIONS and not at_round_boundary:
-        return None
-
     state["last_upgrade_probe_epoch"] = time.time()
-    old_self_rate = float(state.get("self_rate_cu_hr") or (2.73 if "L4" in cur_label.upper() else 1.5))
 
-    if n_act < MAX_TOTAL_SESSIONS:
-        # Path 1: Free Colab slot available -> zero-downtime probe!
-        _, u0, _ = run(["colab", "--auth=adc", "usage"], timeout=25)
-        _, total_before, _ = parse_usage_cu(u0)
-        log(f"[GPU-UPGRADE] Zero-downtime probe for faster GPU than {cur_label or old_sess} (active={n_act}/{MAX_TOTAL_SESSIONS})...")
-        for gpu, hm, new_sess in faster:
-            cmd = ["colab", "--auth=adc", "new", "--gpu", gpu, "-s", new_sess]
-            if hm:
-                cmd.append("--high-mem")
-            label = f"{gpu}{'-hm' if hm else ''}"
-            rc, out_p, err = run(cmd, timeout=70, env={"COLAB_CLI_ASSIGN_RETRIES": "0"})
-            if rc != 0:
-                log(f"  [GPU-UPGRADE] {label} unavailable (rc={rc}): {(err or out_p)[-120:]}")
-                continue
-            _, uout, _ = run(["colab", "--auth=adc", "usage"], timeout=30)
-            bal, total_after, _ = parse_usage_cu(uout)
-            est_new_rate = max(0.0, float(total_after) - float(total_before or 0.0)) if total_after is not None else None
-            if est_new_rate is not None and est_new_rate > args.max_self_rate:
-                log(f"  [GPU-UPGRADE] {label} est_rate={est_new_rate:.2f}/hr > {args.max_self_rate:.2f} cap; stopping {new_sess}.")
-                stop_session(new_sess)
-                continue
-            log(f"*** [GPU-UPGRADE] SNATCHED {label} ({new_sess}, est_rate={est_new_rate}/hr)! Syncing latest weights from {old_sess}... ***")
-            sync_all(old_sess, work_dir, state, args)
-            if est_new_rate is not None:
-                state["self_rate_cu_hr"] = round(est_new_rate, 2)
-            ok = launch_on_session(new_sess, label, work_dir, state, rem_min, args)
-            if not ok:
-                log(f"  [GPU-UPGRADE] Handoff launch on {new_sess} failed; stopping {new_sess} and keeping {old_sess}!")
-                stop_session(new_sess)
-                return None
-            stop_session(old_sess)
-            state["gpu_upgrades"] = int(state.get("gpu_upgrades", 0)) + 1
-            log(f"*** [GPU-UPGRADE SUCCESS] Migrated {old_sess} ({cur_label}) -> {new_sess} ({label}); slower VM stopped! ***")
-            return new_sess
-        log(f"[GPU-UPGRADE] No faster GPU available yet; continuing smoothly on {old_sess} ({cur_label}).")
-        return None
-
-    # Path 2: Both Colab slots occupied (e.g. balatro-a100-v4 + our L4) AND we are at a clean round boundary!
-    log(
-        f"*** [GPU-UPGRADE @ ROUND BOUNDARY] Active={n_act}/{MAX_TOTAL_SESSIONS} ({names}); "
-        f"syncing {old_sess} ({cur_label}) then probing H100/G4/A100 with instant L4 fallback! ***"
-    )
-    sync_all(old_sess, work_dir, state, args)
-    stop_session(old_sess)
-    time.sleep(3)
-    _, u_base, _ = run(["colab", "--auth=adc", "usage"], timeout=25)
-    _, other_rate, _ = parse_usage_cu(u_base)
-    other_rate_f = float(other_rate or 0.0)
-    new_sess = provision_and_launch(work_dir, state, rem_min, args, baseline_other_rate=other_rate_f)
-    if new_sess is not None:
-        new_lbl = str(state.get("gpu_label") or "")
-        if gpu_rank(new_lbl) < cur_rank:
-            state["gpu_upgrades"] = int(state.get("gpu_upgrades", 0)) + 1
-            log(f"*** [GPU-UPGRADE SUCCESS @ BOUNDARY] Upgraded {cur_label} -> {new_lbl} ({new_sess})! ***")
-        else:
-            log(f"[GPU-UPGRADE @ BOUNDARY] Faster GPUs busy; cleanly resumed on {new_lbl} ({new_sess}).")
+    # Path 1: Zero-downtime probe every --upgrade-interval (e.g. 5 min) — zero disruption to running L4 on miss!
+    _, u0, _ = run(["colab", "--auth=adc", "usage"], timeout=25)
+    _, total_before, _ = parse_usage_cu(u0)
+    log(f"[GPU-UPGRADE] Probing target A100+ faster than {cur_label or old_sess} (active={n_act}, boundary={at_round_boundary})...")
+    slot_blocked = False
+    for gpu, hm, new_sess in faster:
+        cmd = ["colab", "--auth=adc", "new", "--gpu", gpu, "-s", new_sess]
+        if hm:
+            cmd.append("--high-mem")
+        label = f"{gpu}{'-hm' if hm else ''}"
+        rc, out_p, err = run(cmd, timeout=70, env={"COLAB_CLI_ASSIGN_RETRIES": "0"})
+        if rc != 0:
+            msg = (err or out_p)[-160:]
+            log(f"  [GPU-UPGRADE] {label} unavailable (rc={rc}): {msg}")
+            low_m = msg.lower()
+            if "too many" in low_m or "maximum" in low_m or "active session" in low_m or "simultaneous" in low_m:
+                slot_blocked = True
+            continue
+        _, uout, _ = run(["colab", "--auth=adc", "usage"], timeout=30)
+        bal, total_after, _ = parse_usage_cu(uout)
+        est_new_rate = max(0.0, float(total_after) - float(total_before or 0.0)) if total_after is not None else None
+        if est_new_rate is not None and est_new_rate > args.max_self_rate:
+            log(f"  [GPU-UPGRADE] {label} est_rate={est_new_rate:.2f}/hr > {args.max_self_rate:.2f} cap; stopping {new_sess}.")
+            stop_session(new_sess)
+            continue
+        log(f"*** [GPU-UPGRADE] SNATCHED {label} ({new_sess}, est_rate={est_new_rate}/hr)! Syncing latest weights from {old_sess}... ***")
+        sync_all(old_sess, work_dir, state, args)
+        if est_new_rate is not None:
+            state["self_rate_cu_hr"] = round(est_new_rate, 2)
+        ok = launch_on_session(new_sess, label, work_dir, state, rem_min, args)
+        if not ok:
+            log(f"  [GPU-UPGRADE] Handoff launch on {new_sess} failed; stopping {new_sess} and keeping {old_sess}!")
+            stop_session(new_sess)
+            return None
+        stop_session(old_sess)
+        state["gpu_upgrades"] = int(state.get("gpu_upgrades", 0)) + 1
+        log(f"*** [GPU-UPGRADE SUCCESS] Migrated {old_sess} ({cur_label}) -> {new_sess} ({label}); slower VM stopped! ***")
         return new_sess
-    log("[GPU-UPGRADE @ BOUNDARY] Provision deferred; keeper will retry on next tick.")
-    state["session"] = "auto"
-    return "auto"
+
+    # Path 2: At a clean round boundary, if we couldn't snatch while holding L4 (or slot limit blocked),
+    # briefly release our L4 slot to deploy the newest bundle + retry A100+ with instant L4 fallback!
+    if at_round_boundary:
+        log(
+            f"*** [GPU-UPGRADE @ ROUND BOUNDARY] Active={n_act} ({names}, slot_blocked={slot_blocked}); "
+            f"syncing {old_sess} ({cur_label}) then probing A100+ with instant L4 fallback! ***"
+        )
+        sync_all(old_sess, work_dir, state, args)
+        stop_session(old_sess)
+        time.sleep(3)
+        _, u_base, _ = run(["colab", "--auth=adc", "usage"], timeout=25)
+        _, other_rate, _ = parse_usage_cu(u_base)
+        other_rate_f = float(other_rate or 0.0)
+        new_sess = provision_and_launch(work_dir, state, rem_min, args, baseline_other_rate=other_rate_f)
+        if new_sess is not None:
+            new_lbl = str(state.get("gpu_label") or "")
+            if gpu_rank(new_lbl) < cur_rank:
+                state["gpu_upgrades"] = int(state.get("gpu_upgrades", 0)) + 1
+                log(f"*** [GPU-UPGRADE SUCCESS @ BOUNDARY] Upgraded {cur_label} -> {new_lbl} ({new_sess})! ***")
+            else:
+                log(f"[GPU-UPGRADE @ BOUNDARY] Faster GPUs busy; cleanly resumed with latest bundle on {new_lbl} ({new_sess}).")
+            return new_sess
+        log("[GPU-UPGRADE @ BOUNDARY] Provision deferred; keeper will retry on next tick.")
+        state["session"] = "auto"
+        return "auto"
+
+    log(f"[GPU-UPGRADE] No A100+ available yet; continuing smoothly on {old_sess} ({cur_label}).")
+    return None
 
 
 def sync_all(session: str, work_dir: Path, state: dict, args: argparse.Namespace) -> tuple[bool, bool, bool]:
@@ -511,9 +531,9 @@ def sync_all(session: str, work_dir: Path, state: dict, args: argparse.Namespace
                 if ok_bw and isinstance(bsz, int) and bsz > 1_000_000:
                     backed[sk] = score
                     log(f"  [BACKUP] a{asc}_best_w.pt ({bsz/1e6:.1f} MB, wr={bv:.4f})")
-            # Also sync mid-round live best_w.pt and end-of-round latest_w.pt so zero progress is lost on handoff!
-            dl(session, f"{REM_ROOT}/a{asc}_live_best_w.pt", work_dir / "checkpoints" / f"a{asc}_live_best_w.pt", 180)
-            dl(session, f"{REM_ROOT}/a{asc}_latest_w.pt", work_dir / "checkpoints" / f"a{asc}_latest_w.pt", 180)
+            # Also sync mid-round live best_w.pt and end-of-round latest_w.pt (only overwrite if content changed so mtime stays truthful!)
+            dl(session, f"{REM_ROOT}/a{asc}_live_best_w.pt", work_dir / "checkpoints" / f"a{asc}_live_best_w.pt", 180, only_if_changed=True)
+            dl(session, f"{REM_ROOT}/a{asc}_latest_w.pt", work_dir / "checkpoints" / f"a{asc}_latest_w.pt", 180, only_if_changed=True)
             if sr.get("cleared"):
                 cp = work_dir / "checkpoints" / f"a{asc}_champion.pt"
                 if not cp.exists():
@@ -559,7 +579,7 @@ def main() -> None:
     ap.add_argument("--launch-existing", action="store_true", help="Upload & launch onto --session before entering sync loop")
     ap.add_argument("--upgrade-gpu", action="store_true", default=True, help="Auto-probe faster GPUs (H100/G4/A100) when on L4/T4")
     ap.add_argument("--no-upgrade-gpu", dest="upgrade_gpu", action="store_false")
-    ap.add_argument("--upgrade-interval", type=int, default=1800, help="Min seconds between faster-GPU upgrade probes")
+    ap.add_argument("--upgrade-interval", type=int, default=300, help="Min seconds between faster-GPU upgrade probes (default 300s = 5 min)")
     ap.add_argument("--upgrade-below-rank", type=int, default=4, help="Probe upgrade when current GPU rank >= this (4=L4/T4)")
     ap.add_argument("--max-self-rate", type=float, default=12.5, help="Max CU/hr for our own sts2-fool session")
     args = ap.parse_args()
