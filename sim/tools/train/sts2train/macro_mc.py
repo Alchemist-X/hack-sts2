@@ -73,7 +73,7 @@ class MacroMCTracker:
         max_rows: int,
         *,
         max_per_ep: int = 96,
-        max_ready: int = 12288,
+        max_ready: int = 16384,
         group_size: int = 1,
         grpo_weight: float = 0.65,
         max_group_wait: int = 10,
@@ -282,7 +282,7 @@ class MacroMCTracker:
         lr_scale: float = 0.35,
         min_batch: int = 512,
         max_batch: int = 2048,
-        max_steps: int = 2,
+        max_steps: int = 4,
     ) -> dict[str, float] | None:
         """Run 1-2 gentle eager full-horizon PPO+Value+WinProb steps shuffled across ALL newly completed fresh runs."""
         self._upd_idx += 1

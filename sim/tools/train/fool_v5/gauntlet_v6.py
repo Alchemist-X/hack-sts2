@@ -45,9 +45,9 @@ from sts2train.runlog import atomic_torch_save
 DEFAULT_STAGE_TARGETS_V6 = {
     0: 0.35,
     5: 0.35,
-    7: 0.45,
-    8: 0.45,  # Master ToughEnemies + all 7 economy/curse/2-potion rules while keeping GRPO-Macro WR >= 13%!
-    9: 0.58,  # Master DeadlyEnemies (100% of A10 combat!) so A10 DoubleBoss enters at ~30-40% WR!
+    7: 0.35,
+    8: 0.35,  # Master ToughEnemies + all 7 economy/curse/2-potion rules cleanly (~25-35% WR -> high-WR A9 entry!)
+    9: 0.45,  # Master DeadlyEnemies (100% of A10 combat!) so A10 DoubleBoss enters at ~22-32% WR!
     10: 0.54,  # 0.54 on fool-a10-ab-s512 so read-only final exam fool-a10-ab2-s512 clears >= 0.50 cleanly!
 }
 
@@ -477,7 +477,7 @@ def run_gauntlet_v6(args) -> None:
             dual_clip = 2.0
             acq_on = (asc == 0) and (not boss_wall)
             win_b, boss_b, boss_hp_b = (3.0, 0.40, 0.25) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
-            boss_hp_min_act = 1 if (asc >= 10 and best_val_prog < 0.62) else 2
+            boss_hp_min_act = 1 if (asc >= 8 and best_val_wr < 0.35) else 2
             wu_resume = 10 if weights_only_resume else 5
             if is_scratch:
                 mode = "scratch"
@@ -519,16 +519,17 @@ def run_gauntlet_v6(args) -> None:
                     mode = "harvest"
                     if asc >= 5:
                         if not boss_wall:
-                            # Early A5/A10 transfer: pure Act 1/2/3 Boss harvest (zero elite spam!) + higher entropy
-                            # so G=4 GRPO-Macro discovers safe A10 routing, Ascender's Bane play & 2-potion economy!
-                            lr, lr_min = 1.0e-4, 4.0e-5
+                            # Early A5/A8/A9/A10 transfer: pure Act 1/2/3 Boss harvest (zero elite spam!) + higher entropy
+                            # so G=4 GRPO-Macro discovers safe high-Ascension routing, Ascender's Bane play & 2-potion economy!
+                            lr, lr_min = 1.2e-4, 5.5e-5
                             ent0, ent1 = 0.0055, 0.0030
                             harvest_spec = "boss2:1280,boss:768"
                             harvest_share = 0.40
                         else:
-                            # High-prog A5/A10 Boss wall: exact pure Boss-Harvest recipe that delivered +8.99%/round!
-                            lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.5e-5, 2.5e-5)
-                            ent0, ent1 = (0.0040, 0.0022) if best_val_wr < 0.35 else (0.0032, 0.0018)
+                            # High-prog A5/A8/A9/A10 Boss wall: optimal-KL LR (1.2e-4->5.5e-5 below 35% WR -> kl~0.0025-0.0032!)
+                            # + pure Boss-Harvest + 2x-capacity Turbo GRPO-Macro!
+                            lr, lr_min = (1.2e-4, 5.5e-5) if best_val_wr < 0.35 else (7.0e-5, 2.8e-5)
+                            ent0, ent1 = (0.0040, 0.0022) if best_val_wr < 0.35 else (0.0030, 0.0016)
                             harvest_spec = "boss2:1536,boss:512"
                             harvest_share = 0.45
                     elif boss_wall:
@@ -561,9 +562,9 @@ def run_gauntlet_v6(args) -> None:
             s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
             grpo_w = float(getattr(args, "grpo_weight", 0.65))
             print(
-                f"\n[FOOL-V6.7] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V6.8] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
-                f"macro_mc=0.30(G={s_grp},grpo={grpo_w:.2f}) "
+                f"macro_mc=0.35(G={s_grp},grpo={grpo_w:.2f},cap=8192) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
@@ -640,7 +641,7 @@ def run_gauntlet_v6(args) -> None:
                 "ent_anneal_start": upd_start,
                 "max_grad_norm": 0.50,
                 "ema_decay": 0.992,
-                "macro_mc_lr_scale": 0.30,
+                "macro_mc_lr_scale": 0.35,
                 "macro_mc_grpo_weight": grpo_w,
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
