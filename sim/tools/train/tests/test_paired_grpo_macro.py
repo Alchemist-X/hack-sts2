@@ -87,3 +87,37 @@ def test_is_new_best_win_rate_and_config_not_inherited():
     cfg = resolve_config({"out": "/tmp/t_v65"}, base={"stream_group_size": 4, "best_metric": "win_rate"})
     assert cfg.stream_group_size == 1
     assert cfg.best_metric == "progress"
+
+
+def test_grpo_macro_hp_shaping_value_alignment():
+    class _HpSpec:
+        aux_fields = ("is_combat", "hp", "max_hp")
+
+    tr = MacroMCTracker(_HpSpec(), 4, ("aux",), 16, group_size=4, grpo_weight=0.65, hp_shaping_coef=0.12)
+    obs = {
+        "aux": np.array([[0, 80, 100], [0, 50, 100], [0, 100, 100], [0, 25, 100]], dtype=np.float32),
+        "cand_n": np.array([3, 3, 3, 3], dtype=np.int32),
+    }
+    tr.record_before_step(
+        obs,
+        np.zeros(4, dtype=np.int32),
+        np.full(4, -0.5, dtype=np.float32),
+        np.full(4, 1.0, dtype=np.float32),
+        np.ones(4, dtype=bool),
+    )
+    rets = [4.0, 1.0, 1.0, 1.0]
+    tr.record_after_step(
+        np.zeros(4),
+        np.ones(4),
+        np.zeros(4),
+        [{"slot": s, "start_floor": 1, "return": rets[s], "win": (s == 0), "seed_text": "S_HP", "start_kind": "stream"} for s in range(4)],
+    )
+    assert len(tr.ready) == 4
+    # Exact shaped return G_shaped = G_unshaped - 0.12 * (hp / max_hp)
+    assert abs(tr.ready[0].g_true - (4.0 - 0.12 * 0.80)) < 1e-6
+    assert abs(tr.ready[1].g_true - (1.0 - 0.12 * 0.50)) < 1e-6
+    assert abs(tr.ready[2].g_true - (1.0 - 0.12 * 1.00)) < 1e-6
+    assert abs(tr.ready[3].g_true - (1.0 - 0.12 * 0.25)) < 1e-6
+    # GRPO counterfactual term still uses pure unshaped returns (4.0 vs mean 1.75 => +2.25)
+    expected_adv0 = 0.35 * ((4.0 - 0.12 * 0.80) - 1.0) + 0.65 * (4.0 - 1.75)
+    assert abs(tr.ready[0].adv_mc - expected_adv0) < 1e-6

@@ -3002,7 +3002,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             s_grp = int(getattr(cfg, "stream_group_size", 1))
             grpo_w = float(getattr(cfg, "macro_mc_grpo_weight", 0.65))
             macro_mc = MacroMCTracker(spec, cfg.envs, store.buffers, cfg.max_rows,
-                                      group_size=s_grp, grpo_weight=grpo_w)
+                                      group_size=s_grp, grpo_weight=grpo_w,
+                                      hp_shaping_coef=float(cfg.hp_shaping_coef))
             init_anc = harvester.is_anchor(env.info()["start_entry"]) if harvester is not None else None
             macro_mc.reset_all(init_anc)
             log(f"macro_mc: full-episode unbootstrapped macro credit assignment enabled "

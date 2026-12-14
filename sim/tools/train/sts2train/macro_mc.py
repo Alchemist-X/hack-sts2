@@ -42,6 +42,7 @@ class _PendingMacro:
     old_logp: float
     old_val: float
     cum_r_before: float
+    phi_hp: float = 0.0
 
 
 @dataclass(slots=True)
@@ -73,10 +74,11 @@ class MacroMCTracker:
         max_rows: int,
         *,
         max_per_ep: int = 96,
-        max_ready: int = 16384,
+        max_ready: int = 12288,
         group_size: int = 1,
         grpo_weight: float = 0.65,
         max_group_wait: int = 10,
+        hp_shaping_coef: float = 0.0,
     ) -> None:
         self.num_envs = int(num_envs)
         self.buffers = tuple(buffers)
@@ -85,7 +87,10 @@ class MacroMCTracker:
         self.group_size = max(1, int(group_size))
         self.grpo_weight = float(np.clip(grpo_weight, 0.0, 1.0))
         self.max_group_wait = max(2, int(max_group_wait))
+        self.hp_shaping_coef = float(hp_shaping_coef)
         self.is_combat_col = spec.aux_fields.index("is_combat")
+        self.hp_col = spec.aux_fields.index("hp") if "hp" in spec.aux_fields else -1
+        self.max_hp_col = spec.aux_fields.index("max_hp") if "max_hp" in spec.aux_fields else -1
         self.fresh_ok = np.ones(self.num_envs, dtype=bool)
         self.cum_r = np.zeros(self.num_envs, dtype=np.float64)
         self.ep_buf: list[list[_PendingMacro]] = [[] for _ in range(self.num_envs)]
@@ -148,6 +153,11 @@ class MacroMCTracker:
                         snap[k] = arr[:mr].copy()
                 else:
                     snap[k] = arr.copy()
+            phi_hp = 0.0
+            if self.hp_shaping_coef != 0.0 and self.hp_col >= 0 and self.max_hp_col >= 0:
+                mx_h = float(obs["aux"][ii, self.max_hp_col])
+                if mx_h > 0.0:
+                    phi_hp = self.hp_shaping_coef * (float(obs["aux"][ii, self.hp_col]) / mx_h)
             slot_buf.append(
                 _PendingMacro(
                     obs=snap,
@@ -155,6 +165,7 @@ class MacroMCTracker:
                     old_logp=float(logp[ii]),
                     old_val=float(values[ii]),
                     cum_r_before=float(self.cum_r[ii]),
+                    phi_hp=phi_hp,
                 )
             )
 
@@ -183,7 +194,8 @@ class MacroMCTracker:
         for ep in eps:
             adv_grpo = ep.r_tot - r_bar
             for rec in ep.recs:
-                g_true = ep.r_tot - rec.cum_r_before
+                # Exact shaped remaining return G_shaped = G_unshaped - phi(s_t) so V(s) matches PPO's HpShaping target 100%!
+                g_true = ep.r_tot - rec.cum_r_before - rec.phi_hp
                 adv_critic = g_true - rec.old_val
                 adv_mc = cw * adv_critic + gw * adv_grpo
                 self.ready.append(
@@ -244,7 +256,7 @@ class MacroMCTracker:
                             self._flush_group(str(seed_text))
                     else:
                         for rec in slot_buf:
-                            g_true = r_tot - rec.cum_r_before
+                            g_true = r_tot - rec.cum_r_before - rec.phi_hp
                             adv_mc = g_true - rec.old_val
                             self.ready.append(
                                 _ReadyMacro(
@@ -279,10 +291,10 @@ class MacroMCTracker:
         aux_coef: float,
         ent_coef: float,
         max_grad_norm: float,
-        lr_scale: float = 0.35,
+        lr_scale: float = 0.22,
         min_batch: int = 512,
         max_batch: int = 2048,
-        max_steps: int = 4,
+        max_steps: int = 2,
     ) -> dict[str, float] | None:
         """Run 1-2 gentle eager full-horizon PPO+Value+WinProb steps shuffled across ALL newly completed fresh runs."""
         self._upd_idx += 1
@@ -400,7 +412,8 @@ class MacroMCTracker:
                 w_cal = torch.where(won > 0.5, torch.full_like(won, w_win_val), torch.full_like(won, w_loss_val))
                 vl = 0.5 * (w_cal * ((v_f - g_true) ** 2)).mean()
 
-                loss = pg_loss + float(vf_coef) * vl - float(ent_coef) * ent
+                # Gentle 0.25x entropy weight inside Macro-MC prevents inflating policy entropy on high-branching macro menus!
+                loss = pg_loss + float(vf_coef) * vl - (0.25 * float(ent_coef)) * ent
                 wb_val = 0.0
                 if heads is not None and "win_logit" in heads:
                     wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
