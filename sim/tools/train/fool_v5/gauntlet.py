@@ -527,6 +527,8 @@ def main():
     p.add_argument("--v6-preset", default="large")
     p.add_argument("--compile", action="store_true")
     p.add_argument("--enable-ei", action="store_true", help="Opt-in periodic Boss Fight EI rounds in v6 (default off)")
+    p.add_argument("--stream-group-size", type=int, default=4, help="Paired-seed Floor-1 copies per fresh seed in v6.5 (1=independent stream, 4=GRPO-Macro)")
+    p.add_argument("--grpo-weight", type=float, default=0.65, help="Blend weight on within-seed GRPO counterfactual advantage in Macro-MC")
     args = p.parse_args()
     if args.engine == "v6":
         from .gauntlet_v6 import run_gauntlet_v6

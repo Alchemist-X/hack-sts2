@@ -1,0 +1,89 @@
+"""Tests for Fool v6.5 Paired-Seed Stream (group_size > 1), GRPO-Macro, and win_rate best selection."""
+
+from __future__ import annotations
+
+from collections import Counter
+
+import numpy as np
+
+from sts2vec import VecEnv
+from sts2train.macro_mc import MacroMCTracker, _PendingMacro
+from sts2train.ppo import is_new_best, resolve_config
+from sts2train.seedstream import SeedStream, StreamEnv
+
+
+def test_paired_seed_stream_groups_and_refcounts():
+    raw = VecEnv(16, threads=2, step_cap=200, auto_reset=False, seed_text="T65", pool=None, pool_cache=256)
+    try:
+        st = SeedStream("V65UNIT", ("FOOL",), 0)
+        env = StreamEnv(raw, st, lookahead=32, prefetch=False, group_size=4)
+        env.prime()
+        warmed = raw.pool.warm()
+        assert warmed == (16 + 32) // 4
+        obs = env.reset()
+        texts = list(env.slot_text)
+        assert len(set(texts)) == 4
+        for gi in range(4):
+            grp = texts[gi * 4:(gi + 1) * 4]
+            assert len(set(grp)) == 1
+            assert np.array_equal(obs["aux"][gi * 4], obs["aux"][gi * 4 + 3])
+        rng = np.random.default_rng(123)
+        for _ in range(40):
+            cn = np.maximum(1, obs["cand_n"])
+            acts = (rng.integers(0, 1000, size=16) % cn).astype(np.int32)
+            obs, *_ = env.step(acts)
+        fifo_eids = Counter(x[3] for x in env.fifo)
+        assert dict(fifo_eids) == env._eid_ref
+    finally:
+        raw.close()
+
+
+def test_grpo_macro_counterfactual_advantages():
+    class _DummySpec:
+        aux_fields = ("is_combat",)
+
+    tr = MacroMCTracker(_DummySpec(), 8, ("aux",), 16, group_size=4, grpo_weight=0.65, max_group_wait=2)
+
+    def _mk(val: float):
+        return [_PendingMacro(obs={"aux": np.zeros(1), "cand_n": np.int32(2)}, act=0, old_logp=-0.5, old_val=val, cum_r_before=0.0)]
+
+    # Identical returns across all 4 copies -> adv_grpo == 0 -> pure 0.35 * (G - V)
+    for s in range(4):
+        tr.ep_buf[s] = _mk(0.5)
+        tr.cum_r[s] = 1.0
+    tr.record_after_step(
+        np.zeros(8),
+        np.array([1, 1, 1, 1, 0, 0, 0, 0]),
+        np.zeros(8),
+        [{"slot": s, "start_floor": 1, "return": 1.0, "win": False, "seed_text": "S_EQ", "start_kind": "stream"} for s in range(4)],
+    )
+    assert len(tr.ready) == 4
+    assert all(abs(r.adv_mc - 0.175) < 1e-6 for r in tr.ready)
+    tr.ready.clear()
+
+    # 1 winner (R=4.0) vs 3 losers (R=0.8) on exact same seed -> R_bar = 1.6
+    rets = [4.0, 0.8, 0.8, 0.8]
+    wins = [True, False, False, False]
+    for s in range(4):
+        tr.ep_buf[s] = _mk(1.0)
+        tr.cum_r[s] = rets[s]
+    tr.record_after_step(
+        np.zeros(8),
+        np.array([1, 1, 1, 1, 0, 0, 0, 0]),
+        np.zeros(8),
+        [{"slot": s, "start_floor": 1, "return": rets[s], "win": wins[s], "seed_text": "S_MIX", "start_kind": "stream"} for s in range(4)],
+    )
+    assert tr._grpo_groups_window == 2
+    assert tr._grpo_mixed_window == 1
+    assert abs(tr.ready[0].adv_mc - (0.35 * 3.0 + 0.65 * 2.4)) < 1e-6
+    assert abs(tr.ready[1].adv_mc - (0.35 * (-0.2) + 0.65 * (-0.8))) < 1e-6
+
+
+def test_is_new_best_win_rate_and_config_not_inherited():
+    a = {"games": 128, "replayable": 128, "wins": 17, "progress_mean": 0.78, "results": {}}
+    b = {"games": 128, "replayable": 128, "wins": 25, "progress_mean": 0.75, "results": {}}
+    assert is_new_best(b, a, metric="progress") is False
+    assert is_new_best(b, a, metric="win_rate") is True
+    cfg = resolve_config({"out": "/tmp/t_v65"}, base={"stream_group_size": 4, "best_metric": "win_rate"})
+    assert cfg.stream_group_size == 1
+    assert cfg.best_metric == "progress"

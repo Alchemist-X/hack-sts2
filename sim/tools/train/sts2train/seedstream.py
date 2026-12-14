@@ -233,7 +233,7 @@ class StreamEnv(_Tracker):
     mode = "stream"
 
     def __init__(self, env, stream: SeedStream, *, lookahead: int = 64, prefetch: bool = True,
-                 adaptive: bool = False):
+                 adaptive: bool = False, group_size: int = 1):
         if getattr(env, "config", {}).get("auto_reset", True):
             raise ValueError("StreamEnv needs a VecEnv created with auto_reset=False")
         for need in ("supports_restore_many", "supports_pool_release"):
@@ -244,6 +244,8 @@ class StreamEnv(_Tracker):
             raise ValueError(f"StreamEnv needs an env with an empty pool (it has {len(env.pool)} entries)")
         self.env = env
         self.stream = stream
+        self.group_size = max(1, int(group_size))
+        self._eid_ref: dict[int, int] = {}      # remaining copies before pool.release(eid) when group_size > 1
         self.lookahead = max(0, int(lookahead))
         self.adaptive = bool(adaptive) and self.lookahead > 0
         self.max_lookahead = max(self.lookahead, max_lookahead(env.num_envs))
@@ -368,10 +370,25 @@ class StreamEnv(_Tracker):
 
     def _issue(self, k: int) -> None:
         pool = self.env.pool
-        for _ in range(max(0, int(k))):
+        k_int = max(0, int(k))
+        if k_int == 0:
+            return
+        g = self.group_size
+        if g <= 1:
+            for _ in range(k_int):
+                n, ch, text = self.stream.generate()
+                eid = pool.add_fresh(ch, seed=text, ascension=self.stream.ascension, act1=self.stream.act1)
+                self.fifo.append((n, ch, text, eid))
+            return
+        # Paired-seed stream: create ONE template per fresh seed and enqueue G consecutive copies so G parallel
+        # slots explore distinct full-run builds on the exact same Floor-1 seed (saves (G-1)/G NewRun CPU cost!).
+        n_seeds = (k_int + g - 1) // g
+        for _ in range(n_seeds):
             n, ch, text = self.stream.generate()
             eid = pool.add_fresh(ch, seed=text, ascension=self.stream.ascension, act1=self.stream.act1)
-            self.fifo.append((n, ch, text, eid))
+            self._eid_ref[eid] = g
+            for _copy in range(g):
+                self.fifo.append((n, ch, text, eid))
 
     def _top_up(self) -> None:
         if len(self.fifo) < self.lookahead:
@@ -395,11 +412,29 @@ class StreamEnv(_Tracker):
             if len(self.fifo) < len(todo):
                 self._issue(len(todo) - len(self.fifo))
             seeds = [self.fifo.popleft() for _ in range(len(todo))]
-            for s in seeds:
-                self.stream.consume(s[0])
+            if self.group_size <= 1:
+                for s in seeds:
+                    self.stream.consume(s[0])
+            else:
+                for s in seeds:
+                    if s[0] >= self.stream.state.next:
+                        self.stream.consume(s[0])
             entries = np.array([s[3] for s in seeds], dtype=np.int64)
             self.env.restore_many(todo, entries)
-            self.env.pool.release(entries)
+            if self.group_size <= 1:
+                self.env.pool.release(entries)
+            else:
+                to_release: list[int] = []
+                for eid_v in entries:
+                    eid_i = int(eid_v)
+                    rem = self._eid_ref.get(eid_i, 1) - 1
+                    if rem <= 0:
+                        self._eid_ref.pop(eid_i, None)
+                        to_release.append(eid_i)
+                    else:
+                        self._eid_ref[eid_i] = rem
+                if to_release:
+                    self.env.pool.release(np.array(to_release, dtype=np.int64))
             self.slot_attempts[todo] += 1
             st = np.asarray(self.env.status)[todo]
             cn = np.asarray(self.env.buffers["cand_n"])[todo]
@@ -577,6 +612,7 @@ class StreamEnv(_Tracker):
                 "ascension": self.stream.ascension, **{k: v for k, v in asdict(self.stream.state).items()
                                                         if k != "prefix"},
                 "lookahead": self.lookahead, "lookahead_adaptive": self.adaptive, "prefetch": self.prefetch_enabled,
+                **({"group_size": self.group_size} if self.group_size > 1 else {}),
                 "resumed_prefix": self.stream.resumed_prefix,
                 "isolation_skips_this_session": self.stream.session_skips[:20],
                 **({"anchor_share": self.anchor_share, **self.anchor_totals} if self.anchors is not None else {}),

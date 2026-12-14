@@ -55,8 +55,15 @@ class _ReadyMacro:
     won: float
 
 
+@dataclass(slots=True)
+class _FinishedEp:
+    r_tot: float
+    won: float
+    recs: list[_PendingMacro]
+
+
 class MacroMCTracker:
-    """Tracks full-episode non-combat macro decisions for fresh Floor-1 runs and runs unbiased MC updates."""
+    """Tracks full-episode non-combat macro decisions for fresh Floor-1 runs and runs unbiased MC / GRPO updates."""
 
     def __init__(
         self,
@@ -67,23 +74,37 @@ class MacroMCTracker:
         *,
         max_per_ep: int = 96,
         max_ready: int = 12288,
+        group_size: int = 1,
+        grpo_weight: float = 0.65,
+        max_group_wait: int = 10,
     ) -> None:
         self.num_envs = int(num_envs)
         self.buffers = tuple(buffers)
         self.max_rows = int(max_rows)
         self.max_per_ep = int(max_per_ep)
+        self.group_size = max(1, int(group_size))
+        self.grpo_weight = float(np.clip(grpo_weight, 0.0, 1.0))
+        self.max_group_wait = max(2, int(max_group_wait))
         self.is_combat_col = spec.aux_fields.index("is_combat")
         self.fresh_ok = np.ones(self.num_envs, dtype=bool)
         self.cum_r = np.zeros(self.num_envs, dtype=np.float64)
         self.ep_buf: list[list[_PendingMacro]] = [[] for _ in range(self.num_envs)]
         self.ready: deque[_ReadyMacro] = deque(maxlen=int(max_ready))
+        self._upd_idx = 0
+        self._pending_groups: dict[str, list[_FinishedEp]] = {}
+        self._group_first_upd: dict[str, int] = {}
         self._ep_done_window = 0
         self._ep_wins_window = 0
+        self._grpo_groups_window = 0
+        self._grpo_mixed_window = 0
+        self._grpo_spread_sum = 0.0
 
     def reset_all(self, is_anchor: np.ndarray | None = None) -> None:
         self.cum_r.fill(0.0)
         for b in self.ep_buf:
             b.clear()
+        self._pending_groups.clear()
+        self._group_first_upd.clear()
         if is_anchor is not None:
             self.fresh_ok[:] = ~np.asarray(is_anchor, dtype=bool)
         else:
@@ -137,6 +158,56 @@ class MacroMCTracker:
                 )
             )
 
+    def _flush_group(self, seed_text: str) -> None:
+        """Compute seed-luck-free GRPO + critic hybrid advantages for a completed seed group and push to ready."""
+        eps = self._pending_groups.pop(seed_text, None)
+        self._group_first_upd.pop(seed_text, None)
+        if not eps:
+            return
+        m = len(eps)
+        has_group = m >= 2
+        if has_group:
+            r_vals = [ep.r_tot for ep in eps]
+            r_bar = float(np.mean(r_vals))
+            r_std = float(np.std(r_vals))
+            self._grpo_groups_window += 1
+            self._grpo_spread_sum += r_std
+            has_w = any(ep.won > 0.5 for ep in eps)
+            has_l = any(ep.won <= 0.5 for ep in eps)
+            if has_w and has_l:
+                self._grpo_mixed_window += 1
+        else:
+            r_bar = eps[0].r_tot
+        gw = self.grpo_weight if has_group else 0.0
+        cw = 1.0 - gw
+        for ep in eps:
+            adv_grpo = ep.r_tot - r_bar
+            for rec in ep.recs:
+                g_true = ep.r_tot - rec.cum_r_before
+                adv_critic = g_true - rec.old_val
+                adv_mc = cw * adv_critic + gw * adv_grpo
+                self.ready.append(
+                    _ReadyMacro(
+                        obs=rec.obs,
+                        act=rec.act,
+                        old_logp=rec.old_logp,
+                        old_val=rec.old_val,
+                        g_true=g_true,
+                        adv_mc=adv_mc,
+                        won=ep.won,
+                    )
+                )
+            self._ep_done_window += 1
+            self._ep_wins_window += int(ep.won > 0.5)
+
+    def _flush_aged_groups(self) -> None:
+        if not self._group_first_upd:
+            return
+        cutoff = self._upd_idx - self.max_group_wait
+        stale = [st for st, u0 in self._group_first_upd.items() if u0 <= cutoff]
+        for st in stale:
+            self._flush_group(st)
+
     def record_after_step(
         self,
         r_unshaped: np.ndarray,
@@ -145,7 +216,7 @@ class MacroMCTracker:
         fin: list[dict],
         next_is_anchor: np.ndarray | None = None,
     ) -> None:
-        """Accumulate unshaped episode rewards; flush terminated fresh episodes into ready queue."""
+        """Accumulate unshaped episode rewards; flush terminated fresh episodes (or paired seed groups) into ready."""
         self.cum_r += np.asarray(r_unshaped, dtype=np.float64)
         done = (np.asarray(term) != 0) | (np.asarray(trunc) != 0)
         if not done.any():
@@ -162,22 +233,32 @@ class MacroMCTracker:
                 if e is not None and int(e.get("start_floor", 1)) <= 1:
                     r_tot = float(e.get("return", self.cum_r[ii]))
                     won = 1.0 if bool(e.get("win", False)) else 0.0
-                    for rec in slot_buf:
-                        g_true = r_tot - rec.cum_r_before
-                        adv_mc = g_true - rec.old_val
-                        self.ready.append(
-                            _ReadyMacro(
-                                obs=rec.obs,
-                                act=rec.act,
-                                old_logp=rec.old_logp,
-                                old_val=rec.old_val,
-                                g_true=g_true,
-                                adv_mc=adv_mc,
-                                won=won,
+                    seed_text = e.get("seed_text")
+                    start_kind = e.get("start_kind")
+                    if self.group_size > 1 and seed_text and (start_kind in (None, "stream")):
+                        grp = self._pending_groups.setdefault(str(seed_text), [])
+                        if len(grp) == 0:
+                            self._group_first_upd[str(seed_text)] = self._upd_idx
+                        grp.append(_FinishedEp(r_tot=r_tot, won=won, recs=list(slot_buf)))
+                        if len(grp) >= self.group_size:
+                            self._flush_group(str(seed_text))
+                    else:
+                        for rec in slot_buf:
+                            g_true = r_tot - rec.cum_r_before
+                            adv_mc = g_true - rec.old_val
+                            self.ready.append(
+                                _ReadyMacro(
+                                    obs=rec.obs,
+                                    act=rec.act,
+                                    old_logp=rec.old_logp,
+                                    old_val=rec.old_val,
+                                    g_true=g_true,
+                                    adv_mc=adv_mc,
+                                    won=won,
+                                )
                             )
-                        )
-                    self._ep_done_window += 1
-                    self._ep_wins_window += int(won > 0.5)
+                        self._ep_done_window += 1
+                        self._ep_wins_window += int(won > 0.5)
             slot_buf.clear()
             self.cum_r[ii] = 0.0
             if next_is_anchor is not None:
@@ -204,6 +285,9 @@ class MacroMCTracker:
         max_steps: int = 2,
     ) -> dict[str, float] | None:
         """Run 1-2 gentle eager full-horizon PPO+Value+WinProb steps shuffled across ALL newly completed fresh runs."""
+        self._upd_idx += 1
+        if self.group_size > 1:
+            self._flush_aged_groups()
         if lr_scale <= 0.0 or len(self.ready) < min_batch:
             return None
 
@@ -211,8 +295,14 @@ class MacroMCTracker:
         self.ready.clear()  # strictly fresh on-policy: never carry stale macro transitions across updates!
         ep_cnt = self._ep_done_window
         win_cnt = self._ep_wins_window
+        grp_cnt = self._grpo_groups_window
+        mix_cnt = self._grpo_mixed_window
+        spread_mean = (self._grpo_spread_sum / float(grp_cnt)) if grp_cnt > 0 else 0.0
         self._ep_done_window = 0
         self._ep_wins_window = 0
+        self._grpo_groups_window = 0
+        self._grpo_mixed_window = 0
+        self._grpo_spread_sum = 0.0
 
         # Compute unbiased advantage mean/std across ALL ~250 finished fresh episodes BEFORE sampling!
         all_adv = np.array([r.adv_mc for r in items], dtype=np.float32)
@@ -347,6 +437,9 @@ class MacroMCTracker:
             "n": float(n_tot),
             "eps": float(ep_cnt),
             "wins": float(win_cnt),
+            "groups": float(grp_cnt),
+            "mixed": float(mix_cnt),
+            "spread": float(spread_mean),
             "pg": pg_sum * inv,
             "vl": vl_sum * inv,
             "wb": wb_sum * inv,

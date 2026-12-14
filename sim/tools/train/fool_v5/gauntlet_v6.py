@@ -555,9 +555,12 @@ def run_gauntlet_v6(args) -> None:
             os.makedirs(rnd_dir, exist_ok=True)
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
+            s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
+            grpo_w = float(getattr(args, "grpo_weight", 0.65))
             print(
-                f"\n[FOOL-V6.4] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
-                f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} macro_mc=0.30 "
+                f"\n[FOOL-V6.5] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
+                f"macro_mc=0.30(G={s_grp},grpo={grpo_w:.2f}) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b} harvest='{harvest_spec}'(share={harvest_share}) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
@@ -590,6 +593,7 @@ def run_gauntlet_v6(args) -> None:
                 "step_cap": 3000,
                 "floor_step_cap": 80,
                 "start_mode": "stream",
+                "stream_group_size": s_grp,
                 "seed": seed_i,
                 "sample_seed": seed_i,
                 "env_seed": seed_i,
@@ -634,6 +638,7 @@ def run_gauntlet_v6(args) -> None:
                 "max_grad_norm": 0.50,
                 "ema_decay": 0.992,
                 "macro_mc_lr_scale": 0.30,
+                "macro_mc_grpo_weight": grpo_w,
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,

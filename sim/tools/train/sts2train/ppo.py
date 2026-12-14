@@ -158,7 +158,7 @@ SEED_FIELDS = ("init_seed", "sample_seed", "env_seed", "start_seed")
 NOT_INHERITED = (
     "allow_big_local", "allow_blind", "blind_purpose",
     "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
-    "macro_mc_lr_scale", "best_metric",
+    "macro_mc_lr_scale", "best_metric", "stream_group_size", "macro_mc_grpo_weight",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
@@ -183,6 +183,7 @@ class TrainConfig:
                                             # 1.25 x an update's starts; 0 = none: NewRun in the step)
     stream_prefetch: bool = True    # stream: create the lookahead's templates in a thread during the PPO update (else
                                     # synchronously once per update)
+    stream_group_size: int = 1      # stream: >1 clones each fresh Floor-1 seed G times for paired-seed GRPO rollouts
     overlap: str = "off"            # off | double: env stepping of one half of the slots overlaps the other half's
                                     # policy forward (sts2train.overlap; two lane VecEnvs); a runtime knob
     start_saves: str | None = None  # directory of game .save files (recursive) to start episodes from (startpool.py)
@@ -220,6 +221,7 @@ class TrainConfig:
     live_best_path: str | None = None  # optional compact weights-only live best sync path for remote keeper
     best_metric: str = "progress"   # "progress" (default) or "win_rate" ((win_rate, progress_mean) tie-broken)
     macro_mc_lr_scale: float = 0.0  # > 0: full-episode unbootstrapped macro MC credit assignment (lr * scale)
+    macro_mc_grpo_weight: float = 0.65  # with stream_group_size > 1: blend weight on within-seed GRPO advantage
     gamma: float = 1.0
     lam: float = 0.95
     clip: float = 0.2
@@ -2463,9 +2465,14 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         if cfg.start_mode == "stream":
             stream = SeedStream(stream_prefix(cfg), cfg.characters, cfg.ascension, guard=guard,
                                 state=(resume or {}).get("seed_stream"))
-            env = (StreamEnv if cfg.overlap == "off" else LaneStreamEnv)(
-                env, stream, lookahead=lookahead_of(cfg), prefetch=cfg.stream_prefetch,
-                adaptive=cfg.stream_lookahead is None)
+            if cfg.overlap == "off":
+                env = StreamEnv(
+                    env, stream, lookahead=lookahead_of(cfg), prefetch=cfg.stream_prefetch,
+                    adaptive=cfg.stream_lookahead is None, group_size=int(cfg.stream_group_size))
+            else:
+                env = LaneStreamEnv(
+                    env, stream, lookahead=lookahead_of(cfg), prefetch=cfg.stream_prefetch,
+                    adaptive=cfg.stream_lookahead is None)
             if stream.resumed_prefix and stream.resumed_prefix != stream.prefix:
                 log(f"seed stream: prefix {stream.resumed_prefix} -> {stream.prefix}; the counter continues at "
                     f"{stream.state.next}")
@@ -2992,11 +2999,15 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             harvester.reset(obs, env.info()["start_entry"])
         macro_mc = None
         if ov is None and float(getattr(cfg, "macro_mc_lr_scale", 0.0)) > 0.0:
-            macro_mc = MacroMCTracker(spec, cfg.envs, store.buffers, cfg.max_rows)
+            s_grp = int(getattr(cfg, "stream_group_size", 1))
+            grpo_w = float(getattr(cfg, "macro_mc_grpo_weight", 0.65))
+            macro_mc = MacroMCTracker(spec, cfg.envs, store.buffers, cfg.max_rows,
+                                      group_size=s_grp, grpo_weight=grpo_w)
             init_anc = harvester.is_anchor(env.info()["start_entry"]) if harvester is not None else None
             macro_mc.reset_all(init_anc)
             log(f"macro_mc: full-episode unbootstrapped macro credit assignment enabled "
-                f"(lr_scale={cfg.macro_mc_lr_scale:g})")
+                f"(lr_scale={cfg.macro_mc_lr_scale:g}"
+                + (f", paired_grpo G={s_grp} w={grpo_w:.2f}" if s_grp > 1 else "") + ")")
         r_obj = None
         if shaper is not None:
             if ov is None:
@@ -3098,17 +3109,17 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         breaker.reset(done)
                     r, fin = rewards.step(rew, done, info["last_episode"], obs["aux"], start_entry=info["start_entry"],
                                           obs=obs)
-                    if macro_mc is not None:
-                        nxt_anc = harvester.is_anchor(info["start_entry"]) if harvester is not None else None
-                        macro_mc.record_after_step(r, term, trunc, fin, nxt_anc)
                     if done.any():
                         track.count_starts(done, info)          # pool mode: the auto-reset starts
                     if fin:
-                        track.annotate(fin)                     # seed_text / seed_n of each ended episode
-                        if hooks_on:
-                            for e in fin:
-                                e["update"], e["t"] = upd + 1, t
-                                e["fields"] = EPISODE_HOOKS.fields(e, episode_hooks)
+                        track.annotate(fin)                     # seed_text / seed_n / start_kind of each ended episode
+                    if macro_mc is not None:
+                        nxt_anc = harvester.is_anchor(info["start_entry"]) if harvester is not None else None
+                        macro_mc.record_after_step(r, term, trunc, fin, nxt_anc)
+                    if fin and hooks_on:
+                        for e in fin:
+                            e["update"], e["t"] = upd + 1, t
+                            e["fields"] = EPISODE_HOOKS.fields(e, episode_hooks)
                     if run_stats is not None and fin:   # from the pre-step snapshot + last_episode (not obs: the
                         run_stats.attach(fin, info["last_episode"])     # successors' first observations)
                     if aux_tg is not None:
@@ -3463,7 +3474,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        f"step={fmt(hs['harvest_step_share'], '.3f')} ep={fmt(ss['harvest_start_share'], '.3f')}"
                        if harvester is not None else "")
                     + (f" | mc n={int(mc_st['n'])} eps={int(mc_st['eps'])} w={int(mc_st['wins'])} "
-                       f"kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
+                       + (f"grp={int(mc_st['groups'])} mix={int(mc_st['mixed'])} spr={mc_st['spread']:.2f} "
+                          if mc_st.get('groups', 0) > 0 else "")
+                       + f"kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
                        if mc_st is not None else "")
                     + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if device.type == "cuda" else ""))
 
