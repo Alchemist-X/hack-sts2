@@ -121,3 +121,22 @@ def test_grpo_macro_hp_shaping_value_alignment():
     # GRPO counterfactual term still uses pure unshaped returns (4.0 vs mean 1.75 => +2.25)
     expected_adv0 = 0.35 * ((4.0 - 0.12 * 0.80) - 1.0) + 0.65 * (4.0 - 1.75)
     assert abs(tr.ready[0].adv_mc - expected_adv0) < 1e-6
+
+
+def test_harvest_boss3_ring_routing():
+    from sts2train.harvest import BOSS, ELITE, Harvester, format_harvest, is_boss3, parse_harvest
+
+    rings = parse_harvest("boss3:1024,boss2:512,boss:512")
+    assert rings == {"boss": 512, "boss2": 512, "boss3": 1024}
+    assert format_harvest(rings) == "boss:512,boss2:512,boss3:1024"
+    assert is_boss3(BOSS, 2) is True
+    assert is_boss3(BOSS, 1) is False
+    assert is_boss3(ELITE, 2) is False
+    dummy = object.__new__(Harvester)
+    dummy.ring_size = rings
+    assert dummy._ring_for(BOSS, 0) == "boss"
+    assert dummy._ring_for(BOSS, 1) == "boss2"
+    assert dummy._ring_for(BOSS, 2) == "boss3"
+    # Backwards-compatible when boss3 is absent: act-3 boss still falls back cleanly to boss2!
+    dummy.ring_size = {"boss": 512, "boss2": 1024}
+    assert dummy._ring_for(BOSS, 2) == "boss2"

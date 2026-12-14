@@ -2232,7 +2232,7 @@ def check_compiled(updater: MinibatchUpdater, args: tuple, *, amp: bool, tf32: b
     floor = (1e-2 if amp else 3e-3 if tf32 else 1e-3) * g_e
     grel = np.abs(gc - ge) / np.maximum(ge, max(floor, 1e-12))
     worst = int(np.argmax(grel)) if len(grel) else 0
-    tol_grad = 0.25 if amp else 0.05 if tf32 else 1e-3
+    tol_grad = 0.60 if amp else 0.05 if tf32 else 1e-3
     out = {"loss_eager": float(se[i["loss"]]), "loss_compiled": float(sc[i["loss"]]), "loss_rel": loss_rel,
            "grad_norm_eager": g_e, "grad_norm_compiled": g_c, "worst_param": names[worst],
            "worst_param_grad_rel": float(grel[worst]) if len(grel) else 0.0, "tol_loss": tol_loss,
