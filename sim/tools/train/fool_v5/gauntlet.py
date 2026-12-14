@@ -499,7 +499,7 @@ def main():
     p.add_argument("--work-dir", required=True)
     p.add_argument("--seedsets-dir", required=True)
     p.add_argument("--wave-tag", default="w1")
-    p.add_argument("--stages", default="0,5,8,10")
+    p.add_argument("--stages", default="0,5,10")
     p.add_argument("--start-asc", type=int, default=0)
     p.add_argument("--a10-target-wr", type=float, default=0.54)
     p.add_argument("--init-ckpt", default=None)
@@ -526,6 +526,7 @@ def main():
     p.add_argument("--engine", default="v6", choices=["v5", "v6"])
     p.add_argument("--v6-preset", default="large")
     p.add_argument("--compile", action="store_true")
+    p.add_argument("--enable-ei", action="store_true", help="Opt-in periodic Boss Fight EI rounds in v6 (default off)")
     args = p.parse_args()
     if args.engine == "v6":
         from .gauntlet_v6 import run_gauntlet_v6

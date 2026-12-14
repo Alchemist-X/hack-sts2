@@ -158,7 +158,7 @@ SEED_FIELDS = ("init_seed", "sample_seed", "env_seed", "start_seed")
 NOT_INHERITED = (
     "allow_big_local", "allow_blind", "blind_purpose",
     "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
-    "macro_mc_lr_scale",
+    "macro_mc_lr_scale", "best_metric",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
@@ -218,6 +218,7 @@ class TrainConfig:
     fresh_outlet_init: bool = False  # fresh non-resume scratch init: orthogonal(gain=0.10) on v2/effects/fool/v3/v4 outlets
     ema_decay: float = 0.0          # > 0: maintain Polyak EMA shadow weights on CPU and save checkpoints/ema.pt
     live_best_path: str | None = None  # optional compact weights-only live best sync path for remote keeper
+    best_metric: str = "progress"   # "progress" (default) or "win_rate" ((win_rate, progress_mean) tie-broken)
     macro_mc_lr_scale: float = 0.0  # > 0: full-episode unbootstrapped macro MC credit assignment (lr * scale)
     gamma: float = 1.0
     lam: float = 0.95
@@ -1662,13 +1663,21 @@ def best_skip_reason(row: dict | None) -> str | None:
     return f"games ended {', '.join(bad)}" if bad else None
 
 
-def is_new_best(row: dict, best: dict | None) -> bool:
+def is_new_best(row: dict, best: dict | None, metric: str = "progress") -> bool:
     """Whether eval `row` replaces `best` as ``best_eval`` / ``best.pt``: `row` is clean (`best_skip_reason`) and there
-    is no clean best yet (none, or one kept from before this rule that is not clean) or `row` has a higher
-    ``progress_mean`` (a tie keeps the earlier one)."""
+    is no clean best yet (none, or one kept from before this rule that is not clean) or `row` beats `best` on the
+    selected metric (``progress``: highest ``progress_mean``; ``win_rate``: highest ``wins/games``, tie-broken by
+    ``progress_mean``; an exact tie keeps the earlier one)."""
     if best_skip_reason(row) is not None:
         return False
-    return best is None or best_skip_reason(best) is not None or row["progress_mean"] > best["progress_mean"]
+    if best is None or best_skip_reason(best) is not None:
+        return True
+    if metric == "win_rate":
+        r_wr = float(row.get("wins", 0) or 0) / float(max(1, int(row.get("games", 1) or 1)))
+        b_wr = float(best.get("wins", 0) or 0) / float(max(1, int(best.get("games", 1) or 1)))
+        if r_wr != b_wr:
+            return r_wr > b_wr
+    return row["progress_mean"] > best["progress_mean"]
 
 
 def _mean(xs) -> float | None:
@@ -2676,7 +2685,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     purpose_seed(cfg.sample_seed, "shuffle")).bit_generator.state
                 rng_restored = {k: f"reseeded (sample_seed {ck_sample} -> {cfg.sample_seed})" for k in rng_restored}
             best_eval, last_eval, best_src = evals_history(resume_path, run, upd0, cfg.eval_seedset, best_eval,
-                                                           last_eval)
+                                                           last_eval, metric=cfg.best_metric)
             if cfg.no_best:                     # --no-best: the recomputed best is not carried on either
                 best_eval = None
             log(f"resumed from {resume_path} at update {upd0:,} ({c['env_steps']:,} env steps, session {c['sessions']})"
@@ -2873,7 +2882,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             if mon is not None:                 # monitor hook: W&B eval row + per-game table, eval alerts
                 mon.on_eval(row, out)
             last_eval = row
-            if not cfg.no_best and is_new_best(row, best_eval):   # best.pt: the clean eval with the highest progress
+            if not cfg.no_best and is_new_best(row, best_eval, metric=cfg.best_metric):   # best.pt: clean eval best
                 best_eval = row
                 ckpts.mark_best(last_ckpt_path)
                 if cfg.live_best_path:
@@ -3569,10 +3578,10 @@ def optimizer_step(opt: torch.optim.Optimizer) -> int:
 
 
 def evals_history(resume_path, run: Path, upd0: int, seedset: str, best: dict | None,
-                  last: dict | None) -> tuple[dict | None, dict | None, dict]:
+                  last: dict | None, metric: str = "progress") -> tuple[dict | None, dict | None, dict]:
     """best_eval / last_eval of a resume, recomputed from the evals.jsonl of the checkpoint's own run directory (the
     rows up to the checkpoint's update): a checkpoint is written before the same update's eval, so its own
-    best_eval / last_eval miss that eval (Q9). The best is the clean row (``is_new_best``) with the highest progress on
+    best_eval / last_eval miss that eval (Q9). The best is the clean row (``is_new_best``) with the highest score on
     this session's eval seed set (another set's numbers are not comparable: none then); without that file the
     checkpoint's values stay. Fixed-endpoint rows (``eval_at``, ``--eval-at``) are neither best nor last: they never
     select best.pt. -> (best, last, {"source", "rows", "best_update", "checkpoint_best_update"})."""
@@ -3589,7 +3598,7 @@ def evals_history(resume_path, run: Path, upd0: int, seedset: str, best: dict | 
     periodic = [r for r in rows if not r.get("eval_at")]
     new_best = None
     for r in periodic:
-        if r.get("seedset") == seedset and is_new_best(r, new_best):
+        if r.get("seedset") == seedset and is_new_best(r, new_best, metric=metric):
             new_best = r
     new_last = periodic[-1] if periodic else last
     rec.update(source="same run directory" if src.resolve() == run.resolve() else "source run directory",

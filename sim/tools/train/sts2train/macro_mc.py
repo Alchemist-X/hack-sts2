@@ -219,14 +219,17 @@ class MacroMCTracker:
         adv_mean = float(all_adv.mean())
         adv_std = max(float(all_adv.std()), 1e-6)
 
-        # Win-preserving stratified sampling: keep 100% of winning episodes' macro decisions (capped at 25% of batch
-        # so high-WR stages stay balanced) + uniform random sample of losing episodes' macro decisions.
-        # Because (adv_mean, adv_std) come from the full unbiased population, every winning deck's macro choices get
-        # trained without shifting the advantage baseline!
+        # Win-preserving stratified sampling with dynamic ceiling:
+        # At low WR (<15%), preserve 100% of winning episodes' macro transitions up to 25% of batch.
+        # At higher WR (20%-55%+), smoothly widen win_frac_cap = max(0.25, min(0.60, p_win_pop + 0.10))
+        # so winning decks are never artificially throttled as WR climbs past 25% -> 50%+.
+        # Population (adv_mean, adv_std) + exact importance weights (w_win_val, w_loss_val) keep V(s) & win_prob 100% unbiased!
         cap = min(len(items), int(max_batch) * max(1, int(max_steps)))
         win_idxs = [idx for idx, r in enumerate(items) if r.won > 0.5]
         loss_idxs = [idx for idx, r in enumerate(items) if r.won <= 0.5]
-        win_cap = max(1, cap // 4)
+        p_win_pop = len(win_idxs) / max(1.0, float(len(items)))
+        win_frac_cap = max(0.25, min(0.60, p_win_pop + 0.10))
+        win_cap = max(1, int(round(cap * win_frac_cap)))
         if len(win_idxs) > win_cap:
             win_sel = [win_idxs[int(i)] for i in np.random.permutation(len(win_idxs))[:win_cap]]
         else:
