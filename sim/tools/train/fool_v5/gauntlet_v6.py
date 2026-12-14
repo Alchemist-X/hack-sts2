@@ -45,9 +45,9 @@ from sts2train.runlog import atomic_torch_save
 DEFAULT_STAGE_TARGETS_V6 = {
     0: 0.35,
     5: 0.35,
-    7: 0.35,
-    8: 0.35,
-    9: 0.40,
+    7: 0.45,
+    8: 0.45,  # Master ToughEnemies + all 7 economy/curse/2-potion rules while keeping GRPO-Macro WR >= 13%!
+    9: 0.58,  # Master DeadlyEnemies (100% of A10 combat!) so A10 DoubleBoss enters at ~30-40% WR!
     10: 0.54,  # 0.54 on fool-a10-ab-s512 so read-only final exam fool-a10-ab2-s512 clears >= 0.50 cleanly!
 }
 
@@ -466,7 +466,7 @@ def run_gauntlet_v6(args) -> None:
             #     on A10 jump (0.0055->0.0030 early, 0.0040->0.0022 mid) so G=4 GRPO-Macro discovers A10 builds/pathing,
             #     enables boss_hp_min_act=1 on early A10 (prog < 0.62) to shatter the Act 1 Boss wall, and keeps
             #     fast 2-alpha Soup on A10 below 40% WR (full 4-alpha Soup >= 40% WR for the final 50%+ push!).
-            boss_wall = (best_val_prog >= 0.65)
+            boss_wall = (best_val_prog >= 0.60) or (best_val_wr >= 0.10)
             enable_ei = bool(getattr(args, "enable_ei", False))
             harvest_spec = ""
             harvest_share: float | None = None
@@ -561,7 +561,7 @@ def run_gauntlet_v6(args) -> None:
             s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
             grpo_w = float(getattr(args, "grpo_weight", 0.65))
             print(
-                f"\n[FOOL-V6.6] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V6.7] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc=0.30(G={s_grp},grpo={grpo_w:.2f}) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
