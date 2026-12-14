@@ -458,13 +458,14 @@ def run_gauntlet_v6(args) -> None:
             is_scratch = (train_cur is None)
             weights_only_resume = (train_cur is not None) and (not has_optimizer(train_cur))
 
-            # Smart v6.4 Mode Selection (Full-Speed Boss/Elite-Harvest + Dynamic IW-Macro-MC):
-            #   - Round 8 proved Boss-Harvest + IW-Macro-MC jumped A0 16.41% -> 25.00% (+8.59% in 1 round at ~6k sps),
-            #     while Round 9 pure mode=ei dropped sps by 33%, disabled harvest, and had EI kl=1.8-3.6 (destabilizing).
-            #   - Therefore v6.4 runs full-speed Harvest + Dynamic IW-Macro-MC by default (EI strictly opt-in via --enable-ei),
-            #     NEVER re-enables acq_shaping when transferring a trained deckbuilder to A5/A10, uses Elite+Boss harvest
-            #     buckets for A5/A10 (targeting the 61% A1 Boss + A1 Elite early wall + A10 Double Act 3 Boss), and reserves
-            #     low-LR polish cooling exclusively for the final A10 push (WR >= 44%)!
+            # Smart v6.6 Mode Selection (Pure Boss-Harvest + Dynamic G=4 GRPO-Macro + A10 Anti-Collapse Entropy):
+            #   - A0 R1 proved pure Boss-Harvest (boss2:1536,boss:512) + G=4 GRPO-Macro jumped +8.99% (33.2% -> 42.2%)
+            #     and doubled A10 Act 3 reach (12 -> 26/128), while A5 R1 showed elite:512 flooded harvest (+309 cap/upd)
+            #     and collapsed entropy to 0.235 (hurting A10 transfer).
+            #   - Therefore v6.6 uses pure Boss-focused harvest everywhere (zero elite spam!), keeps healthier entropy
+            #     on A10 jump (0.0055->0.0030 early, 0.0040->0.0022 mid) so G=4 GRPO-Macro discovers A10 builds/pathing,
+            #     enables boss_hp_min_act=1 on early A10 (prog < 0.62) to shatter the Act 1 Boss wall, and keeps
+            #     fast 2-alpha Soup on A10 below 40% WR (full 4-alpha Soup >= 40% WR for the final 50%+ push!).
             boss_wall = (best_val_prog >= 0.65)
             enable_ei = bool(getattr(args, "enable_ei", False))
             harvest_spec = ""
@@ -476,6 +477,7 @@ def run_gauntlet_v6(args) -> None:
             dual_clip = 2.0
             acq_on = (asc == 0) and (not boss_wall)
             win_b, boss_b, boss_hp_b = (3.0, 0.40, 0.25) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
+            boss_hp_min_act = 1 if (asc >= 10 and best_val_prog < 0.62) else 2
             wu_resume = 10 if weights_only_resume else 5
             if is_scratch:
                 mode = "scratch"
@@ -517,16 +519,17 @@ def run_gauntlet_v6(args) -> None:
                     mode = "harvest"
                     if asc >= 5:
                         if not boss_wall:
-                            # A5/A10 transfer phase: tackle Act 1 Boss + Act 1 Elite lethality + Act 2/3 Bosses!
+                            # Early A5/A10 transfer: pure Act 1/2/3 Boss harvest (zero elite spam!) + higher entropy
+                            # so G=4 GRPO-Macro discovers safe A10 routing, Ascender's Bane play & 2-potion economy!
                             lr, lr_min = 1.0e-4, 4.0e-5
-                            ent0, ent1 = 0.0045, 0.0022
-                            harvest_spec = "boss:768,elite:768,boss2:512"
+                            ent0, ent1 = 0.0055, 0.0030
+                            harvest_spec = "boss2:1280,boss:768"
                             harvest_share = 0.40
                         else:
-                            # A5/A10 Boss wall: push past Act 2/3 Boss & A10 Double Act 3 Boss while keeping Elite sharp!
-                            lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
-                            ent0, ent1 = 0.0035, 0.0018
-                            harvest_spec = "boss2:1024,boss:512,elite:512"
+                            # High-prog A5/A10 Boss wall: exact pure Boss-Harvest recipe that delivered +8.99%/round!
+                            lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.5e-5, 2.5e-5)
+                            ent0, ent1 = (0.0040, 0.0022) if best_val_wr < 0.35 else (0.0032, 0.0018)
+                            harvest_spec = "boss2:1536,boss:512"
                             harvest_share = 0.45
                     elif boss_wall:
                         lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
@@ -558,10 +561,10 @@ def run_gauntlet_v6(args) -> None:
             s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
             grpo_w = float(getattr(args, "grpo_weight", 0.65))
             print(
-                f"\n[FOOL-V6.5] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V6.6] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc=0.30(G={s_grp},grpo={grpo_w:.2f}) "
-                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b} harvest='{harvest_spec}'(share={harvest_share}) "
+                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
             )
@@ -616,7 +619,7 @@ def run_gauntlet_v6(args) -> None:
                 "win_bonus": win_b,
                 "boss_bonus": boss_b,
                 "boss_hp_bonus": boss_hp_b,
-                "boss_hp_min_act": 2,
+                "boss_hp_min_act": boss_hp_min_act,
                 "acq_shaping": acq_on,
                 "acq_deck_coef": 0.003,
                 "acq_relic_coef": 0.012,
@@ -729,7 +732,7 @@ def run_gauntlet_v6(args) -> None:
             should_soup = (best_rnd_wr < best_val_wr + 0.03) or (asc == 10 and best_rnd_wr >= 0.45)
             if best_rnd_path and os.path.isfile(best_val_ckpt) and best_val_prog > 0.0 and should_soup:
                 soup_out = os.path.join(rnd_dir, "soup.pt")
-                soup_alphas = (0.20, 0.35, 0.50, 0.65) if asc == 10 else (0.20, 0.40)
+                soup_alphas = (0.20, 0.35, 0.50, 0.65) if (asc == 10 and max(best_val_wr, best_rnd_wr) >= 0.40) else (0.25, 0.45)
                 try:
                     s_path, s_wr, s_prog, s_res = try_v6_multi_alpha_soup(
                         best_val_ckpt,
