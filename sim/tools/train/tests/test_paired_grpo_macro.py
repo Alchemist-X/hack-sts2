@@ -336,3 +336,64 @@ def test_winner_sil_bounded_trust_target_and_streams():
     # Verify non-inherited config defaults
     cfg = resolve_config({"out": "/tmp/t_v90"}, base={"winner_sil_lr_scale": 0.35})
     assert cfg.winner_sil_lr_scale == 0.0
+
+
+def test_v91_victory_contrastive_pg_weight_and_g8_on_policy():
+    """Verify Fool v9.1: mixed win/loss groups get pg_weight=1.0, all-loss groups get damped pg_weight=0.20."""
+    class _SpecV91:
+        aux_fields = ("is_combat", "act_index")
+        enum_names = {
+            "RunActionKind": ("TakeRewardCard", "ClaimReward", "BuyEntry", "ProceedRewards"),
+            "RestOption": ("HEAL", "SMITH"),
+        }
+        cols = {"cand": {"kind": 0, "option_index": 6}, "rest": {"option_id": 0}}
+
+    spec = _SpecV91()
+    tr = MacroMCTracker(spec, num_envs=8, buffers=("aux", "cand_n", "cand"), max_rows=4,
+                        group_size=8, grpo_weight=0.75, on_policy_copies=2, unmixed_pg_weight=0.20)
+    assert tr.max_group_wait >= 16
+    assert tr.on_policy_copies == 2
+
+    # Group 1 (MIXED: 1 win + 7 losses on SEED_MIX)
+    for slot in range(8):
+        obs = {
+            "aux": np.zeros((8, 2), dtype=np.int32),
+            "cand_n": np.full(8, 2, dtype=np.int32),
+            "cand": np.zeros((8, 4, 7), dtype=np.int32),
+        }
+        obs["cand"][:, 0, 0] = 0  # TakeRewardCard
+        obs["cand"][:, 1, 0] = 3  # ProceedRewards
+        tr.record_before_step(
+            obs, np.zeros(8, dtype=np.int32), np.zeros(8, dtype=np.float32),
+            np.zeros(8, dtype=np.float32), np.ones(8, dtype=bool),
+        )
+        break
+    fin_mix = [
+        {"slot": s, "win": (s == 3), "return": 2.9 if s == 3 else 0.5, "start_floor": 1, "seed_text": "SEED_MIX", "start_kind": "stream"}
+        for s in range(8)
+    ]
+    tr.record_after_step(np.zeros(8), np.ones(8, dtype=np.int32), np.zeros(8, dtype=np.int32), fin_mix)
+    assert len(tr.ready) == 8
+    assert all(abs(r.pg_weight - 1.0) < 1e-6 for r in tr.ready), "mixed win/loss group must have pg_weight=1.0"
+    tr.ready.clear()
+
+    # Group 2 (ALL-LOSS: 0 wins on SEED_LOSS)
+    obs = {
+        "aux": np.zeros((8, 2), dtype=np.int32),
+        "cand_n": np.full(8, 2, dtype=np.int32),
+        "cand": np.zeros((8, 4, 7), dtype=np.int32),
+    }
+    obs["cand"][:, 0, 0] = 0
+    obs["cand"][:, 1, 0] = 3
+    tr.record_before_step(
+        obs, np.zeros(8, dtype=np.int32), np.zeros(8, dtype=np.float32),
+        np.zeros(8, dtype=np.float32), np.ones(8, dtype=bool),
+    )
+    fin_loss = [
+        {"slot": s, "win": False, "return": 0.2 + 0.05 * s, "start_floor": 1, "seed_text": "SEED_LOSS", "start_kind": "stream"}
+        for s in range(8)
+    ]
+    tr.record_after_step(np.zeros(8), np.ones(8, dtype=np.int32), np.zeros(8, dtype=np.int32), fin_loss)
+    assert len(tr.ready) == 8
+    assert all(abs(r.pg_weight - 0.20) < 1e-6 for r in tr.ready), "all-loss group must damp pg_weight to 0.20"
+

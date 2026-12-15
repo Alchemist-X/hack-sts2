@@ -2503,14 +2503,15 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         if cfg.harvest:
             _mexp_h = (float(getattr(cfg, "macro_explore_temp", 1.0)) > 1.001 or float(getattr(cfg, "macro_explore_eps", 0.0)) > 1e-6)
             _h_stride = int(getattr(cfg, "stream_group_size", 1)) if (_mexp_h and int(getattr(cfg, "stream_group_size", 1)) > 1) else 1
-            _h_prob = min(0.85, float(cfg.harvest_prob) * _h_stride) if _h_stride > 1 else float(cfg.harvest_prob)
+            _h_on_pol = max(1, _h_stride // 4) if _h_stride > 1 else 1
+            _h_prob = min(0.85, float(cfg.harvest_prob) * (_h_stride / float(_h_on_pol))) if _h_stride > 1 else float(cfg.harvest_prob)
             harvester = Harvester(env, parse_harvest(cfg.harvest), prob=_h_prob,
                                   max_per_step=cfg.harvest_max_per_step, seed=cfg.seed, starts=starts, log=log,
                                   stream=cfg.start_mode == "stream", state=(resume or {}).get("harvest"),
-                                  slot_stride=_h_stride)
+                                  slot_stride=_h_stride, slot_on_policy=_h_on_pol)
             if cfg.start_mode == "stream":                 # finished slots start from a live anchor at this share
                 env.attach_anchors(harvester, cfg.harvest_start_share, seed=cfg.seed)
-            log(harvester.describe() + (f" [pure copy-0 stride={_h_stride} prob={_h_prob:.2f}]" if _h_stride > 1 else ""))
+            log(harvester.describe() + (f" [pure copy-0..{_h_on_pol - 1} stride={_h_stride} prob={_h_prob:.2f}]" if _h_stride > 1 else ""))
         arch = model_arch(cfg)                             # size knobs + the optional parts that are on
         if cfg.inputs_effects:          # effect descriptors: the library's tables (they must follow its vocabularies)
             eff_tables = effects_mod.load_tables()
@@ -3019,13 +3020,15 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         macro_cand_kind_col = int((spec.cols.get("cand") or {}).get("kind", 0))
         macro_strat_spec = StrategicMacroSpec(spec)
         s_grp_eff = max(1, int(getattr(cfg, "stream_group_size", 1)))
-        macro_exp_slots = (np.arange(cfg.envs) % s_grp_eff != 0) if s_grp_eff > 1 else np.ones(cfg.envs, dtype=bool)
+        _n_on_pol = max(1, s_grp_eff // 4) if s_grp_eff > 1 else 1
+        macro_exp_slots = ((np.arange(cfg.envs) % s_grp_eff) >= _n_on_pol) if s_grp_eff > 1 else np.ones(cfg.envs, dtype=bool)
         if ov is None and float(getattr(cfg, "macro_mc_lr_scale", 0.0)) > 0.0:
             s_grp = int(getattr(cfg, "stream_group_size", 1))
             grpo_w = float(getattr(cfg, "macro_mc_grpo_weight", 0.65))
             macro_mc = MacroMCTracker(spec, cfg.envs, store.buffers, cfg.max_rows,
                                       group_size=s_grp, grpo_weight=grpo_w,
-                                      hp_shaping_coef=float(cfg.hp_shaping_coef))
+                                      hp_shaping_coef=float(cfg.hp_shaping_coef),
+                                      on_policy_copies=_n_on_pol)
             init_anc = harvester.is_anchor(env.info()["start_entry"]) if harvester is not None else None
             macro_mc.reset_all(init_anc)
             log(f"macro_mc: full-episode unbootstrapped macro credit assignment enabled "
@@ -3378,6 +3381,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     max_grad_norm=cfg.max_grad_norm,
                     lr_scale=float(cfg.winner_sil_lr_scale),
                     beta_kl=float(cfg.winner_sil_beta_kl),
+                    max_steps=3,
                 )
             if ema_state is not None:
                 ema_n += 1
@@ -3569,7 +3573,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        if mc_st is not None else "")
                     + (f" | sil n={int(sil_st['n'])} buf={int(sil_st['buf_m'])}m/{int(sil_st['buf_b'])}b "
                        f"+{int(sil_st['m_eps'])}w/+{int(sil_st['b_fights'])}bk kl={sil_st['kl']:.4f} "
-                       f"a={sil_st['alpha']:.2f} p={sil_st['p_act']:.2f}"
+                       f"a={sil_st['alpha']:.2f} pm={fmt(sil_st.get('p_macro'), '.2f')} pb={fmt(sil_st.get('p_boss'), '.2f')}"
                        if sil_st is not None else "")
                     + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if device.type == "cuda" else ""))
 

@@ -518,24 +518,22 @@ def run_gauntlet_v6(args) -> None:
                 wu = wu_resume
                 polish_streak = 0
             else:
-                run_ei_now = enable_ei and (best_val_wr >= 0.15) and (ei_toggle % 4 == 3)
+                run_ei_now = enable_ei and (best_val_wr >= 0.14) and (ei_toggle % 2 == 0)
                 if not run_ei_now:
                     mode = "harvest"
                     if asc >= 5:
                         if not boss_wall:
-                            # Early A5/A8/A9/A10 transfer: smooth 2-epoch PPO + balanced boss3/boss2/boss rings + G=4 GRPO-Macro!
+                            # Early A5/A8/A9/A10 transfer: fast 1-ep PPO + balanced boss3/boss2/boss rings + G=8 GRPO-Macro!
                             lr, lr_min = 4.5e-5, 1.8e-5
-                            ent0, ent1 = 0.0024, 0.0012
+                            ent0, ent1 = 0.0016, 0.0007
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.35
                         else:
-                            # High-prog A5/A8/A9/A10 Boss wall (Fool v9.0: ReST-EM Winner-SIL + Anti-Flattening win_bonus=2.0 + 1-ep 6000sps PPO!):
-                            # - Eliminates 7-round win_bonus=5.0 negative-advantage flattening curse (which drove ent 0.21->0.38 & VAL last 18%->8%!)
-                            # - 1-epoch ultra-fast PPO (kl~0.001-0.002, ~200 upd/rnd!) + Bounded-KL Winner-SIL (MacroWin + Act2/3 BossWin)!
-                            lr, lr_min = (4.0e-5, 1.5e-5) if best_val_wr < 0.35 else (2.8e-5, 1.0e-5)
-                            ent0, ent1 = (0.0012, 0.0005) if best_val_wr < 0.35 else (0.0009, 0.0004)
+                            # High-prog A5/A8/A9/A10 Boss wall (Fool v9.1: G=8 Victory-Contrastive GRPO + Pop-Centered Macro-MC + ReST-EM Winner-SIL):
+                            lr, lr_min = (3.8e-5, 1.4e-5) if best_val_wr < 0.35 else (2.6e-5, 1.0e-5)
+                            ent0, ent1 = (0.0008, 0.0003) if best_val_wr < 0.35 else (0.0006, 0.00025)
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
-                            harvest_share = 0.38
+                            harvest_share = 0.36
                     elif boss_wall:
                         lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
                         ent0, ent1 = 0.0035, 0.0018
@@ -549,8 +547,10 @@ def run_gauntlet_v6(args) -> None:
                     wu = wu_resume
                 else:
                     mode = "ei"
-                    lr, lr_min = (5.5e-5, 2.0e-5) if best_val_wr < 0.35 else (4.0e-5, 1.5e-5)
-                    ent0, ent1 = 0.0035, 0.0018
+                    lr, lr_min = (3.5e-5, 1.2e-5) if best_val_wr < 0.35 else (2.5e-5, 0.9e-5)
+                    ent0, ent1 = (0.0008, 0.0003) if best_val_wr < 0.35 else (0.0006, 0.00025)
+                    ei_coef = 0.30 if boss_wall else 0.20
+                    ei_grad_cap = 0.30 if boss_wall else 0.25
                     harvest_spec = ""       # sts2train EI requires harvest off
                     harvest_share = None
                     use_ei = True
@@ -563,21 +563,24 @@ def run_gauntlet_v6(args) -> None:
             os.makedirs(rnd_dir, exist_ok=True)
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
-            s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
-            grpo_w = 0.75 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
+            req_grp = max(1, int(getattr(args, "stream_group_size", 4)))
+            # Fool v9.1: Use G=8 paired copies (2 pure on-policy + 6 strategic counterfactual explorers) on >=1024 envs
+            # to boost mixed win/loss counterfactual seed rate (+52% at 15% WR, ~2x on A10!) with zero harvest loss!
+            s_grp = 8 if (not is_scratch and hw["envs"] >= 1024 and req_grp >= 4) else req_grp
+            grpo_w = 0.80 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
             in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
             m_ppo_pg_w = 1.0 if is_scratch else (0.25 if in_final_polish else 0.0)
-            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.40
-            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.08
-            m_ent = 0.004 if in_final_polish else 0.012
-            sil_lr_scale = 0.0 if is_scratch else (0.20 if in_final_polish else 0.35)
-            sil_beta_kl = 2.0
+            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.28
+            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.04
+            m_ent = 0.003 if in_final_polish else 0.008
+            sil_lr_scale = 0.0 if is_scratch else (0.25 if in_final_polish else 0.45)
+            sil_beta_kl = 1.5
             print(
-                f"\n[FOOL-V9.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V9.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=8192,ppo_pg_w={m_ppo_pg_w:.2f},sym_is,m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.2f}->0.025) "
-                f"winner_sil={sil_lr_scale:.2f}(beta_kl={sil_beta_kl:.1f}) "
-                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},copy0) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.2f}->0.025) "
+                f"winner_sil={sil_lr_scale:.2f}(beta_kl={sil_beta_kl:.1f},steps=3) "
+                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
             )

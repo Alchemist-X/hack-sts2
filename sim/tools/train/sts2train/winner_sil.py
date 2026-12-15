@@ -386,6 +386,8 @@ class WinnerSILTracker:
 
         orig_lrs = [pg["lr"] for pg in opt.param_groups]
         kl_sum = alpha_sum = pwin_sum = 0.0
+        pm_sum = pb_sum = 0.0
+        nm_tot = nb_tot = 0
         n_tot = n_done = 0
         try:
             for pg, base_lr in zip(opt.param_groups, orig_lrs):
@@ -401,6 +403,7 @@ class WinnerSILTracker:
                     xb[k] = t.to(device, non_blocking=(device.type == "cuda"))
 
                 act = torch.tensor([r.act for r in batch], dtype=torch.long, device=device)
+                is_boss_s = torch.tensor([r.stream == 1 for r in batch], dtype=torch.bool, device=device)
                 old_p = torch.from_numpy(np.stack([r.old_probs[:c_max] for r in batch], axis=0)).to(device)
                 target, alpha = bounded_trust_target(old_p, act, beta_kl=beta_kl)
 
@@ -428,10 +431,19 @@ class WinnerSILTracker:
                     r.uses += 1
 
                 with torch.no_grad():
-                    p_new_act = logp.exp().gather(1, act.unsqueeze(1)).squeeze(1).mean()
+                    p_per = logp.exp().gather(1, act.unsqueeze(1)).squeeze(1)
                     kl_sum += float(loss.detach().item())
                     alpha_sum += float(alpha.mean().item())
-                    pwin_sum += float(p_new_act.item())
+                    pwin_sum += float(p_per.mean().item())
+                    m_mask = ~is_boss_s
+                    nm_c = int(m_mask.sum().item())
+                    nb_c = int(is_boss_s.sum().item())
+                    if nm_c > 0:
+                        pm_sum += float(p_per[m_mask].sum().item())
+                        nm_tot += nm_c
+                    if nb_c > 0:
+                        pb_sum += float(p_per[is_boss_s].sum().item())
+                        nb_tot += nb_c
                 n_tot += len(batch)
                 n_done += 1
         finally:
@@ -452,4 +464,6 @@ class WinnerSILTracker:
             "kl": kl_sum * inv,
             "alpha": alpha_sum * inv,
             "p_act": pwin_sum * inv,
+            "p_macro": (pm_sum / float(nm_tot)) if nm_tot > 0 else float("nan"),
+            "p_boss": (pb_sum / float(nb_tot)) if nb_tot > 0 else float("nan"),
         }

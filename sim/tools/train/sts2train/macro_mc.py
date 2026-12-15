@@ -58,6 +58,7 @@ class _ReadyMacro:
     adv_mc: float
     won: float
     is_strategic: bool = True
+    pg_weight: float = 1.0
 
 
 class StrategicMacroSpec:
@@ -313,16 +314,20 @@ class MacroMCTracker:
         max_ready: int = 16384,
         group_size: int = 1,
         grpo_weight: float = 0.65,
-        max_group_wait: int = 10,
+        max_group_wait: int | None = None,
         hp_shaping_coef: float = 0.0,
+        on_policy_copies: int = 1,
+        unmixed_pg_weight: float = 0.20,
     ) -> None:
         self.num_envs = int(num_envs)
         self.buffers = tuple(buffers)
         self.max_rows = int(max_rows)
         self.max_per_ep = int(max_per_ep)
         self.group_size = max(1, int(group_size))
+        self.on_policy_copies = max(1, min(self.group_size, int(on_policy_copies)))
         self.grpo_weight = float(np.clip(grpo_weight, 0.0, 1.0))
-        self.max_group_wait = max(2, int(max_group_wait))
+        self.unmixed_pg_weight = float(np.clip(unmixed_pg_weight, 0.0, 1.0))
+        self.max_group_wait = max(2, int(max_group_wait if max_group_wait is not None else max(10, 2 * self.group_size)))
         self.hp_shaping_coef = float(hp_shaping_coef)
         self.strat_spec = StrategicMacroSpec(spec)
         self.is_combat_col = spec.aux_fields.index("is_combat")
@@ -412,8 +417,8 @@ class MacroMCTracker:
                 ks_i = cand_buf[ii, :cn_i, ss.kind_col]
                 ck_i = int(ks_i[act_i]) if 0 <= act_i < cn_i else -1
                 is_strat = ss.is_row_strategic(ks_i, cn_i, ck_i)
-                # Copy-0 pure on-policy behavior telemetry (card skip% & rest smith%)
-                if self.group_size <= 1 or (ii % self.group_size == 0):
+                # Copy-0..on_policy_copies pure on-policy behavior telemetry (card skip% & rest smith%)
+                if self.group_size <= 1 or ((ii % self.group_size) < self.on_policy_copies):
                     has_card = bool(np.any(ss._lut_np[np.clip(ks_i, 0, len(ss._lut_np) - 1)] == 1)) if ss.card_only_ids else False
                     has_claim = (ss.claim >= 0) and bool(np.any(ks_i == ss.claim))
                     if has_card and not has_claim:
@@ -485,8 +490,14 @@ class MacroMCTracker:
             r_bar = eps[0].r_tot
         gw = self.grpo_weight if has_group else 0.0
         cw = 1.0 - gw
+        # Victory-Contrastive PG Weighting (Fool v9.1):
+        # Mixed win/loss groups on the EXACT SAME SEED receive full 1.0x PG weight (pure victory counterfactual!).
+        # All-loss (0/G) or all-win (G/G) groups keep 1.0x weight on unbiased V(s) & win_prob calibration,
+        # while damping macro PG to `unmixed_pg_weight` (0.20) so Act-1 tempo survival doesn't drown out Victory!
+        grp_mixed = bool(has_group and has_w and has_l)
         for ep in eps:
             adv_grpo = ep.r_tot - r_bar
+            ep_pg_w = 1.0 if grp_mixed else (self.unmixed_pg_weight if has_group else (1.0 if ep.won > 0.5 else self.unmixed_pg_weight))
             for rec in ep.recs:
                 # Exact shaped remaining return G_shaped = G_unshaped - phi(s_t) so V(s) matches PPO's HpShaping target 100%!
                 g_true = ep.r_tot - rec.cum_r_before - rec.phi_hp
@@ -503,6 +514,7 @@ class MacroMCTracker:
                         adv_mc=adv_mc,
                         won=ep.won,
                         is_strategic=rec.is_strategic,
+                        pg_weight=ep_pg_w,
                     )
                 )
             self._ep_done_window += 1
@@ -686,17 +698,25 @@ class MacroMCTracker:
                 adv_raw = torch.tensor([r.adv_mc for r in batch], dtype=torch.float32, device=device)
                 won = torch.tensor([r.won for r in batch], dtype=torch.float32, device=device)
                 is_strat = torch.tensor([1.0 if r.is_strategic else 0.0 for r in batch], dtype=torch.float32, device=device)
+                pg_w = torch.tensor([r.pg_weight for r in batch], dtype=torch.float32, device=device)
+                w_cal = torch.where(won > 0.5, torch.full_like(won, w_win_val), torch.full_like(won, w_loss_val))
 
                 adv = (adv_raw - adv_mean) / adv_std
-                # Unbiased symmetric importance weighting (v8.3 fix for v8.2 asymmetric-IS entropy runaway!):
-                # - Standard transitions & losing episodes: symmetric min(1, pi_old / b) on BOTH +adv and -adv -> ZERO noise drift!
-                # - Genuine VICTORY discoveries (won > 0.5 & adv > 0.5): bounded discovery floor max(w_is, 0.5) so rare winning
-                #   macro choices still thaw cleanly, followed by exact zero-mean centering!
+                # Unbiased symmetric importance weighting + exact population-weighted centering (Fool v9.1):
+                # - Standard transitions & losing episodes: symmetric min(1, pi_old / b) -> zero noise drift.
+                # - Genuine VICTORY discoveries (won > 0.5 & adv > 0.5): bounded discovery floor max(w_is, 0.5).
+                # - Population-weighted centering with `w_cal` cures the v9.0 win-oversampling mean-shift bug
+                #   that had turned neutral Act 2/3 decisions negative and pushed `ment` up to 0.42!
                 w_is = torch.exp((old_logp - beh_logp).clamp(-20.0, 0.0))
                 is_win_disc = (won > 0.5) & (adv > 0.5)
                 w_eff = torch.where(is_win_disc, torch.clamp(w_is, min=0.5), w_is)
                 adv_eff = adv * w_eff
-                adv_eff = adv_eff - adv_eff.mean()
+                w_ctr = w_cal * is_strat
+                ctr_den = w_ctr.sum()
+                if float(ctr_den.item()) > 1e-6:
+                    adv_eff = adv_eff - (adv_eff * w_ctr).sum() / ctr_den
+                else:
+                    adv_eff = adv_eff - adv_eff.mean()
 
                 opt.zero_grad(set_to_none=True)
                 if amp and device.type == "cuda":
@@ -730,10 +750,15 @@ class MacroMCTracker:
                 surr = torch.minimum(s1, s2)
                 if dual_clip > 1.0:
                     surr = torch.where(adv_eff < 0.0, torch.maximum(surr, float(dual_clip) * adv_eff), surr)
-                pg_loss = -surr.mean()
+                # Strategic-only Victory-Contrastive PG: 0.0 PG on Free-Loot ClaimReward rows, full 1.0x on mixed win/loss groups!
+                pg_mask_w = pg_w * is_strat
+                pg_den = pg_mask_w.sum()
+                if float(pg_den.item()) > 1e-6:
+                    pg_loss = -(surr * pg_mask_w).sum() / pg_den
+                else:
+                    pg_loss = -surr.mean() * 0.0
 
                 v_f = v.float()
-                w_cal = torch.where(won > 0.5, torch.full_like(won, w_win_val), torch.full_like(won, w_loss_val))
                 # Huber Smooth-L1 value loss (beta=1.0, weight<=0.15) eliminates binary-win MSE trunk jolts!
                 vl = (w_cal * F.smooth_l1_loss(v_f, g_true, beta=1.0, reduction="none")).mean()
                 mc_vf_w = min(float(vf_coef), 0.15)
