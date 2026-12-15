@@ -2736,8 +2736,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         if bufs != input_buffers(False, False) and ov is not None:
             raise ValueError("model inputs version 2 with --overlap double is not supported (run --overlap off)")
         store = RolloutStore(spec, cfg.rollout, cfg.envs, cfg.max_rows, dtypes, device, buffers=bufs)
-        adv_w = (np.ones((cfg.rollout, cfg.envs), dtype=np.float32)       # --explore-logp decoupled: pi_old / b
-                 if explorer is not None and cfg.explore_logp == "decoupled" else None)
+        macro_exp_on = (ov is None and (float(getattr(cfg, "macro_explore_temp", 1.0)) > 1.001 or float(getattr(cfg, "macro_explore_eps", 0.0)) > 1e-6))
+        adv_w = (np.ones((cfg.rollout, cfg.envs), dtype=np.float32)       # --explore-logp decoupled / macro_exp: min(1, pi_old / b)
+                 if ((explorer is not None and cfg.explore_logp == "decoupled") or macro_exp_on) else None)
         ex_mask = (np.zeros((cfg.rollout, cfg.envs), dtype=bool)          # --explore-push: the mixture draws
                    if explorer is not None and cfg.explore_push > 0 else None)
         ex_item = (np.full((cfg.rollout, cfg.envs), -1, dtype=np.int8)    # --explore-push-step: their explore item
@@ -3002,7 +3003,6 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         if harvester is not None:                       # --harvest is refused with --overlap double
             harvester.reset(obs, env.info()["start_entry"])
         macro_mc = None
-        macro_exp_on = (ov is None and (float(getattr(cfg, "macro_explore_temp", 1.0)) > 1.001 or float(getattr(cfg, "macro_explore_eps", 0.0)) > 1e-6))
         macro_is_comb_col = spec.aux_fields.index("is_combat")
         s_grp_eff = max(1, int(getattr(cfg, "stream_group_size", 1)))
         macro_exp_slots = (np.arange(cfg.envs) % s_grp_eff != 0) if s_grp_eff > 1 else np.ones(cfg.envs, dtype=bool)
@@ -3083,7 +3083,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                             raise CompiledMismatchError(f"the compiled rollout forward disagrees with eager ({chk}); "
                                                         f"rerun with --compile off")
                     ex_kw = {}
-                    lp_pi_override = None
+                    lp_beh_override = None
                     if explorer is not None:            # the mixture draw (rollout only; obs is still this step's)
                         ex_kw["explore"] = lambda lg, d_, a_, lp_: explorer(obs, lg, d_, a_, lp_, update=upd + 1, t=t)
                     elif macro_exp_on:
@@ -3091,23 +3091,28 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         if macro_mc is not None:
                             m_mask = m_mask & macro_mc.fresh_ok
                         if m_mask.any():
-                            lp_box = [None]
-                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=lp_box):
+                            beh_box = [None]
+                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=beh_box):
                                 a_o, lp_b, lp_p = sample_macro_counterfactual(
                                     lg, a_, lp_, _mm,
                                     temp=float(cfg.macro_explore_temp),
                                     eps=float(cfg.macro_explore_eps),
                                 )
-                                _box[0] = lp_p
-                                return a_o, lp_b, None
+                                _box[0] = lp_b
+                                # Decoupled PPO: store true log pi_old(a) in store.logp (clean kl!) + weight adv by min(1, pi_old / b)!
+                                w_is = torch.exp((lp_p - lp_b).clamp(-20.0, 0.0)).cpu().numpy().astype(np.float32)
+                                return a_o, lp_p, w_is
                             ex_kw["explore"] = _macro_ex
-                            lp_pi_override = lp_box
+                            lp_beh_override = beh_box
                     if breaker is None:
                         a, logp, value = runner.sample(x, **ex_kw)
                     else:                               # obs is still this step's (the env steps below)
                         a, logp, value = runner.sample(x, adjust=lambda lg: breaker.apply(obs, lg), **ex_kw)
                     if adv_w is not None:
-                        adv_w[t] = runner.explore_w
+                        if ex_kw and getattr(runner, "explore_w", None) is not None:
+                            adv_w[t] = runner.explore_w
+                        else:
+                            adv_w[t] = 1.0
                     if ex_mask is not None:
                         ex_mask[t] = explorer.last_explored
                     if ex_item is not None:
@@ -3126,8 +3131,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     store.values[t] = value.cpu().numpy()
                     store.valid[t] = valid
                     if macro_mc is not None:
-                        lp_pi_np = lp_pi_override[0].cpu().numpy() if (lp_pi_override is not None and lp_pi_override[0] is not None) else store.logp[t]
-                        macro_mc.record_before_step(obs, store.actions[t], lp_pi_np, store.values[t], valid, beh_logp=store.logp[t])
+                        lp_beh_np = lp_beh_override[0].cpu().numpy() if (lp_beh_override is not None and lp_beh_override[0] is not None) else store.logp[t]
+                        macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid, beh_logp=lp_beh_np)
                     t1 = time.monotonic()
                     obs, rew, term, trunc, status, info = env.step(a_np)
                     t2 = time.monotonic()

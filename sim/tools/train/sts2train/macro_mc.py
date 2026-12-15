@@ -458,7 +458,9 @@ class MacroMCTracker:
                 new_logp = logp_all.gather(1, act.unsqueeze(1)).squeeze(1)
                 ent = -(logp_all.exp() * logp_all.clamp_min(-1e4)).sum(-1).mean()
 
-                logr = (new_logp - old_logp).clamp(-20.0, 20.0)
+                # Bound reference logp on thawed frozen actions (e.g. old_logp=-22 -> new_logp=-7) so ratio never explodes to 1e6!
+                ref_logp = torch.maximum(old_logp, beh_logp - 2.0)
+                logr = (new_logp - ref_logp).clamp(-2.5, 2.5)
                 ratio = logr.exp()
                 s1 = ratio * adv_eff
                 s2 = ratio.clamp(1.0 - mc_clip, 1.0 + mc_clip) * adv_eff
