@@ -670,6 +670,7 @@ def run_gauntlet_v6(args) -> None:
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,
+                "ei_batch_states": 16 if hw["envs"] <= 1024 else 32,
                 "ei_k": 6,
                 "ei_r": 8,
                 "ei_share": 0.25,
