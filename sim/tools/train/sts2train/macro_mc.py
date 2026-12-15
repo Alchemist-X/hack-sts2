@@ -318,13 +318,21 @@ class MacroMCTracker:
         hp_shaping_coef: float = 0.0,
         on_policy_copies: int = 1,
         unmixed_pg_weight: float = 0.20,
+        slot_stride: int | None = None,
+        slot_mask: np.ndarray | None = None,
     ) -> None:
         self.num_envs = int(num_envs)
         self.buffers = tuple(buffers)
         self.max_rows = int(max_rows)
         self.max_per_ep = int(max_per_ep)
         self.group_size = max(1, int(group_size))
-        self.on_policy_copies = max(1, min(self.group_size, int(on_policy_copies)))
+        self.slot_stride = max(1, int(slot_stride if slot_stride is not None else self.group_size))
+        self.on_policy_copies = max(1, min(self.slot_stride, int(on_policy_copies)))
+        self.slot_ok = (
+            np.asarray(slot_mask, dtype=bool).copy()
+            if slot_mask is not None
+            else np.ones(self.num_envs, dtype=bool)
+        )
         self.grpo_weight = float(np.clip(grpo_weight, 0.0, 1.0))
         self.unmixed_pg_weight = float(np.clip(unmixed_pg_weight, 0.0, 1.0))
         self.max_group_wait = max(2, int(max_group_wait if max_group_wait is not None else max(10, 2 * self.group_size)))
@@ -395,6 +403,7 @@ class MacroMCTracker:
         """Record non-combat branching macro decisions (`is_combat == 0` and `cand_n > 1`) for fresh episodes."""
         is_macro = (
             self.fresh_ok
+            & self.slot_ok
             & valid
             & (obs["aux"][:, self.is_combat_col] == 0)
             & (obs["cand_n"] > 1)
@@ -418,7 +427,7 @@ class MacroMCTracker:
                 ck_i = int(ks_i[act_i]) if 0 <= act_i < cn_i else -1
                 is_strat = ss.is_row_strategic(ks_i, cn_i, ck_i)
                 # Copy-0..on_policy_copies pure on-policy behavior telemetry (card skip% & rest smith%)
-                if self.group_size <= 1 or ((ii % self.group_size) < self.on_policy_copies):
+                if self.slot_stride <= 1 or ((ii % self.slot_stride) < self.on_policy_copies):
                     has_card = bool(np.any(ss._lut_np[np.clip(ks_i, 0, len(ss._lut_np) - 1)] == 1)) if ss.card_only_ids else False
                     has_claim = (ss.claim >= 0) and bool(np.any(ks_i == ss.claim))
                     if has_card and not has_claim:
@@ -547,7 +556,7 @@ class MacroMCTracker:
             ii = int(i)
             is_term = bool(term[ii]) and not bool(trunc[ii])
             slot_buf = self.ep_buf[ii]
-            if self.fresh_ok[ii] and is_term and slot_buf:
+            if self.fresh_ok[ii] and self.slot_ok[ii] and is_term and slot_buf:
                 e = fin_by_slot.get(ii)
                 # Double-check start_floor <= 1 if available to guarantee zero anchor leakage
                 if e is not None and int(e.get("start_floor", 1)) <= 1:

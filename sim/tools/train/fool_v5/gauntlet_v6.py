@@ -480,9 +480,9 @@ def run_gauntlet_v6(args) -> None:
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
             win_b, boss_b, boss_hp_b = (2.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.35 if (not is_scratch) else 0.25
+            mc_lr_scale = 0.25 if (not is_scratch) else 0.25
             ppo_epochs = 1
-            wu_resume = 10 if weights_only_resume else 5
+            wu_resume = 20 if weights_only_resume else 6
             if is_scratch:
                 mode = "scratch"
                 acq_on = True
@@ -518,22 +518,26 @@ def run_gauntlet_v6(args) -> None:
                 wu = wu_resume
                 polish_streak = 0
             else:
-                run_ei_now = enable_ei and (best_val_wr >= 0.14) and (ei_toggle % 2 == 0)
+                run_ei_now = enable_ei and (best_val_wr >= 0.14) and (ei_toggle % 2 == 1)
                 if not run_ei_now:
                     mode = "harvest"
                     if asc >= 5:
                         if not boss_wall:
-                            # Early A5/A8/A9/A10 transfer: fast 1-ep PPO + balanced boss3/boss2/boss rings + G=8 GRPO-Macro!
-                            lr, lr_min = 4.5e-5, 1.8e-5
-                            ent0, ent1 = 0.0016, 0.0007
-                            harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
-                            harvest_share = 0.35
-                        else:
-                            # High-prog A5/A8/A9/A10 Boss wall (Fool v9.1: G=8 Victory-Contrastive GRPO + Pop-Centered Macro-MC + ReST-EM Winner-SIL):
-                            lr, lr_min = (3.8e-5, 1.4e-5) if best_val_wr < 0.35 else (2.6e-5, 1.0e-5)
-                            ent0, ent1 = (0.0008, 0.0003) if best_val_wr < 0.35 else (0.0006, 0.00025)
+                            # Early A5/A8/A9/A10 transfer: fast 1-ep PPO + balanced boss3/boss2/boss rings + G=8 GCME GRPO-Macro!
+                            lr, lr_min = 4.0e-5, 1.5e-5
+                            ent0, ent1 = 0.0012, 0.0005
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.36
+                        else:
+                            # Fool v10.0 GCME (Greedy-Combat Macro Evaluation):
+                            # - Copies 0..5 run PURE GREEDY COMBAT (argmax) -> 3x fresh WR, zero combat-noise G=6 Macro-GRPO,
+                            #   and Copy 0..1 feed real greedy-deck Act 2/3 Boss anchors into Harvest at 2x-3x rate!
+                            # - Copies 6..7 + Harvest (52% of all envs!) run pure on-policy combat PPO + Stream B Boss Winner-SIL!
+                            # - Harmonized KL + crisp ent (0.0005->0.00015) + 20-upd cold-Adam warmup eliminates VAL last shock!
+                            lr, lr_min = (3.0e-5, 1.2e-5) if best_val_wr < 0.35 else (2.2e-5, 0.9e-5)
+                            ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.0004, 0.00012)
+                            harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
+                            harvest_share = 0.38
                     elif boss_wall:
                         lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
                         ent0, ent1 = 0.0035, 0.0018
@@ -547,10 +551,12 @@ def run_gauntlet_v6(args) -> None:
                     wu = wu_resume
                 else:
                     mode = "ei"
-                    lr, lr_min = (3.5e-5, 1.2e-5) if best_val_wr < 0.35 else (2.5e-5, 0.9e-5)
-                    ent0, ent1 = (0.0008, 0.0003) if best_val_wr < 0.35 else (0.0006, 0.00025)
-                    ei_coef = 0.30 if boss_wall else 0.20
-                    ei_grad_cap = 0.30 if boss_wall else 0.25
+                    # Gentle fixed-ramp Boss EI (ei_start_update=upd_start, ramp=30, coef=0.15, mix=0.25, grad_cap=0.15)
+                    # Cures v9.1 R1 origin=650 ramp bypass & KL=1.80 cold-Adam shock!
+                    lr, lr_min = (2.8e-5, 1.0e-5) if best_val_wr < 0.35 else (2.0e-5, 0.8e-5)
+                    ent0, ent1 = (0.0004, 0.00012) if best_val_wr < 0.35 else (0.0003, 0.0001)
+                    ei_coef = 0.15
+                    ei_grad_cap = 0.15
                     harvest_spec = ""       # sts2train EI requires harvest off
                     harvest_share = None
                     use_ei = True
@@ -564,24 +570,23 @@ def run_gauntlet_v6(args) -> None:
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
             req_grp = max(1, int(getattr(args, "stream_group_size", 4)))
-            # Fool v9.1: Use G=8 paired copies (2 pure on-policy + 6 strategic counterfactual explorers) on >=1024 envs
-            # to boost mixed win/loss counterfactual seed rate (+52% at 15% WR, ~2x on A10!) with zero harvest loss!
             s_grp = 8 if (not is_scratch and hw["envs"] >= 1024 and req_grp >= 4) else req_grp
-            grpo_w = 0.80 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
+            grpo_w = 0.85 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
             in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
             m_ppo_pg_w = 1.0 if is_scratch else (0.25 if in_final_polish else 0.0)
+            m_gc_on = (not is_scratch) and (not in_final_polish) and (s_grp >= 4) and (not use_ei)
             m_temp = 1.0 if (is_scratch or in_final_polish) else 1.28
-            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.04
-            m_ent = 0.003 if in_final_polish else 0.008
-            sil_lr_scale = 0.0 if is_scratch else (0.25 if in_final_polish else 0.45)
-            sil_beta_kl = 1.5
+            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.045
+            m_ent = 0.003 if in_final_polish else 0.006
+            sil_lr_scale = 0.0 if is_scratch else (0.18 if in_final_polish else 0.22)
+            sil_beta_kl = 2.5
             print(
-                f"\n[FOOL-V9.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
-                f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.2f}->0.025) "
-                f"winner_sil={sil_lr_scale:.2f}(beta_kl={sil_beta_kl:.1f},steps=3) "
+                f"\n[FOOL-V10.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
+                f"ep={ppo_epochs} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
+                f"winner_sil={sil_lr_scale:.2f}(beta_kl={sil_beta_kl:.1f},steps=2) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
-                f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
+                f"ei={use_ei}({ei_rooms},coef={ei_coef},mix=0.25,ramp=30) min={rnd_min:.0f}m",
                 flush=True,
             )
 
@@ -665,19 +670,21 @@ def run_gauntlet_v6(args) -> None:
                 "macro_explore_eps": m_eps,
                 "macro_mc_ent_coef": m_ent,
                 "macro_ppo_pg_weight": m_ppo_pg_w,
+                "macro_greedy_combat": m_gc_on,
                 "winner_sil_lr_scale": sil_lr_scale,
                 "winner_sil_beta_kl": sil_beta_kl,
-                # Built-in Honest Paired Fight EI (active on ei rounds!)
+                # Built-in Honest Paired Fight EI (active on ei rounds, exact upd_start ramp!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,
                 "ei_batch_states": 16 if hw["envs"] <= 1024 else 32,
                 "ei_k": 6,
                 "ei_r": 8,
                 "ei_share": 0.25,
-                "ei_mix": 0.35,
+                "ei_mix": 0.25,
                 "ei_shrink": 1.0,
                 "ei_coef": ei_coef,
-                "ei_ramp": 15,
+                "ei_start_update": upd_start,
+                "ei_ramp": 30,
                 "ei_grad_cap": ei_grad_cap,
                 "ei_gain_audit": 0.20,
                 "ei_gate_min": 150,

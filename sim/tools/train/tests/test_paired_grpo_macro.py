@@ -397,3 +397,61 @@ def test_v91_victory_contrastive_pg_weight_and_g8_on_policy():
     assert len(tr.ready) == 8
     assert all(abs(r.pg_weight - 0.20) < 1e-6 for r in tr.ready), "all-loss group must damp pg_weight to 0.20"
 
+
+def test_v100_gcme_slot_mask_and_winner_sil_split():
+    """Verify Fool v10.0 GCME: MacroMC tracks only 6 greedy-combat slots; WinnerSIL splits Macro (0..5) vs Boss (6..7 + anchors)."""
+    from sts2train.winner_sil import WinnerSILTracker
+    import torch
+
+    class _SpecV100:
+        aux_fields = ("is_combat", "act_index")
+        enum_names = {
+            "RunActionKind": ("TakeRewardCard", "ClaimReward", "BuyEntry", "ProceedRewards"),
+            "RestOption": ("HEAL", "SMITH"),
+            "MapPointType": ("Monster", "Boss"),
+        }
+        cols = {
+            "cand": {"kind": 0, "option_index": 6},
+            "rest": {"option_id": 0},
+            "map_nodes": {"point_type": 0, "current": 1},
+        }
+
+    spec = _SpecV100()
+    gc_mask = (np.arange(8) % 8) < 6  # slots 0..5 greedy combat, 6..7 stochastic combat
+    mc = MacroMCTracker(spec, num_envs=8, buffers=("aux", "cand_n", "cand"), max_rows=4,
+                        group_size=6, slot_stride=8, on_policy_copies=2, slot_mask=gc_mask)
+    obs = {
+        "aux": np.zeros((8, 2), dtype=np.int32),
+        "cand_n": np.full(8, 2, dtype=np.int32),
+        "cand": np.zeros((8, 4, 7), dtype=np.int32),
+    }
+    obs["cand"][:, 0, 0] = 0
+    obs["cand"][:, 1, 0] = 3
+    mc.record_before_step(obs, np.zeros(8, dtype=np.int32), np.zeros(8, dtype=np.float32),
+                          np.zeros(8, dtype=np.float32), np.ones(8, dtype=bool))
+    assert all(len(mc.ep_buf[s]) == 1 for s in range(6)), "slots 0..5 must be tracked by GCME MacroMC"
+    assert all(len(mc.ep_buf[s]) == 0 for s in (6, 7)), "stochastic combat slots 6..7 must be excluded from GCME MacroMC"
+
+    sil = WinnerSILTracker(spec, num_envs=8, buffers=("aux", "cand_n", "cand", "map_nodes"), max_rows=4,
+                           macro_slot_mask=gc_mask, boss_slot_mask=~gc_mask)
+    # Mark slot 0 as a Harvest Anchor (fresh_ok=False) to verify anchors ALWAYS enter Stream B Boss combat!
+    sil.reset_all(is_anchor=np.array([True, False, False, False, False, False, False, False]))
+    mn = np.zeros((8, 1, 1, 2), dtype=np.int32)
+    mn[:, 0, 0, 0] = 1  # Boss
+    mn[:, 0, 0, 1] = 1  # current
+    obs_comb = {
+        "aux": np.array([[1, 1]] * 8, dtype=np.int32),  # is_combat=1, act_index=1 (Act 2 Boss)
+        "cand_n": np.full(8, 2, dtype=np.int32),
+        "cand": np.zeros((8, 4, 7), dtype=np.int32),
+        "map_nodes": mn,
+    }
+    lg = torch.zeros((8, 4), dtype=torch.float32)
+    sil.record_before_step(obs_comb, np.zeros(8, dtype=np.int32), lg, np.ones(8, dtype=bool))
+    assert len(sil.boss_fight_buf[0]) == 1, "harvest anchor slot 0 MUST enter Stream B Boss SIL"
+    assert all(len(sil.boss_fight_buf[s]) == 0 for s in range(1, 6)), "fresh greedy-combat slots 1..5 must NOT enter Stream B"
+    assert all(len(sil.boss_fight_buf[s]) == 1 for s in (6, 7)), "stochastic-combat slots 6..7 MUST enter Stream B"
+    # Verify non-inherited default
+    cfg = resolve_config({"out": "/tmp/t_v100"}, base={"macro_greedy_combat": True})
+    assert cfg.macro_greedy_combat is False
+
+

@@ -93,6 +93,8 @@ class WinnerSILTracker:
         max_age: int = 16,
         max_uses: int = 2,
         min_boss_act: int = 1,  # 0-based act_index >= 1 -> Act 2 & Act 3 Bosses (+ A10 Double-Boss!)
+        macro_slot_mask: np.ndarray | None = None,
+        boss_slot_mask: np.ndarray | None = None,
     ) -> None:
         self.num_envs = int(num_envs)
         self.buffers = tuple(buffers)
@@ -102,6 +104,16 @@ class WinnerSILTracker:
         self.max_age = max(1, int(max_age))
         self.max_uses = max(1, int(max_uses))
         self.min_boss_act = int(min_boss_act)
+        self.macro_slot_ok = (
+            np.asarray(macro_slot_mask, dtype=bool).copy()
+            if macro_slot_mask is not None
+            else np.ones(self.num_envs, dtype=bool)
+        )
+        self.boss_slot_ok = (
+            np.asarray(boss_slot_mask, dtype=bool).copy()
+            if boss_slot_mask is not None
+            else np.ones(self.num_envs, dtype=bool)
+        )
         self.strat_spec = StrategicMacroSpec(spec)
 
         self.is_combat_col = spec.aux_fields.index("is_combat")
@@ -198,8 +210,8 @@ class WinnerSILTracker:
         cand_n = obs["cand_n"]
         br = valid & (cand_n > 1)
 
-        # Stream A: Fresh non-combat strategic macro steps
-        m_raw = np.flatnonzero(self.fresh_ok & (~is_comb) & br)
+        # Stream A: Fresh non-combat strategic macro steps (GCME: restricted to greedy-combat macro slots!)
+        m_raw = np.flatnonzero(self.fresh_ok & self.macro_slot_ok & (~is_comb) & br)
         ss = self.strat_spec
         cand_buf = obs.get("cand")
         m_keep: list[int] = []
@@ -216,8 +228,9 @@ class WinnerSILTracker:
                     continue
             m_keep.append(ii)
 
-        # Stream B: Act 2+ Boss combat steps (all slots — both fresh runs and pure Copy-0 harvest anchors!)
-        b_cand = np.flatnonzero(is_comb & (act_idx >= self.min_boss_act) & br)
+        # Stream B: Act 2+ Boss combat steps (Harvest Boss anchors (~fresh_ok) + stochastic-combat fresh slots!)
+        allow_boss = (~self.fresh_ok) | self.boss_slot_ok
+        b_cand = np.flatnonzero(allow_boss & is_comb & (act_idx >= self.min_boss_act) & br)
         b_keep: list[int] = []
         if len(b_cand) > 0:
             is_boss = self._is_boss_cell(obs, b_cand)
