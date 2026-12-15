@@ -44,6 +44,7 @@ class _PendingMacro:
     old_val: float
     cum_r_before: float
     phi_hp: float = 0.0
+    is_strategic: bool = True
 
 
 @dataclass(slots=True)
@@ -56,6 +57,100 @@ class _ReadyMacro:
     g_true: float
     adv_mc: float
     won: float
+    is_strategic: bool = True
+
+
+class StrategicMacroSpec:
+    """Schema-derived RunActionKind masks for surgical strategic-only counterfactual macro exploration.
+
+    100% Free-Loot Shield:
+      - NEVER perturbs ClaimReward (gold/relic/potion), OpenChest, TakeTreasureRelic, DiscardPotion,
+        LeaveRestSite, LeaveEvent, PromptConfirm, or PromptCancel.
+      - ONLY explores within the exact same genuine strategic decision group:
+          1. CardDraft: TakeRewardCard / TakeRewardAlternative / PickRewardCard / RewardAlternative
+             (+ ProceedRewards ONLY when NO ClaimReward is legal on screen -> explores card skipping!).
+          2. Shop: BuyEntry (items + expanded CardRemoval macros!) / LeaveShop.
+          3. RestSite: ChooseRestOption (HEAL + all expanded SMITH upgrades + RESTORE).
+          4. Map: Travel.
+          5. Event: ChooseEventOption.
+          6. Prompt: PromptSelect (which card to upgrade/remove/transform).
+    """
+
+    def __init__(self, spec: ModelSpec) -> None:
+        enums = getattr(spec, "enum_names", None) or {}
+        cols = getattr(spec, "cols", None) or {}
+        names = list(enums.get("RunActionKind") or ())
+        self.kind_col = int((cols.get("cand") or {}).get("kind", 0))
+        self.opt_col = int((cols.get("cand") or {}).get("option_index", 6))
+        self.rest_opt_col = int((cols.get("rest") or {}).get("option_id", 0))
+        rest_names = list(enums.get("RestOption") or ())
+        self.rest_smith_id = rest_names.index("SMITH") if "SMITH" in rest_names else -1
+        self.rest_heal_id = rest_names.index("HEAL") if "HEAL" in rest_names else -1
+
+        def _idx(nm: str) -> int:
+            return names.index(nm) if nm in names else -1
+
+        self.claim = _idx("ClaimReward")
+        self.proceed = _idx("ProceedRewards")
+        self.tcard = _idx("TakeRewardCard")
+        self.talt = _idx("TakeRewardAlternative")
+        self.pcard = _idx("PickRewardCard")
+        self.ralt = _idx("RewardAlternative")
+        self.buy = _idx("BuyEntry")
+        self.leave_shop = _idx("LeaveShop")
+        self.rest = _idx("ChooseRestOption")
+        self.travel = _idx("Travel")
+        self.event = _idx("ChooseEventOption")
+        self.prompt_sel = _idx("PromptSelect")
+
+        self.card_only_ids = tuple(i for i in (self.tcard, self.talt, self.pcard, self.ralt) if i >= 0)
+        self.card_with_skip_ids = tuple(i for i in (self.tcard, self.talt, self.pcard, self.ralt, self.proceed) if i >= 0)
+        self.shop_ids = tuple(i for i in (self.buy, self.leave_shop) if i >= 0)
+        self.rest_ids = tuple(i for i in (self.rest,) if i >= 0)
+        self.map_ids = tuple(i for i in (self.travel,) if i >= 0)
+        self.event_ids = tuple(i for i in (self.event,) if i >= 0)
+        self.prompt_ids = tuple(i for i in (self.prompt_sel,) if i >= 0)
+
+        self.strategic_groups: tuple[tuple[int, ...], ...] = tuple(
+            g for g in (self.shop_ids, self.rest_ids, self.map_ids, self.event_ids, self.prompt_ids) if g
+        )
+        # Fast lookup set of always-strategic action kinds (excluding ProceedRewards which is context-dependent)
+        self.always_strategic = frozenset(
+            self.card_only_ids + self.shop_ids + self.rest_ids + self.map_ids + self.event_ids + self.prompt_ids
+        )
+
+    def support_mask_row(self, kinds_row: np.ndarray, chosen_kind: int, legal_row: np.ndarray) -> np.ndarray | None:
+        """Return bool mask of strategic peer candidates for one slot, or None if slot is free-loot / non-strategic."""
+        # Card drafting (Rewards with TakeRewardCard/PickRewardCard, or CardReward):
+        # If ClaimReward is still on screen and policy chose ClaimReward, NEVER perturb free loot!
+        has_claim = (self.claim >= 0) and bool(np.any(legal_row & (kinds_row == self.claim)))
+        has_card = bool(np.any(legal_row & np.isin(kinds_row, self.card_only_ids))) if self.card_only_ids else False
+        if has_card:
+            if chosen_kind == self.claim:
+                return None
+            if (not has_claim) and chosen_kind in self.card_with_skip_ids:
+                m = legal_row & np.isin(kinds_row, self.card_with_skip_ids)
+                return m if int(m.sum()) >= 2 else None
+            if has_claim and chosen_kind in self.card_only_ids:
+                m = legal_row & np.isin(kinds_row, self.card_only_ids)
+                return m if int(m.sum()) >= 2 else None
+            return None
+        for grp in self.strategic_groups:
+            if chosen_kind in grp:
+                m = legal_row & np.isin(kinds_row, grp)
+                return m if int(m.sum()) >= 2 else None
+        return None
+
+    def is_row_strategic(self, kinds_row: np.ndarray, cn: int, chosen_kind: int) -> bool:
+        """True iff this non-combat decision is a genuine strategic choice (eligible for dedicated macro entropy)."""
+        ks = kinds_row[:cn]
+        if chosen_kind in self.always_strategic:
+            return True
+        if self.proceed >= 0 and chosen_kind == self.proceed and self.card_only_ids:
+            has_claim = (self.claim >= 0) and bool(np.any(ks == self.claim))
+            has_card = bool(np.any(np.isin(ks, self.card_only_ids)))
+            return has_card and (not has_claim)
+        return False
 
 
 def sample_macro_counterfactual(
@@ -66,13 +161,18 @@ def sample_macro_counterfactual(
     *,
     temp: float = 1.55,
     eps: float = 0.06,
+    cand_kind: np.ndarray | None = None,
+    strat_spec: StrategicMacroSpec | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Sample softened + eps-floored macro behavior draws ONLY on `macro_mask` slots (never in combat!).
 
+    When `cand_kind` and `strat_spec` are supplied (Fool v8.0+), enforces the 100% Free-Loot Shield:
+      - Only perturbs slots where `a_pi` is a genuine strategic action (CardDraft / Shop / RestSite / Map / Event / Prompt).
+      - Restricts softened + eps sampling strictly to legal peers within the same strategic group
+        (so free gold/relics/chests are NEVER skipped, RestSite NEVER skips resting, and CardDraft cleanly explores Skip!).
+
     Returns `(actions, logp_beh, logp_pi_of_actions)`:
-      - On `~macro_mask` slots: bit-identical to `(a_pi, logp_pi, logp_pi)`.
-      - On `macro_mask` slots: draws from `b(a|s) = (1 - eps) * softmax(logits / T) + eps * uniform(legal)`,
-        returning exact `log b(a|s)` (for unbiased PPO ratio) and exact `log pi(a|s)` (for GRPO-Macro discovery!).
+      - On unperturbed slots: bit-identical to `(a_pi, logp_pi, logp_pi)`.
     """
     idxs = np.flatnonzero(macro_mask)
     if len(idxs) == 0:
@@ -81,17 +181,53 @@ def sample_macro_counterfactual(
     idx_t = torch.as_tensor(idxs, dtype=torch.long, device=dev)
     lg = logits.index_select(0, idx_t).float()
     legal = lg > -1e8
-    n_legal = legal.sum(dim=-1, keepdim=True).clamp_min(1)
-    lg_t = torch.where(legal, lg / max(float(temp), 1e-3), torch.full_like(lg, -1e9))
-    p_soft = F.softmax(lg_t, dim=-1)
-    p_unif = legal.float() / n_legal.float()
-    e = float(np.clip(eps, 0.0, 0.5))
-    p_beh = ((1.0 - e) * p_soft + e * p_unif) * legal.float()
-    p_beh = p_beh / p_beh.sum(dim=-1, keepdim=True).clamp_min(1e-12)
-    a_sub = torch.distributions.Categorical(probs=p_beh, validate_args=False).sample()
-    lp_beh_sub = p_beh.gather(1, a_sub.unsqueeze(1)).squeeze(1).clamp_min(1e-12).log()
-    lp_pi_all = F.log_softmax(torch.where(legal, lg, torch.full_like(lg, -1e9)), dim=-1)
-    lp_pi_sub = lp_pi_all.gather(1, a_sub.unsqueeze(1)).squeeze(1)
+
+    if cand_kind is not None and strat_spec is not None:
+        a_sub_pi = a_pi.index_select(0, idx_t).detach().cpu().numpy()
+        legal_np = legal.detach().cpu().numpy()
+        C = lg.shape[1]
+        ck_sub = cand_kind[idxs, :C]
+        active_pos: list[int] = []
+        sup_rows: list[np.ndarray] = []
+        for pos in range(len(idxs)):
+            ak_i = int(a_sub_pi[pos])
+            if ak_i < 0 or ak_i >= C:
+                continue
+            sup = strat_spec.support_mask_row(ck_sub[pos], int(ck_sub[pos, ak_i]), legal_np[pos])
+            if sup is not None:
+                active_pos.append(pos)
+                sup_rows.append(sup)
+        if not active_pos:
+            return a_pi, logp_pi, logp_pi
+        act_t = torch.as_tensor(active_pos, dtype=torch.long, device=dev)
+        idxs = idxs[active_pos]
+        idx_t = torch.as_tensor(idxs, dtype=torch.long, device=dev)
+        lg_full = lg.index_select(0, act_t)
+        legal_full = legal.index_select(0, act_t)
+        sup_t = torch.as_tensor(np.stack(sup_rows, axis=0), dtype=torch.bool, device=dev)
+        n_sup = sup_t.sum(dim=-1, keepdim=True).clamp_min(1)
+        lg_t = torch.where(sup_t, lg_full / max(float(temp), 1e-3), torch.full_like(lg_full, -1e9))
+        p_soft = F.softmax(lg_t, dim=-1) * sup_t.float()
+        p_unif = sup_t.float() / n_sup.float()
+        e = float(np.clip(eps, 0.0, 0.5))
+        p_beh = ((1.0 - e) * p_soft + e * p_unif) * sup_t.float()
+        p_beh = p_beh / p_beh.sum(dim=-1, keepdim=True).clamp_min(1e-12)
+        a_sub = torch.distributions.Categorical(probs=p_beh, validate_args=False).sample()
+        lp_beh_sub = p_beh.gather(1, a_sub.unsqueeze(1)).squeeze(1).clamp_min(1e-12).log()
+        lp_pi_all = F.log_softmax(torch.where(legal_full, lg_full, torch.full_like(lg_full, -1e9)), dim=-1)
+        lp_pi_sub = lp_pi_all.gather(1, a_sub.unsqueeze(1)).squeeze(1)
+    else:
+        n_legal = legal.sum(dim=-1, keepdim=True).clamp_min(1)
+        lg_t = torch.where(legal, lg / max(float(temp), 1e-3), torch.full_like(lg, -1e9))
+        p_soft = F.softmax(lg_t, dim=-1)
+        p_unif = legal.float() / n_legal.float()
+        e = float(np.clip(eps, 0.0, 0.5))
+        p_beh = ((1.0 - e) * p_soft + e * p_unif) * legal.float()
+        p_beh = p_beh / p_beh.sum(dim=-1, keepdim=True).clamp_min(1e-12)
+        a_sub = torch.distributions.Categorical(probs=p_beh, validate_args=False).sample()
+        lp_beh_sub = p_beh.gather(1, a_sub.unsqueeze(1)).squeeze(1).clamp_min(1e-12).log()
+        lp_pi_all = F.log_softmax(torch.where(legal, lg, torch.full_like(lg, -1e9)), dim=-1)
+        lp_pi_sub = lp_pi_all.gather(1, a_sub.unsqueeze(1)).squeeze(1)
 
     a_out = a_pi.clone()
     lp_beh_out = logp_pi.clone()
@@ -120,7 +256,7 @@ class MacroMCTracker:
         max_rows: int,
         *,
         max_per_ep: int = 96,
-        max_ready: int = 12288,
+        max_ready: int = 16384,
         group_size: int = 1,
         grpo_weight: float = 0.65,
         max_group_wait: int = 10,
@@ -134,6 +270,7 @@ class MacroMCTracker:
         self.grpo_weight = float(np.clip(grpo_weight, 0.0, 1.0))
         self.max_group_wait = max(2, int(max_group_wait))
         self.hp_shaping_coef = float(hp_shaping_coef)
+        self.strat_spec = StrategicMacroSpec(spec)
         self.is_combat_col = spec.aux_fields.index("is_combat")
         self.hp_col = spec.aux_fields.index("hp") if "hp" in spec.aux_fields else -1
         self.max_hp_col = spec.aux_fields.index("max_hp") if "max_hp" in spec.aux_fields else -1
@@ -149,6 +286,11 @@ class MacroMCTracker:
         self._grpo_groups_window = 0
         self._grpo_mixed_window = 0
         self._grpo_spread_sum = 0.0
+        # Live Copy-0 (pure on-policy) strategic macro telemetry counters
+        self._c0_card_pick = 0
+        self._c0_card_skip = 0
+        self._c0_rest_smith = 0
+        self._c0_rest_heal = 0
 
     def reset_all(self, is_anchor: np.ndarray | None = None) -> None:
         self.cum_r.fill(0.0)
@@ -183,8 +325,35 @@ class MacroMCTracker:
         mr = self.max_rows
         bufs = self.buffers
         blp = logp if beh_logp is None else beh_logp
+        ss = self.strat_spec
+        cand_buf = obs.get("cand")
+        rest_buf = obs.get("rest")
         for i in idxs:
             ii = int(i)
+            act_i = int(actions[ii])
+            is_strat = True
+            if cand_buf is not None:
+                cn_i = min(int(obs["cand_n"][ii]), cand_buf.shape[1])
+                ks_i = cand_buf[ii, :cn_i, ss.kind_col]
+                ck_i = int(ks_i[act_i]) if 0 <= act_i < cn_i else -1
+                is_strat = ss.is_row_strategic(ks_i, cn_i, ck_i)
+                # Copy-0 pure on-policy behavior telemetry (card skip% & rest smith%)
+                if self.group_size <= 1 or (ii % self.group_size == 0):
+                    has_card = bool(np.any(np.isin(ks_i, ss.card_only_ids))) if ss.card_only_ids else False
+                    has_claim = (ss.claim >= 0) and bool(np.any(ks_i == ss.claim))
+                    if has_card and not has_claim:
+                        if ck_i in (ss.tcard, ss.pcard):
+                            self._c0_card_pick += 1
+                        elif ck_i in (ss.proceed, ss.talt, ss.ralt):
+                            self._c0_card_skip += 1
+                    elif ss.rest >= 0 and ck_i == ss.rest and rest_buf is not None:
+                        oidx = int(cand_buf[ii, act_i, ss.opt_col])
+                        if 0 <= oidx < rest_buf.shape[1]:
+                            rid = int(rest_buf[ii, oidx, ss.rest_opt_col])
+                            if rid == ss.rest_smith_id:
+                                self._c0_rest_smith += 1
+                            elif rid == ss.rest_heal_id:
+                                self._c0_rest_heal += 1
             slot_buf = self.ep_buf[ii]
             if len(slot_buf) >= self.max_per_ep:
                 continue
@@ -209,12 +378,13 @@ class MacroMCTracker:
             slot_buf.append(
                 _PendingMacro(
                     obs=snap,
-                    act=int(actions[ii]),
+                    act=act_i,
                     old_logp=float(logp[ii]),
                     beh_logp=float(blp[ii]),
                     old_val=float(values[ii]),
                     cum_r_before=float(self.cum_r[ii]),
                     phi_hp=phi_hp,
+                    is_strategic=is_strat,
                 )
             )
 
@@ -257,6 +427,7 @@ class MacroMCTracker:
                         g_true=g_true,
                         adv_mc=adv_mc,
                         won=ep.won,
+                        is_strategic=rec.is_strategic,
                     )
                 )
             self._ep_done_window += 1
@@ -318,6 +489,7 @@ class MacroMCTracker:
                                     g_true=g_true,
                                     adv_mc=adv_mc,
                                     won=won,
+                                    is_strategic=rec.is_strategic,
                                 )
                             )
                         self._ep_done_window += 1
@@ -362,11 +534,19 @@ class MacroMCTracker:
         grp_cnt = self._grpo_groups_window
         mix_cnt = self._grpo_mixed_window
         spread_mean = (self._grpo_spread_sum / float(grp_cnt)) if grp_cnt > 0 else 0.0
+        c0_sk_tot = self._c0_card_pick + self._c0_card_skip
+        c0_skip_rate = (self._c0_card_skip / float(c0_sk_tot)) if c0_sk_tot > 0 else float("nan")
+        c0_rs_tot = self._c0_rest_smith + self._c0_rest_heal
+        c0_smith_rate = (self._c0_rest_smith / float(c0_rs_tot)) if c0_rs_tot > 0 else float("nan")
         self._ep_done_window = 0
         self._ep_wins_window = 0
         self._grpo_groups_window = 0
         self._grpo_mixed_window = 0
         self._grpo_spread_sum = 0.0
+        self._c0_card_pick = 0
+        self._c0_card_skip = 0
+        self._c0_rest_smith = 0
+        self._c0_rest_heal = 0
 
         # Compute unbiased advantage mean/std across ALL ~250 finished fresh episodes BEFORE sampling!
         all_adv = np.array([r.adv_mc for r in items], dtype=np.float32)
@@ -430,6 +610,7 @@ class MacroMCTracker:
                 g_true = torch.tensor([r.g_true for r in batch], dtype=torch.float32, device=device)
                 adv_raw = torch.tensor([r.adv_mc for r in batch], dtype=torch.float32, device=device)
                 won = torch.tensor([r.won for r in batch], dtype=torch.float32, device=device)
+                is_strat = torch.tensor([1.0 if r.is_strategic else 0.0 for r in batch], dtype=torch.float32, device=device)
 
                 adv = (adv_raw - adv_mean) / adv_std
                 # Asymmetric counterfactual discovery weighting:
@@ -456,7 +637,11 @@ class MacroMCTracker:
 
                 logp_all = F.log_softmax(logits.float(), dim=-1)
                 new_logp = logp_all.gather(1, act.unsqueeze(1)).squeeze(1)
-                ent = -(logp_all.exp() * logp_all.clamp_min(-1e4)).sum(-1).mean()
+                ent_per = -(logp_all.exp() * logp_all.clamp_min(-1e4)).sum(-1)
+                # Apply dedicated macro entropy STRICTLY on strategic rows (CardDraft/Shop/Rest/Map/Event/Prompt),
+                # NEVER inflating entropy on Free-Loot ClaimReward / Treasure rows!
+                strat_den = is_strat.sum()
+                ent = (ent_per * is_strat).sum() / strat_den.clamp_min(1.0) if float(strat_den.item()) > 0.5 else ent_per.mean()
 
                 # Bound reference logp on thawed frozen actions (e.g. old_logp=-22 -> new_logp=-7) so ratio never explodes to 1e6!
                 ref_logp = torch.maximum(old_logp, beh_logp - 2.0)
@@ -525,4 +710,6 @@ class MacroMCTracker:
             "v_mean": v_sum * inv,
             "win_frac": wf_sum * inv,
             "ment": ment_sum * inv,
+            "c0_skip": c0_skip_rate,
+            "c0_smith": c0_smith_rate,
         }

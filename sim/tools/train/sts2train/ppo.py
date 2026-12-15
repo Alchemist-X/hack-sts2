@@ -123,7 +123,7 @@ from .isolation import IsolationGuard, check_blind_eval, check_legacy_pool, chec
 from .explore import LOGP_MODES as EXPLORE_LOGP_MODES
 from .explore import KindExplorer, format_kinds, parse_kinds
 from .loopbreak import LoopBreaker
-from .macro_mc import MacroMCTracker, sample_macro_counterfactual
+from .macro_mc import MacroMCTracker, StrategicMacroSpec, sample_macro_counterfactual
 from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, FOOL_OUTLETS, PRESETS, V2_OUTLETS, V3_OUTLETS, V4_OUTLETS, Policy,
                     activation_bytes_per_sample, arch_of, model_arch,
                     param_count,
@@ -159,7 +159,7 @@ NOT_INHERITED = (
     "allow_big_local", "allow_blind", "blind_purpose",
     "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
     "macro_mc_lr_scale", "best_metric", "stream_group_size", "macro_mc_grpo_weight",
-    "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef",
+    "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef", "macro_ppo_pg_weight",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
@@ -226,6 +226,7 @@ class TrainConfig:
     macro_explore_temp: float = 1.0 # > 1.0: soften non-combat macro logits on explorer copies (slot % G != 0)
     macro_explore_eps: float = 0.0  # > 0.0: uniform legal-row exploration floor on non-combat macro menus (slot % G != 0)
     macro_mc_ent_coef: float = 0.0  # > 0.0: dedicated macro-only entropy bonus inside Macro-MC (never inflates combat ent!)
+    macro_ppo_pg_weight: float = 1.0  # < 1.0 (e.g. 0.0): decouple myopic PPO pg_loss from non-combat macro steps so Macro-GRPO owns macro!
     gamma: float = 1.0
     lam: float = 0.95
     clip: float = 0.2
@@ -2495,12 +2496,16 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         carried_stream = (resume or {}).get("seed_stream") if cfg.start_mode == "pool" else None
         harvester = None                                   # self-anchor starts (--harvest; rings start empty)
         if cfg.harvest:
-            harvester = Harvester(env, parse_harvest(cfg.harvest), prob=cfg.harvest_prob,
+            _mexp_h = (float(getattr(cfg, "macro_explore_temp", 1.0)) > 1.001 or float(getattr(cfg, "macro_explore_eps", 0.0)) > 1e-6)
+            _h_stride = int(getattr(cfg, "stream_group_size", 1)) if (_mexp_h and int(getattr(cfg, "stream_group_size", 1)) > 1) else 1
+            _h_prob = min(0.85, float(cfg.harvest_prob) * _h_stride) if _h_stride > 1 else float(cfg.harvest_prob)
+            harvester = Harvester(env, parse_harvest(cfg.harvest), prob=_h_prob,
                                   max_per_step=cfg.harvest_max_per_step, seed=cfg.seed, starts=starts, log=log,
-                                  stream=cfg.start_mode == "stream", state=(resume or {}).get("harvest"))
+                                  stream=cfg.start_mode == "stream", state=(resume or {}).get("harvest"),
+                                  slot_stride=_h_stride)
             if cfg.start_mode == "stream":                 # finished slots start from a live anchor at this share
                 env.attach_anchors(harvester, cfg.harvest_start_share, seed=cfg.seed)
-            log(harvester.describe())
+            log(harvester.describe() + (f" [pure copy-0 stride={_h_stride} prob={_h_prob:.2f}]" if _h_stride > 1 else ""))
         arch = model_arch(cfg)                             # size knobs + the optional parts that are on
         if cfg.inputs_effects:          # effect descriptors: the library's tables (they must follow its vocabularies)
             eff_tables = effects_mod.load_tables()
@@ -2737,8 +2742,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             raise ValueError("model inputs version 2 with --overlap double is not supported (run --overlap off)")
         store = RolloutStore(spec, cfg.rollout, cfg.envs, cfg.max_rows, dtypes, device, buffers=bufs)
         macro_exp_on = (ov is None and (float(getattr(cfg, "macro_explore_temp", 1.0)) > 1.001 or float(getattr(cfg, "macro_explore_eps", 0.0)) > 1e-6))
-        adv_w = (np.ones((cfg.rollout, cfg.envs), dtype=np.float32)       # --explore-logp decoupled / macro_exp: min(1, pi_old / b)
-                 if ((explorer is not None and cfg.explore_logp == "decoupled") or macro_exp_on) else None)
+        macro_ppo_pg_w = float(getattr(cfg, "macro_ppo_pg_weight", 1.0))
+        macro_decouple_on = (ov is None and float(getattr(cfg, "macro_mc_lr_scale", 0.0)) > 0.0 and macro_ppo_pg_w < 1.0 - 1e-6)
+        adv_w = (np.ones((cfg.rollout, cfg.envs), dtype=np.float32)       # --explore-logp decoupled / macro_exp / decoupled macro PPO
+                 if ((explorer is not None and cfg.explore_logp == "decoupled") or macro_exp_on or macro_decouple_on) else None)
         ex_mask = (np.zeros((cfg.rollout, cfg.envs), dtype=bool)          # --explore-push: the mixture draws
                    if explorer is not None and cfg.explore_push > 0 else None)
         ex_item = (np.full((cfg.rollout, cfg.envs), -1, dtype=np.int8)    # --explore-push-step: their explore item
@@ -3004,6 +3011,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             harvester.reset(obs, env.info()["start_entry"])
         macro_mc = None
         macro_is_comb_col = spec.aux_fields.index("is_combat")
+        macro_cand_kind_col = int((spec.cols.get("cand") or {}).get("kind", 0))
+        macro_strat_spec = StrategicMacroSpec(spec)
         s_grp_eff = max(1, int(getattr(cfg, "stream_group_size", 1)))
         macro_exp_slots = (np.arange(cfg.envs) % s_grp_eff != 0) if s_grp_eff > 1 else np.ones(cfg.envs, dtype=bool)
         if ov is None and float(getattr(cfg, "macro_mc_lr_scale", 0.0)) > 0.0:
@@ -3015,9 +3024,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             init_anc = harvester.is_anchor(env.info()["start_entry"]) if harvester is not None else None
             macro_mc.reset_all(init_anc)
             log(f"macro_mc: full-episode unbootstrapped macro credit assignment enabled "
-                f"(lr_scale={cfg.macro_mc_lr_scale:g}, mc_ent={float(getattr(cfg, 'macro_mc_ent_coef', 0.0)):g}"
+                f"(lr_scale={cfg.macro_mc_lr_scale:g}, mc_ent={float(getattr(cfg, 'macro_mc_ent_coef', 0.0)):g}, ppo_pg_w={macro_ppo_pg_w:g}"
                 + (f", paired_grpo G={s_grp} w={grpo_w:.2f}" if s_grp > 1 else "")
-                + (f", macro_exp T={float(cfg.macro_explore_temp):g} eps={float(cfg.macro_explore_eps):g}" if macro_exp_on else "")
+                + (f", strategic_exp T={float(cfg.macro_explore_temp):g} eps={float(cfg.macro_explore_eps):g}" if macro_exp_on else "")
                 + ")")
         r_obj = None
         if shaper is not None:
@@ -3084,19 +3093,23 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                                         f"rerun with --compile off")
                     ex_kw = {}
                     lp_beh_override = None
+                    is_macro_t = (obs["aux"][:, macro_is_comb_col] == 0) & (cand_n > 1)
                     if explorer is not None:            # the mixture draw (rollout only; obs is still this step's)
                         ex_kw["explore"] = lambda lg, d_, a_, lp_: explorer(obs, lg, d_, a_, lp_, update=upd + 1, t=t)
                     elif macro_exp_on:
-                        m_mask = macro_exp_slots & (obs["aux"][:, macro_is_comb_col] == 0) & (cand_n > 1)
+                        m_mask = macro_exp_slots & is_macro_t
                         if macro_mc is not None:
                             m_mask = m_mask & macro_mc.fresh_ok
                         if m_mask.any():
                             beh_box = [None]
-                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=beh_box):
+                            ck_snap = obs["cand"][:, :, macro_cand_kind_col]
+                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=beh_box, _ck=ck_snap):
                                 a_o, lp_b, lp_p = sample_macro_counterfactual(
                                     lg, a_, lp_, _mm,
                                     temp=float(cfg.macro_explore_temp),
                                     eps=float(cfg.macro_explore_eps),
+                                    cand_kind=_ck,
+                                    strat_spec=macro_strat_spec,
                                 )
                                 _box[0] = lp_b
                                 # Decoupled PPO: store true log pi_old(a) in store.logp (clean kl!) + weight adv by min(1, pi_old / b)!
@@ -3170,6 +3183,11 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                             r_obj[t] = r
                         cyc_r[t] = np.float32(cyc_cost) * closed
                         r = r - cyc_r[t]
+                    if adv_w is not None and macro_decouple_on:
+                        # Decoupled Dual-Horizon Actor-Critic: damp/zero myopic PPO pg_loss on non-combat macro steps
+                        # (preserving full PPO gradient on combat AND on UI-cycle-closing steps!) so Macro-GRPO owns macro!
+                        dec_mask = is_macro_t & (closed == 0)
+                        adv_w[t, dec_mask] *= np.float32(macro_ppo_pg_w)
                     # ---
                     store.rewards[t] = r
                     store.dones[t] = done
@@ -3327,6 +3345,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     max_grad_norm=cfg.max_grad_norm,
                     lr_scale=float(cfg.macro_mc_lr_scale),
                     macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
+                    max_steps=4 if macro_decouple_on else 2,
                 )
             if ema_state is not None:
                 ema_n += 1
@@ -3511,7 +3530,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     + (f" | mc n={int(mc_st['n'])} eps={int(mc_st['eps'])} w={int(mc_st['wins'])} "
                        + (f"grp={int(mc_st['groups'])} mix={int(mc_st['mixed'])} spr={mc_st['spread']:.2f} "
                           if mc_st.get('groups', 0) > 0 else "")
-                       + f"ment={mc_st.get('ment', 0.0):.2f} kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
+                       + f"ment={mc_st.get('ment', 0.0):.2f} "
+                       + (f"skip={mc_st['c0_skip']*100:.0f}% " if np.isfinite(mc_st.get('c0_skip', float('nan'))) else "")
+                       + (f"smth={mc_st['c0_smith']*100:.0f}% " if np.isfinite(mc_st.get('c0_smith', float('nan'))) else "")
+                       + f"kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
                        if mc_st is not None else "")
                     + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if device.type == "cuda" else ""))
 

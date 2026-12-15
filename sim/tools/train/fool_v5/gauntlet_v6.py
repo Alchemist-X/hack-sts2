@@ -480,7 +480,7 @@ def run_gauntlet_v6(args) -> None:
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
             win_b, boss_b, boss_hp_b = (5.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.25
+            mc_lr_scale = 0.65 if (not is_scratch) else 0.25
             ppo_epochs = 2 if (not is_scratch) else 1
             wu_resume = 10 if weights_only_resume else 5
             if is_scratch:
@@ -552,8 +552,8 @@ def run_gauntlet_v6(args) -> None:
                     mode = "ei"
                     lr, lr_min = (5.5e-5, 2.0e-5) if best_val_wr < 0.35 else (4.0e-5, 1.5e-5)
                     ent0, ent1 = 0.0035, 0.0018
-                    harvest_spec = "boss2:1024,boss:512"
-                    harvest_share = 0.30
+                    harvest_spec = ""       # sts2train EI requires harvest off
+                    harvest_share = None
                     use_ei = True
                     dual_clip = 0.0  # sts2train EI requires dual_clip == 0
                     wu = wu_resume
@@ -565,16 +565,17 @@ def run_gauntlet_v6(args) -> None:
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
             s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
-            grpo_w = float(getattr(args, "grpo_weight", 0.70))
+            grpo_w = 0.75 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
             in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
-            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.55
-            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.06
-            m_ent = 0.004 if in_final_polish else 0.012
+            m_ppo_pg_w = 1.0 if is_scratch else (0.25 if in_final_polish else 0.0)
+            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.65
+            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.14
+            m_ent = 0.005 if in_final_polish else 0.020
             print(
-                f"\n[FOOL-V7.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V8.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=4096,m_ent={m_ent:.3f},T={m_temp:.2f},eps={m_eps:.2f}) "
-                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=8192,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f},T={m_temp:.2f},eps={m_eps:.2f}) "
+                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},copy0) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
             )
@@ -658,6 +659,7 @@ def run_gauntlet_v6(args) -> None:
                 "macro_explore_temp": m_temp,
                 "macro_explore_eps": m_eps,
                 "macro_mc_ent_coef": m_ent,
+                "macro_ppo_pg_weight": m_ppo_pg_w,
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,

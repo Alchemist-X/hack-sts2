@@ -170,3 +170,65 @@ def test_sample_macro_counterfactual_unfreezes_and_preserves_combat():
     alt_idx = torch.nonzero((a_out == 1) | (a_out == 2), as_tuple=False).squeeze(-1)
     assert torch.allclose(lp_beh[alt_idx].exp(), torch.full((len(alt_idx),), 0.04), atol=2e-3)
     assert torch.allclose(lp_pi_out[alt_idx], torch.full((len(alt_idx),), -15.0), atol=1e-2)
+
+
+def test_strategic_macro_spec_free_loot_shield_and_card_skip():
+    import torch
+    from sts2train.macro_mc import StrategicMacroSpec, sample_macro_counterfactual
+
+    class _FullSpec:
+        enum_names = {
+            "RunActionKind": [
+                "PlayCard", "EndTurn", "UsePotion", "DiscardPotion", "Travel", "ClaimReward",
+                "ProceedRewards", "PickRewardCard", "RewardAlternative", "BuyEntry", "LeaveShop",
+                "ChooseRestOption", "LeaveRestSite", "OpenChest", "TakeTreasureRelic",
+                "SkipTreasureRelic", "ChooseEventOption", "LeaveEvent", "PromptSelect",
+                "PromptConfirm", "PromptCancel", "TakeRewardCard", "TakeRewardAlternative",
+            ],
+            "RestOption": ["", "?", "HEAL", "SMITH"],
+        }
+        cols = {"cand": {"kind": 0, "option_index": 6}, "rest": {"option_id": 0}}
+
+    ss = StrategicMacroSpec(_FullSpec())
+    torch.manual_seed(7)
+
+    # 1. Free-Loot Shield: ClaimReward + TakeRewardCard + ProceedRewards -> policy picks ClaimReward (col 0)
+    #    MUST NEVER be perturbed to ProceedRewards or anything else!
+    n = 200
+    ck_loot = np.tile(np.array([ss.claim, ss.tcard, ss.tcard, ss.proceed], dtype=np.int32), (n, 1))
+    lg_loot = torch.tensor([[0.0, -10.0, -10.0, -10.0]] * n, dtype=torch.float32)
+    a_pi = torch.zeros(n, dtype=torch.long)
+    lp_pi = torch.zeros(n, dtype=torch.float32)
+    mask = np.ones(n, dtype=bool)
+    a_out, lp_beh, lp_pi_out = sample_macro_counterfactual(
+        lg_loot, a_pi, lp_pi, mask, temp=1.65, eps=0.25, cand_kind=ck_loot, strat_spec=ss
+    )
+    assert torch.equal(a_out, a_pi), "Free-Loot Shield failed: ClaimReward was perturbed!"
+    assert not ss.is_row_strategic(ck_loot[0], 4, ss.claim)
+
+    # 2. Card-Drafting + Skip: NO ClaimReward on screen -> [TakeRewardCard x3, ProceedRewards]
+    #    MUST explore frozen ProceedRewards (col 3 = Skip!) cleanly!
+    ck_card = np.tile(np.array([ss.tcard, ss.tcard, ss.tcard, ss.proceed], dtype=np.int32), (n, 1))
+    lg_card = torch.tensor([[0.0, -15.0, -15.0, -15.0]] * n, dtype=torch.float32)
+    a_out2, _, _ = sample_macro_counterfactual(
+        lg_card, a_pi, lp_pi, mask, temp=1.65, eps=0.20, cand_kind=ck_card, strat_spec=ss
+    )
+    skip_hits = int((a_out2 == 3).sum().item())
+    assert skip_hits >= 3, f"expected ProceedRewards (card skip) to be explored, got {skip_hits}"
+    assert ss.is_row_strategic(ck_card[0], 4, ss.proceed)
+    assert ss.is_row_strategic(ck_card[0], 4, ss.tcard)
+
+    # 3. RestSite Shield: [ChooseRestOption(HEAL), ChooseRestOption(SMITH), LeaveRestSite]
+    #    MUST explore SMITH (col 1) and NEVER pick LeaveRestSite (col 2)!
+    leave_rest = _FullSpec.enum_names["RunActionKind"].index("LeaveRestSite")
+    ck_rest = np.tile(np.array([ss.rest, ss.rest, leave_rest], dtype=np.int32), (n, 1))
+    lg_rest = torch.tensor([[0.0, -15.0, -15.0]] * n, dtype=torch.float32)
+    a_out3, _, _ = sample_macro_counterfactual(
+        lg_rest, a_pi, lp_pi, mask, temp=1.65, eps=0.20, cand_kind=ck_rest, strat_spec=ss
+    )
+    assert int((a_out3 == 2).sum().item()) == 0, "RestSite Shield failed: LeaveRestSite was sampled!"
+    assert int((a_out3 == 1).sum().item()) >= 5, "expected SMITH to be explored!"
+
+    # 4. macro_ppo_pg_weight defaults to 1.0 and is NOT inherited across resumes!
+    cfg = resolve_config({"out": "/tmp/t_v80"}, base={"macro_ppo_pg_weight": 0.0})
+    assert cfg.macro_ppo_pg_weight == 1.0

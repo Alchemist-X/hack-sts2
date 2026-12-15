@@ -139,7 +139,8 @@ class Harvester:
     ids are never reused)."""
 
     def __init__(self, env, rings: dict[str, int], prob: float = 0.25, max_per_step: int = 64, seed: int = 0,
-                 starts=None, log=print, stream: bool = False, state: dict | None = None):
+                 starts=None, log=print, stream: bool = False, state: dict | None = None,
+                 slot_stride: int = 1):
         rings = dict(rings)
         bad = sorted(set(rings) - set(KINDS))
         if not rings or bad:
@@ -158,6 +159,7 @@ class Harvester:
         self.kinds = tuple(self.ring_size)
         self.rings = {k: deque() for k in self.kinds}
         self.prob = float(prob)
+        self.slot_stride = max(1, int(slot_stride))
         self.max_per_step = int(max_per_step)
         self.seed = int(seed)
         self.starts = starts
@@ -305,6 +307,8 @@ class Harvester:
         if status is not None:
             cand &= (np.asarray(status) & ERR_BITS) == 0
         cand &= np.asarray(obs["cand_n"]) > 0
+        if self.slot_stride > 1:
+            cand &= (np.arange(len(cand)) % self.slot_stride) == 0
         self._prev = inc.copy()
         self._start = start.copy()
         self._anchor = anchor_now
