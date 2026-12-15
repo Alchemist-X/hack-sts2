@@ -478,10 +478,10 @@ def run_gauntlet_v6(args) -> None:
             dual_clip = 2.0
             acq_on = (asc == 0) and (not boss_wall)
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
-            win_b, boss_b, boss_hp_b = (5.0, 0.50, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
+            win_b, boss_b, boss_hp_b = (2.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.45 if (not is_scratch) else 0.25
-            ppo_epochs = 2 if (not is_scratch) else 1
+            mc_lr_scale = 0.35 if (not is_scratch) else 0.25
+            ppo_epochs = 1
             wu_resume = 10 if weights_only_resume else 5
             if is_scratch:
                 mode = "scratch"
@@ -529,11 +529,11 @@ def run_gauntlet_v6(args) -> None:
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.35
                         else:
-                            # High-prog A5/A8/A9/A10 Boss wall (v8.3 Unbiased Symmetric-IS Macro-GRPO + Crisp Combat PPO):
-                            # - Eliminates v8.2 asymmetric-IS entropy runaway (which blew ment 0.24->0.54 & ent 0.22->0.38!)
-                            # - Tighter combat ent (0.0014->0.0006 -> ent~0.20-0.25) + balanced boss2/boss3 harvest!
-                            lr, lr_min = (3.5e-5, 1.2e-5) if best_val_wr < 0.35 else (2.5e-5, 9.0e-6)
-                            ent0, ent1 = (0.0014, 0.0006) if best_val_wr < 0.35 else (0.0010, 0.0005)
+                            # High-prog A5/A8/A9/A10 Boss wall (Fool v9.0: ReST-EM Winner-SIL + Anti-Flattening win_bonus=2.0 + 1-ep 6000sps PPO!):
+                            # - Eliminates 7-round win_bonus=5.0 negative-advantage flattening curse (which drove ent 0.21->0.38 & VAL last 18%->8%!)
+                            # - 1-epoch ultra-fast PPO (kl~0.001-0.002, ~200 upd/rnd!) + Bounded-KL Winner-SIL (MacroWin + Act2/3 BossWin)!
+                            lr, lr_min = (4.0e-5, 1.5e-5) if best_val_wr < 0.35 else (2.8e-5, 1.0e-5)
+                            ent0, ent1 = (0.0012, 0.0005) if best_val_wr < 0.35 else (0.0009, 0.0004)
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.38
                     elif boss_wall:
@@ -567,9 +567,9 @@ def run_gauntlet_v6(args) -> None:
             grpo_w = 0.75 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
             in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
             m_ppo_pg_w = 1.0 if is_scratch else (0.25 if in_final_polish else 0.0)
-            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.65
-            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.14
-            m_ent = 0.005 if in_final_polish else 0.020
+            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.40
+            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.08
+            m_ent = 0.004 if in_final_polish else 0.012
             sil_lr_scale = 0.0 if is_scratch else (0.20 if in_final_polish else 0.35)
             sil_beta_kl = 2.0
             print(
