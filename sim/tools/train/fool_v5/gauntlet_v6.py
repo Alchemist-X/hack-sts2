@@ -570,10 +570,13 @@ def run_gauntlet_v6(args) -> None:
             m_temp = 1.0 if (is_scratch or in_final_polish) else 1.65
             m_eps = 0.0 if (is_scratch or in_final_polish) else 0.14
             m_ent = 0.005 if in_final_polish else 0.020
+            sil_lr_scale = 0.0 if is_scratch else (0.20 if in_final_polish else 0.35)
+            sil_beta_kl = 2.0
             print(
-                f"\n[FOOL-V8.3] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V9.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=8192,ppo_pg_w={m_ppo_pg_w:.2f},sym_is,m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.2f}->0.025) "
+                f"winner_sil={sil_lr_scale:.2f}(beta_kl={sil_beta_kl:.1f}) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},copy0) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
@@ -659,6 +662,8 @@ def run_gauntlet_v6(args) -> None:
                 "macro_explore_eps": m_eps,
                 "macro_mc_ent_coef": m_ent,
                 "macro_ppo_pg_weight": m_ppo_pg_w,
+                "winner_sil_lr_scale": sil_lr_scale,
+                "winner_sil_beta_kl": sil_beta_kl,
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,

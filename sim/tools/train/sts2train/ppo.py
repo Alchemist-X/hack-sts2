@@ -124,6 +124,7 @@ from .explore import LOGP_MODES as EXPLORE_LOGP_MODES
 from .explore import KindExplorer, format_kinds, parse_kinds
 from .loopbreak import LoopBreaker
 from .macro_mc import MacroMCTracker, StrategicMacroSpec, sample_macro_counterfactual
+from .winner_sil import WinnerSILTracker
 from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, FOOL_OUTLETS, PRESETS, V2_OUTLETS, V3_OUTLETS, V4_OUTLETS, Policy,
                     activation_bytes_per_sample, arch_of, model_arch,
                     param_count,
@@ -160,6 +161,7 @@ NOT_INHERITED = (
     "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
     "macro_mc_lr_scale", "best_metric", "stream_group_size", "macro_mc_grpo_weight",
     "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef", "macro_ppo_pg_weight",
+    "winner_sil_lr_scale", "winner_sil_beta_kl",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
@@ -227,6 +229,8 @@ class TrainConfig:
     macro_explore_eps: float = 0.0  # > 0.0: uniform legal-row exploration floor on non-combat macro menus (slot % G != 0)
     macro_mc_ent_coef: float = 0.0  # > 0.0: dedicated macro-only entropy bonus inside Macro-MC (never inflates combat ent!)
     macro_ppo_pg_weight: float = 1.0  # < 1.0 (e.g. 0.0): decouple myopic PPO pg_loss from non-combat macro steps so Macro-GRPO owns macro!
+    winner_sil_lr_scale: float = 0.0  # > 0.0: bounded-KL ReST-EM Winner-SIL on own winning Macro + Act 2+ Boss fights!
+    winner_sil_beta_kl: float = 2.0   # trust-region KL anchor weight (alpha = w_surp / (beta_kl + w_surp))
     gamma: float = 1.0
     lam: float = 0.95
     clip: float = 0.2
@@ -2322,6 +2326,7 @@ class InferenceRunner:
         logits, value = self.forward(x, compiled=compiled)
         if adjust is not None:
             logits = adjust(logits)
+        self.last_logits = logits
         dist = torch.distributions.Categorical(logits=logits, validate_args=False)
         a = dist.sample()
         if explore is not None:
@@ -3028,6 +3033,13 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 + (f", paired_grpo G={s_grp} w={grpo_w:.2f}" if s_grp > 1 else "")
                 + (f", strategic_exp T={float(cfg.macro_explore_temp):g} eps={float(cfg.macro_explore_eps):g}" if macro_exp_on else "")
                 + ")")
+        winner_sil = None
+        if ov is None and float(getattr(cfg, "winner_sil_lr_scale", 0.0)) > 0.0:
+            winner_sil = WinnerSILTracker(spec, cfg.envs, store.buffers, cfg.max_rows)
+            init_anc_s = harvester.is_anchor(env.info()["start_entry"]) if harvester is not None else None
+            winner_sil.reset_all(init_anc_s)
+            log(f"winner_sil: bounded-KL ReST-EM Winner-SIL enabled "
+                f"(lr_scale={float(cfg.winner_sil_lr_scale):g}, beta_kl={float(cfg.winner_sil_beta_kl):g}, streams=MacroWin+Act2+BossWin)")
         r_obj = None
         if shaper is not None:
             if ov is None:
@@ -3152,6 +3164,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     if macro_mc is not None:
                         lp_beh_np = lp_beh_override[0].cpu().numpy() if (lp_beh_override is not None and lp_beh_override[0] is not None) else store.logp[t]
                         macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid, beh_logp=lp_beh_np)
+                    if winner_sil is not None:
+                        winner_sil.record_before_step(obs, store.actions[t], runner.last_logits, valid)
                     t1 = time.monotonic()
                     obs, rew, term, trunc, status, info = env.step(a_np)
                     t2 = time.monotonic()
@@ -3169,6 +3183,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     if macro_mc is not None:
                         nxt_anc = harvester.is_anchor(info["start_entry"]) if harvester is not None else None
                         macro_mc.record_after_step(r, term, trunc, fin, nxt_anc)
+                    if winner_sil is not None:
+                        nxt_anc_s = harvester.is_anchor(info["start_entry"]) if harvester is not None else None
+                        winner_sil.record_after_step(obs, term, trunc, fin, nxt_anc_s)
                     if fin and hooks_on:
                         for e in fin:
                             e["update"], e["t"] = upd + 1, t
@@ -3352,6 +3369,15 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     lr_scale=float(cfg.macro_mc_lr_scale),
                     macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
                     max_steps=4 if macro_decouple_on else 2,
+                )
+            sil_st = None
+            if winner_sil is not None:
+                sil_st = winner_sil.step_update(
+                    model, opt, device,
+                    amp=amp,
+                    max_grad_norm=cfg.max_grad_norm,
+                    lr_scale=float(cfg.winner_sil_lr_scale),
+                    beta_kl=float(cfg.winner_sil_beta_kl),
                 )
             if ema_state is not None:
                 ema_n += 1
@@ -3541,6 +3567,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        + (f"smth={mc_st['c0_smith']*100:.0f}% " if np.isfinite(mc_st.get('c0_smith', float('nan'))) else "")
                        + f"kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
                        if mc_st is not None else "")
+                    + (f" | sil n={int(sil_st['n'])} buf={int(sil_st['buf_m'])}m/{int(sil_st['buf_b'])}b "
+                       f"+{int(sil_st['m_eps'])}w/+{int(sil_st['b_fights'])}bk kl={sil_st['kl']:.4f} "
+                       f"a={sil_st['alpha']:.2f} p={sil_st['p_act']:.2f}"
+                       if sil_st is not None else "")
                     + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if device.type == "cuda" else ""))
 
         # session end: checkpoint, final eval (budget stops only), status, summary

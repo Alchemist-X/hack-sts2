@@ -282,3 +282,57 @@ def test_adaptive_explore_params_closed_loop():
     # Polish mode (base_temp=1.0, base_eps=0.0) -> stays strictly 1.0 / 0.0!
     tp, ep = tr.adaptive_explore_params(1.0, 0.0)
     assert tp == 1.0 and ep == 0.0
+
+
+def test_winner_sil_bounded_trust_target_and_streams():
+    import torch
+    from sts2train.winner_sil import WinnerSILTracker, bounded_trust_target
+
+    # 1. Exact closed-form bounded trust-region target:
+    #    - Already-greedy win (p=0.99) -> alpha = 0.10 / (2.0 + 0.10) = 0.0476 (barely moves -> zero collapse!)
+    #    - Surprising win (p=0.05)     -> alpha = 0.95 / (2.0 + 0.95) = 0.3220 (moves ~32% cleanly!)
+    old_p = torch.tensor([[0.99, 0.01, 0.0], [0.90, 0.05, 0.05]], dtype=torch.float32)
+    act = torch.tensor([0, 1], dtype=torch.long)
+    tgt, alpha = bounded_trust_target(old_p, act, beta_kl=2.0, min_surp=0.10)
+    assert torch.allclose(tgt.sum(dim=-1), torch.ones(2), atol=1e-6)
+    assert abs(float(alpha[0].item()) - (0.10 / 2.10)) < 1e-5
+    assert abs(float(alpha[1].item()) - (0.95 / 2.95)) < 1e-5
+    assert float(tgt[1, 1].item()) > 0.34 and float(tgt[1, 0].item()) > 0.60  # preserves >= 67% of pi_old!
+
+    # 2. Stream A (Winning Macro) + Stream B (Winning Act 2+ Boss Combat) + TTL/max_uses pruning!
+    class _SilSpec:
+        aux_fields = ("is_combat", "act_index")
+        cols = {"cand": {"kind": 0, "option_index": 6}, "rest": {"option_id": 0}, "map_nodes": {"point_type": 0, "current": 1}}
+        enum_names = {
+            "RunActionKind": ["PlayCard", "EndTurn", "Travel", "ClaimReward", "TakeRewardCard"],
+            "MapPointType": ["Monster", "Elite", "Boss"],
+        }
+
+    tr = WinnerSILTracker(_SilSpec(), 2, ("aux", "cand", "cand_n"), 4, max_age=3, max_uses=2, min_boss_act=1)
+    # Step 1: Slot 0 = Fresh strategic macro (TakeRewardCard); Slot 1 = Act 2 Boss combat (act_index=1, pt=Boss)
+    mn = np.zeros((2, 2, 2, 2), dtype=np.int32)
+    mn[1, 0, 0, 0] = 2  # Boss
+    mn[1, 0, 0, 1] = 1  # current
+    obs1 = {
+        "aux": np.array([[0, 0], [1, 1]], dtype=np.int32),
+        "cand": np.array([[[4, 0], [4, 0], [0, 0], [0, 0]], [[0, 0], [1, 0], [0, 0], [0, 0]]], dtype=np.int32),
+        "cand_n": np.array([2, 2], dtype=np.int32),
+        "map_nodes": mn,
+    }
+    lg = torch.tensor([[0.0, 0.0, -1e9, -1e9], [1.0, 0.0, -1e9, -1e9]], dtype=torch.float32)
+    tr.record_before_step(obs1, np.array([1, 0], dtype=np.int32), lg, np.array([True, True]))
+    assert len(tr.macro_ep_buf[0]) == 1 and len(tr.boss_fight_buf[1]) == 1
+
+    # After step: Slot 0 wins full run; Slot 1 survives Act 2 Boss (exits combat without dying -> Boss Kill!)
+    obs2 = {"aux": np.array([[0, 2], [0, 1]], dtype=np.int32)}
+    tr.record_after_step(
+        obs2,
+        np.array([1, 0], dtype=np.int32),
+        np.array([0, 0], dtype=np.int32),
+        [{"slot": 0, "win": True, "start_floor": 1}],
+    )
+    assert len(tr.macro_wins) == 1, "expected winning macro promoted to Stream A"
+    assert len(tr.boss_wins) == 1, "expected Act 2 Boss kill promoted to Stream B"
+    # Verify non-inherited config defaults
+    cfg = resolve_config({"out": "/tmp/t_v90"}, base={"winner_sil_lr_scale": 0.35})
+    assert cfg.winner_sil_lr_scale == 0.0
