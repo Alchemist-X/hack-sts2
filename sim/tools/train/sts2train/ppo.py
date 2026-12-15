@@ -3341,7 +3341,21 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             model.train()
             idx_all = np.flatnonzero(store.valid.reshape(-1))
             f_adv = adv.reshape(-1)
-            a_mean, a_std = float(f_adv[idx_all].mean()), float(f_adv[idx_all].std()) + 1e-8
+            if adv_w is not None:
+                # Active-PG weighted advantage normalization (Fool v10.1):
+                # Compute (a_mean, a_std) strictly over adv_w-weighted active PG samples so zero-weighted
+                # greedy-combat / decoupled-macro transitions NEVER shift mean(n_adv[adv_w > 0]) negative
+                # and flatten combat entropy! Guarantees E_active[n_adv] == 0.0 exactly.
+                fw = adv_w.reshape(-1)[idx_all].astype(np.float64)
+                w_sum = float(fw.sum())
+                if w_sum > 1e-6:
+                    fa = f_adv[idx_all].astype(np.float64)
+                    a_mean = float((fa * fw).sum() / w_sum)
+                    a_std = float(np.sqrt(max(0.0, ((fa - a_mean) ** 2 * fw).sum() / w_sum))) + 1e-8
+                else:
+                    a_mean, a_std = 0.0, 1.0
+            else:
+                a_mean, a_std = float(f_adv[idx_all].mean()), float(f_adv[idx_all].std()) + 1e-8
             to = lambda a_: torch.from_numpy(np.ascontiguousarray(a_)).to(device)  # noqa: E731
             d_act, d_logp = to(store.actions.reshape(-1)), to(store.logp.reshape(-1))
             n_adv = (f_adv - a_mean) / a_std
