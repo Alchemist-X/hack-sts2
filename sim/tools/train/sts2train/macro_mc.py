@@ -40,6 +40,7 @@ class _PendingMacro:
     obs: dict[str, np.ndarray]
     act: int
     old_logp: float
+    beh_logp: float
     old_val: float
     cum_r_before: float
     phi_hp: float = 0.0
@@ -50,10 +51,55 @@ class _ReadyMacro:
     obs: dict[str, np.ndarray]
     act: int
     old_logp: float
+    beh_logp: float
     old_val: float
     g_true: float
     adv_mc: float
     won: float
+
+
+def sample_macro_counterfactual(
+    logits: torch.Tensor,
+    a_pi: torch.Tensor,
+    logp_pi: torch.Tensor,
+    macro_mask: np.ndarray,
+    *,
+    temp: float = 1.55,
+    eps: float = 0.06,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Sample softened + eps-floored macro behavior draws ONLY on `macro_mask` slots (never in combat!).
+
+    Returns `(actions, logp_beh, logp_pi_of_actions)`:
+      - On `~macro_mask` slots: bit-identical to `(a_pi, logp_pi, logp_pi)`.
+      - On `macro_mask` slots: draws from `b(a|s) = (1 - eps) * softmax(logits / T) + eps * uniform(legal)`,
+        returning exact `log b(a|s)` (for unbiased PPO ratio) and exact `log pi(a|s)` (for GRPO-Macro discovery!).
+    """
+    idxs = np.flatnonzero(macro_mask)
+    if len(idxs) == 0:
+        return a_pi, logp_pi, logp_pi
+    dev = logits.device
+    idx_t = torch.as_tensor(idxs, dtype=torch.long, device=dev)
+    lg = logits.index_select(0, idx_t).float()
+    legal = lg > -1e8
+    n_legal = legal.sum(dim=-1, keepdim=True).clamp_min(1)
+    lg_t = torch.where(legal, lg / max(float(temp), 1e-3), torch.full_like(lg, -1e9))
+    p_soft = F.softmax(lg_t, dim=-1)
+    p_unif = legal.float() / n_legal.float()
+    e = float(np.clip(eps, 0.0, 0.5))
+    p_beh = ((1.0 - e) * p_soft + e * p_unif) * legal.float()
+    p_beh = p_beh / p_beh.sum(dim=-1, keepdim=True).clamp_min(1e-12)
+    a_sub = torch.distributions.Categorical(probs=p_beh, validate_args=False).sample()
+    lp_beh_sub = p_beh.gather(1, a_sub.unsqueeze(1)).squeeze(1).clamp_min(1e-12).log()
+    lp_pi_all = F.log_softmax(torch.where(legal, lg, torch.full_like(lg, -1e9)), dim=-1)
+    lp_pi_sub = lp_pi_all.gather(1, a_sub.unsqueeze(1)).squeeze(1)
+
+    a_out = a_pi.clone()
+    lp_beh_out = logp_pi.clone()
+    lp_pi_out = logp_pi.clone()
+    a_out.index_copy_(0, idx_t, a_sub)
+    lp_beh_out.index_copy_(0, idx_t, lp_beh_sub.to(lp_beh_out.dtype))
+    lp_pi_out.index_copy_(0, idx_t, lp_pi_sub.to(lp_pi_out.dtype))
+    return a_out, lp_beh_out, lp_pi_out
 
 
 @dataclass(slots=True)
@@ -122,6 +168,7 @@ class MacroMCTracker:
         logp: np.ndarray,
         values: np.ndarray,
         valid: np.ndarray,
+        beh_logp: np.ndarray | None = None,
     ) -> None:
         """Record non-combat branching macro decisions (`is_combat == 0` and `cand_n > 1`) for fresh episodes."""
         is_macro = (
@@ -135,6 +182,7 @@ class MacroMCTracker:
             return
         mr = self.max_rows
         bufs = self.buffers
+        blp = logp if beh_logp is None else beh_logp
         for i in idxs:
             ii = int(i)
             slot_buf = self.ep_buf[ii]
@@ -163,6 +211,7 @@ class MacroMCTracker:
                     obs=snap,
                     act=int(actions[ii]),
                     old_logp=float(logp[ii]),
+                    beh_logp=float(blp[ii]),
                     old_val=float(values[ii]),
                     cum_r_before=float(self.cum_r[ii]),
                     phi_hp=phi_hp,
@@ -203,6 +252,7 @@ class MacroMCTracker:
                         obs=rec.obs,
                         act=rec.act,
                         old_logp=rec.old_logp,
+                        beh_logp=rec.beh_logp,
                         old_val=rec.old_val,
                         g_true=g_true,
                         adv_mc=adv_mc,
@@ -263,6 +313,7 @@ class MacroMCTracker:
                                     obs=rec.obs,
                                     act=rec.act,
                                     old_logp=rec.old_logp,
+                                    beh_logp=rec.beh_logp,
                                     old_val=rec.old_val,
                                     g_true=g_true,
                                     adv_mc=adv_mc,
@@ -292,6 +343,7 @@ class MacroMCTracker:
         ent_coef: float,
         max_grad_norm: float,
         lr_scale: float = 0.22,
+        macro_ent_coef: float = 0.012,
         min_batch: int = 512,
         max_batch: int = 2048,
         max_steps: int = 2,
@@ -356,7 +408,7 @@ class MacroMCTracker:
         use_aux = bool(getattr(model, "aux_heads", False)) and aux_coef > 0.0
         mc_clip = min(float(clip), 0.15)
         orig_lrs = [pg["lr"] for pg in opt.param_groups]
-        pg_sum = vl_sum = wb_sum = kl_sum = g_sum = v_sum = wf_sum = 0.0
+        pg_sum = vl_sum = wb_sum = kl_sum = g_sum = v_sum = wf_sum = ment_sum = 0.0
         n_tot = 0
         n_done = 0
         try:
@@ -374,11 +426,18 @@ class MacroMCTracker:
 
                 act = torch.tensor([r.act for r in batch], dtype=torch.long, device=device)
                 old_logp = torch.tensor([r.old_logp for r in batch], dtype=torch.float32, device=device)
+                beh_logp = torch.tensor([r.beh_logp for r in batch], dtype=torch.float32, device=device)
                 g_true = torch.tensor([r.g_true for r in batch], dtype=torch.float32, device=device)
                 adv_raw = torch.tensor([r.adv_mc for r in batch], dtype=torch.float32, device=device)
                 won = torch.tensor([r.won for r in batch], dtype=torch.float32, device=device)
 
                 adv = (adv_raw - adv_mean) / adv_std
+                # Asymmetric counterfactual discovery weighting:
+                # - Positive advantage (winning build discovery!): FULL 1.0x credit to thaw frozen macro logits!
+                # - Negative advantage (failed exploration): damped by min(1, pi_old / b) so rare actions never collapse to -inf,
+                #   while high-prob bad habits (pi_old/b ~ 1) still get full unlearning gradient!
+                is_neg = torch.exp((old_logp - beh_logp).clamp(-20.0, 0.0))
+                adv_eff = torch.where(adv < 0.0, adv * is_neg, adv)
 
                 opt.zero_grad(set_to_none=True)
                 if amp and device.type == "cuda":
@@ -401,19 +460,21 @@ class MacroMCTracker:
 
                 logr = (new_logp - old_logp).clamp(-20.0, 20.0)
                 ratio = logr.exp()
-                s1 = ratio * adv
-                s2 = ratio.clamp(1.0 - mc_clip, 1.0 + mc_clip) * adv
+                s1 = ratio * adv_eff
+                s2 = ratio.clamp(1.0 - mc_clip, 1.0 + mc_clip) * adv_eff
                 surr = torch.minimum(s1, s2)
                 if dual_clip > 1.0:
-                    surr = torch.where(adv < 0.0, torch.maximum(surr, float(dual_clip) * adv), surr)
+                    surr = torch.where(adv_eff < 0.0, torch.maximum(surr, float(dual_clip) * adv_eff), surr)
                 pg_loss = -surr.mean()
 
                 v_f = v.float()
                 w_cal = torch.where(won > 0.5, torch.full_like(won, w_win_val), torch.full_like(won, w_loss_val))
-                vl = 0.5 * (w_cal * ((v_f - g_true) ** 2)).mean()
-
-                # Gentle 0.25x entropy weight inside Macro-MC prevents inflating policy entropy on high-branching macro menus!
-                loss = pg_loss + float(vf_coef) * vl - (0.25 * float(ent_coef)) * ent
+                # Huber Smooth-L1 value loss (beta=1.0, weight<=0.15) eliminates binary-win MSE trunk jolts!
+                vl = (w_cal * F.smooth_l1_loss(v_f, g_true, beta=1.0, reduction="none")).mean()
+                mc_vf_w = min(float(vf_coef), 0.15)
+                # Dedicated macro-only entropy keeps card/map/shop/rest/event fluid WITHOUT touching combat entropy!
+                mc_ent_w = max(float(macro_ent_coef), float(ent_coef))
+                loss = pg_loss + mc_vf_w * vl - mc_ent_w * ent
                 wb_val = 0.0
                 if heads is not None and "win_logit" in heads:
                     wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
@@ -439,6 +500,7 @@ class MacroMCTracker:
                 g_sum += float(g_true.mean().item())
                 v_sum += float(v_f.detach().mean().item())
                 wf_sum += float(won.mean().item())
+                ment_sum += float(ent.detach().item())
         finally:
             for pg, base_lr in zip(opt.param_groups, orig_lrs):
                 pg["lr"] = base_lr
@@ -460,4 +522,5 @@ class MacroMCTracker:
             "g_mean": g_sum * inv,
             "v_mean": v_sum * inv,
             "win_frac": wf_sum * inv,
+            "ment": ment_sum * inv,
         }

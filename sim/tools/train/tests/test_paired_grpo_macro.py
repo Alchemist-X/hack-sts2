@@ -45,7 +45,7 @@ def test_grpo_macro_counterfactual_advantages():
     tr = MacroMCTracker(_DummySpec(), 8, ("aux",), 16, group_size=4, grpo_weight=0.65, max_group_wait=2)
 
     def _mk(val: float):
-        return [_PendingMacro(obs={"aux": np.zeros(1), "cand_n": np.int32(2)}, act=0, old_logp=-0.5, old_val=val, cum_r_before=0.0)]
+        return [_PendingMacro(obs={"aux": np.zeros(1), "cand_n": np.int32(2)}, act=0, old_logp=-0.5, beh_logp=-0.5, old_val=val, cum_r_before=0.0)]
 
     # Identical returns across all 4 copies -> adv_grpo == 0 -> pure 0.35 * (G - V)
     for s in range(4):
@@ -140,3 +140,33 @@ def test_harvest_boss3_ring_routing():
     # Backwards-compatible when boss3 is absent: act-3 boss still falls back cleanly to boss2!
     dummy.ring_size = {"boss": 512, "boss2": 1024}
     assert dummy._ring_for(BOSS, 2) == "boss2"
+
+
+def test_sample_macro_counterfactual_unfreezes_and_preserves_combat():
+    import torch
+    from sts2train.macro_mc import sample_macro_counterfactual
+
+    torch.manual_seed(42)
+    # 400 slots: even slots = combat (mask=False), odd slots = frozen macro (mask=True), 4th col is masked illegal (-1e9)
+    n = 400
+    logits = torch.tensor([[0.0, -15.0, -15.0, -1e9]] * n, dtype=torch.float32)
+    dist_pi = torch.distributions.Categorical(logits=logits, validate_args=False)
+    a_pi = dist_pi.sample()
+    lp_pi = dist_pi.log_prob(a_pi)
+    mask = np.zeros(n, dtype=bool)
+    mask[1::2] = True  # odd slots only
+
+    a_out, lp_beh, lp_pi_out = sample_macro_counterfactual(logits, a_pi, lp_pi, mask, temp=1.6, eps=0.12)
+    # 1. Combat / copy-0 slots are 100% bit-identical!
+    assert torch.equal(a_out[0::2], a_pi[0::2])
+    assert torch.equal(lp_beh[0::2], lp_pi[0::2])
+    assert torch.equal(lp_pi_out[0::2], lp_pi[0::2])
+    # 2. Illegal column 3 is NEVER sampled!
+    assert int((a_out == 3).sum().item()) == 0
+    # 3. Frozen macro alternatives (cols 1 or 2) actually get explored on masked slots (~8% of 200 -> ~16 hits)!
+    alt_hits = int(((a_out[1::2] == 1) | (a_out[1::2] == 2)).sum().item())
+    assert alt_hits >= 5, f"expected frozen alternatives to thaw, got {alt_hits}"
+    # 4. Exact closed-form log_b(col 1 or 2) == log(0.12 / 3) = log(0.04)
+    alt_idx = torch.nonzero((a_out == 1) | (a_out == 2), as_tuple=False).squeeze(-1)
+    assert torch.allclose(lp_beh[alt_idx].exp(), torch.full((len(alt_idx),), 0.04), atol=2e-3)
+    assert torch.allclose(lp_pi_out[alt_idx], torch.full((len(alt_idx),), -15.0), atol=1e-2)

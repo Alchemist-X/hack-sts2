@@ -123,7 +123,7 @@ from .isolation import IsolationGuard, check_blind_eval, check_legacy_pool, chec
 from .explore import LOGP_MODES as EXPLORE_LOGP_MODES
 from .explore import KindExplorer, format_kinds, parse_kinds
 from .loopbreak import LoopBreaker
-from .macro_mc import MacroMCTracker
+from .macro_mc import MacroMCTracker, sample_macro_counterfactual
 from .model import (EFFECT_BUFFERS, EFFECT_OUTLETS, FOOL_OUTLETS, PRESETS, V2_OUTLETS, V3_OUTLETS, V4_OUTLETS, Policy,
                     activation_bytes_per_sample, arch_of, model_arch,
                     param_count,
@@ -159,6 +159,7 @@ NOT_INHERITED = (
     "allow_big_local", "allow_blind", "blind_purpose",
     "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
     "macro_mc_lr_scale", "best_metric", "stream_group_size", "macro_mc_grpo_weight",
+    "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
@@ -222,6 +223,9 @@ class TrainConfig:
     best_metric: str = "progress"   # "progress" (default) or "win_rate" ((win_rate, progress_mean) tie-broken)
     macro_mc_lr_scale: float = 0.0  # > 0: full-episode unbootstrapped macro MC credit assignment (lr * scale)
     macro_mc_grpo_weight: float = 0.65  # with stream_group_size > 1: blend weight on within-seed GRPO advantage
+    macro_explore_temp: float = 1.0 # > 1.0: soften non-combat macro logits on explorer copies (slot % G != 0)
+    macro_explore_eps: float = 0.0  # > 0.0: uniform legal-row exploration floor on non-combat macro menus (slot % G != 0)
+    macro_mc_ent_coef: float = 0.0  # > 0.0: dedicated macro-only entropy bonus inside Macro-MC (never inflates combat ent!)
     gamma: float = 1.0
     lam: float = 0.95
     clip: float = 0.2
@@ -2998,6 +3002,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         if harvester is not None:                       # --harvest is refused with --overlap double
             harvester.reset(obs, env.info()["start_entry"])
         macro_mc = None
+        macro_exp_on = (ov is None and (float(getattr(cfg, "macro_explore_temp", 1.0)) > 1.001 or float(getattr(cfg, "macro_explore_eps", 0.0)) > 1e-6))
+        macro_is_comb_col = spec.aux_fields.index("is_combat")
+        s_grp_eff = max(1, int(getattr(cfg, "stream_group_size", 1)))
+        macro_exp_slots = (np.arange(cfg.envs) % s_grp_eff != 0) if s_grp_eff > 1 else np.ones(cfg.envs, dtype=bool)
         if ov is None and float(getattr(cfg, "macro_mc_lr_scale", 0.0)) > 0.0:
             s_grp = int(getattr(cfg, "stream_group_size", 1))
             grpo_w = float(getattr(cfg, "macro_mc_grpo_weight", 0.65))
@@ -3007,8 +3015,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             init_anc = harvester.is_anchor(env.info()["start_entry"]) if harvester is not None else None
             macro_mc.reset_all(init_anc)
             log(f"macro_mc: full-episode unbootstrapped macro credit assignment enabled "
-                f"(lr_scale={cfg.macro_mc_lr_scale:g}"
-                + (f", paired_grpo G={s_grp} w={grpo_w:.2f}" if s_grp > 1 else "") + ")")
+                f"(lr_scale={cfg.macro_mc_lr_scale:g}, mc_ent={float(getattr(cfg, 'macro_mc_ent_coef', 0.0)):g}"
+                + (f", paired_grpo G={s_grp} w={grpo_w:.2f}" if s_grp > 1 else "")
+                + (f", macro_exp T={float(cfg.macro_explore_temp):g} eps={float(cfg.macro_explore_eps):g}" if macro_exp_on else "")
+                + ")")
         r_obj = None
         if shaper is not None:
             if ov is None:
@@ -3073,8 +3083,25 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                             raise CompiledMismatchError(f"the compiled rollout forward disagrees with eager ({chk}); "
                                                         f"rerun with --compile off")
                     ex_kw = {}
+                    lp_pi_override = None
                     if explorer is not None:            # the mixture draw (rollout only; obs is still this step's)
                         ex_kw["explore"] = lambda lg, d_, a_, lp_: explorer(obs, lg, d_, a_, lp_, update=upd + 1, t=t)
+                    elif macro_exp_on:
+                        m_mask = macro_exp_slots & (obs["aux"][:, macro_is_comb_col] == 0) & (cand_n > 1)
+                        if macro_mc is not None:
+                            m_mask = m_mask & macro_mc.fresh_ok
+                        if m_mask.any():
+                            lp_box = [None]
+                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=lp_box):
+                                a_o, lp_b, lp_p = sample_macro_counterfactual(
+                                    lg, a_, lp_, _mm,
+                                    temp=float(cfg.macro_explore_temp),
+                                    eps=float(cfg.macro_explore_eps),
+                                )
+                                _box[0] = lp_p
+                                return a_o, lp_b, None
+                            ex_kw["explore"] = _macro_ex
+                            lp_pi_override = lp_box
                     if breaker is None:
                         a, logp, value = runner.sample(x, **ex_kw)
                     else:                               # obs is still this step's (the env steps below)
@@ -3099,7 +3126,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     store.values[t] = value.cpu().numpy()
                     store.valid[t] = valid
                     if macro_mc is not None:
-                        macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid)
+                        lp_pi_np = lp_pi_override[0].cpu().numpy() if (lp_pi_override is not None and lp_pi_override[0] is not None) else store.logp[t]
+                        macro_mc.record_before_step(obs, store.actions[t], lp_pi_np, store.values[t], valid, beh_logp=store.logp[t])
                     t1 = time.monotonic()
                     obs, rew, term, trunc, status, info = env.step(a_np)
                     t2 = time.monotonic()
@@ -3293,6 +3321,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     ent_coef=ent_now if ent_sched else cfg.ent_coef,
                     max_grad_norm=cfg.max_grad_norm,
                     lr_scale=float(cfg.macro_mc_lr_scale),
+                    macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
                 )
             if ema_state is not None:
                 ema_n += 1
@@ -3477,7 +3506,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     + (f" | mc n={int(mc_st['n'])} eps={int(mc_st['eps'])} w={int(mc_st['wins'])} "
                        + (f"grp={int(mc_st['groups'])} mix={int(mc_st['mixed'])} spr={mc_st['spread']:.2f} "
                           if mc_st.get('groups', 0) > 0 else "")
-                       + f"kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
+                       + f"ment={mc_st.get('ment', 0.0):.2f} kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
                        if mc_st is not None else "")
                     + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if device.type == "cuda" else ""))
 

@@ -566,10 +566,14 @@ def run_gauntlet_v6(args) -> None:
 
             s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
             grpo_w = float(getattr(args, "grpo_weight", 0.70))
+            in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
+            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.55
+            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.06
+            m_ent = 0.004 if in_final_polish else 0.012
             print(
-                f"\n[FOOL-V7.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V7.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=4096) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=4096,m_ent={m_ent:.3f},T={m_temp:.2f},eps={m_eps:.2f}) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
@@ -651,6 +655,9 @@ def run_gauntlet_v6(args) -> None:
                 "ema_decay": 0.992,
                 "macro_mc_lr_scale": mc_lr_scale,
                 "macro_mc_grpo_weight": grpo_w,
+                "macro_explore_temp": m_temp,
+                "macro_explore_eps": m_eps,
+                "macro_mc_ent_coef": m_ent,
                 # Built-in Honest Paired Fight EI (active on ei rounds!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,
