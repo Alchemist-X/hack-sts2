@@ -478,9 +478,9 @@ def run_gauntlet_v6(args) -> None:
             dual_clip = 2.0
             acq_on = (asc == 0) and (not boss_wall)
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
-            win_b, boss_b, boss_hp_b = (3.0, 0.40, 0.25) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
+            win_b, boss_b, boss_hp_b = (5.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.22
+            mc_lr_scale = 0.25
             ppo_epochs = 2 if (not is_scratch) else 1
             wu_resume = 10 if weights_only_resume else 5
             if is_scratch:
@@ -523,18 +523,18 @@ def run_gauntlet_v6(args) -> None:
                     mode = "harvest"
                     if asc >= 5:
                         if not boss_wall:
-                            # Early A5/A8/A9/A10 transfer: 2-epoch PPO + dedicated boss3/boss2/boss rings + G=4 GRPO-Macro!
-                            lr, lr_min = 7.5e-5, 2.8e-5
-                            ent0, ent1 = 0.0034, 0.0016
+                            # Early A5/A8/A9/A10 transfer: smooth 2-epoch PPO + dedicated boss3/boss2/boss rings + G=4 GRPO-Macro!
+                            lr, lr_min = 4.5e-5, 1.8e-5
+                            ent0, ent1 = 0.0024, 0.0012
                             harvest_spec = "boss3:1024,boss2:512,boss:512"
                             harvest_share = 0.35
                         else:
-                            # High-prog A5/A8/A9/A10 Boss wall (v7.0 2-Epoch Trust-Region PPO + Dedicated boss3 + G=4 GRPO):
-                            # - 2-epoch PPO extracts 2x gradient updates/rollout (kl~0.003-0.005 instead of sleepy 0.0012!)
-                            # - Dedicated boss3:1024 gives 3-5x more Act 3 Boss & A10 Double-Boss drilling while keeping 62% full-run GRPO!
-                            # - True-budget ent annealing (0.0028->0.0014) + pure unshaped rewards + gentle 2-step Macro-MC!
-                            lr, lr_min = (6.5e-5, 2.5e-5) if best_val_wr < 0.35 else (5.0e-5, 1.8e-5)
-                            ent0, ent1 = (0.0028, 0.0014) if best_val_wr < 0.35 else (0.0022, 0.0010)
+                            # High-prog A5/A8/A9/A10 Boss wall (v7.1 Anti-Sawtooth Precision + Victory-Maximizing Scaling):
+                            # - Eliminates v7.0's 6.5e-5 ep=2 valley-bounce (which spiked u3050=23/128 at low LR then bounced to 13/128!)
+                            # - Smooth precision LR (3.5e-5->1.2e-5, ep=2 -> kl~0.0018-0.0028) + crisp ent (0.0018->0.0009 -> ent~0.20-0.25)
+                            # - Victory-maximizing win_bonus=5.0 (4.7x Win vs F48-death ratio) + boss3:1024 + G=4 GRPO-Macro!
+                            lr, lr_min = (3.5e-5, 1.2e-5) if best_val_wr < 0.35 else (2.5e-5, 9.0e-6)
+                            ent0, ent1 = (0.0018, 0.0009) if best_val_wr < 0.35 else (0.0014, 0.0007)
                             harvest_spec = "boss3:1024,boss2:512,boss:512"
                             harvest_share = 0.38
                     elif boss_wall:
@@ -565,9 +565,9 @@ def run_gauntlet_v6(args) -> None:
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
             s_grp = max(1, int(getattr(args, "stream_group_size", 4)))
-            grpo_w = float(getattr(args, "grpo_weight", 0.65))
+            grpo_w = float(getattr(args, "grpo_weight", 0.70))
             print(
-                f"\n[FOOL-V7.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V7.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=4096) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
@@ -723,6 +723,7 @@ def run_gauntlet_v6(args) -> None:
             best_rnd_wr = -1.0
             best_rnd_prog = -1.0
             best_rnd_res = None
+            last_wr_val = -1.0
             eval_base = os.path.join(rnd_dir, "val_evals")
             for cname, cpath in cands:
                 try:
@@ -730,6 +731,8 @@ def run_gauntlet_v6(args) -> None:
                 except Exception as exc:
                     print(f"  [WARN] Skipping VAL candidate {cname} due to error: {exc}", flush=True)
                     continue
+                if cname == "last":
+                    last_wr_val = res["win_rate"]
                 sc = res["win_rate"] + 0.001 * res["mean_progress"]
                 if sc > (best_rnd_wr + 0.001 * best_rnd_prog):
                     best_rnd_wr = res["win_rate"]
@@ -779,13 +782,14 @@ def run_gauntlet_v6(args) -> None:
                 print(f"  >>> NEW {stage_key} BEST! val_wr={best_val_wr:.4f} val_prog={best_val_prog:.4f}", flush=True)
                 train_cur = ck_files[-1] if (ck_files and best_rnd_path == ck_files[-1]) else best_val_ckpt
             else:
-                # NEVER discard a productive round on 256-game eval noise (~+-3% SE)!
-                # Only roll back train_cur to best_val_ckpt on genuine regression (>4% WR AND >3% prog drop);
-                # otherwise continue forward from this round's end (ck_files[-1], preserving Adam moments & updates!).
+                # If EMA/Soup/best beat last by >= +2.5% WR (e.g. last overshot valley!), resume from best_rnd_path instead of overshot last!
                 regressed = (best_rnd_wr < best_val_wr - 0.04) and (best_rnd_prog < best_val_prog - 0.03)
                 if regressed and os.path.isfile(best_val_ckpt):
                     print(f"  [ROLLBACK] Round regressed ({best_rnd_wr:.4f}/{best_rnd_prog:.4f} vs best {best_val_wr:.4f}/{best_val_prog:.4f}); rolling train_cur back to best.", flush=True)
                     train_cur = best_val_ckpt
+                elif best_rnd_path and last_wr_val >= 0.0 and (best_rnd_wr >= last_wr_val + 0.025):
+                    train_cur = best_rnd_path
+                    print(f"  [VALLEY-SNAP] Resuming from superior EMA/Soup/best ({os.path.basename(str(train_cur))}, {best_rnd_wr:.4f} vs last {last_wr_val:.4f})!", flush=True)
                 else:
                     train_cur = ck_files[-1] if ck_files else (best_val_ckpt if os.path.isfile(best_val_ckpt) else train_cur)
                     print(f"  [CONTINUE] Keeping forward momentum from latest round checkpoint ({os.path.basename(str(train_cur))})!", flush=True)
