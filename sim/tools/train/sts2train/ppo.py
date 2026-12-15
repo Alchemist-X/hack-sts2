@@ -3060,6 +3060,12 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             log(f"winner_sil: bounded-KL ReST-EM Winner-SIL enabled "
                 f"(lr_scale={float(cfg.winner_sil_lr_scale):g}, beta_kl={float(cfg.winner_sil_beta_kl):g}, "
                 f"streams={'GreedyMacroWin+StochAct2+BossWin' if macro_gc_on else 'MacroWin+Act2+BossWin'})")
+        # Isolated Adam optimizer for Macro-MC & Winner-SIL (Fool v10.2): prevents auxiliary macro/imitation steps
+        # from corrupting PPO's Adam first/second moments (m_t, v_t) between updates!
+        opt_aux = (
+            torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
+            if (macro_mc is not None or winner_sil is not None) else None
+        )
         r_obj = None
         if shaper is not None:
             if ov is None:
@@ -3409,10 +3415,14 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             stats = torch.stack(stats).cpu().numpy() if stats else None
             if ei is not None:
                 ei.after_learning()
+            if opt_aux is not None:
+                cur_lr = opt.param_groups[0]["lr"]
+                for pg_aux in opt_aux.param_groups:
+                    pg_aux["lr"] = cur_lr
             mc_st = None
             if macro_mc is not None:
                 mc_st = macro_mc.step_update(
-                    model, opt, device,
+                    model, opt_aux if opt_aux is not None else opt, device,
                     amp=amp, clip=cfg.clip, dual_clip=cfg.dual_clip,
                     vf_coef=cfg.vf_coef, aux_coef=cfg.aux_coef,
                     ent_coef=ent_now if ent_sched else cfg.ent_coef,
@@ -3424,7 +3434,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             sil_st = None
             if winner_sil is not None:
                 sil_st = winner_sil.step_update(
-                    model, opt, device,
+                    model, opt_aux if opt_aux is not None else opt, device,
                     amp=amp,
                     max_grad_norm=cfg.max_grad_norm,
                     lr_scale=float(cfg.winner_sil_lr_scale),

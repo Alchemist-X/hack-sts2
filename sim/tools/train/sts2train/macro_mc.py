@@ -759,11 +759,12 @@ class MacroMCTracker:
                 surr = torch.minimum(s1, s2)
                 if dual_clip > 1.0:
                     surr = torch.where(adv_eff < 0.0, torch.maximum(surr, float(dual_clip) * adv_eff), surr)
-                # Strategic-only Victory-Contrastive PG: 0.0 PG on Free-Loot ClaimReward rows, full 1.0x on mixed win/loss groups!
+                # Strategic-only Victory-Contrastive PG (Fool v10.2 fix):
+                # Divide by `strat_den` (NOT `pg_mask_w.sum()`!) so mixed-group items stay at exact 1.0x scale
+                # while all-loss groups genuinely damp to 0.20x (fixes the 8x-20x gradient explosion when mix is small!).
                 pg_mask_w = pg_w * is_strat
-                pg_den = pg_mask_w.sum()
-                if float(pg_den.item()) > 1e-6:
-                    pg_loss = -(surr * pg_mask_w).sum() / pg_den
+                if float(strat_den.item()) > 0.5:
+                    pg_loss = -(surr * pg_mask_w).sum() / strat_den.clamp_min(1.0)
                 else:
                     pg_loss = -surr.mean() * 0.0
 

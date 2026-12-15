@@ -480,7 +480,7 @@ def run_gauntlet_v6(args) -> None:
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
             win_b, boss_b, boss_hp_b = (2.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.18 if (not is_scratch) else 0.25
+            mc_lr_scale = 0.25 if (not is_scratch) else 0.25
             ppo_epochs = 1
             wu_resume = 20 if weights_only_resume else 6
             if is_scratch:
@@ -578,10 +578,10 @@ def run_gauntlet_v6(args) -> None:
             m_temp = 1.0 if (is_scratch or in_final_polish) else 1.28
             m_eps = 0.0 if (is_scratch or in_final_polish) else 0.045
             m_ent = 0.003 if in_final_polish else 0.006
-            sil_lr_scale = 0.0 if is_scratch else (0.14 if in_final_polish else 0.16)
-            sil_beta_kl = 2.5
+            sil_lr_scale = 0.0 if is_scratch else (0.10 if in_final_polish else 0.12)
+            sil_beta_kl = 3.0
             print(
-                f"\n[FOOL-V10.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
+                f"\n[FOOL-V10.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
                 f"ep={ppo_epochs} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
                 f"winner_sil={sil_lr_scale:.2f}(beta_kl={sil_beta_kl:.1f},steps=2) "
