@@ -47,8 +47,8 @@ DEFAULT_STAGE_TARGETS_V6 = {
     0: 0.35,
     5: 0.35,
     7: 0.35,
-    8: 0.28,  # Master ToughEnemies + all 7 economy/curse/2-potion rules cleanly (~28% WR -> ~16-22% A9 entry!)
-    9: 0.38,  # Master DeadlyEnemies (100% of A10 combat!) so A10 DoubleBoss enters at ~22-30% WR!
+    8: 0.24,  # Master ToughEnemies + all 8 economy/curse/2-potion rules cleanly (~24% WR -> ~12-18% A9 entry!)
+    9: 0.34,  # Master DeadlyEnemies (100% of A10 combat!) so A10 DoubleBoss enters at ~20-28% WR!
     10: 0.54,  # 0.54 on fool-a10-ab-s512 so read-only final exam fool-a10-ab2-s512 clears >= 0.50 cleanly!
 }
 
@@ -478,7 +478,7 @@ def run_gauntlet_v6(args) -> None:
             dual_clip = 2.0
             acq_on = (asc == 0) and (not boss_wall)
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
-            win_b, boss_b, boss_hp_b = (5.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
+            win_b, boss_b, boss_hp_b = (5.0, 0.50, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
             mc_lr_scale = 0.65 if (not is_scratch) else 0.25
             ppo_epochs = 2 if (not is_scratch) else 1
@@ -523,19 +523,18 @@ def run_gauntlet_v6(args) -> None:
                     mode = "harvest"
                     if asc >= 5:
                         if not boss_wall:
-                            # Early A5/A8/A9/A10 transfer: smooth 2-epoch PPO + dedicated boss3/boss2/boss rings + G=4 GRPO-Macro!
+                            # Early A5/A8/A9/A10 transfer: smooth 2-epoch PPO + balanced boss3/boss2/boss rings + G=4 GRPO-Macro!
                             lr, lr_min = 4.5e-5, 1.8e-5
                             ent0, ent1 = 0.0024, 0.0012
-                            harvest_spec = "boss3:1024,boss2:512,boss:512"
+                            harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.35
                         else:
-                            # High-prog A5/A8/A9/A10 Boss wall (v7.1 Anti-Sawtooth Precision + Victory-Maximizing Scaling):
-                            # - Eliminates v7.0's 6.5e-5 ep=2 valley-bounce (which spiked u3050=23/128 at low LR then bounced to 13/128!)
-                            # - Smooth precision LR (3.5e-5->1.2e-5, ep=2 -> kl~0.0018-0.0028) + crisp ent (0.0018->0.0009 -> ent~0.20-0.25)
-                            # - Victory-maximizing win_bonus=5.0 (4.7x Win vs F48-death ratio) + boss3:1024 + G=4 GRPO-Macro!
+                            # High-prog A5/A8/A9/A10 Boss wall (v8.2 Closed-Loop Adaptive Decoupled Macro-GRPO + Balanced Boss2/Boss3):
+                            # - A8 funnel proved Act 2 Boss (17 deaths, 28.7% rem HP) is #1 killer vs Act 3 Boss (8 deaths, 60% WR!)
+                            # - Balanced boss3:768,boss2:768,boss:512 on A8/A9 (boss3:1024,boss2:768,boss:512 on A10 DoubleBoss!)
                             lr, lr_min = (3.5e-5, 1.2e-5) if best_val_wr < 0.35 else (2.5e-5, 9.0e-6)
                             ent0, ent1 = (0.0018, 0.0009) if best_val_wr < 0.35 else (0.0014, 0.0007)
-                            harvest_spec = "boss3:1024,boss2:512,boss:512"
+                            harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.38
                     elif boss_wall:
                         lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
@@ -572,9 +571,9 @@ def run_gauntlet_v6(args) -> None:
             m_eps = 0.0 if (is_scratch or in_final_polish) else 0.14
             m_ent = 0.005 if in_final_polish else 0.020
             print(
-                f"\n[FOOL-V8.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V8.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=8192,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f},T={m_temp:.2f},eps={m_eps:.2f}) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=8192,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.28,T={m_temp:.2f}->1.18,eps={m_eps:.2f}->0.025) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},copy0) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,

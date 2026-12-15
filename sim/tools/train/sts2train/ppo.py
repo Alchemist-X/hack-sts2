@@ -3103,11 +3103,17 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         if m_mask.any():
                             beh_box = [None]
                             ck_gpu = x["cand"][:, :, macro_cand_kind_col]
-                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=beh_box, _ck=ck_gpu):
+                            if macro_mc is not None:
+                                _t_eff, _e_eff = macro_mc.adaptive_explore_params(
+                                    float(cfg.macro_explore_temp), float(cfg.macro_explore_eps)
+                                )
+                            else:
+                                _t_eff, _e_eff = float(cfg.macro_explore_temp), float(cfg.macro_explore_eps)
+                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=beh_box, _ck=ck_gpu, _te=_t_eff, _ee=_e_eff):
                                 a_o, lp_b, lp_p = sample_macro_counterfactual(
                                     lg, a_, lp_, _mm,
-                                    temp=float(cfg.macro_explore_temp),
-                                    eps=float(cfg.macro_explore_eps),
+                                    temp=_te,
+                                    eps=_ee,
                                     cand_kind=_ck,
                                     strat_spec=macro_strat_spec,
                                 )

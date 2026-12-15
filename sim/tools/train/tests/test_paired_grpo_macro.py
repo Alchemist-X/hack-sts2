@@ -260,3 +260,25 @@ def test_strategic_macro_spec_free_loot_shield_and_card_skip():
         else:
             assert bool(act_b[i].item()), f"case {i}: expected active"
             assert np.array_equal(sup_b[i].numpy(), ref), f"case {i}: mask mismatch {sup_b[i].numpy()} vs {ref}"
+
+
+def test_adaptive_explore_params_closed_loop():
+    class _MinSpec:
+        aux_fields = ("is_combat",)
+
+    tr = MacroMCTracker(_MinSpec(), 4, ("aux",), 16, group_size=4)
+    # Frozen macro (ment=0.10 <= 0.12) -> full thaw (T=1.65, eps=0.14)
+    tr.last_ment = 0.10
+    t0, e0 = tr.adaptive_explore_params(1.65, 0.14)
+    assert abs(t0 - 1.65) < 1e-6 and abs(e0 - 0.14) < 1e-6
+    # Midpoint (ment=0.21) -> halfway
+    tr.last_ment = 0.21
+    tm, em = tr.adaptive_explore_params(1.65, 0.14)
+    assert 1.35 < tm < 1.48 and 0.07 < em < 0.095
+    # Fully thawed (ment=0.34 >= 0.30) -> crisp counterfactuals (T=1.18, eps=0.025)
+    tr.last_ment = 0.34
+    t1, e1 = tr.adaptive_explore_params(1.65, 0.14)
+    assert abs(t1 - 1.18) < 1e-6 and abs(e1 - 0.025) < 1e-6
+    # Polish mode (base_temp=1.0, base_eps=0.0) -> stays strictly 1.0 / 0.0!
+    tp, ep = tr.adaptive_explore_params(1.0, 0.0)
+    assert tp == 1.0 and ep == 0.0

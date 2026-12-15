@@ -345,6 +345,27 @@ class MacroMCTracker:
         self._c0_card_skip = 0
         self._c0_rest_smith = 0
         self._c0_rest_heal = 0
+        # Closed-loop EMA of strategic macro entropy (drives adaptive exploration T_eff/eps_eff!)
+        self.last_ment = 0.15
+
+    def adaptive_explore_params(
+        self,
+        base_temp: float,
+        base_eps: float,
+        *,
+        min_temp: float = 1.18,
+        min_eps: float = 0.025,
+        low_ment: float = 0.12,
+        high_ment: float = 0.30,
+    ) -> tuple[float, float]:
+        """Closed-loop exploration temperature & eps: full thaw when frozen (ment<=0.12), crisp when thawed (ment>=0.30)."""
+        span = max(1e-3, float(high_ment) - float(low_ment))
+        thaw = float(np.clip((float(high_ment) - self.last_ment) / span, 0.0, 1.0))
+        t_lo = min(float(base_temp), float(min_temp))
+        e_lo = min(float(base_eps), float(min_eps))
+        t_eff = t_lo + (float(base_temp) - t_lo) * thaw
+        e_eff = e_lo + (float(base_eps) - e_lo) * thaw
+        return t_eff, e_eff
 
     def reset_all(self, is_anchor: np.ndarray | None = None) -> None:
         self.cum_r.fill(0.0)
@@ -713,10 +734,10 @@ class MacroMCTracker:
                 # Huber Smooth-L1 value loss (beta=1.0, weight<=0.15) eliminates binary-win MSE trunk jolts!
                 vl = (w_cal * F.smooth_l1_loss(v_f, g_true, beta=1.0, reduction="none")).mean()
                 mc_vf_w = min(float(vf_coef), 0.15)
-                # Self-regulating strategic macro entropy: thaws frozen habits (< 0.20) at 1.0x, smoothly tapers to 0.0
-                # at target_ment=0.36 so Macro-GRPO sharpens around winning builds without ever over-smearing!
+                # Self-regulating strategic macro entropy: thaws frozen habits (< 0.16) at 1.0x, smoothly tapers to 0.0
+                # at golden-zone target_ment=0.28 so Macro-GRPO sharpens around winning builds without over-smearing!
                 mc_ent_base = max(float(macro_ent_coef), float(ent_coef))
-                ent_reg = float(np.clip((0.36 - float(ent.detach().item())) / 0.16, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
+                ent_reg = float(np.clip((0.28 - float(ent.detach().item())) / 0.12, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
                 mc_ent_w = mc_ent_base * ent_reg
                 loss = pg_loss + mc_vf_w * vl - mc_ent_w * ent
                 wb_val = 0.0
@@ -752,6 +773,8 @@ class MacroMCTracker:
         if n_done == 0:
             return None
         inv = 1.0 / float(n_done)
+        ment_cur = ment_sum * inv
+        self.last_ment = 0.7 * self.last_ment + 0.3 * ment_cur
         return {
             "n": float(n_tot),
             "eps": float(ep_cnt),
@@ -766,7 +789,7 @@ class MacroMCTracker:
             "g_mean": g_sum * inv,
             "v_mean": v_sum * inv,
             "win_frac": wf_sum * inv,
-            "ment": ment_sum * inv,
+            "ment": ment_cur,
             "c0_skip": c0_skip_rate,
             "c0_smith": c0_smith_rate,
         }
