@@ -118,6 +118,65 @@ class StrategicMacroSpec:
         self.always_strategic = frozenset(
             self.card_only_ids + self.shop_ids + self.rest_ids + self.map_ids + self.event_ids + self.prompt_ids
         )
+        # Compact GPU-ready lookup table: RunActionKind id -> group code (0=non-strategic, 1=card, 2=shop, 3=rest, 4=map, 5=event, 6=prompt)
+        n_kinds = max(len(names), 32)
+        lut = np.zeros(n_kinds, dtype=np.int64)
+        for gid, grp in ((1, self.card_only_ids), (2, self.shop_ids), (3, self.rest_ids),
+                         (4, self.map_ids), (5, self.event_ids), (6, self.prompt_ids)):
+            for ki in grp:
+                if 0 <= ki < n_kinds:
+                    lut[ki] = gid
+        self._lut_np = lut
+        self._lut_cache: dict[torch.device, torch.Tensor] = {}
+
+    def _lut_on(self, dev: torch.device) -> torch.Tensor:
+        t = self._lut_cache.get(dev)
+        if t is None:
+            t = torch.as_tensor(self._lut_np, dtype=torch.long, device=dev)
+            self._lut_cache[dev] = t
+        return t
+
+    def support_mask_batch_torch(
+        self,
+        ck: torch.Tensor,
+        a_pi: torch.Tensor,
+        legal: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Pure-GPU vectorized Free-Loot Shield + strategic peer mask (ZERO Python loops, ZERO GPU->CPU sync!).
+
+        Args:
+            ck: [M, C] int tensor of RunActionKind IDs.
+            a_pi: [M] long tensor of policy-chosen candidate indices.
+            legal: [M, C] bool tensor of legal candidates.
+        Returns:
+            (sup [M, C] bool strategic support mask, active [M] bool mask where |sup| >= 2).
+        """
+        dev = ck.device
+        lut = self._lut_on(dev)
+        K = lut.shape[0]
+        C = ck.shape[1]
+        ck_l = ck.long()
+        ck_c = ck_l.clamp(0, K - 1)
+        row_grp = lut[ck_c]
+        chosen_kind = ck_l.gather(1, a_pi.long().clamp(0, max(0, C - 1)).unsqueeze(1)).squeeze(1)
+        chosen_grp = lut[chosen_kind.clamp(0, K - 1)]
+
+        has_claim = (legal & (ck_l == self.claim)).any(dim=1) if self.claim >= 0 else torch.zeros(ck.shape[0], dtype=torch.bool, device=dev)
+        has_card = (legal & (row_grp == 1)).any(dim=1)
+        is_proc_row = (ck_l == self.proceed) if self.proceed >= 0 else torch.zeros_like(legal)
+        is_proc_chosen = (chosen_kind == self.proceed) if self.proceed >= 0 else torch.zeros(ck.shape[0], dtype=torch.bool, device=dev)
+
+        m_card_claim = (has_card & has_claim & (chosen_grp == 1)).unsqueeze(1)
+        m_card_skip = (has_card & (~has_claim) & ((chosen_grp == 1) | is_proc_chosen)).unsqueeze(1)
+        m_other = ((~has_card) & (chosen_grp >= 2)).unsqueeze(1)
+
+        sup_card_claim = legal & (row_grp == 1)
+        sup_card_skip = legal & ((row_grp == 1) | is_proc_row)
+        sup_other = legal & (row_grp == chosen_grp.unsqueeze(1))
+
+        sup = (m_card_claim & sup_card_claim) | (m_card_skip & sup_card_skip) | (m_other & sup_other)
+        active = sup.sum(dim=1) >= 2
+        return sup, active
 
     def support_mask_row(self, kinds_row: np.ndarray, chosen_kind: int, legal_row: np.ndarray) -> np.ndarray | None:
         """Return bool mask of strategic peer candidates for one slot, or None if slot is free-loot / non-strategic."""
@@ -143,12 +202,12 @@ class StrategicMacroSpec:
 
     def is_row_strategic(self, kinds_row: np.ndarray, cn: int, chosen_kind: int) -> bool:
         """True iff this non-combat decision is a genuine strategic choice (eligible for dedicated macro entropy)."""
-        ks = kinds_row[:cn]
         if chosen_kind in self.always_strategic:
             return True
         if self.proceed >= 0 and chosen_kind == self.proceed and self.card_only_ids:
+            ks = kinds_row[:cn]
             has_claim = (self.claim >= 0) and bool(np.any(ks == self.claim))
-            has_card = bool(np.any(np.isin(ks, self.card_only_ids)))
+            has_card = bool(np.any(self._lut_np[np.clip(ks, 0, len(self._lut_np) - 1)] == 1))
             return has_card and (not has_claim)
         return False
 
@@ -161,12 +220,13 @@ def sample_macro_counterfactual(
     *,
     temp: float = 1.55,
     eps: float = 0.06,
-    cand_kind: np.ndarray | None = None,
+    cand_kind: np.ndarray | torch.Tensor | None = None,
     strat_spec: StrategicMacroSpec | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Sample softened + eps-floored macro behavior draws ONLY on `macro_mask` slots (never in combat!).
 
-    When `cand_kind` and `strat_spec` are supplied (Fool v8.0+), enforces the 100% Free-Loot Shield:
+    When `cand_kind` and `strat_spec` are supplied (Fool v8.0+), enforces the 100% Free-Loot Shield
+    using pure-GPU vectorized tensor ops (v8.1: zero Python loops, zero GPU->CPU sync!):
       - Only perturbs slots where `a_pi` is a genuine strategic action (CardDraft / Shop / RestSite / Map / Event / Prompt).
       - Restricts softened + eps sampling strictly to legal peers within the same strategic group
         (so free gold/relics/chests are NEVER skipped, RestSite NEVER skips resting, and CardDraft cleanly explores Skip!).
@@ -181,41 +241,35 @@ def sample_macro_counterfactual(
     idx_t = torch.as_tensor(idxs, dtype=torch.long, device=dev)
     lg = logits.index_select(0, idx_t).float()
     legal = lg > -1e8
+    C = lg.shape[1]
 
     if cand_kind is not None and strat_spec is not None:
-        a_sub_pi = a_pi.index_select(0, idx_t).detach().cpu().numpy()
-        legal_np = legal.detach().cpu().numpy()
-        C = lg.shape[1]
-        ck_sub = cand_kind[idxs, :C]
-        active_pos: list[int] = []
-        sup_rows: list[np.ndarray] = []
-        for pos in range(len(idxs)):
-            ak_i = int(a_sub_pi[pos])
-            if ak_i < 0 or ak_i >= C:
-                continue
-            sup = strat_spec.support_mask_row(ck_sub[pos], int(ck_sub[pos, ak_i]), legal_np[pos])
-            if sup is not None:
-                active_pos.append(pos)
-                sup_rows.append(sup)
-        if not active_pos:
-            return a_pi, logp_pi, logp_pi
-        act_t = torch.as_tensor(active_pos, dtype=torch.long, device=dev)
-        idxs = idxs[active_pos]
-        idx_t = torch.as_tensor(idxs, dtype=torch.long, device=dev)
-        lg_full = lg.index_select(0, act_t)
-        legal_full = legal.index_select(0, act_t)
-        sup_t = torch.as_tensor(np.stack(sup_rows, axis=0), dtype=torch.bool, device=dev)
-        n_sup = sup_t.sum(dim=-1, keepdim=True).clamp_min(1)
-        lg_t = torch.where(sup_t, lg_full / max(float(temp), 1e-3), torch.full_like(lg_full, -1e9))
-        p_soft = F.softmax(lg_t, dim=-1) * sup_t.float()
-        p_unif = sup_t.float() / n_sup.float()
+        a_sub_pi = a_pi.index_select(0, idx_t)
+        lp_sub_pi = logp_pi.index_select(0, idx_t)
+        if isinstance(cand_kind, torch.Tensor):
+            ck_sub = cand_kind.index_select(0, idx_t)[:, :C]
+            if ck_sub.device != dev:
+                ck_sub = ck_sub.to(dev)
+        else:
+            ck_sub = torch.as_tensor(cand_kind[idxs, :C], dtype=torch.long, device=dev)
+        sup_t, active = strat_spec.support_mask_batch_torch(ck_sub, a_sub_pi, legal)
+        # Safe support for inactive rows so softmax/Categorical never divides by 0 (results masked out via torch.where!)
+        safe_sup = torch.where(active.unsqueeze(1), sup_t, legal)
+        n_sup = safe_sup.sum(dim=-1, keepdim=True).clamp_min(1)
+        lg_t = torch.where(safe_sup, lg / max(float(temp), 1e-3), torch.full_like(lg, -1e9))
+        p_soft = F.softmax(lg_t, dim=-1) * safe_sup.float()
+        p_unif = safe_sup.float() / n_sup.float()
         e = float(np.clip(eps, 0.0, 0.5))
-        p_beh = ((1.0 - e) * p_soft + e * p_unif) * sup_t.float()
+        p_beh = ((1.0 - e) * p_soft + e * p_unif) * safe_sup.float()
         p_beh = p_beh / p_beh.sum(dim=-1, keepdim=True).clamp_min(1e-12)
-        a_sub = torch.distributions.Categorical(probs=p_beh, validate_args=False).sample()
-        lp_beh_sub = p_beh.gather(1, a_sub.unsqueeze(1)).squeeze(1).clamp_min(1e-12).log()
-        lp_pi_all = F.log_softmax(torch.where(legal_full, lg_full, torch.full_like(lg_full, -1e9)), dim=-1)
-        lp_pi_sub = lp_pi_all.gather(1, a_sub.unsqueeze(1)).squeeze(1)
+        a_draw = torch.distributions.Categorical(probs=p_beh, validate_args=False).sample()
+        lp_beh_draw = p_beh.gather(1, a_draw.unsqueeze(1)).squeeze(1).clamp_min(1e-12).log()
+        lp_pi_all = F.log_softmax(torch.where(legal, lg, torch.full_like(lg, -1e9)), dim=-1)
+        lp_pi_draw = lp_pi_all.gather(1, a_draw.unsqueeze(1)).squeeze(1)
+
+        a_sub = torch.where(active, a_draw, a_sub_pi)
+        lp_beh_sub = torch.where(active, lp_beh_draw.to(lp_sub_pi.dtype), lp_sub_pi)
+        lp_pi_sub = torch.where(active, lp_pi_draw.to(lp_sub_pi.dtype), lp_sub_pi)
     else:
         n_legal = legal.sum(dim=-1, keepdim=True).clamp_min(1)
         lg_t = torch.where(legal, lg / max(float(temp), 1e-3), torch.full_like(lg, -1e9))
@@ -339,7 +393,7 @@ class MacroMCTracker:
                 is_strat = ss.is_row_strategic(ks_i, cn_i, ck_i)
                 # Copy-0 pure on-policy behavior telemetry (card skip% & rest smith%)
                 if self.group_size <= 1 or (ii % self.group_size == 0):
-                    has_card = bool(np.any(np.isin(ks_i, ss.card_only_ids))) if ss.card_only_ids else False
+                    has_card = bool(np.any(ss._lut_np[np.clip(ks_i, 0, len(ss._lut_np) - 1)] == 1)) if ss.card_only_ids else False
                     has_claim = (ss.claim >= 0) and bool(np.any(ks_i == ss.claim))
                     if has_card and not has_claim:
                         if ck_i in (ss.tcard, ss.pcard):
@@ -659,8 +713,11 @@ class MacroMCTracker:
                 # Huber Smooth-L1 value loss (beta=1.0, weight<=0.15) eliminates binary-win MSE trunk jolts!
                 vl = (w_cal * F.smooth_l1_loss(v_f, g_true, beta=1.0, reduction="none")).mean()
                 mc_vf_w = min(float(vf_coef), 0.15)
-                # Dedicated macro-only entropy keeps card/map/shop/rest/event fluid WITHOUT touching combat entropy!
-                mc_ent_w = max(float(macro_ent_coef), float(ent_coef))
+                # Self-regulating strategic macro entropy: thaws frozen habits (< 0.20) at 1.0x, smoothly tapers to 0.0
+                # at target_ment=0.36 so Macro-GRPO sharpens around winning builds without ever over-smearing!
+                mc_ent_base = max(float(macro_ent_coef), float(ent_coef))
+                ent_reg = float(np.clip((0.36 - float(ent.detach().item())) / 0.16, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
+                mc_ent_w = mc_ent_base * ent_reg
                 loss = pg_loss + mc_vf_w * vl - mc_ent_w * ent
                 wb_val = 0.0
                 if heads is not None and "win_logit" in heads:

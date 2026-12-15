@@ -232,3 +232,31 @@ def test_strategic_macro_spec_free_loot_shield_and_card_skip():
     # 4. macro_ppo_pg_weight defaults to 1.0 and is NOT inherited across resumes!
     cfg = resolve_config({"out": "/tmp/t_v80"}, base={"macro_ppo_pg_weight": 0.0})
     assert cfg.macro_ppo_pg_weight == 1.0
+
+    # 5. Exact bit-for-bit equivalence of vectorized support_mask_batch_torch vs reference support_mask_row!
+    open_chest = _FullSpec.enum_names["RunActionKind"].index("OpenChest")
+    take_rel = _FullSpec.enum_names["RunActionKind"].index("TakeTreasureRelic")
+    skip_rel = _FullSpec.enum_names["RunActionKind"].index("SkipTreasureRelic")
+    cases = [
+        # (kinds, legal, chosen_idx)
+        ([ss.claim, ss.tcard, ss.tcard, ss.proceed], [True, True, True, True], 0),   # ClaimReward -> Free-Loot Shield (None)
+        ([ss.claim, ss.tcard, ss.tcard, ss.proceed], [True, True, True, True], 1),   # TakeRewardCard w/ ClaimReward -> card-only (no Proceed!)
+        ([ss.tcard, ss.tcard, ss.tcard, ss.proceed], [True, True, True, True], 0),   # CardDraft no Claim -> cards + Skip!
+        ([ss.tcard, ss.tcard, ss.tcard, ss.proceed], [True, True, True, True], 3),   # Chose Skip no Claim -> cards + Skip!
+        ([ss.buy, ss.buy, ss.leave_shop, 3], [True, True, True, False], 0),          # Shop w/ masked DiscardPotion -> Buy + LeaveShop
+        ([ss.rest, ss.rest, leave_rest, 0], [True, True, True, False], 0),           # RestSite -> ChooseRestOption only (no LeaveRestSite!)
+        ([open_chest, take_rel, skip_rel, 0], [True, True, True, False], 1),         # Treasure -> Free-Loot Shield (None)
+        ([ss.travel, ss.travel, 3, 0], [True, True, False, False], 0),               # Map -> Travel only
+        ([ss.event, ss.event, ss.event, 0], [True, False, False, False], 0),         # Only 1 legal event -> inactive!
+    ]
+    ck_b = torch.tensor([c[0] for c in cases], dtype=torch.long)
+    leg_b = torch.tensor([c[1] for c in cases], dtype=torch.bool)
+    api_b = torch.tensor([c[2] for c in cases], dtype=torch.long)
+    sup_b, act_b = ss.support_mask_batch_torch(ck_b, api_b, leg_b)
+    for i, (ks, lg_r, ci) in enumerate(cases):
+        ref = ss.support_mask_row(np.array(ks, dtype=np.int32), int(ks[ci]), np.array(lg_r, dtype=bool))
+        if ref is None:
+            assert not bool(act_b[i].item()), f"case {i}: expected inactive"
+        else:
+            assert bool(act_b[i].item()), f"case {i}: expected active"
+            assert np.array_equal(sup_b[i].numpy(), ref), f"case {i}: mask mismatch {sup_b[i].numpy()} vs {ref}"

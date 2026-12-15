@@ -3102,8 +3102,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                             m_mask = m_mask & macro_mc.fresh_ok
                         if m_mask.any():
                             beh_box = [None]
-                            ck_snap = obs["cand"][:, :, macro_cand_kind_col]
-                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=beh_box, _ck=ck_snap):
+                            ck_gpu = x["cand"][:, :, macro_cand_kind_col]
+                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _box=beh_box, _ck=ck_gpu):
                                 a_o, lp_b, lp_p = sample_macro_counterfactual(
                                     lg, a_, lp_, _mm,
                                     temp=float(cfg.macro_explore_temp),
