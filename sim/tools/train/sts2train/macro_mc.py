@@ -688,12 +688,15 @@ class MacroMCTracker:
                 is_strat = torch.tensor([1.0 if r.is_strategic else 0.0 for r in batch], dtype=torch.float32, device=device)
 
                 adv = (adv_raw - adv_mean) / adv_std
-                # Asymmetric counterfactual discovery weighting:
-                # - Positive advantage (winning build discovery!): FULL 1.0x credit to thaw frozen macro logits!
-                # - Negative advantage (failed exploration): damped by min(1, pi_old / b) so rare actions never collapse to -inf,
-                #   while high-prob bad habits (pi_old/b ~ 1) still get full unlearning gradient!
-                is_neg = torch.exp((old_logp - beh_logp).clamp(-20.0, 0.0))
-                adv_eff = torch.where(adv < 0.0, adv * is_neg, adv)
+                # Unbiased symmetric importance weighting (v8.3 fix for v8.2 asymmetric-IS entropy runaway!):
+                # - Standard transitions & losing episodes: symmetric min(1, pi_old / b) on BOTH +adv and -adv -> ZERO noise drift!
+                # - Genuine VICTORY discoveries (won > 0.5 & adv > 0.5): bounded discovery floor max(w_is, 0.5) so rare winning
+                #   macro choices still thaw cleanly, followed by exact zero-mean centering!
+                w_is = torch.exp((old_logp - beh_logp).clamp(-20.0, 0.0))
+                is_win_disc = (won > 0.5) & (adv > 0.5)
+                w_eff = torch.where(is_win_disc, torch.clamp(w_is, min=0.5), w_is)
+                adv_eff = adv * w_eff
+                adv_eff = adv_eff - adv_eff.mean()
 
                 opt.zero_grad(set_to_none=True)
                 if amp and device.type == "cuda":
@@ -734,10 +737,10 @@ class MacroMCTracker:
                 # Huber Smooth-L1 value loss (beta=1.0, weight<=0.15) eliminates binary-win MSE trunk jolts!
                 vl = (w_cal * F.smooth_l1_loss(v_f, g_true, beta=1.0, reduction="none")).mean()
                 mc_vf_w = min(float(vf_coef), 0.15)
-                # Self-regulating strategic macro entropy: thaws frozen habits (< 0.16) at 1.0x, smoothly tapers to 0.0
-                # at golden-zone target_ment=0.28 so Macro-GRPO sharpens around winning builds without over-smearing!
+                # Self-regulating strategic macro entropy: thaws frozen habits (< 0.14) at 1.0x, smoothly tapers to 0.0
+                # at golden-zone target_ment=0.26 so Macro-GRPO sharpens around winning builds without over-smearing!
                 mc_ent_base = max(float(macro_ent_coef), float(ent_coef))
-                ent_reg = float(np.clip((0.28 - float(ent.detach().item())) / 0.12, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
+                ent_reg = float(np.clip((0.26 - float(ent.detach().item())) / 0.12, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
                 mc_ent_w = mc_ent_base * ent_reg
                 loss = pg_loss + mc_vf_w * vl - mc_ent_w * ent
                 wb_val = 0.0

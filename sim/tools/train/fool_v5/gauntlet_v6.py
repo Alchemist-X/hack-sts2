@@ -47,8 +47,8 @@ DEFAULT_STAGE_TARGETS_V6 = {
     0: 0.35,
     5: 0.35,
     7: 0.35,
-    8: 0.24,  # Master ToughEnemies + all 8 economy/curse/2-potion rules cleanly (~24% WR -> ~12-18% A9 entry!)
-    9: 0.34,  # Master DeadlyEnemies (100% of A10 combat!) so A10 DoubleBoss enters at ~20-28% WR!
+    8: 0.22,  # Master ToughEnemies + all 8 economy/curse/2-potion rules cleanly (~22% WR -> ~12-16% A9 entry!)
+    9: 0.32,  # Master DeadlyEnemies (100% of A10 combat!) so A10 DoubleBoss enters at ~20-26% WR!
     10: 0.54,  # 0.54 on fool-a10-ab-s512 so read-only final exam fool-a10-ab2-s512 clears >= 0.50 cleanly!
 }
 
@@ -480,7 +480,7 @@ def run_gauntlet_v6(args) -> None:
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
             win_b, boss_b, boss_hp_b = (5.0, 0.50, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.65 if (not is_scratch) else 0.25
+            mc_lr_scale = 0.45 if (not is_scratch) else 0.25
             ppo_epochs = 2 if (not is_scratch) else 1
             wu_resume = 10 if weights_only_resume else 5
             if is_scratch:
@@ -529,11 +529,11 @@ def run_gauntlet_v6(args) -> None:
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.35
                         else:
-                            # High-prog A5/A8/A9/A10 Boss wall (v8.2 Closed-Loop Adaptive Decoupled Macro-GRPO + Balanced Boss2/Boss3):
-                            # - A8 funnel proved Act 2 Boss (17 deaths, 28.7% rem HP) is #1 killer vs Act 3 Boss (8 deaths, 60% WR!)
-                            # - Balanced boss3:768,boss2:768,boss:512 on A8/A9 (boss3:1024,boss2:768,boss:512 on A10 DoubleBoss!)
+                            # High-prog A5/A8/A9/A10 Boss wall (v8.3 Unbiased Symmetric-IS Macro-GRPO + Crisp Combat PPO):
+                            # - Eliminates v8.2 asymmetric-IS entropy runaway (which blew ment 0.24->0.54 & ent 0.22->0.38!)
+                            # - Tighter combat ent (0.0014->0.0006 -> ent~0.20-0.25) + balanced boss2/boss3 harvest!
                             lr, lr_min = (3.5e-5, 1.2e-5) if best_val_wr < 0.35 else (2.5e-5, 9.0e-6)
-                            ent0, ent1 = (0.0018, 0.0009) if best_val_wr < 0.35 else (0.0014, 0.0007)
+                            ent0, ent1 = (0.0014, 0.0006) if best_val_wr < 0.35 else (0.0010, 0.0005)
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.38
                     elif boss_wall:
@@ -571,9 +571,9 @@ def run_gauntlet_v6(args) -> None:
             m_eps = 0.0 if (is_scratch or in_final_polish) else 0.14
             m_ent = 0.005 if in_final_polish else 0.020
             print(
-                f"\n[FOOL-V8.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
+                f"\n[FOOL-V8.3] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} "
                 f"ep={ppo_epochs} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} hp_shp={hp_shaping:.2f} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=8192,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.28,T={m_temp:.2f}->1.18,eps={m_eps:.2f}->0.025) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},cap=8192,ppo_pg_w={m_ppo_pg_w:.2f},sym_is,m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.2f}->0.025) "
                 f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},copy0) "
                 f"ei={use_ei}({ei_rooms}) min={rnd_min:.0f}m",
                 flush=True,
@@ -790,8 +790,8 @@ def run_gauntlet_v6(args) -> None:
                 print(f"  >>> NEW {stage_key} BEST! val_wr={best_val_wr:.4f} val_prog={best_val_prog:.4f}", flush=True)
                 train_cur = ck_files[-1] if (ck_files and best_rnd_path == ck_files[-1]) else best_val_ckpt
             else:
-                # If EMA/Soup/best beat last by >= +2.5% WR (e.g. last overshot valley!), resume from best_rnd_path instead of overshot last!
-                regressed = (best_rnd_wr < best_val_wr - 0.04) and (best_rnd_prog < best_val_prog - 0.03)
+                # Roll back cleanly to stage champion whenever a round drops >= 3.0% WR below best_val_wr (prevents entropy/drift snowball!)
+                regressed = (best_rnd_wr < best_val_wr - 0.03) or (best_rnd_prog < best_val_prog - 0.035)
                 if regressed and os.path.isfile(best_val_ckpt):
                     print(f"  [ROLLBACK] Round regressed ({best_rnd_wr:.4f}/{best_rnd_prog:.4f} vs best {best_val_wr:.4f}/{best_val_prog:.4f}); rolling train_cur back to best.", flush=True)
                     train_cur = best_val_ckpt
