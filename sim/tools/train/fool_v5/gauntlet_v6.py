@@ -485,7 +485,7 @@ def run_gauntlet_v6(args) -> None:
             dual_clip = 2.0
             acq_on = (asc == 0) and (not boss_wall)
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
-            win_b, boss_b, boss_hp_b = (2.0, 0.35, 0.25) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
+            win_b, boss_b, boss_hp_b = (2.5, 0.50, 0.25) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
             mc_lr_scale = 0.18 if (not is_scratch) else 0.25
             ppo_epochs = 1
@@ -502,7 +502,7 @@ def run_gauntlet_v6(args) -> None:
             elif asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44):
                 mode = f"polish_s{polish_streak}"
                 acq_on = False  # Pure Win + Protocol maximization in A10 polish!
-                win_b, boss_b, boss_hp_b = 2.0, 0.35, 0.25
+                win_b, boss_b, boss_hp_b = 2.5, 0.50, 0.25
                 if polish_streak == 0:
                     lr, lr_min = 3.5e-5, 1.2e-5
                     ent0, ent1 = 0.0022, 0.0012
@@ -546,7 +546,7 @@ def run_gauntlet_v6(args) -> None:
                     if run_ei_now:
                         use_ei = True
                         ei_rooms = "boss"
-                        ei_coef = 0.25
+                        ei_coef = 0.35
                         ei_grad_cap = 0.25
                 elif boss_wall:
                     lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
@@ -589,7 +589,7 @@ def run_gauntlet_v6(args) -> None:
                 f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},sym_is,pg_ctr,ckl_beta={m_comb_kl_beta:.1f},ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
                 f"winner_sil=OFF win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
-                f"ei={use_ei}({ei_rooms},allow_h=True,ns_beta={ei_ns_beta:.1f},late_bias={ei_late_bias},coef={ei_coef},mix=0.25,share=0.22,ramp=15) min={rnd_min:.0f}m",
+                f"ei={use_ei}({ei_rooms},allow_h=True,ns_beta={ei_ns_beta:.1f},late_bias={ei_late_bias},coef={ei_coef},mix=0.25,share=0.30,ramp=10) min={rnd_min:.0f}m",
                 flush=True,
             )
 
@@ -688,14 +688,14 @@ def run_gauntlet_v6(args) -> None:
                 "ei_batch_states": 16 if hw["envs"] <= 1024 else 32,
                 "ei_k": 6,
                 "ei_r": 8,
-                "ei_share": 0.22,
+                "ei_share": 0.30,
                 "ei_mix": 0.25,
                 "ei_shrink": 1.0,
                 "ei_coef": ei_coef,
                 "ei_start_update": upd_start + critic_wu,
-                "ei_ramp": 15,
+                "ei_ramp": 10,
                 "ei_grad_cap": ei_grad_cap,
-                "ei_gain_audit": 0.20,
+                "ei_gain_audit": 0.15,
                 "ei_gate_min": 150,
                 "ei_seed": seed_i + 777,
                 # Runtime & eval

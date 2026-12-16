@@ -3586,7 +3586,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     try:
                         for pg_a, blr in zip(opt_aux.param_groups, orig_aux_lrs):
                             pg_a["lr"] = blr * ei_lr_s
-                        for _k_ei in sorted(ei_plan)[:4]:
+                        for _k_ei in sorted(ei_plan)[:6]:
                             ids_ei = ei_plan[_k_ei]
                             t_ei_s = time.monotonic()
                             eb = ei.learn_batch(ids_ei)
