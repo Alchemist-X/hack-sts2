@@ -294,34 +294,14 @@ def _detect_gpu_batch_cfg(device_str: str, max_threads: int) -> dict:
         name = torch.cuda.get_device_name(0)
         if vram_gb >= 70.0:
             # RTX PRO 6000 Blackwell (96GB) / H100 (80GB) / A100-80GB: full speed, zero grad_ckpt!
-            del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-    return {"envs": 2048, "rollout": 64, "minibatch": 4096, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
+            return {"envs": 2048, "rollout": 64, "minibatch": 4096, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
         if vram_gb >= 35.0:
             # A100-40GB: full 2048x64 batch with mb=2048 & grad_ckpt=False (~14GB VRAM, 3x faster compile, 30% faster upd!)
-            del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-    return {"envs": 2048, "rollout": 64, "minibatch": 2048, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
+            return {"envs": 2048, "rollout": 64, "minibatch": 2048, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
         if vram_gb >= 20.0:
             # L4 (22-24GB): 1024x64 batch, mb=1024 & grad_ckpt=False (~8.5GB VRAM -> 5x faster compile, +55% sps!)
-            del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-    return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
-        del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-    return {"envs": 256, "rollout": 64, "minibatch": 512, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
-    del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+            return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
+        return {"envs": 256, "rollout": 64, "minibatch": 512, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
     return {"envs": 64, "rollout": 32, "minibatch": 256, "grad_ckpt": False, "vram_gb": 0.0, "name": device_str}
 
 
