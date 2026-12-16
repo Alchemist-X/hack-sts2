@@ -228,7 +228,7 @@ def sample_macro_counterfactual(
     cand_card_id: np.ndarray | torch.Tensor | None = None,
     ucb_card_bonus: torch.Tensor | None = None,
     ucb_card_deficit: torch.Tensor | None = None,
-    ucb_gap_frac: float = 0.92,
+    ucb_gap_frac: float = 0.85,
     ucb_slot_scale: np.ndarray | torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Sample softened + eps-floored macro behavior draws ONLY on `macro_mask` slots (never in combat!).
@@ -851,10 +851,10 @@ class MacroMCTracker:
                 #   sum(adv_eff * pg_mask_w) === 0 identically (zero win-oversampling or pg_w mean shift!).
                 w_is = torch.exp((old_logp - beh_logp).clamp(-20.0, 0.0))
                 if float(discovery_is_floor) > 0.0:
-                    # Positive-Discovery Revival (Fool v13.0): keep exact symmetric IS on negative advantages (never
-                    # over-penalize exploratory misses), while flooring IS on positive discoveries (adv > 0) so newly
-                    # discovered winning cards/upgrades/removals escape 0.00% logit collapse!
-                    w_is = torch.where(adv > 0.0, torch.clamp(w_is, min=float(discovery_is_floor)), w_is)
+                    # Strictly SYMMETRIC IS floor (Fool v13.2): flooring BOTH positive and negative advantages
+                    # identically guarantees E[w_is * A] === 0 for zero-mean noise (ZERO entropy bloat or deck bloat!)
+                    # while keeping live gradient on genuinely winning (+A) AND genuinely losing (-A) revived cards!
+                    w_is = torch.clamp(w_is, min=float(discovery_is_floor))
                 adv_eff = adv * w_is
                 pg_mask_w = pg_w * is_strat * w_cal
                 pg_w_sum = pg_mask_w.sum()
@@ -886,8 +886,9 @@ class MacroMCTracker:
                 strat_den = is_strat.sum()
                 ent = (ent_per * is_strat).sum() / strat_den.clamp_min(1.0) if float(strat_den.item()) > 0.5 else ent_per.mean()
 
-                # Strategic non-combat zero-mean legal logit spread + L2 regularization (Fool v13.1):
-                # melts fossilized -10..-18 A0 logit chasms back into a plastic range without flipping argmax or touching combat!
+                # Margin-Hinge Non-Combat Logit L2 (Fool v13.2):
+                # EXACTLY 0.000000 for all healthy logits within |lg - mean| <= 5.0 (ZERO entropy inflation!),
+                # gently melting ONLY fossilized -8..-18 A0 logit chasms back toward a plastic [-5, +5] margin!
                 lg_raw = logits.float()
                 legal_m = lg_raw > -1e8
                 legal_f = legal_m.float()
@@ -895,7 +896,8 @@ class MacroMCTracker:
                 lg_zero = torch.where(legal_m, lg_raw, torch.zeros_like(lg_raw))
                 lg_mean = lg_zero.sum(dim=-1, keepdim=True) / n_leg
                 lg_c = torch.where(legal_m, lg_zero - lg_mean, torch.zeros_like(lg_raw))
-                row_l2 = (lg_c * lg_c).sum(dim=-1) / n_leg.squeeze(-1)
+                lg_excess = F.relu(lg_c.abs() - 5.0)
+                row_l2 = (lg_excess * lg_excess).sum(dim=-1) / n_leg.squeeze(-1)
                 logit_l2_loss = (row_l2 * is_strat).sum() / strat_den.clamp_min(1.0) if float(strat_den.item()) > 0.5 else row_l2.mean()
                 with torch.no_grad():
                     lg_hi = torch.where(legal_m, lg_raw, torch.full_like(lg_raw, -1e9)).max(dim=-1).values

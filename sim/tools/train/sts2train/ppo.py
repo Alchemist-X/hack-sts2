@@ -3097,7 +3097,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         s_grp_eff = max(1, int(getattr(cfg, "stream_group_size", 1)))
         _n_on_pol = max(1, s_grp_eff // 4) if s_grp_eff > 1 else 1
         _ucb_boost = float(getattr(cfg, "macro_ucb_boost", 0.0))
-        _ucb_half = max(_n_on_pol + 1, _n_on_pol + max(1, (s_grp_eff - _n_on_pol) // 2))
+        _ucb_half = min(s_grp_eff, _n_on_pol + max(1, s_grp_eff // 4))
         ucb_slot_scale_np = np.where(
             ((np.arange(cfg.envs) % s_grp_eff) >= _n_on_pol) & ((np.arange(cfg.envs) % s_grp_eff) < _ucb_half),
             1.0, 0.0

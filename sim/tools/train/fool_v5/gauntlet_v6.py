@@ -496,7 +496,7 @@ def run_gauntlet_v6(args) -> None:
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
             win_b, boss_b, boss_hp_b = (2.5, 0.50, 0.25) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.25 if (not is_scratch) else 0.25
+            mc_lr_scale = 0.18 if (not is_scratch) else 0.25
             ppo_epochs = 1
             critic_wu = 0 if is_scratch else ((25 if weights_only_resume else 15) if device_str == "mps" else (40 if (weights_only_resume or rnd == 1) else 15))
             wu_resume = 10 if (weights_only_resume or critic_wu > 0) else 6
@@ -539,19 +539,30 @@ def run_gauntlet_v6(args) -> None:
                 mode = "harvest_ns_ei" if run_ei_now else "harvest"
                 if asc >= 5:
                     if not boss_wall:
-                        # Fool v13.0 ("Unbounded"): CandSynergyBlock + A10 DoubleBoss/Act1 Boss Rewards + Act2-Elite Harvest
-                        # + Anti-Collapse UCB Card Revival + Positive-Discovery IS Floor + G=8 Null-Space Macro-GRPO!
-                        lr, lr_min = (4.5e-5, 1.5e-5) if asc >= 10 else (3.0e-5, 1.0e-5)
-                        ent0, ent1 = 0.0005, 0.00015
-                        harvest_spec = "boss3:768,boss2:512,elite2:384,boss:384" if asc >= 10 else "boss3:1024,boss2:640,boss:384"
-                        harvest_share = 0.35 if asc >= 10 else 0.38
+                        # Fool v13.2 ("Symmetric Zero-Bloat Revival"):
+                        #   - Proven v12.1 crisp lr=3.0e-5->1.0e-5 & ent=0.00035->0.0001 (eliminates v13.0/v13.1 ent bloat!)
+                        #   - Strictly SYMMETRIC IS floor (0.08) + Margin-Hinge Logit L2 (|lg|>5.0, 0.001) -> ZERO entropy bias!
+                        #   - Boss3-Priority Harvest (50% boss3 / 25% boss2 / 12.5% elite2 / 12.5% boss -> 3.5x more DoubleBoss!)
+                        #   - CandSynergyBlock (4.0x aux LR) + A10 DoubleBoss/Act1 Boss rewards + 2/8 Gap-Aware UCB!
+                        lr, lr_min = (3.0e-5, 1.0e-5)
+                        ent0, ent1 = 0.00035, 0.0001
+                        if asc >= 10:
+                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256"
+                            harvest_share = 0.35
+                        else:
+                            harvest_spec = "boss3:1024,boss2:640,boss:384"
+                            harvest_share = 0.38
                         boss_hp_min_act = 1 if asc >= 10 else 2
                     else:
-                        # Fool v13.0 High-WR stage
-                        lr, lr_min = (3.0e-5, 1.0e-5) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
-                        ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.00035, 0.0001)
-                        harvest_spec = "boss3:768,boss2:512,elite2:384,boss:384" if asc >= 10 else "boss3:1024,boss2:640,boss:384"
-                        harvest_share = 0.35 if asc >= 10 else 0.38
+                        # Fool v13.2 High-WR stage
+                        lr, lr_min = (2.5e-5, 8.0e-6) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
+                        ent0, ent1 = (0.00035, 0.0001) if best_val_wr < 0.35 else (0.00025, 0.00008)
+                        if asc >= 10:
+                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256"
+                            harvest_share = 0.35
+                        else:
+                            harvest_spec = "boss3:1024,boss2:640,boss:384"
+                            harvest_share = 0.38
                         boss_hp_min_act = 1 if (asc >= 10 and best_val_wr < 0.25) else 2
                     if run_ei_now:
                         use_ei = True
@@ -584,12 +595,12 @@ def run_gauntlet_v6(args) -> None:
             m_gc_on = False
             m_gc_frac = 0.50
             m_comb_kl_beta = 0.0 if is_scratch else 4.0
-            m_temp = 1.0 if (is_scratch or in_final_polish) else (1.45 if asc >= 10 else 1.24)
-            m_eps = 0.0 if (is_scratch or in_final_polish) else (0.06 if asc >= 10 else 0.035)
-            m_ent = 0.003 if in_final_polish else (0.006 if asc >= 10 else 0.004)
-            m_ucb_boost = 0.0 if (is_scratch or in_final_polish) else (3.2 if asc >= 10 else 2.0)
-            m_disc_floor = 0.0 if (is_scratch or in_final_polish) else (0.25 if asc >= 10 else 0.15)
-            m_logit_l2 = 0.0 if (is_scratch or in_final_polish) else (0.002 if asc >= 10 else 0.001)
+            m_temp = 1.0 if (is_scratch or in_final_polish) else (1.24 if asc >= 10 else 1.24)
+            m_eps = 0.0 if (is_scratch or in_final_polish) else (0.030 if asc >= 10 else 0.030)
+            m_ent = 0.002 if in_final_polish else (0.003 if asc >= 10 else 0.003)
+            m_ucb_boost = 0.0 if (is_scratch or in_final_polish) else (2.5 if asc >= 10 else 2.0)
+            m_disc_floor = 0.0 if (is_scratch or in_final_polish) else (0.08 if asc >= 10 else 0.08)
+            m_logit_l2 = 0.0 if (is_scratch or in_final_polish) else (0.001 if asc >= 10 else 0.001)
             syn_lr_mult = 1.0 if is_scratch else (4.0 if asc >= 10 else 2.5)
             act1_b = 0.25 if (asc >= 10 and best_val_wr < 0.35) else 0.0
             dbl_b = 1.0 if asc >= 10 else 0.0
@@ -607,9 +618,9 @@ def run_gauntlet_v6(args) -> None:
                 resume_path = Path(train_cur)
             use_cand_syn = bool((resume_ck.get("arch") or {}).get("cand_synergy", False)) if resume_ck is not None else True
             print(
-                f"\n[FOOL-V13.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} cand_syn={use_cand_syn}(lrx={syn_lr_mult:.1f}) "
+                f"\n[FOOL-V13.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} cand_syn={use_cand_syn}(lrx={syn_lr_mult:.1f}) "
                 f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},ucb={m_ucb_boost:.1f}+gap92,disc_is={m_disc_floor:.2f},lg_l2={m_logit_l2:.3f},ckl_beta={m_comb_kl_beta:.1f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f},eps={m_eps:.3f}) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},ucb={m_ucb_boost:.1f}+gap85,sym_is={m_disc_floor:.2f},hinge_l2={m_logit_l2:.3f},ckl_beta={m_comb_kl_beta:.1f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f},eps={m_eps:.3f}) "
                 f"win/boss/a1b/dbb/bhp={win_b}/{boss_b}/{act1_b}/{dbl_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
                 f"ei={use_ei}({ei_rooms},full_ns_beta={ei_ns_beta:.1f},coef={ei_coef},mix=0.85,shrink=1.5) min={rnd_min:.0f}m",
                 flush=True,

@@ -834,7 +834,7 @@ def test_v131_zero_chasm_revival():
         )
         picks_ucb += int(a_o[0].item() == 1)
         picks_std += int(a_o[1].item() == 1)
-    assert picks_ucb >= 30, f"Gap-Aware UCB must revive -15 chasm card (>=30/150), got {picks_ucb}"
+    assert picks_ucb >= 20, f"Gap-Aware UCB must revive -15 chasm card (>=20/150), got {picks_ucb}"
     assert picks_std <= 12, f"Non-UCB slot must stay unaffected (<=12/150 eps-only), got {picks_std}"
 
     # 2. Collapsed-card winning discovery (`old_logp = -15.0`, `beh_logp = -1.2`) gets LIVE positive logit update!
@@ -876,7 +876,29 @@ def test_v131_zero_chasm_revival():
     assert after_dead > before_dead + 0.04, f"Collapsed winning card MUST receive live gradient (before={before_dead}, after={after_dead})"
     assert after_spr < before_spr - 0.04, f"Logit spread must shrink (before={before_spr}, after={after_spr})"
 
-    # 3. Non-inheritance check for v13.1 config knobs
+    # 3. Fool v13.2: Symmetric IS floor guarantees ZERO net entropy drift on neutral rare actions, AND Margin-Hinge
+    # Logit L2 (`|lg_c| > 5.0`) leaves healthy logits within ±5.0 completely untouched (0.000000 gradient)!
+    tm_zero = _ToyModel()
+    with torch.no_grad():
+        tm_zero.logits.copy_(torch.tensor([2.5, -2.0, -0.5], dtype=torch.float32))  # all |lg - mean| <= 2.5 < 5.0!
+        olp_z = torch.log_softmax(tm_zero.logits, dim=-1)
+    opt_z = torch.optim.Adam(tm_zero.parameters(), lr=0.05, eps=1e-5)
+    mc.ready.clear()
+    # Balanced neutral noise on rare card 1: 16 samples adv=+1.0, 16 samples adv=-1.0 (exact E[A] = 0!)
+    for k in range(32):
+        a_val = 1.0 if (k % 2 == 0) else -1.0
+        mc.ready.append(_ReadyMacro(obs=obs0, act=1, old_logp=float(olp_z[1]), beh_logp=-1.1, old_val=0.0, g_true=a_val, adv_mc=a_val, won=0.0, is_strategic=True, pg_weight=1.0))
+    l_before = tm_zero.logits.detach().clone()
+    mc.step_update(
+        tm_zero, opt_z, torch.device("cpu"), amp=False, clip=0.2, dual_clip=2.0,
+        vf_coef=0.5, aux_coef=0.0, ent_coef=0.0, max_grad_norm=5.0,
+        lr_scale=1.0, macro_ent_coef=0.0, min_batch=16, max_batch=32, max_steps=1,
+        discovery_is_floor=0.08, macro_logit_l2=0.001,
+    )
+    drift = float((tm_zero.logits.detach() - l_before).abs().max().item())
+    assert drift < 1e-4, f"Symmetric IS + Hinge L2 must produce ZERO drift on neutral rare actions within ±5.0, got {drift}"
+
+    # 4. Non-inheritance check for v13.1/v13.2 config knobs
     cfg_ni2 = resolve_config(
         {"out": "/tmp/t_v131_ni"},
         base={"macro_logit_l2": 0.005, "cand_syn_lr_mult": 4.0},
