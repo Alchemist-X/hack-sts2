@@ -342,7 +342,8 @@ class TrainingSearch(FightSearcher):
                 x = {k: v.to(self.device) for k, v in trim_padding(x, self.spec).items()}
                 self.st["t_features"] += time.perf_counter() - t
                 t = time.perf_counter()
-                with torch.autocast("cuda", dtype=torch.bfloat16) if self.amp else nullcontext():
+                _ei_dt = self.device.type if hasattr(self.device, "type") else torch.device(self.device).type
+                with (torch.autocast(_ei_dt, dtype=torch.bfloat16) if (self.amp and _ei_dt in ("cuda", "mps")) else nullcontext()):
                     lg, _ = self.model(x)
                 lg = lg.float().cpu().numpy()
                 padded = np.full((len(part), self.cfg.max_rows), -1e9, np.float32)

@@ -48,9 +48,9 @@ import numpy as np
 from sts2vec import STATUS
 from sts2vec.errors import Sts2VecError
 
-KINDS = ("boss", "elite", "act2", "any", "boss2", "boss3")   # "any" = every combat entry no other ring takes;
-#                                                 "boss2" (wave 17) = act 2+ bosses; "boss3" (v7.0) = act 3 / double bosses
-BOSS, ELITE, ACT2, ANY, BOSS2, BOSS3 = range(len(KINDS))
+KINDS = ("boss", "elite", "act2", "any", "boss2", "boss3", "elite2")   # "any" = every combat entry no other ring takes;
+#                                                 "boss2" = act 2+ bosses; "boss3" = act 3/double bosses; "elite2" = act 2+ elites
+BOSS, ELITE, ACT2, ANY, BOSS2, BOSS3, ELITE2 = range(len(KINDS))
 ERR_BITS = STATUS["SIM_ERROR"] | STATUS["CONTENT_GAP"]
 RULE = ("capture at a combat's first decision (aux.is_combat 0 -> 1 inside a running episode) of an episode started "
         "from a fresh pool entry (start_entry < base, not a save, not an anchor), slot without SIM_ERROR / "
@@ -111,6 +111,11 @@ def is_boss2(code: int, act: int) -> bool:
 def is_boss3(code: int, act: int) -> bool:
     """The ``boss3`` predicate: a Boss cell (detected kind BOSS) with ``aux.act_index >= 2`` (act-3 / A10 double bosses)."""
     return int(code) == BOSS and int(act) >= 2
+
+
+def is_elite2(code: int, act: int) -> bool:
+    """The ``elite2`` predicate: an Elite cell (detected kind ELITE) with ``aux.act_index >= 1`` (act-2 / act-3 elites)."""
+    return int(code) == ELITE and int(act) >= 1
 
 
 def format_harvest(rings: dict[str, int]) -> str:
@@ -276,6 +281,8 @@ class Harvester:
             prefs.append("boss3")
         if code == BOSS and is_boss2(code, act):
             prefs.append("boss2")
+        if code == ELITE and is_elite2(code, act):
+            prefs.append("elite2")
         if code >= 0:
             prefs.append(KINDS[code])
         if act >= 1:

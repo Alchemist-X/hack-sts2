@@ -302,6 +302,15 @@ def _detect_gpu_batch_cfg(device_str: str, max_threads: int) -> dict:
             # L4 (22-24GB): 1024x64 batch, mb=1024 & grad_ckpt=False (~8.5GB VRAM -> 5x faster compile, +55% sps!)
             return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
         return {"envs": 256, "rollout": 64, "minibatch": 512, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+    if device_str == "mps" and torch.backends.mps.is_available():
+        try:
+            ram_gb = (os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")) / (1024.0 ** 3)
+        except Exception:
+            ram_gb = 16.0
+        if ram_gb >= 48.0:
+            # Apple Silicon 64GB+ Unified Memory (e.g. M5 Pro): full 512x64 bf16, zero grad_ckpt (~1,600 sps on 18M)!
+            return {"envs": 512, "rollout": 64, "minibatch": 512, "grad_ckpt": False, "vram_gb": ram_gb, "name": "Apple-MPS-BF16"}
+        return {"envs": 256, "rollout": 64, "minibatch": 256, "grad_ckpt": True, "vram_gb": ram_gb, "name": "Apple-MPS-BF16"}
     return {"envs": 64, "rollout": 32, "minibatch": 256, "grad_ckpt": False, "vram_gb": 0.0, "name": device_str}
 
 
@@ -323,7 +332,7 @@ def run_gauntlet_v6(args) -> None:
             break
 
     device_str = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
-    use_amp = bool(device_str == "cuda" and torch.cuda.is_bf16_supported())
+    use_amp = bool((device_str == "cuda" and torch.cuda.is_bf16_supported()) or device_str == "mps")
     hw = _detect_gpu_batch_cfg(device_str, args.threads)
     preset = getattr(args, "v6_preset", "large")
     print(
@@ -489,7 +498,7 @@ def run_gauntlet_v6(args) -> None:
             boss_hp_min_act = 2
             mc_lr_scale = 0.18 if (not is_scratch) else 0.25
             ppo_epochs = 1
-            critic_wu = 0 if is_scratch else (40 if (weights_only_resume or rnd == 1) else 15)
+            critic_wu = 0 if is_scratch else ((25 if device_str == "mps" else 40) if (weights_only_resume or rnd == 1) else 15)
             wu_resume = 10 if (weights_only_resume or critic_wu > 0) else 6
             if is_scratch:
                 mode = "scratch"
@@ -530,19 +539,19 @@ def run_gauntlet_v6(args) -> None:
                 mode = "harvest_ns_ei" if run_ei_now else "harvest"
                 if asc >= 5:
                     if not boss_wall:
-                        # Early A5/A8/A9/A10 transfer: 40-upd Critic Warmup + Pure Boss Harvest + G=8 Macro-GRPO (+ Sharp-Flip Full-Null-Space Boss EI)!
-                        lr, lr_min = 3.0e-5, 1.0e-5
+                        # Fool v13.0 ("Unbounded"): CandSynergyBlock + A10 DoubleBoss/Act1 Boss Rewards + Act2-Elite Harvest
+                        # + Anti-Collapse UCB Card Revival + Positive-Discovery IS Floor + G=8 Null-Space Macro-GRPO!
+                        lr, lr_min = (4.5e-5, 1.5e-5) if asc >= 10 else (3.0e-5, 1.0e-5)
                         ent0, ent1 = 0.0005, 0.00015
-                        harvest_spec = "boss3:1024,boss2:640,boss:384"
-                        harvest_share = 0.38
+                        harvest_spec = "boss3:768,boss2:512,elite2:384,boss:384" if asc >= 10 else "boss3:1024,boss2:640,boss:384"
+                        harvest_share = 0.35 if asc >= 10 else 0.38
                         boss_hp_min_act = 1 if asc >= 10 else 2
                     else:
-                        # Fool v12.1 (40-upd Critic Warmup + Balanced win=2.5/boss=0.50/bhp=0.25 + Pure On-Policy G=8 Null-Space Macro-GRPO
-                        #             + Sharp-Flip Full-Null-Space Harvest-Boss FightSearch EI!):
-                        lr, lr_min = (2.5e-5, 9.0e-6) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
+                        # Fool v13.0 High-WR stage
+                        lr, lr_min = (3.0e-5, 1.0e-5) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
                         ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.00035, 0.0001)
-                        harvest_spec = "boss3:1024,boss2:640,boss:384"
-                        harvest_share = 0.38
+                        harvest_spec = "boss3:768,boss2:512,elite2:384,boss:384" if asc >= 10 else "boss3:1024,boss2:640,boss:384"
+                        harvest_share = 0.35 if asc >= 10 else 0.38
                         boss_hp_min_act = 1 if (asc >= 10 and best_val_wr < 0.25) else 2
                     if run_ei_now:
                         use_ei = True
@@ -568,32 +577,25 @@ def run_gauntlet_v6(args) -> None:
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
             req_grp = max(1, int(getattr(args, "stream_group_size", 4)))
-            s_grp = 8 if (not is_scratch and hw["envs"] >= 1024 and req_grp >= 4) else req_grp
+            s_grp = 8 if (not is_scratch and hw["envs"] >= 512 and req_grp >= 4) else req_grp
             grpo_w = 0.85 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
             in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
             m_ppo_pg_w = 1.0 if is_scratch else (0.25 if in_final_polish else 0.0)
-            # Fool v11.2: Pure On-Policy Combat (m_gc_on=False -> ZERO V_greedy-V_stoch shared-critic bias,
-            # 100% active combat PPO, full G=8 paired-seed Null-Space Symmetric Macro-GRPO!)
             m_gc_on = False
             m_gc_frac = 0.50
             m_comb_kl_beta = 0.0 if is_scratch else 4.0
-            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.24
-            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.035
-            m_ent = 0.003 if in_final_polish else 0.004
+            m_temp = 1.0 if (is_scratch or in_final_polish) else (1.45 if asc >= 10 else 1.24)
+            m_eps = 0.0 if (is_scratch or in_final_polish) else (0.06 if asc >= 10 else 0.035)
+            m_ent = 0.003 if in_final_polish else (0.006 if asc >= 10 else 0.004)
+            m_ucb_boost = 0.0 if (is_scratch or in_final_polish) else (3.2 if asc >= 10 else 2.0)
+            m_disc_floor = 0.0 if (is_scratch or in_final_polish) else (0.25 if asc >= 10 else 0.15)
+            act1_b = 0.25 if (asc >= 10 and best_val_wr < 0.35) else 0.0
+            dbl_b = 1.0 if asc >= 10 else 0.0
             # Winner-SIL OFF (eliminates w_surp entropy bloat)
             sil_lr_scale = 0.0
             sil_beta_kl = 3.0
             ei_late_bias = bool(use_ei and (boss_wall or asc >= 5))
             ei_ns_beta = 6.0 if use_ei else 0.0
-            print(
-                f"\n[FOOL-V12.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
-                f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},sym_is,pg_ctr,ckl_beta={m_comb_kl_beta:.1f},ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
-                f"winner_sil=OFF win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
-                f"ei={use_ei}({ei_rooms},allow_h=True,full_ns_beta={ei_ns_beta:.1f},late_bias={ei_late_bias},coef={ei_coef},mix=0.85,shrink=1.5,share=0.25,ramp=15) min={rnd_min:.0f}m",
-                flush=True,
-            )
-
             resume_ck = None
             resume_path = None
             if train_cur and is_v6_checkpoint(train_cur):
@@ -601,6 +603,15 @@ def run_gauntlet_v6(args) -> None:
                 # Always reset per-round best_eval so this round tracks its own dev progress cleanly!
                 resume_ck.pop("best_eval", None)
                 resume_path = Path(train_cur)
+            use_cand_syn = bool((resume_ck.get("arch") or {}).get("cand_synergy", False)) if resume_ck is not None else True
+            print(
+                f"\n[FOOL-V13.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} cand_syn={use_cand_syn} "
+                f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},ucb={m_ucb_boost:.1f},disc_is={m_disc_floor:.2f},ckl_beta={m_comb_kl_beta:.1f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f},eps={m_eps:.3f}) "
+                f"win/boss/a1b/dbb/bhp={win_b}/{boss_b}/{act1_b}/{dbl_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
+                f"ei={use_ei}({ei_rooms},full_ns_beta={ei_ns_beta:.1f},coef={ei_coef},mix=0.85,shrink=1.5) min={rnd_min:.0f}m",
+                flush=True,
+            )
 
             # Accurate per-GPU update count for entropy annealing so ent0 -> ent1 ACTUALLY completes inside this round!
             base_s_upd = 15.0 if hw["vram_gb"] >= 70.0 else (23.0 if hw["vram_gb"] >= 35.0 else (20.0 if hw["vram_gb"] >= 20.0 else 90.0))
@@ -639,12 +650,15 @@ def run_gauntlet_v6(args) -> None:
                 "inputs_fool": True,
                 "inputs_v3": True,
                 "inputs_v4": True,
+                "cand_synergy": use_cand_syn,
                 "fresh_outlet_init": is_scratch,
                 "mask_drop_potion": True,
                 # Objective & shaping
                 "objective": "protocol",
                 "win_bonus": win_b,
                 "boss_bonus": boss_b,
+                "act1_boss_bonus": act1_b,
+                "double_boss_bonus": dbl_b,
                 "boss_hp_bonus": boss_hp_b,
                 "boss_hp_min_act": boss_hp_min_act,
                 "acq_shaping": acq_on,
@@ -673,6 +687,8 @@ def run_gauntlet_v6(args) -> None:
                 "macro_mc_grpo_weight": grpo_w,
                 "macro_explore_temp": m_temp,
                 "macro_explore_eps": m_eps,
+                "macro_ucb_boost": m_ucb_boost,
+                "macro_discovery_is_floor": m_disc_floor,
                 "macro_mc_ent_coef": m_ent,
                 "macro_ppo_pg_weight": m_ppo_pg_w,
                 "macro_greedy_combat": m_gc_on,
@@ -702,12 +718,13 @@ def run_gauntlet_v6(args) -> None:
                 # Runtime & eval
                 "device": device_str,
                 "amp": use_amp,
+                "allow_big_local": (device_str == "mps"),
                 "compile": "default" if (args.compile and device_str == "cuda") else "off",
                 "max_hours": rnd_min / 60.0,
                 "ckpt_every": 50,
                 "ckpt_every_min": 12.0,
                 "keep_ckpts": 2,
-                "eval_every": 50,
+                "eval_every": 30 if device_str == "mps" else 50,
                 "eval_seedset": dev_ss,
                 "eval_threads": eval_threads,
                 "loop_breaker": False,

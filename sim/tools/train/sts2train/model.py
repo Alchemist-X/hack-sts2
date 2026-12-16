@@ -104,7 +104,7 @@ ARCH_DEFAULTS = PRESETS["smoke"]
 # Optional parts of the architecture (bool, off = the model above): `aux_heads` = win-probability and combat-hp heads
 # on the state (sts2train.heads); `deck_counts` = count-aware deck / pile pooling (Policy._deck_bag). A checkpoint's
 # "arch" lists the ones that are on; `arch_of` defaults the rest to off.
-MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects", "inputs_fool", "inputs_v3", "inputs_v4")
+MODEL_FLAGS = ("aux_heads", "deck_counts", "inputs_v2", "inputs_effects", "inputs_fool", "inputs_v3", "inputs_v4", "cand_synergy")
 # --mask-drop-potion (wave 20; `Policy.drop_potion_masked`): the RunActionKind of a potion drop row, the RewardType of a
 # potion reward and the ShopCategory of a shop potion. Specs written before 2026-11-04 record no ShopCategory names:
 # its members are then Vocab.cs ShopCategoryIds behind the vocabulary convention ("" at 0, "?" at 1), checked by size.
@@ -251,10 +251,86 @@ class Block(nn.Module):
         return x + self.ff2(F.gelu(self.ff1(self.ln2(x))))
 
 
+class CandSynergyBlock(nn.Module):
+    """Zero-initialized function-preserving Candidate->Deck+Relic Cross-Attention + Candidate<->Candidate Self-Attention
+    (Fool v13.0, inspired by hack-balatro CandJokerCrossAttentionBlock).
+
+    At step 0 `out1` and `out2` are exact zero -> bit-identical `0.00e+00` diff on any transplanted checkpoint, while
+    giving every card draft, shop purchase, smith/removal choice, and combat combo play direct pairwise attention over
+    every individual deck card, every held relic, and every competing legal action.
+    """
+
+    def __init__(self, d: int, heads: int, deck_in: int):
+        super().__init__()
+        if d % heads:
+            raise ValueError(f"d_model {d} is not divisible by heads {heads}")
+        self.h = heads
+        self.deck_kv_proj = nn.Linear(deck_in, d, bias=False)
+        self.kv_type = nn.Parameter(torch.zeros(2, d))
+        self.ln_q1 = nn.LayerNorm(d)
+        self.ln_kv = nn.LayerNorm(d)
+        self.q1 = nn.Linear(d, d)
+        self.kv1 = nn.Linear(d, 2 * d)
+        self.out1 = nn.Linear(d, d)
+        nn.init.zeros_(self.out1.weight)
+        nn.init.zeros_(self.out1.bias)
+
+        self.ln_q2 = nn.LayerNorm(d)
+        self.qkv2 = nn.Linear(d, 3 * d)
+        self.out2 = nn.Linear(d, d)
+        nn.init.zeros_(self.out2.weight)
+        nn.init.zeros_(self.out2.bias)
+
+    def forward(
+        self,
+        h: torch.Tensor,
+        valid: torch.Tensor,
+        drow: torch.Tensor,
+        dm: torch.Tensor,
+        rel_e: torch.Tensor,
+        rel_m: torch.Tensor,
+    ) -> torch.Tensor:
+        B, C, d = h.shape
+        hd = d // self.h
+        # Trim trailing empty deck/relic columns outside torch.compile for 2-3x faster eager/MPS attention
+        if not (hasattr(torch, "compiler") and torch.compiler.is_compiling()):
+            dm_any = dm.any(dim=0)
+            rm_any = rel_m.any(dim=0)
+            nd = int(torch.nonzero(dm_any)[-1].item()) + 1 if bool(dm_any.any()) else 1
+            nr = int(torch.nonzero(rm_any)[-1].item()) + 1 if bool(rm_any.any()) else 1
+            drow, dm = drow[:, :nd], dm[:, :nd]
+            rel_e, rel_m = rel_e[:, :nr], rel_m[:, :nr]
+
+        dk_e = self.deck_kv_proj(drow.to(h.dtype)) + self.kv_type[0]
+        rl_e = rel_e.to(h.dtype) + self.kv_type[1]
+        kv_tok = torch.cat([dk_e, rl_e], dim=1)                              # [B, K, d]
+        kv_m = torch.cat([dm, rel_m], dim=1)                                 # [B, K] bool
+        has_kv = kv_m.any(dim=1)                                             # [B]
+        kv_m_safe = kv_m.clone()
+        kv_m_safe[:, 0] = kv_m_safe[:, 0] | (~has_kv)
+        K = kv_tok.shape[1]
+
+        q1 = self.q1(self.ln_q1(h)).view(B, C, self.h, hd).transpose(1, 2)
+        k1, v1 = self.kv1(self.ln_kv(kv_tok)).view(B, K, 2, self.h, hd).permute(2, 0, 3, 1, 4)
+        a1 = F.scaled_dot_product_attention(q1, k1, v1, attn_mask=kv_m_safe[:, None, None, :])
+        a1 = a1.transpose(1, 2).reshape(B, C, d) * (has_kv.view(B, 1, 1) & valid.unsqueeze(-1)).to(h.dtype)
+        h = h + self.out1(a1)
+
+        has_c = valid.any(dim=1)
+        v_safe = valid.clone()
+        v_safe[:, 0] = v_safe[:, 0] | (~has_c)
+        q2, k2, v2 = self.qkv2(self.ln_q2(h)).view(B, C, 3, self.h, hd).permute(2, 0, 3, 1, 4)
+        a2 = F.scaled_dot_product_attention(q2, k2, v2, attn_mask=v_safe[:, None, None, :])
+        a2 = a2.transpose(1, 2).reshape(B, C, d) * (has_c.view(B, 1, 1) & valid.unsqueeze(-1)).to(h.dtype)
+        h = h + self.out2(a2)
+        return h
+
+
 class Policy(nn.Module):
     def __init__(self, spec: ModelSpec, d: int = 96, s: int = 256, depth: int = 0, heads: int = 4, ff_mult: int = 4,
                  aux_heads: bool = False, deck_counts: bool = False, inputs_v2: bool = False,
-                 inputs_effects: bool = False, inputs_fool: bool = False, inputs_v3: bool = False, inputs_v4: bool = False):
+                 inputs_effects: bool = False, inputs_fool: bool = False, inputs_v3: bool = False, inputs_v4: bool = False,
+                 cand_synergy: bool = False):
         super().__init__()
         self.spec = spec
         self.d, self.s = d, s
@@ -424,6 +500,9 @@ class Policy(nn.Module):
             self._init_v3(spec, d)
         if self.inputs_v4:
             self._init_v4(spec, d)
+        self.cand_synergy = bool(cand_synergy)
+        if self.cand_synergy:
+            self.cand_syn = CandSynergyBlock(d, heads, self.deck_proj.in_features)
 
     def _init_v4(self, spec, d):
         from . import resolved
@@ -1158,9 +1237,10 @@ class Policy(nn.Module):
 
         rl, rc = x["relics"], C["relics"]
         rel_m = rl[..., rc["relic_id"]] != 0
-        rel = masked_mean(self._mlp_plus(self.relic_mlp, torch.cat([
+        rel_e = self._mlp_plus(self.relic_mlp, torch.cat([
             self._emb("relics", rl[..., rc["relic_id"]], T), self.relic_status_emb(rl[..., rc["status"]].clamp(0, self.spec.enums["RelicStatus"] - 1)),
-            symlog(self._cols("relic_num", rl).float())], -1), *((self.v4_relic(vf["relic"]),) if vf is not None else ())), rel_m)
+            symlog(self._cols("relic_num", rl).float())], -1), *((self.v4_relic(vf["relic"]),) if vf is not None else ()))
+        rel = masked_mean(rel_e, rel_m)
 
         pt, pc = x["potions"], C["potions"]
         pot_m = pt[..., pc["potion_id"]] != 0
@@ -1346,6 +1426,8 @@ class Policy(nn.Module):
         tables["card_table"] = self._table("cards", T)
         if v2:
             tables.update(rc=rc_e, drow=drow, deck_m=dm)
+        if self.cand_synergy:
+            tables.update(drow=drow, deck_m=dm, rel_e=rel_e, rel_m=rel_m)
         tables["v4"] = vf
         return state, tables
 
@@ -1415,12 +1497,14 @@ class Policy(nn.Module):
         if self.inputs_v4:
             pre = pre + self.v4_pair(tables["v4"]["pair"]).to(pre.dtype)
             pre = pre + self.v4_offer_pair(tables["v4"]["offer"]).to(pre.dtype)
-        h1 = F.relu(pre)
-        h2 = F.relu(self.c_l2(h1))
-        logits = (h2 * self.q_state(state).unsqueeze(1)).sum(-1) / math.sqrt(self.d) + self.c_bias(h2).squeeze(-1)
         valid = torch.arange(Cn, device=cand.device).view(1, -1) < x["cand_n"].view(-1, 1)
         if self.mask_drop_potion:       # --mask-drop-potion: the removed DiscardPotion rows join the illegal ones
             valid = valid & ~self.drop_potion_masked(x, valid)[0]
+        h1 = F.relu(pre)
+        if self.cand_synergy:
+            h1 = self.cand_syn(h1, valid, tables["drow"], tables["deck_m"], tables["rel_e"], tables["rel_m"])
+        h2 = F.relu(self.c_l2(h1))
+        logits = (h2 * self.q_state(state).unsqueeze(1)).sum(-1) / math.sqrt(self.d) + self.c_bias(h2).squeeze(-1)
         logits = logits.float().masked_fill(~valid, NEG)          # float32 even under autocast
         if aux:
             return logits, value.float(), {"win_logit": self.win_head(state).squeeze(-1).float(),
@@ -1737,4 +1821,30 @@ def transplant_v4_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict
     out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
     rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new if k.endswith(".weight"))),
            "outlets": list(V4_OUTLETS)}
+    return out, rec
+
+
+def cand_synergy_state_names(model: Policy) -> list[str]:
+    """state_dict keys added by cand_synergy (CandSynergyBlock)."""
+    return [k for k in model.state_dict() if k.startswith("cand_syn.")]
+
+
+def transplant_cand_synergy_state_dict(old_state: dict, model: Policy) -> tuple[dict, dict]:
+    """Zero-diff function-preserving expansion adding CandSynergyBlock onto any trained Policy checkpoint."""
+    if not getattr(model, "cand_synergy", False):
+        raise ValueError("transplant_cand_synergy_state_dict: target model does not have cand_synergy=True")
+    if any(k.startswith("cand_syn.") for k in old_state):
+        raise ValueError("transplant_cand_synergy_state_dict: checkpoint already has cand_synergy")
+    want = model.state_dict()
+    new = cand_synergy_state_names(model)
+    extra = sorted(set(old_state) - set(want))
+    lacking = sorted(set(want) - set(old_state) - set(new))
+    shape = [k for k in old_state if k in want and tuple(old_state[k].shape) != tuple(want[k].shape)]
+    if extra or lacking or shape:
+        raise ValueError(f"transplant_cand_synergy_state_dict mismatch: extra={extra[:6]} lacking={lacking[:6]} shape={shape[:6]}")
+    for k in ("cand_syn.out1.weight", "cand_syn.out1.bias", "cand_syn.out2.weight", "cand_syn.out2.bias"):
+        if bool(want[k].abs().max() != 0):
+            raise ValueError(f"transplant_cand_synergy_state_dict: {k} is not zero")
+    out = {k: (old_state[k] if k in old_state else want[k].detach().clone().cpu()) for k in want}
+    rec = {"copied": len(old_state), "new": new, "new_params": int(sum(want[k].numel() for k in new))}
     return out, rec

@@ -164,6 +164,7 @@ NOT_INHERITED = (
     "macro_greedy_combat", "macro_gc_frac", "macro_combat_kl_beta",
     "winner_sil_lr_scale", "winner_sil_beta_kl",
     "ei_late_act_bias", "ei_allow_harvest", "ei_nullspace_beta",
+    "act1_boss_bonus", "double_boss_bonus", "macro_ucb_boost", "macro_discovery_is_floor",
 )   # never taken from a checkpoint's config
 CRITIC_HEAD_PREFIXES = ("value_head.", "win_head.", "combat_head.")
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
@@ -205,6 +206,8 @@ class TrainConfig:
     win_bonus: float = 1.0          # protocol objective: extra reward at a Victory terminal (progress is 1.0 there)
     boss_bonus: float = 0.0         # wave 17: one-time reward at every act-2+ boss kill (act k -> k+1, k >= 1, and the
                                     # Victory terminal on top of win_bonus); in the return, never in progress (0 = off)
+    act1_boss_bonus: float = 0.0    # Fool v13.0: one-time reward at Act 1 Boss kill (act 0 -> 1)
+    double_boss_bonus: float = 0.0  # Fool v13.0: A10 DoubleBoss Act 3 Boss #1 kill (+HP preservation) bonus
     boss_hp_bonus: float = 0.0      # wave 20: reward B x boss_death_hp_frac at the terminal step of a death / step cap in
                                     # an act-boss fight (sts2train.bosshp); in the return, never in progress (0 = off)
     boss_hp_min_act: int = 2        # wave 20: lowest act (1-based) whose boss fights are measured / paid
@@ -231,6 +234,8 @@ class TrainConfig:
     macro_mc_grpo_weight: float = 0.65  # with stream_group_size > 1: blend weight on within-seed GRPO advantage
     macro_explore_temp: float = 1.0 # > 1.0: soften non-combat macro logits on explorer copies (slot % G != 0)
     macro_explore_eps: float = 0.0  # > 0.0: uniform legal-row exploration floor on non-combat macro menus (slot % G != 0)
+    macro_ucb_boost: float = 0.0    # > 0.0 (Fool v13.0): Anti-Collapse UCB logit boost for low-pick-rate cards (<25%) on explorer copies
+    macro_discovery_is_floor: float = 0.0  # > 0.0 (Fool v13.0): positive-advantage IS floor so rare winning discoveries escape 0%-pick collapse
     macro_mc_ent_coef: float = 0.0  # > 0.0: dedicated macro-only entropy bonus inside Macro-MC (never inflates combat ent!)
     macro_ppo_pg_weight: float = 1.0  # < 1.0 (e.g. 0.0): decouple myopic PPO pg_loss from non-combat macro steps so Macro-GRPO owns macro!
     macro_greedy_combat: bool = False  # True (Fool v10.0 GCME): run greedy argmax combat on macro-evaluation copies (adv_w=0 in PPO) so Macro-GRPO & Winner-SIL evaluate true J_greedy(macro) with zero combat-sampling noise!
@@ -302,6 +307,7 @@ class TrainConfig:
     inputs_fool: bool = False       # inputs for the Fool (architecture; model.Policy, `sts2train transplant-fool`)
     inputs_v4: bool = False         # resolved public trigger features
     inputs_v3: bool = False         # inputs v3 (architecture; model.Policy, sts2train.derived, `sts2train transplant-v3`)
+    cand_synergy: bool = False      # Fool v13.0: zero-init Candidate->Deck+Relic Cross-Attention + Candidate Self-Attention
     # auxiliary heads (sts2train.heads; architecture: part of the checkpoint's arch)
     aux_heads: bool = False         # win-probability + combat-hp heads on the state, trained with the PPO loss
     aux_coef: float = 0.1           # weight of their losses (masked BCE + masked squared error)
@@ -1721,8 +1727,11 @@ def _episode_stats(eps: list[dict]) -> dict:
 # ------------------------------------------------------------------------------------------------ PPO step
 
 
-def _autocast(amp: bool):
-    return torch.autocast("cuda", dtype=torch.bfloat16) if amp else contextlib.nullcontext()
+def _autocast(amp: bool, device_type: str | None = None):
+    if not amp:
+        return contextlib.nullcontext()
+    dt = device_type or ("cuda" if torch.cuda.is_available() else ("mps" if (getattr(torch.backends, "mps", None) and torch.backends.mps.is_available()) else "cpu"))
+    return torch.autocast(dt, dtype=torch.bfloat16) if dt in ("cuda", "mps") else contextlib.nullcontext()
 
 
 def ppo_surrogate(newlogp: torch.Tensor, oldlogp: torch.Tensor, madv: torch.Tensor, *, clip: float,
@@ -2476,9 +2485,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
     if device.type == "mps":
         cap_mps_memory(log)
     torch.set_num_threads(cfg.torch_threads or min(os.cpu_count() or 4, 16))
-    amp = bool(cfg.amp) and device.type == "cuda"
+    amp = bool(cfg.amp) and device.type in ("cuda", "mps")
     if cfg.amp and not amp:
-        log(f"note: --amp only applies on CUDA; running {device} in float32")
+        log(f"note: --amp only applies on CUDA/MPS; running {device} in float32")
     if device.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
@@ -2634,7 +2643,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         rewards = EpisodeRewards(cfg.objective, spec.aux_fields, env.schema["last_episode"].fields, cfg.envs,
                                  cfg.ascension, win_bonus=cfg.win_bonus, shaped_floors=cfg.shaped_floors,
                                  boss_bonus=cfg.boss_bonus, boss_hp_bonus=cfg.boss_hp_bonus,
-                                 boss_hp_min_act=cfg.boss_hp_min_act, schema=env.schema)
+                                 boss_hp_min_act=cfg.boss_hp_min_act, schema=env.schema,
+                                 act1_boss_bonus=float(getattr(cfg, "act1_boss_bonus", 0.0)),
+                                 double_boss_bonus=float(getattr(cfg, "double_boss_bonus", 0.0)))
         log(f"objective: {cfg.objective}" + (f" (win bonus {cfg.win_bonus})" if cfg.objective == "protocol" else "")
             + (f"; boss bonus {cfg.boss_bonus:g} at every act-2+ boss kill (act k -> k+1 with k >= 1, and a win), in "
                f"the return, not in progress" if cfg.boss_bonus else "")
@@ -2693,7 +2704,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                                   cfg.ascension, win_bonus=cfg.win_bonus,
                                                   shaped_floors=cfg.shaped_floors, boss_bonus=cfg.boss_bonus,
                                                   boss_hp_bonus=cfg.boss_hp_bonus,
-                                                  boss_hp_min_act=cfg.boss_hp_min_act, schema=env.schema),
+                                                  boss_hp_min_act=cfg.boss_hp_min_act, schema=env.schema,
+                                                  act1_boss_bonus=float(getattr(cfg, "act1_boss_bonus", 0.0)),
+                                                  double_boss_bonus=float(getattr(cfg, "double_boss_bonus", 0.0))),
                         "shaper": make_shaper(spec.aux_fields, spec.cols["deck"], n, cfg.gamma,
                                               acq=bool(cfg.acq_shaping), acq_coefs=acq_coefs, hp_coef=hp_coef),
                         "breaker": LoopBreaker(spec, n, k=cfg.loop_breaker_k, skip_neg=cfg.mask_drop_potion)
@@ -3076,9 +3089,17 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         macro_mc = None
         macro_is_comb_col = spec.aux_fields.index("is_combat")
         macro_cand_kind_col = int((spec.cols.get("cand") or {}).get("kind", 0))
+        macro_cand_card_col = int((spec.cols.get("cand") or {}).get("card_id", 7))
         macro_strat_spec = StrategicMacroSpec(spec)
         s_grp_eff = max(1, int(getattr(cfg, "stream_group_size", 1)))
         _n_on_pol = max(1, s_grp_eff // 4) if s_grp_eff > 1 else 1
+        _ucb_boost = float(getattr(cfg, "macro_ucb_boost", 0.0))
+        _ucb_half = max(_n_on_pol + 1, _n_on_pol + max(1, (s_grp_eff - _n_on_pol) // 2))
+        ucb_slot_scale_np = np.where(
+            ((np.arange(cfg.envs) % s_grp_eff) >= _n_on_pol) & ((np.arange(cfg.envs) % s_grp_eff) < _ucb_half),
+            1.0, 0.0
+        ).astype(np.float32) if (s_grp_eff > 1 and _ucb_boost > 0.0) else np.ones(cfg.envs, dtype=np.float32)
+        ucb_slot_scale_gpu = torch.from_numpy(ucb_slot_scale_np).to(device) if _ucb_boost > 0.0 else None
         _gc_frac = float(getattr(cfg, "macro_gc_frac", 0.75))
         _n_gc = max(_n_on_pol + 1, min(s_grp_eff - 1, int(round(s_grp_eff * _gc_frac)))) if macro_gc_on else s_grp_eff
         gc_slots = ((np.arange(cfg.envs) % s_grp_eff) < _n_gc) if macro_gc_on else np.zeros(cfg.envs, dtype=bool)
@@ -3230,6 +3251,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         if m_mask.any() or gc_mask.any():
                             beh_box = [None]
                             ck_gpu = x["cand"][:, :, macro_cand_kind_col] if m_mask.any() else None
+                            cc_gpu = x["cand"][:, :, macro_cand_card_col] if (m_mask.any() and _ucb_boost > 0.0) else None
+                            ucb_t = macro_mc.ucb_bonus_tensor(_ucb_boost, device) if (m_mask.any() and _ucb_boost > 0.0 and macro_mc is not None) else None
                             if m_mask.any():
                                 if macro_mc is not None:
                                     _t_eff, _e_eff = macro_mc.adaptive_explore_params(
@@ -3239,7 +3262,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                     _t_eff, _e_eff = float(cfg.macro_explore_temp), float(cfg.macro_explore_eps)
                             else:
                                 _t_eff, _e_eff = 1.0, 0.0
-                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _gm=gc_mask, _box=beh_box, _ck=ck_gpu, _te=_t_eff, _ee=_e_eff):
+                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _gm=gc_mask, _box=beh_box, _ck=ck_gpu, _cc=cc_gpu, _ub=ucb_t, _te=_t_eff, _ee=_e_eff):
                                 if _mm.any():
                                     a_o, lp_b, lp_p = sample_macro_counterfactual(
                                         lg, a_, lp_, _mm,
@@ -3247,6 +3270,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                         eps=_ee,
                                         cand_kind=_ck,
                                         strat_spec=macro_strat_spec,
+                                        cand_card_id=_cc,
+                                        ucb_card_bonus=_ub,
+                                        ucb_slot_scale=ucb_slot_scale_gpu,
                                     )
                                     _box[0] = lp_b
                                     w_is = torch.exp((lp_p - lp_b).clamp(-20.0, 0.0)).cpu().numpy().astype(np.float32)
@@ -3629,12 +3655,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                             c_idx_h = np.sort(rng.choice(c_all, size=c_take, replace=False))
                             c_idx_d = torch.from_numpy(c_idx_h).to(device)
                             c_xb = store.batch(c_idx_d, rows=None if static else store.rows(c_idx_h), static=static)
-                            with torch.no_grad():
-                                if amp and device.type == "cuda":
-                                    with torch.autocast("cuda", dtype=torch.bfloat16):
-                                        c_ref_lg, _ = model(c_xb)
-                                else:
-                                    c_ref_lg, _ = model(c_xb)
+                            with torch.no_grad(), _autocast(amp, device.type):
+                                c_ref_lg, _ = model(c_xb)
                                 c_ref_lp = F.log_softmax(c_ref_lg.float(), dim=-1)
                                 c_ref_p = c_ref_lp.exp()
                             c_anchor = (c_xb, c_ref_p, c_ref_lp)
@@ -3649,6 +3671,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         max_steps=2,
                         combat_anchor=c_anchor,
                         combat_kl_beta=comb_kl_beta,
+                        discovery_is_floor=float(getattr(cfg, "macro_discovery_is_floor", 0.0)),
                     )
                 if winner_sil is not None:
                     sil_st = winner_sil.step_update(
@@ -3849,6 +3872,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        + f"ment={mc_st.get('ment', 0.0):.2f} "
                        + (f"skip={mc_st['c0_skip']*100:.0f}% " if np.isfinite(mc_st.get('c0_skip', float('nan'))) else "")
                        + (f"smth={mc_st['c0_smith']*100:.0f}% " if np.isfinite(mc_st.get('c0_smith', float('nan'))) else "")
+                       + (f"dead={int(mc_st['dead_cards'])} " if 'dead_cards' in mc_st else "")
                        + f"kl={mc_st['kl']:.4f}"
                        + (f" ckl={mc_st['combat_kl']:.4f}" if np.isfinite(mc_st.get('combat_kl', float('nan'))) else "")
                        + f" vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"

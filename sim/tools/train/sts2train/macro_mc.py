@@ -83,6 +83,8 @@ class StrategicMacroSpec:
         names = list(enums.get("RunActionKind") or ())
         self.kind_col = int((cols.get("cand") or {}).get("kind", 0))
         self.opt_col = int((cols.get("cand") or {}).get("option_index", 6))
+        self.card_id_col = int((cols.get("cand") or {}).get("card_id", 7))
+        self.num_cards = int((getattr(spec, "vocab", None) or {}).get("cards", 1024))
         self.rest_opt_col = int((cols.get("rest") or {}).get("option_id", 0))
         rest_names = list(enums.get("RestOption") or ())
         self.rest_smith_id = rest_names.index("SMITH") if "SMITH" in rest_names else -1
@@ -223,6 +225,9 @@ def sample_macro_counterfactual(
     eps: float = 0.06,
     cand_kind: np.ndarray | torch.Tensor | None = None,
     strat_spec: StrategicMacroSpec | None = None,
+    cand_card_id: np.ndarray | torch.Tensor | None = None,
+    ucb_card_bonus: torch.Tensor | None = None,
+    ucb_slot_scale: np.ndarray | torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Sample softened + eps-floored macro behavior draws ONLY on `macro_mask` slots (never in combat!).
 
@@ -258,6 +263,27 @@ def sample_macro_counterfactual(
         safe_sup = torch.where(active.unsqueeze(1), sup_t, legal)
         n_sup = safe_sup.sum(dim=-1, keepdim=True).clamp_min(1)
         lg_t = torch.where(safe_sup, lg / max(float(temp), 1e-3), torch.full_like(lg, -1e9))
+        if ucb_card_bonus is not None and cand_card_id is not None:
+            if isinstance(cand_card_id, torch.Tensor):
+                cc_sub = cand_card_id.index_select(0, idx_t)[:, :C].long()
+                if cc_sub.device != dev:
+                    cc_sub = cc_sub.to(dev)
+            else:
+                cc_sub = torch.as_tensor(cand_card_id[idxs, :C], dtype=torch.long, device=dev)
+            is_c_row = torch.zeros_like(safe_sup)
+            if strat_spec.tcard >= 0:
+                is_c_row = is_c_row | (ck_sub == strat_spec.tcard)
+            if strat_spec.pcard >= 0:
+                is_c_row = is_c_row | (ck_sub == strat_spec.pcard)
+            b_vec = ucb_card_bonus if ucb_card_bonus.device == dev else ucb_card_bonus.to(dev)
+            b_add = b_vec[cc_sub.clamp(0, b_vec.shape[0] - 1)] * is_c_row.float()
+            if ucb_slot_scale is not None:
+                if isinstance(ucb_slot_scale, torch.Tensor):
+                    sc = ucb_slot_scale.index_select(0, idx_t).to(dev, dtype=torch.float32)
+                else:
+                    sc = torch.as_tensor(ucb_slot_scale[idxs], dtype=torch.float32, device=dev)
+                b_add = b_add * sc.unsqueeze(1)
+            lg_t = torch.where(safe_sup, lg_t + b_add, lg_t)
         p_soft = F.softmax(lg_t, dim=-1) * safe_sup.float()
         p_unif = safe_sup.float() / n_sup.float()
         e = float(np.clip(eps, 0.0, 0.5))
@@ -360,6 +386,27 @@ class MacroMCTracker:
         self._c0_rest_heal = 0
         # Closed-loop EMA of strategic macro entropy (drives adaptive exploration T_eff/eps_eff!)
         self.last_ment = 0.15
+        # Live per-card empirical offer/pick counters (Fool v13.0 Anti-Collapse UCB Card Revival)
+        n_cards = max(int(self.strat_spec.num_cards), 64)
+        self._card_offered = np.zeros(n_cards, dtype=np.float64)
+        self._card_picked = np.zeros(n_cards, dtype=np.float64)
+        self._ucb_cache_upd = -1
+        self._ucb_cache_tensor: torch.Tensor | None = None
+
+    def ucb_bonus_tensor(self, boost: float, device: torch.device) -> torch.Tensor | None:
+        """Vectorized anti-collapse logit boost for cards with low empirical pick rate (< 25% of offers)."""
+        if float(boost) <= 1e-6:
+            return None
+        if self._ucb_cache_tensor is not None and self._ucb_cache_upd == self._upd_idx and self._ucb_cache_tensor.device == device:
+            return self._ucb_cache_tensor
+        rate = (self._card_picked + 0.5) / (self._card_offered + 2.0)
+        deficit = np.clip((0.25 - rate) / 0.25, 0.0, 1.0)
+        bonus = (float(boost) * (deficit ** 1.5)).astype(np.float32)
+        bonus[0] = 0.0
+        t = torch.from_numpy(bonus).to(device)
+        self._ucb_cache_tensor = t
+        self._ucb_cache_upd = self._upd_idx
+        return t
 
     def adaptive_explore_params(
         self,
@@ -431,8 +478,20 @@ class MacroMCTracker:
                     has_card = bool(np.any(ss._lut_np[np.clip(ks_i, 0, len(ss._lut_np) - 1)] == 1)) if ss.card_only_ids else False
                     has_claim = (ss.claim >= 0) and bool(np.any(ks_i == ss.claim))
                     if has_card and not has_claim:
+                        has_cid = (0 <= ss.card_id_col < cand_buf.shape[2])
+                        if has_cid:
+                            cids_i = cand_buf[ii, :cn_i, ss.card_id_col]
+                            c_mask_i = (ks_i == ss.tcard) | (ks_i == ss.pcard)
+                            for cid_v in np.unique(cids_i[c_mask_i]):
+                                cv = int(cid_v)
+                                if 0 < cv < len(self._card_offered):
+                                    self._card_offered[cv] += 1.0
                         if ck_i in (ss.tcard, ss.pcard):
                             self._c0_card_pick += 1
+                            if has_cid and 0 <= act_i < cn_i:
+                                cv_p = int(cids_i[act_i])
+                                if 0 < cv_p < len(self._card_picked):
+                                    self._card_picked[cv_p] += 1.0
                         elif ck_i in (ss.proceed, ss.talt, ss.ralt):
                             self._c0_card_skip += 1
                     elif ss.rest >= 0 and ck_i == ss.rest and rest_buf is not None:
@@ -622,9 +681,12 @@ class MacroMCTracker:
         combat_anchor: tuple[dict[str, torch.Tensor], torch.Tensor, torch.Tensor] | None = None,
         combat_kl_beta: float = 0.0,
         critic_only: bool = False,
+        discovery_is_floor: float = 0.0,
     ) -> dict[str, float] | None:
         """Run 1-2 gentle eager full-horizon PPO+Value+WinProb steps shuffled across ALL newly completed fresh runs."""
         self._upd_idx += 1
+        self._card_offered *= 0.992
+        self._card_picked *= 0.992
         if self.group_size > 1:
             self._flush_aged_groups()
         if lr_scale <= 0.0 or len(self.ready) < min_batch:
@@ -716,8 +778,8 @@ class MacroMCTracker:
             return {k: v.index_select(0, sel_i) for k, v in c_xb_all.items()}, c_ref_p_all.index_select(0, sel_i), c_ref_lp_all.index_select(0, sel_i)
 
         def _forward_combat_kl(c_xb, c_rp, c_rlp) -> torch.Tensor:
-            if amp and device.type == "cuda":
-                with torch.autocast("cuda", dtype=torch.bfloat16):
+            if amp and device.type in ("cuda", "mps"):
+                with torch.autocast(device.type, dtype=torch.bfloat16):
                     c_lg, _ = model(c_xb)
             else:
                 c_lg, _ = model(c_xb)
@@ -758,6 +820,11 @@ class MacroMCTracker:
                 # - Centering under exact `pg_mask_w = pg_w * is_strat * w_cal` guarantees
                 #   sum(adv_eff * pg_mask_w) === 0 identically (zero win-oversampling or pg_w mean shift!).
                 w_is = torch.exp((old_logp - beh_logp).clamp(-20.0, 0.0))
+                if float(discovery_is_floor) > 0.0:
+                    # Positive-Discovery Revival (Fool v13.0): keep exact symmetric IS on negative advantages (never
+                    # over-penalize exploratory misses), while flooring IS on positive discoveries (adv > 0) so newly
+                    # discovered winning cards/upgrades/removals escape 0.00% logit collapse!
+                    w_is = torch.where(adv > 0.0, torch.clamp(w_is, min=float(discovery_is_floor)), w_is)
                 adv_eff = adv * w_is
                 pg_mask_w = pg_w * is_strat * w_cal
                 pg_w_sum = pg_mask_w.sum()
@@ -767,8 +834,8 @@ class MacroMCTracker:
                     adv_eff = adv_eff - adv_eff.mean()
 
                 opt.zero_grad(set_to_none=True)
-                if amp and device.type == "cuda":
-                    with torch.autocast("cuda", dtype=torch.bfloat16):
+                if amp and device.type in ("cuda", "mps"):
+                    with torch.autocast(device.type, dtype=torch.bfloat16):
                         if use_aux:
                             logits, v, heads = model(xb, aux=True)
                         else:
@@ -886,6 +953,8 @@ class MacroMCTracker:
         inv = 1.0 / float(n_done)
         ment_cur = ment_sum * inv
         self.last_ment = 0.7 * self.last_ment + 0.3 * ment_cur
+        off_seen = self._card_offered >= 5.0
+        dead_cnt = int(np.sum(off_seen & ((self._card_picked / np.maximum(1.0, self._card_offered)) < 0.02)))
         return {
             "n": float(n_tot),
             "eps": float(ep_cnt),
@@ -904,4 +973,5 @@ class MacroMCTracker:
             "combat_kl": combat_kl_after,
             "c0_skip": c0_skip_rate,
             "c0_smith": c0_smith_rate,
+            "dead_cards": float(dead_cnt),
         }

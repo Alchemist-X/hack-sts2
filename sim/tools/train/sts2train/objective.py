@@ -83,12 +83,15 @@ class EpisodeRewards:
 
     def __init__(self, objective: str, aux_fields, last_episode_fields, num_envs: int, ascension: int = 0,
                  win_bonus: float = 1.0, shaped_floors: float = 48.0, boss_bonus: float = 0.0,
-                 boss_hp_bonus: float = 0.0, boss_hp_min_act: int = 2, schema=None):
+                 boss_hp_bonus: float = 0.0, boss_hp_min_act: int = 2, schema=None,
+                 act1_boss_bonus: float = 0.0, double_boss_bonus: float = 0.0):
         if objective not in OBJECTIVES:
             raise ValueError(f"objective {objective!r}: expected one of {OBJECTIVES}")
         self.objective = objective
         self.win_bonus = float(win_bonus)
         self.boss_bonus = float(boss_bonus)
+        self.act1_boss_bonus = float(act1_boss_bonus)
+        self.double_boss_bonus = float(double_boss_bonus)
         self.shaped_floors = float(shaped_floors)
         self.ascension = ascension
         self.tracker = ProgressTracker(aux_fields, last_episode_fields, num_envs, ascension)
@@ -108,7 +111,10 @@ class EpisodeRewards:
         self._win_counts = dict(BOSS_COUNTS)
         fields = list(aux_fields)
         self._comb = fields.index("is_combat") if "is_combat" in fields else None
+        self._hp_c = fields.index("hp") if "hp" in fields else None
+        self._max_hp_c = fields.index("max_hp") if "max_hp" in fields else None
         self.seen_combat = np.ones(num_envs, dtype=bool)      # a combat observed in the current act of the episode
+        self._a3_boss1_paid = np.zeros(num_envs, dtype=bool)  # A10 DoubleBoss: Boss #1 kill already rewarded this run
         # --boss-hp-bonus / boss_death_hp_frac (sts2train.bosshp): per-slot boss-fight state of the decision observations
         self.boss_hp_bonus = float(boss_hp_bonus)
         self.boss_hp_min_act = int(boss_hp_min_act)
@@ -162,6 +168,7 @@ class EpisodeRewards:
         self.boss_kills[:] = 0
         if self._comb is not None:
             self.seen_combat = np.asarray(aux)[:, self._comb] != 0
+        self._a3_boss1_paid[:] = False
         self.start_entry[:] = -1
         self._mark_starts(np.ones(self.n, dtype=bool), start_entry)
         self.boss_hp_paid[:] = 0.0
@@ -179,6 +186,8 @@ class EpisodeRewards:
         old_p = self.progress.copy()
         old_floor = self.tracker.prev[:, 1].copy()
         old_act = self.tracker.prev[:, 0].copy()
+        old_act_floor = self.tracker.prev[:, 2].copy()
+        old_act_rooms = self.tracker.prev[:, 3].copy()
         finished = self.tracker.finished(done, last_episode)
         self.tracker.observe(aux)
         self._refresh()
@@ -196,8 +205,36 @@ class EpisodeRewards:
         # act-2+ boss kills: a live slot's act k -> k + 1 with k >= 1 after a combat of act k in this episode, or a
         # Victory terminal (the final boss)
         new_act = self.tracker.prev[:, 0]
+        new_act_floor = self.tracker.prev[:, 2]
         trans = ~done & (old_act >= 1) & (new_act == old_act + 1)
         kill = trans & self.seen_combat
+        # Fool v13.0: Optional Act 1 Boss kill bonus + A10 DoubleBoss Boss #1 kill (+HP preservation) bonus!
+        if self.act1_boss_bonus != 0.0:
+            kill_a1 = ~done & (old_act == 0) & (new_act == 1) & self.seen_combat
+            if kill_a1.any():
+                r[kill_a1] += self.act1_boss_bonus
+                self.boss_paid[kill_a1] += self.act1_boss_bonus
+        if self.double_boss_bonus != 0.0 and int(self.ascension) >= 10:
+            kill_a3b1 = (
+                ~done
+                & (old_act == 2)
+                & (new_act == 2)
+                & (~self._a3_boss1_paid)
+                & (old_act_floor >= np.maximum(1, old_act_rooms - 1))
+                & (new_act_floor > old_act_floor)
+                & self.seen_combat
+            )
+            if kill_a3b1.any():
+                if self._hp_c is not None and self._max_hp_c is not None:
+                    aux_arr = np.asarray(aux, dtype=np.float64)
+                    hp_f = np.clip(aux_arr[kill_a3b1, self._hp_c] / np.maximum(1.0, aux_arr[kill_a3b1, self._max_hp_c]), 0.0, 1.0)
+                else:
+                    hp_f = 0.5
+                pay_db = self.double_boss_bonus * (0.70 + 0.60 * hp_f)
+                r[kill_a3b1] += pay_db
+                self.boss_paid[kill_a3b1] += pay_db
+                self._a3_boss1_paid[kill_a3b1] = True
+        self._a3_boss1_paid[done] = False
         if self._comb is not None:
             comb = np.asarray(aux)[:, self._comb] != 0
             self.seen_combat = np.where(done | (new_act != old_act), comb, self.seen_combat | comb)

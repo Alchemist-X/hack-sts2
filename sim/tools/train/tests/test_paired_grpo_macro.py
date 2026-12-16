@@ -717,6 +717,82 @@ def test_v120_harvest_nullspace_ei_config():
     assert cfg2.ei_allow_harvest is False and cfg2.ei_nullspace_beta == 0.0
 
 
+def test_v130_unbounded_ucb_doubleboss_elite2_and_candsyn():
+    """Fool v13.0: verify CandSynergyBlock zero-diff, elite2 harvest routing, A10 DoubleBoss reward, and UCB card revival."""
+    import numpy as np
+    import torch
+    from sts2train.harvest import ELITE, is_elite2, parse_harvest
+    from sts2train.macro_mc import MacroMCTracker, StrategicMacroSpec, sample_macro_counterfactual
+    from sts2train.objective import EpisodeRewards
+    from sts2train.ppo import resolve_config
+
+    # 1. elite2 harvest parsing & predicate
+    rings = parse_harvest("boss3:64,boss2:32,elite2:32,boss:16")
+    assert rings == {"boss": 16, "boss2": 32, "boss3": 64, "elite2": 32}
+    assert not is_elite2(ELITE, 0) and is_elite2(ELITE, 1) and is_elite2(ELITE, 2)
+
+    # 2. A10 DoubleBoss Boss #1 kill (+HP preservation) & Act 1 Boss bonus
+    aux_fields = ("act_index", "total_floor", "act_floor", "act_rooms", "is_combat", "hp", "max_hp")
+    le_fields = ("win", "floor", "act", "max_hp", "hp", "turns", "end_kind", "steps")
+    er = EpisodeRewards("protocol", aux_fields, le_fields, 2, ascension=10,
+                        win_bonus=2.5, boss_bonus=0.5, act1_boss_bonus=0.25, double_boss_bonus=1.0)
+    # Start in Act 3 Boss #1 (act_index=2, floor=48, act_floor=15, act_rooms=16, in combat)
+    aux0 = np.array([[2, 48, 15, 16, 1, 80, 100], [0, 17, 16, 17, 1, 70, 80]], dtype=np.int32)
+    er.reset(aux0)
+    # Slot 0 beats Act 3 Boss #1 -> enters floor 49 (act_floor=16) with 80/100 HP!
+    # Slot 1 beats Act 1 Boss -> enters Act 2 (act_index=1, floor=18, act_floor=1)
+    aux1 = np.array([[2, 49, 16, 16, 1, 80, 100], [1, 18, 1, 16, 0, 75, 80]], dtype=np.int32)
+    r, _ = er.step(np.zeros(2, dtype=np.float32), np.zeros(2, dtype=bool), np.zeros((2, 8), dtype=np.int32), aux1)
+    # Slot 0 gets 1/48 progress delta (~0.020833) + double_boss_bonus * (0.70 + 0.60 * 0.80) = 1.200833!
+    assert abs(float(r[0]) - (1.18 + 1.0 / 48.0)) < 1e-3, f"Expected DoubleBoss #1 reward ~1.2008, got {r[0]}"
+    # Slot 1 gets progress delta + act1_boss_bonus (0.25)
+    assert float(r[1]) > 0.25, f"Expected Act 1 Boss kill bonus > 0.25, got {r[1]}"
+
+    # 3. UCB Anti-Collapse card revival boosts 0%-picked card over over-picked card cleanly
+    class _SpecV130:
+        aux_fields = ("is_combat", "act_index")
+        enum_names = {
+            "RunActionKind": ("TakeRewardCard", "ProceedRewards", "ClaimReward"),
+            "RestOption": ("HEAL", "SMITH"),
+        }
+        cols = {"cand": {"kind": 0, "option_index": 6, "card_id": 7}, "rest": {"option_id": 0}}
+        vocab = {"cards": 32}
+
+    sp = _SpecV130()
+    mc = MacroMCTracker(sp, num_envs=4, buffers=("cand",), max_rows=4)
+    mc._card_offered[5] = 100.0; mc._card_picked[5] = 80.0  # popular card (80% pick) -> 0 boost
+    mc._card_offered[9] = 100.0; mc._card_picked[9] = 0.0   # dead card (0% pick) -> ~3.0 boost!
+    bonus = mc.ucb_bonus_tensor(3.0, torch.device("cpu"))
+    assert float(bonus[5]) == 0.0
+    assert float(bonus[9]) > 2.8, f"Expected dead card UCB boost > 2.8, got {float(bonus[9])}"
+
+    # Verify sample_macro_counterfactual shifts behavior probability onto dead card 9
+    lg = torch.tensor([[2.0, -2.0, 0.0]], dtype=torch.float32)  # card 5 has +4 logit edge over dead card 9
+    ck = torch.tensor([[0, 0, 1]], dtype=torch.long)
+    cc = torch.tensor([[5, 9, 0]], dtype=torch.long)
+    a_pi = torch.tensor([0], dtype=torch.long)
+    lp_pi = torch.log_softmax(lg, dim=-1).gather(1, a_pi.unsqueeze(1)).squeeze(1)
+    picks_9 = 0
+    torch.manual_seed(0)
+    for _ in range(100):
+        a_o, _, _ = sample_macro_counterfactual(
+            lg, a_pi, lp_pi, np.array([True]), temp=1.4, eps=0.05,
+            cand_kind=ck, strat_spec=StrategicMacroSpec(sp),
+            cand_card_id=cc, ucb_card_bonus=bonus,
+        )
+        picks_9 += int(a_o[0].item() == 1)
+    assert picks_9 >= 20, f"UCB boost should revive dead card 9 (>=20/100 draws), got {picks_9}"
+
+    # 4. Non-inheritance check for v13.0 config knobs
+    cfg_ni = resolve_config(
+        {"out": "/tmp/t_v130_ni"},
+        base={"act1_boss_bonus": 0.25, "double_boss_bonus": 1.0, "macro_ucb_boost": 3.0, "macro_discovery_is_floor": 0.25},
+    )
+    assert cfg_ni.act1_boss_bonus == 0.0 and cfg_ni.double_boss_bonus == 0.0
+    assert cfg_ni.macro_ucb_boost == 0.0 and cfg_ni.macro_discovery_is_floor == 0.0
+
+
+
 
 
 

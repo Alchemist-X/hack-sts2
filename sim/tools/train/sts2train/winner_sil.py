@@ -427,8 +427,8 @@ class WinnerSILTracker:
                 target, alpha = bounded_trust_target(old_p, act, beta_kl=beta_kl)
 
                 opt.zero_grad(set_to_none=True)
-                if amp and device.type == "cuda":
-                    with torch.autocast("cuda", dtype=torch.bfloat16):
+                if amp and device.type in ("cuda", "mps"):
+                    with torch.autocast(device.type, dtype=torch.bfloat16):
                         logits, _ = model(xb)
                 else:
                     logits, _ = model(xb)

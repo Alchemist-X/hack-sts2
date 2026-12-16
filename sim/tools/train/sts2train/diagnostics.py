@@ -269,8 +269,11 @@ def eval_mode(model):
         model.train(was)
 
 
-def _autocast(amp: bool):
-    return torch.autocast("cuda", dtype=torch.bfloat16) if amp else nullcontext()
+def _autocast(amp: bool, device_type: str | None = None):
+    if not amp:
+        return nullcontext()
+    dt = device_type or ("cuda" if torch.cuda.is_available() else ("mps" if (getattr(torch.backends, "mps", None) and torch.backends.mps.is_available()) else "cpu"))
+    return torch.autocast(dt, dtype=torch.bfloat16) if dt in ("cuda", "mps") else nullcontext()
 
 
 def forward_logp(model, x: dict, amp: bool) -> tuple[torch.Tensor, torch.Tensor]:
