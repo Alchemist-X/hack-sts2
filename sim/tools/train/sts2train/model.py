@@ -197,9 +197,10 @@ def gather_rows(table: torch.Tensor, idx: torch.Tensor) -> torch.Tensor:
     return torch.gather(table, 1, idx.long().unsqueeze(-1).expand(-1, -1, table.shape[-1]))
 
 
-def bits(x: torch.Tensor, n: int) -> torch.Tensor:
+def bits(x: torch.Tensor, n: int, shifts: torch.Tensor | None = None) -> torch.Tensor:
     """Low n bits of an int tensor as floats, appended as a last axis."""
-    shifts = torch.arange(n, device=x.device)
+    if shifts is None:
+        shifts = torch.arange(n, device=x.device)
     return ((x.unsqueeze(-1) >> shifts) & 1).to(torch.float32)
 
 
@@ -292,23 +293,13 @@ class CandSynergyBlock(nn.Module):
     ) -> torch.Tensor:
         B, C, d = h.shape
         hd = d // self.h
-        # Trim trailing empty deck/relic columns outside torch.compile (single GPU->CPU sync instead of 4!)
-        if not (hasattr(torch, "compiler") and torch.compiler.is_compiling()):
-            d_idx = torch.arange(1, dm.shape[1] + 1, device=dm.device, dtype=torch.int32)
-            r_idx = torch.arange(1, rel_m.shape[1] + 1, device=rel_m.device, dtype=torch.int32)
-            nd_t = (dm.any(dim=0).to(torch.int32) * d_idx).amax().clamp_min(1)
-            nr_t = (rel_m.any(dim=0).to(torch.int32) * r_idx).amax().clamp_min(1)
-            nd, nr = torch.stack([nd_t, nr_t]).tolist()
-            drow, dm = drow[:, :nd], dm[:, :nd]
-            rel_e, rel_m = rel_e[:, :nr], rel_m[:, :nr]
-
+        # Zero-sync forward: `drow`/`rel_e` are pre-trimmed on CPU via obs_to_device / RolloutStore.batch (ZERO GPU->CPU sync!)
         dk_e = self.deck_kv_proj(drow.to(h.dtype)) + self.kv_type[0]
         rl_e = rel_e.to(h.dtype) + self.kv_type[1]
         kv_tok = torch.cat([dk_e, rl_e], dim=1)                              # [B, K, d]
         kv_m = torch.cat([dm, rel_m], dim=1)                                 # [B, K] bool
         has_kv = kv_m.any(dim=1)                                             # [B]
-        kv_m_safe = kv_m.clone()
-        kv_m_safe[:, 0] = kv_m_safe[:, 0] | (~has_kv)
+        kv_m_safe = torch.cat([kv_m[:, :1] | (~has_kv).unsqueeze(1), kv_m[:, 1:]], dim=1)
         K = kv_tok.shape[1]
 
         q1 = self.q1(self.ln_q1(h)).view(B, C, self.h, hd).transpose(1, 2)
@@ -318,8 +309,7 @@ class CandSynergyBlock(nn.Module):
         h = h + self.out1(a1)
 
         has_c = valid.any(dim=1)
-        v_safe = valid.clone()
-        v_safe[:, 0] = v_safe[:, 0] | (~has_c)
+        v_safe = torch.cat([valid[:, :1] | (~has_c).unsqueeze(1), valid[:, 1:]], dim=1)
         q2, k2, v2 = self.qkv2(self.ln_q2(h)).view(B, C, 3, self.h, hd).permute(2, 0, 3, 1, 4)
         a2 = F.scaled_dot_product_attention(q2, k2, v2, attn_mask=v_safe[:, None, None, :])
         a2 = a2.transpose(1, 2).reshape(B, C, d) * (has_c.view(B, 1, 1) & valid.unsqueeze(-1)).to(h.dtype)
@@ -386,6 +376,7 @@ class Policy(nn.Module):
         skip = set(self._gi_id_cols.values()) | {gi["prompt_site_hash"]}
         self.register_buffer("gi_num_idx", torch.tensor([i for i in range(spec.shapes["global_i"][0]) if i not in skip]),
                              persistent=False)
+        self.register_buffer("_ar", torch.arange(256, dtype=torch.long), persistent=False)
         n_gnum = len(self.gi_num_idx) + spec.shapes["global_f"][0]
         self.global_mlp = RowMLP(n_gnum + 8 + 8 + 8 + 4 + 16 + 16 + 8 + 16 + 4 + 32, d)
 
@@ -877,13 +868,14 @@ class Policy(nn.Module):
         cat = self._cs_cat
         st = torch.cat([self._cs_num, F.one_hot(cat[:, 0], self._n_ctype).float(),
                         F.one_hot(cat[:, 1], self._n_rarity).float(), F.one_hot(cat[:, 2], self._n_target).float(),
-                        bits(self._cs_kw[:, 0], CS_KW_BITS), bits(self._cs_kw[:, 1], CS_KW_BITS),
+                        bits(self._cs_kw[:, 0], CS_KW_BITS, self._ar[:CS_KW_BITS]),
+                        bits(self._cs_kw[:, 1], CS_KW_BITS, self._ar[:CS_KW_BITS]),
                         self.var_emb(self._cs_var).flatten(-2)], -1)
         return self.v2_static(st.to(self.v2_static.weight.dtype))
 
     def tags_residual(self) -> torch.Tensor:
         """fool_tags(card tag bits) [V_cards, 48] (inputs for the Fool)."""
-        return self.fool_tags(bits(self._ct_mask, FOOL_TAG_BITS).to(self.fool_tags.weight.dtype))
+        return self.fool_tags(bits(self._ct_mask, FOOL_TAG_BITS, self._ar[:FOOL_TAG_BITS]).to(self.fool_tags.weight.dtype))
 
     # ------------------------------------------------------------------------------------------------ inputs for the Fool
 
@@ -989,7 +981,7 @@ class Policy(nn.Module):
         fx, cx = x["enemy_forecast_x"], self.spec.cols["enemy_forecast_x"]
         n_int = fc.shape[3]
         n_k = torch.stack([fx[..., cx["intent_n_1"]], fx[..., cx["intent_n_2"]]], -1)        # [B, E, 2]
-        m = (torch.arange(n_int, device=fc.device).view(1, 1, 1, -1) < n_k.unsqueeze(-1)).float()   # [B, E, 2, I]
+        m = (self._ar[:n_int].view(1, 1, 1, -1) < n_k.unsqueeze(-1)).float()   # [B, E, 2, I]
         typ = fc[..., c["type"]].clamp(0, self.intent_emb.num_embeddings - 1)
         num = symlog(torch.stack([fc[..., c[k]] for k in ("damage", "times", "card_count")], -1).float())
         f = (torch.cat([self.intent_emb(typ), num], -1) * m.unsqueeze(-1)).flatten(2)      # [B, E, 66]
@@ -1129,7 +1121,7 @@ class Policy(nn.Module):
                  self.target_emb(g("target").clamp_min(0)), self.rarity_emb(g("rarity").clamp_min(0)),
                  self.enchant_emb(g("enchant_id")), self.affliction_emb(g("affliction_id")),
                  self.var_emb(var_ids).flatten(-2), symlog(var_vals), symlog(num),
-                 bits(g("keyword_mask"), 8), bits(g("playable_reason_id"), 8)]
+                 bits(g("keyword_mask"), 8, self._ar[:8]), bits(g("playable_reason_id"), 8, self._ar[:8])]
         if extra_f is None:
             extra_f = rows.new_zeros(*rows.shape[:-1], self.spec.shapes["hand_f"][1] + self.spec.shapes["hand_dmg"][1],
                                      dtype=torch.float32)
@@ -1266,7 +1258,7 @@ class Policy(nn.Module):
         en_m = en[..., ec["present"]] != 0
         it, ic = x["enemy_intents"], C["enemy_intents"]
         n_int = it.shape[2]
-        imask = (torch.arange(n_int, device=it.device).view(1, 1, -1) < en[..., ec["intent_n"]].unsqueeze(-1)).float()
+        imask = (self._ar[:n_int].view(1, 1, -1) < en[..., ec["intent_n"]].unsqueeze(-1)).float()
         intents = torch.cat([self.intent_emb(it[..., ic["type"]].clamp_min(0)),
                              symlog(self._cols("intent_num", it).float())], -1)
         intents = (intents * imask.unsqueeze(-1)).flatten(-2)
@@ -1299,7 +1291,7 @@ class Policy(nn.Module):
             self.point_emb(mp[..., mc["point_type"]].clamp_min(0)),
             self._cols("map_flags", mp).float(),
             symlog(mp[..., mc["quest"]].float()).unsqueeze(-1),
-            bits(mp[..., mc["child_mask"]], 7), rows, cols], -1)
+            bits(mp[..., mc["child_mask"]], 7, self._ar[:7]), rows, cols], -1)
         if v2:                          # map_routes per node into the node encoder (zero outlet v2_route)
             rt, rtc = x["map_routes"], self.spec.cols["map_routes"]
             rt = torch.stack([rt[..., rtc[k]] for k in ROUTE_COLS], -1).float()
@@ -1318,7 +1310,7 @@ class Policy(nn.Module):
         node_cm = node_e.transpose(1, 2).reshape(B, R * Cc, -1)
         order = torch.argsort((~legal_cm).to(torch.int8), dim=1, stable=True)[:, : self.map_ranks]
         n_legal = legal_cm.sum(1, keepdim=True)
-        rank_ok = (torch.arange(self.map_ranks, device=mp.device).view(1, -1) < n_legal).unsqueeze(-1).float()
+        rank_ok = (self._ar[:self.map_ranks].view(1, -1) < n_legal).unsqueeze(-1).float()
         ranks = F.relu(self.map_proj(gather_rows(node_cm, order))) * rank_ok
 
         rw, wcol = x["rewards"], C["rewards"]
@@ -1380,7 +1372,7 @@ class Policy(nn.Module):
 
         ev, evc = x["event_options"], C["event_options"]
         n_ev = gi[:, C["global_i"]["event_option_n"]]
-        ev_m = torch.arange(ev.shape[1], device=ev.device).view(1, -1) < n_ev.unsqueeze(-1)
+        ev_m = self._ar[:ev.shape[1]].view(1, -1) < n_ev.unsqueeze(-1)
         ev_x = torch.cat([self.hash_emb(torch.remainder(ev[..., evc["key_hash"]], HASH_BUCKETS)),
                           self._emb("relics", ev[..., evc["relic_id"]].clamp(0, self.relic_emb.num_embeddings - 1), T),
                           self._cols("event_flags", ev).float(),
@@ -1394,7 +1386,7 @@ class Policy(nn.Module):
 
         po, poc = x["prompt_options"], C["prompt_options"]
         n_po = gi[:, C["global_i"]["prompt_option_n"]]
-        po_m = torch.arange(po.shape[1], device=po.device).view(1, -1) < n_po.unsqueeze(-1)
+        po_m = (self._ar[:po.shape[1]] if po.shape[1] <= self._ar.shape[0] else torch.arange(po.shape[1], device=po.device)).view(1, -1) < n_po.unsqueeze(-1)
         kind = po[..., poc["kind_of_item"]].clamp(0, self.spec.enums["PromptItemKind"] - 1)
         iid = po[..., poc["item_id"]]
         is_card, is_relic, is_potion = kind == self._pik_card, kind == self._pik_relic, kind == self._pik_potion
@@ -1498,7 +1490,7 @@ class Policy(nn.Module):
         if self.inputs_v4:
             pre = pre + self.v4_pair(tables["v4"]["pair"]).to(pre.dtype)
             pre = pre + self.v4_offer_pair(tables["v4"]["offer"]).to(pre.dtype)
-        valid = torch.arange(Cn, device=cand.device).view(1, -1) < x["cand_n"].view(-1, 1)
+        valid = (self._ar[:Cn] if Cn <= self._ar.shape[0] else torch.arange(Cn, device=cand.device)).view(1, -1) < x["cand_n"].view(-1, 1)
         if self.mask_drop_potion:       # --mask-drop-potion: the removed DiscardPotion rows join the illegal ones
             valid = valid & ~self.drop_potion_masked(x, valid)[0]
         h1 = F.relu(pre)

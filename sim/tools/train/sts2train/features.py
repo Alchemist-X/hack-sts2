@@ -449,6 +449,26 @@ def _row_need(obs: dict, max_rows: int | None) -> tuple[int, int]:
     return max(1, min(c_need, c_cap)), max(1, min(p_need, p_cap))
 
 
+def _deck_relic_need(obs: dict) -> tuple[int, int]:
+    """(deck rows, relic rows) a batch needs, computed purely on CPU (zero GPU->CPU sync!)."""
+    gi = obs["global_i"]
+    d_cap = obs["deck"].shape[1] if "deck" in obs else 1
+    r_cap = obs["relics"].shape[1] if "relics" in obs else 1
+    if len(gi) and "deck" in obs and _DECK_N_COL < gi.shape[1]:
+        d_need = int(gi[:, _DECK_N_COL].max())
+        if d_need <= 0 and bool((obs["deck"][:, :, 0] != 0).any()):
+            d_need = d_cap
+    else:
+        d_need = d_cap
+    if len(gi) and "relics" in obs and _RELIC_N_COL < gi.shape[1]:
+        r_need = int(gi[:, _RELIC_N_COL].max())
+        if r_need <= 0 and bool((obs["relics"][:, :, 0] != 0).any()):
+            r_need = r_cap
+    else:
+        r_need = r_cap
+    return max(1, min(d_need, d_cap)), max(1, min(r_need, r_cap))
+
+
 def _static_need(obs: dict, max_rows: int | None) -> tuple[int, int]:
     """(candidate rows, prompt-option rows) of the static-shape path: `max_rows` capped at the table widths."""
     c_w, p_w = obs["cand"].shape[1], obs["prompt_options"].shape[1]
@@ -460,13 +480,13 @@ def obs_to_device(obs: dict[str, np.ndarray], device: torch.device | str = "cpu"
                   buffers: tuple[str, ...] = USED_BUFFERS) -> dict[str, torch.Tensor]:
     """The model's input tensors in their source dtypes (int16 pile counts stay int16), copied to ``device``.
 
-    `cand` / `prompt_options` are cut to the rows the batch needs (`_row_need`), or with `static` to exactly
-    `max_rows` rows (capped at the table widths) so every call has the same shapes (compiled / CUDA-graph forwards).
-    The env may overwrite its buffers right after this returns: on CUDA each buffer is first copied into pinned host
-    memory and then uploaded asynchronously (no stream sync per buffer); on cpu / mps the copies are synchronous (on a
-    cpu device the tensors may alias the env buffers until then). `buffers`: the buffers copied (`input_buffers`)."""
+    `cand` / `prompt_options` are cut on CPU to the rows the batch needs (`_row_need`); on non-CPU accelerators
+    (MPS/CUDA) with `static=False`, `deck` / `relics` are also pre-trimmed on CPU (`_deck_relic_need`) for zero-sync
+    CandSynergyBlock attention while keeping CPU runs bit-identical to legacy tests."""
     c, p = _static_need(obs, max_rows) if static else _row_need(obs, max_rows)
     device = torch.device(device)
+    trim_dr = (not static) and (device.type != "cpu")
+    d, r = _deck_relic_need(obs) if trim_dr else (10**9, 10**9)
     pinned = device.type == "cuda"
     out = {}
     for name in buffers:
@@ -475,7 +495,13 @@ def obs_to_device(obs: dict[str, np.ndarray], device: torch.device | str = "cpu"
             a = a[:, :c]
         elif name == "prompt_options":
             a = a[:, :p]
-        t = torch.from_numpy(np.ascontiguousarray(a))
+        elif name == "deck" and d < a.shape[1]:
+            a = a[:, :d]
+        elif name == "relics" and r < a.shape[1]:
+            a = a[:, :r]
+        if not a.flags.c_contiguous:
+            a = np.ascontiguousarray(a)
+        t = torch.from_numpy(a)
         out[name] = t.pin_memory().to(device, non_blocking=True) if pinned else t.to(device)
     return out
 
@@ -509,13 +535,18 @@ def obs_to_torch(obs: dict[str, np.ndarray], device: torch.device | str = "cpu",
     return t
 
 
-# Set by `bind_spec` (column of global_i.prompt_option_n); default matches the published schema.
+# Set by `bind_spec` (columns of global_i); defaults match the published schema.
 _PROMPT_N_COL = 42
+_DECK_N_COL = 19
+_RELIC_N_COL = 24
 
 
 def bind_spec(spec: ModelSpec) -> None:
-    global _PROMPT_N_COL
-    _PROMPT_N_COL = spec.cols["global_i"]["prompt_option_n"]
+    global _PROMPT_N_COL, _DECK_N_COL, _RELIC_N_COL
+    gi = spec.cols["global_i"]
+    _PROMPT_N_COL = gi["prompt_option_n"]
+    _DECK_N_COL = gi.get("deck_n", _DECK_N_COL)
+    _RELIC_N_COL = gi.get("relic_n", _RELIC_N_COL)
 
 
 class RolloutStore:
@@ -523,14 +554,17 @@ class RolloutStore:
     `max_rows` rows) + numpy per-step scalars (actions, log-probs, values, rewards, dones, valid).
 
     The rollout writes the very tensors it ran inference on (`put`), so a GPU learner never copies observations back
-    to the host; `batch(index)` gathers a minibatch on the device and cuts `cand` / `prompt_options` to its needs,
-    computed from host copies of cand_n / prompt_option_n (`rows`), so a minibatch costs no device->host sync."""
+    to the host; `batch(index)` gathers a minibatch on the device and cuts `cand` / `prompt_options` / `deck` / `relics`
+    to its needs, computed from host copies of row counts (`rows`), so a minibatch costs ZERO device->host sync."""
 
     def __init__(self, spec: ModelSpec, steps: int, num_envs: int, max_rows: int, dtypes: dict[str, np.dtype],
                  device: torch.device | str = "cpu", buffers: tuple[str, ...] = USED_BUFFERS):
         self.T, self.N, self.max_rows = steps, num_envs, max_rows
         self.device = torch.device(device)
-        self._prompt_col = spec.cols["global_i"]["prompt_option_n"]
+        gi_cols = spec.cols["global_i"]
+        self._prompt_col = gi_cols["prompt_option_n"]
+        self._deck_col = gi_cols.get("deck_n", _DECK_N_COL)
+        self._relic_col = gi_cols.get("relic_n", _RELIC_N_COL)
         self.buffers = tuple(buffers)       # the stored buffers (`input_buffers` of the models that read the store)
         self.obs: dict[str, torch.Tensor] = {}
         for name in self.buffers:
@@ -547,54 +581,79 @@ class RolloutStore:
         self.valid = np.zeros((steps, num_envs), dtype=bool)
         self.cand_n_h = np.zeros((steps, num_envs), dtype=np.int64)       # host copies of the row counts (`rows`)
         self.prompt_n_h = np.zeros((steps, num_envs), dtype=np.int64)
+        self.deck_n_h = np.zeros((steps, num_envs), dtype=np.int64)
+        self.relic_n_h = np.zeros((steps, num_envs), dtype=np.int64)
+
+    def _copy_in(self, dst: torch.Tensor, src: torch.Tensor, name: str) -> None:
+        if name in ROW_TRUNCATED or (name in ("deck", "relics") and src.shape[1] != dst.shape[1]):
+            w = min(src.shape[1], dst.shape[1])
+            dst[:, :w].copy_(src[:, :w])
+            if w < dst.shape[1]:
+                dst[:, w:].zero_()
+        else:
+            dst.copy_(src)
+
+    def _record_host_counts(self, t: int, obs: dict[str, np.ndarray], lo: int | None = None, hi: int | None = None) -> None:
+        sl = slice(None) if lo is None else slice(lo, hi)
+        self.cand_n_h[t, sl] = obs["cand_n"]
+        gi = obs["global_i"]
+        self.prompt_n_h[t, sl] = gi[:, self._prompt_col]
+        if "deck" in self.obs:
+            dn = gi[:, self._deck_col] if self._deck_col < gi.shape[1] else np.full(len(gi), self.obs["deck"].shape[2], dtype=np.int64)
+            if int(dn.max()) <= 0 and "deck" in obs and bool((obs["deck"][:, :, 0] != 0).any()):
+                self.deck_n_h[t, sl] = self.obs["deck"].shape[2]
+            else:
+                self.deck_n_h[t, sl] = dn
+        if "relics" in self.obs:
+            rn = gi[:, self._relic_col] if self._relic_col < gi.shape[1] else np.full(len(gi), self.obs["relics"].shape[2], dtype=np.int64)
+            if int(rn.max()) <= 0 and "relics" in obs and bool((obs["relics"][:, :, 0] != 0).any()):
+                self.relic_n_h[t, sl] = self.obs["relics"].shape[2]
+            else:
+                self.relic_n_h[t, sl] = rn
 
     def put(self, t: int, x: dict[str, torch.Tensor], obs: dict[str, np.ndarray] | None = None) -> None:
-        """Store step t from `obs_to_device` tensors (row-cut buffers are zero-padded to `max_rows`). `obs` = the host
-        observations `x` was made from (their cand_n / prompt_option_n feed `rows`; read back from `x` if not given)."""
+        """Store step t from `obs_to_device` tensors (row-cut buffers are zero-padded to stored width)."""
         for name in self.buffers:
-            dst, src = self.obs[name][t], x[name]
-            if name in ROW_TRUNCATED:
-                w = min(src.shape[1], dst.shape[1])
-                dst[:, :w].copy_(src[:, :w])
-                dst[:, w:].zero_()
-            else:
-                dst.copy_(src)
+            self._copy_in(self.obs[name][t], x[name], name)
         if obs is None:
             obs = {"cand_n": x["cand_n"].cpu().numpy(), "global_i": x["global_i"].cpu().numpy()}
-        self.cand_n_h[t] = obs["cand_n"]
-        self.prompt_n_h[t] = obs["global_i"][:, self._prompt_col]
+            if "deck" in x:
+                obs["deck"] = x["deck"].cpu().numpy()
+            if "relics" in x:
+                obs["relics"] = x["relics"].cpu().numpy()
+        self._record_host_counts(t, obs)
 
     def put_rows(self, t: int, lo: int, hi: int, x: dict[str, torch.Tensor], obs: dict[str, np.ndarray]) -> None:
         """`put` for slots [lo, hi) of step t (``--overlap double``: one lane's rows; same padding rule)."""
         for name in self.buffers:
-            dst, src = self.obs[name][t, lo:hi], x[name]
-            if name in ROW_TRUNCATED:
-                w = min(src.shape[1], dst.shape[1])
-                dst[:, :w].copy_(src[:, :w])
-                dst[:, w:].zero_()
-            else:
-                dst.copy_(src)
-        self.cand_n_h[t, lo:hi] = obs["cand_n"]
-        self.prompt_n_h[t, lo:hi] = obs["global_i"][:, self._prompt_col]
+            self._copy_in(self.obs[name][t, lo:hi], x[name], name)
+        self._record_host_counts(t, obs, lo, hi)
 
     def put_obs(self, t: int, obs: dict[str, np.ndarray]) -> None:
         self.put(t, obs_to_device(obs, self.device, max_rows=self.max_rows, buffers=self.buffers), obs)
 
-    def rows(self, index: np.ndarray) -> tuple[int, int]:
-        """(candidate rows, prompt-option rows) the flat samples `index` need: their largest cand_n /
-        prompt_option_n clamped to [1, stored width], from the host copies (no device sync)."""
+    def rows(self, index: np.ndarray) -> tuple[int, int, int, int]:
+        """(cand, prompt_options, deck, relics) rows the flat samples `index` need, purely from host copies (zero sync!)."""
         index = np.asarray(index)
         if not len(index):
-            return 1, 1
+            return 1, 1, 1, 1
         c = int(self.cand_n_h.reshape(-1)[index].max())
         p = int(self.prompt_n_h.reshape(-1)[index].max())
-        return max(1, min(c, self.obs["cand"].shape[2])), max(1, min(p, self.obs["prompt_options"].shape[2]))
+        d = int(self.deck_n_h.reshape(-1)[index].max()) if "deck" in self.obs else 1
+        r = int(self.relic_n_h.reshape(-1)[index].max()) if "relics" in self.obs else 1
+        d_cap = self.obs["deck"].shape[2] if "deck" in self.obs else 1
+        r_cap = self.obs["relics"].shape[2] if "relics" in self.obs else 1
+        return (
+            max(1, min(c, self.obs["cand"].shape[2])),
+            max(1, min(p, self.obs["prompt_options"].shape[2])),
+            max(1, min(d, d_cap)),
+            max(1, min(r, r_cap)),
+        )
 
-    def batch(self, index: torch.Tensor | np.ndarray, *, rows: tuple[int, int] | None = None,
+    def batch(self, index: torch.Tensor | np.ndarray, *, rows: tuple[int, ...] | None = None,
               static: bool = False) -> dict[str, torch.Tensor]:
-        """Model inputs of the flat (t * N + i) samples `index`, gathered on the device. `cand` / `prompt_options` are
-        cut to `rows` (default: `rows(index)`, what the samples need); `static` keeps the stored `max_rows` width, so
-        every minibatch has the same shapes (compiled / CUDA-graph updates)."""
+        """Model inputs of the flat (t * N + i) samples `index`, gathered on the device. `cand` / `prompt_options` /
+        `deck` / `relics` are cut to `rows` (default: `rows(index)`, what the samples need); `static` keeps full width."""
         idx = torch.as_tensor(index, device=self.device, dtype=torch.long)
         x = {k: v.flatten(0, 1).index_select(0, idx) for k, v in self.obs.items()}
         if static:
@@ -603,6 +662,11 @@ class RolloutStore:
             rows = self.rows(index.cpu().numpy() if torch.is_tensor(index) else index)
         x["cand"] = x["cand"][:, :rows[0]]
         x["prompt_options"] = x["prompt_options"][:, :rows[1]]
+        if self.device.type != "cpu" and len(rows) >= 4:
+            if "deck" in x and rows[2] < x["deck"].shape[1]:
+                x["deck"] = x["deck"][:, :rows[2]]
+            if "relics" in x and rows[3] < x["relics"].shape[1]:
+                x["relics"] = x["relics"][:, :rows[3]]
         return x
 
     @property

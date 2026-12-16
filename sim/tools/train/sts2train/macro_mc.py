@@ -381,6 +381,10 @@ class MacroMCTracker:
         self.is_combat_col = spec.aux_fields.index("is_combat")
         self.hp_col = spec.aux_fields.index("hp") if "hp" in spec.aux_fields else -1
         self.max_hp_col = spec.aux_fields.index("max_hp") if "max_hp" in spec.aux_fields else -1
+        gi_cols = (getattr(spec, "cols", None) or {}).get("global_i") or {}
+        self._prompt_col = int(gi_cols.get("prompt_option_n", -1))
+        self._deck_col = int(gi_cols.get("deck_n", -1))
+        self._relic_col = int(gi_cols.get("relic_n", -1))
         self.fresh_ok = np.ones(self.num_envs, dtype=bool)
         self.cum_r = np.zeros(self.num_envs, dtype=np.float64)
         self.ep_buf: list[list[_PendingMacro]] = [[] for _ in range(self.num_envs)]
@@ -827,11 +831,38 @@ class MacroMCTracker:
             for step_k, batch in enumerate(chunks):
                 xb: dict[str, torch.Tensor] = {}
                 c_max = max(1, min(self.max_rows, max(int(r.obs["cand_n"]) for r in batch)))
+                has_gi = "global_i" in self.buffers
+                p_max = (
+                    max(1, min(self.max_rows, max(int(r.obs["global_i"][self._prompt_col]) for r in batch)))
+                    if (has_gi and self._prompt_col >= 0) else self.max_rows
+                )
+                d_max = (
+                    max(1, max(int(r.obs["global_i"][self._deck_col]) for r in batch))
+                    if (has_gi and self._deck_col >= 0) else None
+                )
+                r_max = (
+                    max(1, max(int(r.obs["global_i"][self._relic_col]) for r in batch))
+                    if (has_gi and self._relic_col >= 0) else None
+                )
                 for k in self.buffers:
                     stacked = np.stack([r.obs[k] for r in batch], axis=0)
                     if k == "cand":
                         stacked = stacked[:, :c_max]
-                    t = torch.from_numpy(np.ascontiguousarray(stacked))
+                    elif k == "prompt_options" and p_max < stacked.shape[1]:
+                        stacked = stacked[:, :p_max]
+                    elif k == "deck" and d_max is not None and d_max < stacked.shape[1]:
+                        if d_max == 1 and bool((stacked[:, 1:, 0] != 0).any()):
+                            pass
+                        else:
+                            stacked = stacked[:, :d_max]
+                    elif k == "relics" and r_max is not None and r_max < stacked.shape[1]:
+                        if r_max == 1 and bool((stacked[:, 1:, 0] != 0).any()):
+                            pass
+                        else:
+                            stacked = stacked[:, :r_max]
+                    if not stacked.flags.c_contiguous:
+                        stacked = np.ascontiguousarray(stacked)
+                    t = torch.from_numpy(stacked)
                     xb[k] = t.to(device, non_blocking=(device.type == "cuda"))
 
                 act = torch.tensor([r.act for r in batch], dtype=torch.long, device=device)

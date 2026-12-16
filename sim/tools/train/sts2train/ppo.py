@@ -2762,7 +2762,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         model = model.to(device)
         if teacher is not None:             # never compiled, never in the optimizer, never in a checkpoint
             teacher = teacher.to(device)
-        opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
+        _adam_kw = {"foreach": True} if device.type in ("cuda", "mps") else {}
+        opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5, **_adam_kw)
         rng_restored = None
         best_src = None
         if resume is not None:
@@ -3155,10 +3156,11 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         {"params": syn_params, "lr": cfg.lr * cand_syn_lr_mult, "lr_mult": cand_syn_lr_mult},
                     ],
                     eps=1e-5,
+                    **_adam_kw,
                 )
                 log(f"cand_syn_lr_mult: opt_aux CandSynergyBlock accelerated {cand_syn_lr_mult:.1f}x ({sum(p.numel() for p in syn_params):,} params)")
             else:
-                opt_aux = torch.optim.Adam([{"params": list(model.parameters()), "lr": cfg.lr, "lr_mult": 1.0}], eps=1e-5)
+                opt_aux = torch.optim.Adam([{"params": list(model.parameters()), "lr": cfg.lr, "lr_mult": 1.0}], eps=1e-5, **_adam_kw)
         else:
             opt_aux = None
         # Critic+Aux-only warmup optimizer (Fool v11.1): eliminates value-scale shock & empty-Harvest Act-1 flood on

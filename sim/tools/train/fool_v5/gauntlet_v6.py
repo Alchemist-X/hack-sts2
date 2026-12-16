@@ -308,8 +308,8 @@ def _detect_gpu_batch_cfg(device_str: str, max_threads: int) -> dict:
         except Exception:
             ram_gb = 16.0
         if ram_gb >= 48.0:
-            # Apple Silicon 64GB+ Unified Memory (e.g. M5 Pro): full 512x64 bf16, zero grad_ckpt (~1,600 sps on 18M)!
-            return {"envs": 512, "rollout": 64, "minibatch": 512, "grad_ckpt": False, "vram_gb": ram_gb, "name": "Apple-MPS-BF16"}
+            # Apple Silicon 64GB+ Unified Memory (M5 Pro): 1024x64 bf16, mb=1024, zero grad_ckpt (~14-16GB peak RAM, 1,200-1,320 sps)!
+            return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": ram_gb, "name": "Apple-MPS-BF16"}
         return {"envs": 256, "rollout": 64, "minibatch": 256, "grad_ckpt": True, "vram_gb": ram_gb, "name": "Apple-MPS-BF16"}
     return {"envs": 64, "rollout": 32, "minibatch": 256, "grad_ckpt": False, "vram_gb": 0.0, "name": device_str}
 
@@ -498,7 +498,7 @@ def run_gauntlet_v6(args) -> None:
             boss_hp_min_act = 2
             mc_lr_scale = 0.18 if (not is_scratch) else 0.25
             ppo_epochs = 1
-            critic_wu = 0 if is_scratch else ((25 if weights_only_resume else 15) if device_str == "mps" else (40 if (weights_only_resume or rnd == 1) else 15))
+            critic_wu = 0 if is_scratch else ((12 if weights_only_resume else 8) if (device_str == "mps" and hw["envs"] >= 1024) else ((25 if weights_only_resume else 15) if device_str == "mps" else (40 if (weights_only_resume or rnd == 1) else 15)))
             wu_resume = 10 if (weights_only_resume or critic_wu > 0) else 6
             if is_scratch:
                 mode = "scratch"
@@ -547,7 +547,7 @@ def run_gauntlet_v6(args) -> None:
                         lr, lr_min = (3.0e-5, 1.0e-5)
                         ent0, ent1 = 0.00035, 0.0001
                         if asc >= 10:
-                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256"
+                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if (hw["envs"] <= 1024 and device_str == "mps") else ("boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256")
                             harvest_share = 0.35
                         else:
                             harvest_spec = "boss3:1024,boss2:640,boss:384"
@@ -558,7 +558,7 @@ def run_gauntlet_v6(args) -> None:
                         lr, lr_min = (2.5e-5, 8.0e-6) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
                         ent0, ent1 = (0.00035, 0.0001) if best_val_wr < 0.35 else (0.00025, 0.00008)
                         if asc >= 10:
-                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256"
+                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if (hw["envs"] <= 1024 and device_str == "mps") else ("boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256")
                             harvest_share = 0.35
                         else:
                             harvest_spec = "boss3:1024,boss2:640,boss:384"
@@ -627,7 +627,7 @@ def run_gauntlet_v6(args) -> None:
             )
 
             # Accurate per-GPU update count for entropy annealing so ent0 -> ent1 ACTUALLY completes inside this round!
-            base_s_upd = 15.0 if hw["vram_gb"] >= 70.0 else (23.0 if hw["vram_gb"] >= 35.0 else (20.0 if hw["vram_gb"] >= 20.0 else 90.0))
+            base_s_upd = 55.0 if device_str == "mps" else (15.0 if hw["vram_gb"] >= 70.0 else (23.0 if hw["vram_gb"] >= 35.0 else (20.0 if hw["vram_gb"] >= 20.0 else 90.0)))
             sec_per_upd = base_s_upd * (1.35 if ppo_epochs >= 2 else 1.0)
             est_upd = max(40, int((max(10.0, rnd_min - 5.0) * 60.0) / sec_per_upd))
             upd_start = int(resume_ck.get("updates", 0)) if resume_ck else 0
@@ -739,7 +739,7 @@ def run_gauntlet_v6(args) -> None:
                 "ckpt_every": 50,
                 "ckpt_every_min": 12.0,
                 "keep_ckpts": 2,
-                "eval_every": 30 if device_str == "mps" else 50,
+                "eval_every": int(getattr(args, "eval_every", 30)) if device_str == "mps" else 50,
                 "eval_seedset": dev_ss,
                 "eval_threads": eval_threads,
                 "loop_breaker": False,
