@@ -496,9 +496,9 @@ def run_gauntlet_v6(args) -> None:
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
             win_b, boss_b, boss_hp_b = (2.5, 0.50, 0.25) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.18 if (not is_scratch) else 0.25
+            mc_lr_scale = 0.25 if (not is_scratch) else 0.25
             ppo_epochs = 1
-            critic_wu = 0 if is_scratch else ((25 if device_str == "mps" else 40) if (weights_only_resume or rnd == 1) else 15)
+            critic_wu = 0 if is_scratch else ((25 if weights_only_resume else 15) if device_str == "mps" else (40 if (weights_only_resume or rnd == 1) else 15))
             wu_resume = 10 if (weights_only_resume or critic_wu > 0) else 6
             if is_scratch:
                 mode = "scratch"
@@ -589,6 +589,8 @@ def run_gauntlet_v6(args) -> None:
             m_ent = 0.003 if in_final_polish else (0.006 if asc >= 10 else 0.004)
             m_ucb_boost = 0.0 if (is_scratch or in_final_polish) else (3.2 if asc >= 10 else 2.0)
             m_disc_floor = 0.0 if (is_scratch or in_final_polish) else (0.25 if asc >= 10 else 0.15)
+            m_logit_l2 = 0.0 if (is_scratch or in_final_polish) else (0.002 if asc >= 10 else 0.001)
+            syn_lr_mult = 1.0 if is_scratch else (4.0 if asc >= 10 else 2.5)
             act1_b = 0.25 if (asc >= 10 and best_val_wr < 0.35) else 0.0
             dbl_b = 1.0 if asc >= 10 else 0.0
             # Winner-SIL OFF (eliminates w_surp entropy bloat)
@@ -605,9 +607,9 @@ def run_gauntlet_v6(args) -> None:
                 resume_path = Path(train_cur)
             use_cand_syn = bool((resume_ck.get("arch") or {}).get("cand_synergy", False)) if resume_ck is not None else True
             print(
-                f"\n[FOOL-V13.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} cand_syn={use_cand_syn} "
+                f"\n[FOOL-V13.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} cand_syn={use_cand_syn}(lrx={syn_lr_mult:.1f}) "
                 f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},ucb={m_ucb_boost:.1f},disc_is={m_disc_floor:.2f},ckl_beta={m_comb_kl_beta:.1f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f},eps={m_eps:.3f}) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},ucb={m_ucb_boost:.1f}+gap92,disc_is={m_disc_floor:.2f},lg_l2={m_logit_l2:.3f},ckl_beta={m_comb_kl_beta:.1f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f},eps={m_eps:.3f}) "
                 f"win/boss/a1b/dbb/bhp={win_b}/{boss_b}/{act1_b}/{dbl_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share}) "
                 f"ei={use_ei}({ei_rooms},full_ns_beta={ei_ns_beta:.1f},coef={ei_coef},mix=0.85,shrink=1.5) min={rnd_min:.0f}m",
                 flush=True,
@@ -689,6 +691,8 @@ def run_gauntlet_v6(args) -> None:
                 "macro_explore_eps": m_eps,
                 "macro_ucb_boost": m_ucb_boost,
                 "macro_discovery_is_floor": m_disc_floor,
+                "macro_logit_l2": m_logit_l2,
+                "cand_syn_lr_mult": syn_lr_mult,
                 "macro_mc_ent_coef": m_ent,
                 "macro_ppo_pg_weight": m_ppo_pg_w,
                 "macro_greedy_combat": m_gc_on,

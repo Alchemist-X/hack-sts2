@@ -792,6 +792,99 @@ def test_v130_unbounded_ucb_doubleboss_elite2_and_candsyn():
     assert cfg_ni.macro_ucb_boost == 0.0 and cfg_ni.macro_discovery_is_floor == 0.0
 
 
+def test_v131_zero_chasm_revival():
+    """Fool v13.1: Gap-Aware UCB defeats -15 logit chasms, collapsed card wins receive live gradient (fixing old_logp
+    clamp bug), strategic logit L2 melts extreme spreads, and v13.1 config keys stay non-inherited."""
+    import torch
+    from sts2train.macro_mc import MacroMCTracker, StrategicMacroSpec, _ReadyMacro, sample_macro_counterfactual
+    from sts2train.ppo import resolve_config
+
+    class _SpecV131:
+        aux_fields = ("is_combat", "act_index")
+        enum_names = {
+            "RunActionKind": ("TakeRewardCard", "ProceedRewards", "ClaimReward"),
+            "RestOption": ("HEAL", "SMITH"),
+        }
+        cols = {"cand": {"kind": 0, "option_index": 6, "card_id": 7}, "rest": {"option_id": 0}}
+        vocab = {"cards": 32}
+
+    sp = _SpecV131()
+    mc = MacroMCTracker(sp, num_envs=4, buffers=("cand", "cand_n"), max_rows=3)
+    mc._card_offered[5] = 100.0; mc._card_picked[5] = 80.0  # popular card -> deficit 0
+    mc._card_offered[9] = 100.0; mc._card_picked[9] = 0.0   # collapsed card -> deficit ~1
+    deficit = mc.ucb_deficit_tensor(torch.device("cpu"))
+    assert float(deficit[5]) == 0.0
+    assert float(deficit[9]) > 0.95
+
+    # 1. Gap-Aware UCB overcomes a -15.0 fossilized logit chasm on UCB slots while leaving non-UCB slots untouched!
+    lg = torch.tensor([[3.0, -12.0, 0.0], [3.0, -12.0, 0.0]], dtype=torch.float32)
+    ck = torch.tensor([[0, 0, 1], [0, 0, 1]], dtype=torch.long)
+    cc = torch.tensor([[5, 9, 0], [5, 9, 0]], dtype=torch.long)
+    a_pi = torch.tensor([0, 0], dtype=torch.long)
+    lp_pi = torch.log_softmax(lg, dim=-1).gather(1, a_pi.unsqueeze(1)).squeeze(1)
+    slot_scale = torch.tensor([1.0, 0.0], dtype=torch.float32)  # slot 0 = UCB explorer, slot 1 = standard explorer
+    picks_ucb, picks_std = 0, 0
+    torch.manual_seed(42)
+    for _ in range(150):
+        a_o, _, _ = sample_macro_counterfactual(
+            lg, a_pi, lp_pi, np.array([True, True]), temp=1.4, eps=0.04,
+            cand_kind=ck, strat_spec=StrategicMacroSpec(sp),
+            cand_card_id=cc, ucb_card_bonus=mc.ucb_bonus_tensor(3.2, torch.device("cpu")),
+            ucb_card_deficit=deficit, ucb_slot_scale=slot_scale,
+        )
+        picks_ucb += int(a_o[0].item() == 1)
+        picks_std += int(a_o[1].item() == 1)
+    assert picks_ucb >= 30, f"Gap-Aware UCB must revive -15 chasm card (>=30/150), got {picks_ucb}"
+    assert picks_std <= 12, f"Non-UCB slot must stay unaffected (<=12/150 eps-only), got {picks_std}"
+
+    # 2. Collapsed-card winning discovery (`old_logp = -15.0`, `beh_logp = -1.2`) gets LIVE positive logit update!
+    class _ToyModel(torch.nn.Module):
+        aux_heads = False
+        def __init__(self):
+            super().__init__()
+            # Card 0 at +3.0, collapsed Card 1 at -12.0 (gap=15.0 -> old_logp = -15.05!), Skip at 0.0
+            self.logits = torch.nn.Parameter(torch.tensor([3.0, -12.0, 0.0], dtype=torch.float32))
+            self.val = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float32))
+        def forward(self, xb):
+            B = xb["cand"].shape[0]
+            return self.logits.unsqueeze(0).expand(B, -1), self.val.expand(B)
+
+    tm = _ToyModel()
+    opt = torch.optim.Adam(tm.parameters(), lr=0.05)
+    with torch.no_grad():
+        old_lp_all = torch.log_softmax(tm.logits, dim=-1)
+    obs0 = {"cand": np.zeros((3, 8), dtype=np.int32), "cand_n": np.int32(3)}
+    mc.ready.clear()
+    # Half winning discoveries on collapsed action 1 (adv=+2.0), half losing on popular action 0 (adv=-2.0)
+    for k in range(32):
+        if k % 2 == 0:
+            mc.ready.append(_ReadyMacro(obs=obs0, act=1, old_logp=float(old_lp_all[1]), beh_logp=-1.2, old_val=0.0, g_true=2.0, adv_mc=2.0, won=1.0, is_strategic=True, pg_weight=1.0))
+        else:
+            mc.ready.append(_ReadyMacro(obs=obs0, act=0, old_logp=float(old_lp_all[0]), beh_logp=-0.5, old_val=0.0, g_true=-2.0, adv_mc=-2.0, won=0.0, is_strategic=True, pg_weight=1.0))
+    before_dead = float(tm.logits[1].item())
+    before_spr = float((tm.logits.max() - tm.logits.min()).item())
+    st = mc.step_update(
+        tm, opt, torch.device("cpu"), amp=False, clip=0.2, dual_clip=2.0,
+        vf_coef=0.5, aux_coef=0.0, ent_coef=0.0, max_grad_norm=5.0,
+        lr_scale=1.0, macro_ent_coef=0.0, min_batch=16, max_batch=32, max_steps=1,
+        discovery_is_floor=0.25, macro_logit_l2=0.002,
+    )
+    after_dead = float(tm.logits[1].item())
+    after_spr = float((tm.logits.max() - tm.logits.min()).item())
+    assert st is not None
+    assert int(st["disc_pos"]) == 16, f"Expected 16 positive collapsed discoveries, got {st['disc_pos']}"
+    assert after_dead > before_dead + 0.04, f"Collapsed winning card MUST receive live gradient (before={before_dead}, after={after_dead})"
+    assert after_spr < before_spr - 0.04, f"Logit spread must shrink (before={before_spr}, after={after_spr})"
+
+    # 3. Non-inheritance check for v13.1 config knobs
+    cfg_ni2 = resolve_config(
+        {"out": "/tmp/t_v131_ni"},
+        base={"macro_logit_l2": 0.005, "cand_syn_lr_mult": 4.0},
+    )
+    assert cfg_ni2.macro_logit_l2 == 0.0 and cfg_ni2.cand_syn_lr_mult == 1.0
+
+
+
 
 
 

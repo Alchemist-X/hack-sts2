@@ -165,6 +165,7 @@ NOT_INHERITED = (
     "winner_sil_lr_scale", "winner_sil_beta_kl",
     "ei_late_act_bias", "ei_allow_harvest", "ei_nullspace_beta",
     "act1_boss_bonus", "double_boss_bonus", "macro_ucb_boost", "macro_discovery_is_floor",
+    "macro_logit_l2", "cand_syn_lr_mult",
 )   # never taken from a checkpoint's config
 CRITIC_HEAD_PREFIXES = ("value_head.", "win_head.", "combat_head.")
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
@@ -234,8 +235,10 @@ class TrainConfig:
     macro_mc_grpo_weight: float = 0.65  # with stream_group_size > 1: blend weight on within-seed GRPO advantage
     macro_explore_temp: float = 1.0 # > 1.0: soften non-combat macro logits on explorer copies (slot % G != 0)
     macro_explore_eps: float = 0.0  # > 0.0: uniform legal-row exploration floor on non-combat macro menus (slot % G != 0)
-    macro_ucb_boost: float = 0.0    # > 0.0 (Fool v13.0): Anti-Collapse UCB logit boost for low-pick-rate cards (<25%) on explorer copies
+    macro_ucb_boost: float = 0.0    # > 0.0 (Fool v13.0/v13.1): Gap-Aware Anti-Collapse UCB for low-pick-rate cards (<25%) on explorer copies
     macro_discovery_is_floor: float = 0.0  # > 0.0 (Fool v13.0): positive-advantage IS floor so rare winning discoveries escape 0%-pick collapse
+    macro_logit_l2: float = 0.0     # > 0.0 (Fool v13.1): zero-mean strategic non-combat logit L2 to melt fossilized -10..-18 logit chasms
+    cand_syn_lr_mult: float = 1.0   # > 1.0 (Fool v13.1): accelerated LR multiplier for CandSynergyBlock in opt_aux (100% ckpt-compatible!)
     macro_mc_ent_coef: float = 0.0  # > 0.0: dedicated macro-only entropy bonus inside Macro-MC (never inflates combat ent!)
     macro_ppo_pg_weight: float = 1.0  # < 1.0 (e.g. 0.0): decouple myopic PPO pg_loss from non-combat macro steps so Macro-GRPO owns macro!
     macro_greedy_combat: bool = False  # True (Fool v10.0 GCME): run greedy argmax combat on macro-evaluation copies (adv_w=0 in PPO) so Macro-GRPO & Winner-SIL evaluate true J_greedy(macro) with zero combat-sampling noise!
@@ -3141,10 +3144,23 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         # Isolated Adam optimizer for Macro-MC, Winner-SIL & Null-Space EI (Fool v10.2/v12.0): prevents auxiliary
         # steps from corrupting PPO's Adam first/second moments (m_t, v_t) between updates!
         ei_ns_beta = float(getattr(cfg, "ei_nullspace_beta", 0.0)) if ei is not None else 0.0
-        opt_aux = (
-            torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
-            if (macro_mc is not None or winner_sil is not None or ei_ns_beta > 0.0) else None
-        )
+        cand_syn_lr_mult = max(0.1, float(getattr(cfg, "cand_syn_lr_mult", 1.0)))
+        if macro_mc is not None or winner_sil is not None or ei_ns_beta > 0.0:
+            syn_params = [p for n, p in model.named_parameters() if n.startswith("cand_syn.")]
+            base_aux_params = [p for n, p in model.named_parameters() if not n.startswith("cand_syn.")]
+            if syn_params and abs(cand_syn_lr_mult - 1.0) > 1e-6:
+                opt_aux = torch.optim.Adam(
+                    [
+                        {"params": base_aux_params, "lr": cfg.lr, "lr_mult": 1.0},
+                        {"params": syn_params, "lr": cfg.lr * cand_syn_lr_mult, "lr_mult": cand_syn_lr_mult},
+                    ],
+                    eps=1e-5,
+                )
+                log(f"cand_syn_lr_mult: opt_aux CandSynergyBlock accelerated {cand_syn_lr_mult:.1f}x ({sum(p.numel() for p in syn_params):,} params)")
+            else:
+                opt_aux = torch.optim.Adam([{"params": list(model.parameters()), "lr": cfg.lr, "lr_mult": 1.0}], eps=1e-5)
+        else:
+            opt_aux = None
         # Critic+Aux-only warmup optimizer (Fool v11.1): eliminates value-scale shock & empty-Harvest Act-1 flood on
         # every weights-only resume, reward change, or ascension jump (A8->A9->A10) with EXACT KL === 0.000000!
         critic_warm_n = max(0, int(getattr(cfg, "critic_warmup_updates", 0)))
@@ -3253,6 +3269,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                             ck_gpu = x["cand"][:, :, macro_cand_kind_col] if m_mask.any() else None
                             cc_gpu = x["cand"][:, :, macro_cand_card_col] if (m_mask.any() and _ucb_boost > 0.0) else None
                             ucb_t = macro_mc.ucb_bonus_tensor(_ucb_boost, device) if (m_mask.any() and _ucb_boost > 0.0 and macro_mc is not None) else None
+                            ucb_def_t = macro_mc.ucb_deficit_tensor(device) if (m_mask.any() and _ucb_boost > 0.0 and macro_mc is not None) else None
                             if m_mask.any():
                                 if macro_mc is not None:
                                     _t_eff, _e_eff = macro_mc.adaptive_explore_params(
@@ -3262,7 +3279,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                     _t_eff, _e_eff = float(cfg.macro_explore_temp), float(cfg.macro_explore_eps)
                             else:
                                 _t_eff, _e_eff = 1.0, 0.0
-                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _gm=gc_mask, _box=beh_box, _ck=ck_gpu, _cc=cc_gpu, _ub=ucb_t, _te=_t_eff, _ee=_e_eff):
+                            def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _gm=gc_mask, _box=beh_box, _ck=ck_gpu, _cc=cc_gpu, _ub=ucb_t, _ud=ucb_def_t, _te=_t_eff, _ee=_e_eff):
                                 if _mm.any():
                                     a_o, lp_b, lp_p = sample_macro_counterfactual(
                                         lg, a_, lp_, _mm,
@@ -3272,6 +3289,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                         strat_spec=macro_strat_spec,
                                         cand_card_id=_cc,
                                         ucb_card_bonus=_ub,
+                                        ucb_card_deficit=_ud,
                                         ucb_slot_scale=ucb_slot_scale_gpu,
                                     )
                                     _box[0] = lp_b
@@ -3460,6 +3478,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     lr_now *= 0.2 + 0.8 * (s_u / float(cfg.warmup_updates))
                 for pg_opt in opt.param_groups:
                     pg_opt["lr"] = lr_now
+                if opt_aux is not None:
+                    for pg_aux in opt_aux.param_groups:
+                        pg_aux["lr"] = lr_now * float(pg_aux.get("lr_mult", 1.0))
             if ent_sched:
                 ent_now = ent_coef_at(cfg, upd + 1)
                 updater.set_ent_coef(ent_now)
@@ -3668,10 +3689,12 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         max_grad_norm=cfg.max_grad_norm,
                         lr_scale=float(cfg.macro_mc_lr_scale),
                         macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
+                        max_batch=(1024 if device.type == "mps" else 2048),
                         max_steps=2,
                         combat_anchor=c_anchor,
                         combat_kl_beta=comb_kl_beta,
                         discovery_is_floor=float(getattr(cfg, "macro_discovery_is_floor", 0.0)),
+                        macro_logit_l2=float(getattr(cfg, "macro_logit_l2", 0.0)),
                     )
                 if winner_sil is not None:
                     sil_st = winner_sil.step_update(
@@ -3873,6 +3896,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        + (f"skip={mc_st['c0_skip']*100:.0f}% " if np.isfinite(mc_st.get('c0_skip', float('nan'))) else "")
                        + (f"smth={mc_st['c0_smith']*100:.0f}% " if np.isfinite(mc_st.get('c0_smith', float('nan'))) else "")
                        + (f"dead={int(mc_st['dead_cards'])} " if 'dead_cards' in mc_st else "")
+                       + (f"lgs={mc_st['logit_spread']:.1f} " if 'logit_spread' in mc_st else "")
+                       + (f"disc={int(mc_st['disc_pos'])} " if 'disc_pos' in mc_st else "")
                        + f"kl={mc_st['kl']:.4f}"
                        + (f" ckl={mc_st['combat_kl']:.4f}" if np.isfinite(mc_st.get('combat_kl', float('nan'))) else "")
                        + f" vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"

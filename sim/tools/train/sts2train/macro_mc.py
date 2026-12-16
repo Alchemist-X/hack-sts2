@@ -227,6 +227,8 @@ def sample_macro_counterfactual(
     strat_spec: StrategicMacroSpec | None = None,
     cand_card_id: np.ndarray | torch.Tensor | None = None,
     ucb_card_bonus: torch.Tensor | None = None,
+    ucb_card_deficit: torch.Tensor | None = None,
+    ucb_gap_frac: float = 0.92,
     ucb_slot_scale: np.ndarray | torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Sample softened + eps-floored macro behavior draws ONLY on `macro_mask` slots (never in combat!).
@@ -263,7 +265,7 @@ def sample_macro_counterfactual(
         safe_sup = torch.where(active.unsqueeze(1), sup_t, legal)
         n_sup = safe_sup.sum(dim=-1, keepdim=True).clamp_min(1)
         lg_t = torch.where(safe_sup, lg / max(float(temp), 1e-3), torch.full_like(lg, -1e9))
-        if ucb_card_bonus is not None and cand_card_id is not None:
+        if (ucb_card_bonus is not None or ucb_card_deficit is not None) and cand_card_id is not None:
             if isinstance(cand_card_id, torch.Tensor):
                 cc_sub = cand_card_id.index_select(0, idx_t)[:, :C].long()
                 if cc_sub.device != dev:
@@ -275,8 +277,20 @@ def sample_macro_counterfactual(
                 is_c_row = is_c_row | (ck_sub == strat_spec.tcard)
             if strat_spec.pcard >= 0:
                 is_c_row = is_c_row | (ck_sub == strat_spec.pcard)
-            b_vec = ucb_card_bonus if ucb_card_bonus.device == dev else ucb_card_bonus.to(dev)
-            b_add = b_vec[cc_sub.clamp(0, b_vec.shape[0] - 1)] * is_c_row.float()
+            b_add = torch.zeros_like(lg_t)
+            if ucb_card_bonus is not None:
+                b_vec = ucb_card_bonus if ucb_card_bonus.device == dev else ucb_card_bonus.to(dev)
+                b_add = b_vec[cc_sub.clamp(0, b_vec.shape[0] - 1)]
+            if ucb_card_deficit is not None and float(ucb_gap_frac) > 0.0:
+                # Gap-Aware Relative UCB (Fool v13.1): overcomes fossilized -8..-18 logit chasms by lifting collapsed
+                # cards up to `ucb_gap_frac` of their screen gap below the best legal strategic option on UCB slots!
+                d_vec = ucb_card_deficit if ucb_card_deficit.device == dev else ucb_card_deficit.to(dev)
+                d_sub = d_vec[cc_sub.clamp(0, d_vec.shape[0] - 1)]
+                screen_max = lg_t.max(dim=-1, keepdim=True).values
+                gap_t = (screen_max - lg_t).clamp_min(0.0)
+                b_gap = float(ucb_gap_frac) * d_sub * gap_t
+                b_add = torch.maximum(b_add, b_gap)
+            b_add = b_add * is_c_row.float()
             if ucb_slot_scale is not None:
                 if isinstance(ucb_slot_scale, torch.Tensor):
                     sc = ucb_slot_scale.index_select(0, idx_t).to(dev, dtype=torch.float32)
@@ -392,6 +406,8 @@ class MacroMCTracker:
         self._card_picked = np.zeros(n_cards, dtype=np.float64)
         self._ucb_cache_upd = -1
         self._ucb_cache_tensor: torch.Tensor | None = None
+        self._ucb_def_cache_upd = -1
+        self._ucb_def_cache_tensor: torch.Tensor | None = None
 
     def ucb_bonus_tensor(self, boost: float, device: torch.device) -> torch.Tensor | None:
         """Vectorized anti-collapse logit boost for cards with low empirical pick rate (< 25% of offers)."""
@@ -406,6 +422,18 @@ class MacroMCTracker:
         t = torch.from_numpy(bonus).to(device)
         self._ucb_cache_tensor = t
         self._ucb_cache_upd = self._upd_idx
+        return t
+
+    def ucb_deficit_tensor(self, device: torch.device) -> torch.Tensor:
+        """Per-card normalized pick-rate deficit in [0, 1] for Gap-Aware Relative UCB (0 when picked >= 25% of offers)."""
+        if self._ucb_def_cache_tensor is not None and self._ucb_def_cache_upd == self._upd_idx and self._ucb_def_cache_tensor.device == device:
+            return self._ucb_def_cache_tensor
+        rate = (self._card_picked + 0.5) / (self._card_offered + 2.0)
+        deficit = (np.clip((0.25 - rate) / 0.25, 0.0, 1.0) ** 1.25).astype(np.float32)
+        deficit[0] = 0.0
+        t = torch.from_numpy(deficit).to(device)
+        self._ucb_def_cache_tensor = t
+        self._ucb_def_cache_upd = self._upd_idx
         return t
 
     def adaptive_explore_params(
@@ -682,6 +710,7 @@ class MacroMCTracker:
         combat_kl_beta: float = 0.0,
         critic_only: bool = False,
         discovery_is_floor: float = 0.0,
+        macro_logit_l2: float = 0.0,
     ) -> dict[str, float] | None:
         """Run 1-2 gentle eager full-horizon PPO+Value+WinProb steps shuffled across ALL newly completed fresh runs."""
         self._upd_idx += 1
@@ -753,7 +782,8 @@ class MacroMCTracker:
         use_aux = bool(getattr(model, "aux_heads", False)) and aux_coef > 0.0
         mc_clip = min(float(clip), 0.15)
         orig_lrs = [pg["lr"] for pg in opt.param_groups]
-        pg_sum = vl_sum = wb_sum = kl_sum = g_sum = v_sum = wf_sum = ment_sum = 0.0
+        pg_sum = vl_sum = wb_sum = kl_sum = g_sum = v_sum = wf_sum = ment_sum = lg_spr_sum = 0.0
+        disc_pos_tot = 0
         combat_kl_after = float("nan")
         n_tot = 0
         n_done = 0
@@ -856,6 +886,24 @@ class MacroMCTracker:
                 strat_den = is_strat.sum()
                 ent = (ent_per * is_strat).sum() / strat_den.clamp_min(1.0) if float(strat_den.item()) > 0.5 else ent_per.mean()
 
+                # Strategic non-combat zero-mean legal logit spread + L2 regularization (Fool v13.1):
+                # melts fossilized -10..-18 A0 logit chasms back into a plastic range without flipping argmax or touching combat!
+                lg_raw = logits.float()
+                legal_m = lg_raw > -1e8
+                legal_f = legal_m.float()
+                n_leg = legal_f.sum(dim=-1, keepdim=True).clamp_min(1.0)
+                lg_zero = torch.where(legal_m, lg_raw, torch.zeros_like(lg_raw))
+                lg_mean = lg_zero.sum(dim=-1, keepdim=True) / n_leg
+                lg_c = torch.where(legal_m, lg_zero - lg_mean, torch.zeros_like(lg_raw))
+                row_l2 = (lg_c * lg_c).sum(dim=-1) / n_leg.squeeze(-1)
+                logit_l2_loss = (row_l2 * is_strat).sum() / strat_den.clamp_min(1.0) if float(strat_den.item()) > 0.5 else row_l2.mean()
+                with torch.no_grad():
+                    lg_hi = torch.where(legal_m, lg_raw, torch.full_like(lg_raw, -1e9)).max(dim=-1).values
+                    lg_lo = torch.where(legal_m, lg_raw, torch.full_like(lg_raw, 1e9)).min(dim=-1).values
+                    row_spr = (lg_hi - lg_lo).clamp_min(0.0)
+                    batch_lg_spr = float(((row_spr * is_strat).sum() / strat_den.clamp_min(1.0)).item()) if float(strat_den.item()) > 0.5 else float(row_spr.mean().item())
+                    disc_pos_tot += int(((adv > 0.0) & (old_logp < -3.0) & (is_strat > 0.5)).sum().item())
+
                 v_f = v.float()
                 # Huber Smooth-L1 value loss (beta=1.0, weight<=0.15) eliminates binary-win MSE trunk jolts!
                 vl = (w_cal * F.smooth_l1_loss(v_f, g_true, beta=1.0, reduction="none")).mean()
@@ -870,9 +918,12 @@ class MacroMCTracker:
                         loss = loss + max(float(aux_coef), 0.15) * wl
                         wb_val = float(wl.detach().item())
                 else:
-                    # Bound reference logp on thawed frozen actions (e.g. old_logp=-22 -> new_logp=-7) so ratio never explodes to 1e6!
-                    ref_logp = torch.maximum(old_logp, beh_logp - 2.0)
-                    logr = (new_logp - ref_logp).clamp(-2.5, 2.5)
+                    # Exact on-policy ratio anchored at `old_logp` (Fool v13.1 bugfix):
+                    # Previously `ref_logp = max(old_logp, beh_logp - 2.0)` put collapsed cards (`old_logp = -12`)
+                    # below the -2.5 clamp floor, killing their gradient to EXACT 0.0 even when they won!
+                    # Anchoring at `old_logp` keeps ratio === 1.0 at step 1 (100% live gradient on every revived card!)
+                    # while PPO clipping [1 - mc_clip, 1 + mc_clip] & clamp(-2.5, 2.5) guarantee bounded updates!
+                    logr = (new_logp - old_logp).clamp(-2.5, 2.5)
                     ratio = logr.exp()
                     s1 = ratio * adv_eff
                     s2 = ratio.clamp(1.0 - mc_clip, 1.0 + mc_clip) * adv_eff
@@ -895,6 +946,8 @@ class MacroMCTracker:
                     ent_reg = float(np.clip((0.26 - float(ent.detach().item())) / 0.12, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
                     mc_ent_w = mc_ent_base * ent_reg
                     loss = pg_loss + mc_vf_w * vl - mc_ent_w * ent
+                    if float(macro_logit_l2) > 0.0:
+                        loss = loss + float(macro_logit_l2) * logit_l2_loss
                     wb_val = 0.0
                     if heads is not None and "win_logit" in heads:
                         wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
@@ -929,6 +982,7 @@ class MacroMCTracker:
                 v_sum += float(v_f.detach().mean().item())
                 wf_sum += float(won.mean().item())
                 ment_sum += float(ent.detach().item())
+                lg_spr_sum += batch_lg_spr
             if use_c_anchor and n_done > 0:
                 # Exact post-update combat drift audit + 1-step proximal Fisher repair if combat KL > 0.001!
                 c_xb_chk, c_rp_chk, c_rlp_chk = _combat_slice(0, sub_n=min(512, c_total))
@@ -974,4 +1028,6 @@ class MacroMCTracker:
             "c0_skip": c0_skip_rate,
             "c0_smith": c0_smith_rate,
             "dead_cards": float(dead_cnt),
+            "logit_spread": lg_spr_sum * inv,
+            "disc_pos": float(disc_pos_tot),
         }

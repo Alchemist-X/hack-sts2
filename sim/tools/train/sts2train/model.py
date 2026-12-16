@@ -292,12 +292,13 @@ class CandSynergyBlock(nn.Module):
     ) -> torch.Tensor:
         B, C, d = h.shape
         hd = d // self.h
-        # Trim trailing empty deck/relic columns outside torch.compile for 2-3x faster eager/MPS attention
+        # Trim trailing empty deck/relic columns outside torch.compile (single GPU->CPU sync instead of 4!)
         if not (hasattr(torch, "compiler") and torch.compiler.is_compiling()):
-            dm_any = dm.any(dim=0)
-            rm_any = rel_m.any(dim=0)
-            nd = int(torch.nonzero(dm_any)[-1].item()) + 1 if bool(dm_any.any()) else 1
-            nr = int(torch.nonzero(rm_any)[-1].item()) + 1 if bool(rm_any.any()) else 1
+            d_idx = torch.arange(1, dm.shape[1] + 1, device=dm.device, dtype=torch.int32)
+            r_idx = torch.arange(1, rel_m.shape[1] + 1, device=rel_m.device, dtype=torch.int32)
+            nd_t = (dm.any(dim=0).to(torch.int32) * d_idx).amax().clamp_min(1)
+            nr_t = (rel_m.any(dim=0).to(torch.int32) * r_idx).amax().clamp_min(1)
+            nd, nr = torch.stack([nd_t, nr_t]).tolist()
             drow, dm = drow[:, :nd], dm[:, :nd]
             rel_e, rel_m = rel_e[:, :nr], rel_m[:, :nr]
 
