@@ -159,11 +159,14 @@ class CheckpointManager:
         self.dir.mkdir(parents=True, exist_ok=True)
         path = self.path_for(update)
         atomic_torch_save(state, path)
-        self.prune()
+        self.prune(protect=path)
         return path
 
-    def prune(self) -> None:
+    def prune(self, protect: Path | None = None) -> None:
+        prot = protect.resolve() if protect is not None else None
         for _, p in self.list()[:-self.keep]:
+            if prot is not None and p.resolve() == prot:
+                continue
             try:
                 p.unlink()
             except FileNotFoundError:

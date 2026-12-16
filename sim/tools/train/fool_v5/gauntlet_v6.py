@@ -563,7 +563,7 @@ def run_gauntlet_v6(args) -> None:
                 ei_toggle += 1
                 polish_streak = 0
 
-            rnd_dir = os.path.join(stage_dir, f"{args.wave_tag}_r{rnd}_{mode}")
+            rnd_dir = os.path.join(stage_dir, f"{args.wave_tag}_e{int(args.seed_epoch)}_r{rnd}_{mode}")
             os.makedirs(rnd_dir, exist_ok=True)
             seed_i = int(args.seed_epoch) * 100 + s_idx * 31 + rnd
 
