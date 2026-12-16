@@ -186,7 +186,10 @@ def eval_v6_ckpt(
     )
     del model
     gc.collect()
-    if torch.cuda.is_available():
+    if str(device).lower() == "mlx":
+        import mlx.core as mx
+        mx.clear_cache()
+    elif torch.cuda.is_available():
         torch.cuda.empty_cache()
     return {
         "win_rate": wr,
@@ -302,6 +305,15 @@ def _detect_gpu_batch_cfg(device_str: str, max_threads: int) -> dict:
             # L4 (22-24GB): 1024x64 batch, mb=1024 & grad_ckpt=False (~8.5GB VRAM -> 5x faster compile, +55% sps!)
             return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
         return {"envs": 256, "rollout": 64, "minibatch": 512, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+    if device_str == "mlx":
+        try:
+            ram_gb = (os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")) / (1024.0 ** 3)
+        except Exception:
+            ram_gb = 16.0
+        if ram_gb >= 48.0:
+            # Apple Silicon 64GB+ Unified Memory (M5 Pro) + MLX mx.compile bf16: 1024x64, mb=1024 (~6.8GB peak Metal, ~2,300 sps!)
+            return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": ram_gb, "name": "Apple-MLX-BF16"}
+        return {"envs": 512, "rollout": 64, "minibatch": 512, "grad_ckpt": False, "vram_gb": ram_gb, "name": "Apple-MLX-BF16"}
     if device_str == "mps" and torch.backends.mps.is_available():
         try:
             ram_gb = (os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")) / (1024.0 ** 3)
@@ -331,8 +343,22 @@ def run_gauntlet_v6(args) -> None:
             os.environ["STS2_EFFECTS_DIR"] = os.path.abspath(cand_eff)
             break
 
-    device_str = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
-    use_amp = bool((device_str == "cuda" and torch.cuda.is_bf16_supported()) or device_str == "mps")
+    backend_req = str(getattr(args, "backend", "auto")).lower()
+    if backend_req == "mlx":
+        from sts2train.mlx_backend import mlx_available
+        if not mlx_available():
+            raise RuntimeError("--backend mlx requested, but Apple Silicon MLX is not available")
+        device_str = "mlx"
+    elif backend_req == "torch":
+        device_str = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+    else:
+        if torch.cuda.is_available():
+            device_str = "cuda"
+        else:
+            from sts2train.mlx_backend import mlx_available
+            device_str = "mlx" if mlx_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+    is_apple_local = device_str in ("mps", "mlx")
+    use_amp = bool((device_str == "cuda" and torch.cuda.is_bf16_supported()) or is_apple_local)
     hw = _detect_gpu_batch_cfg(device_str, args.threads)
     preset = getattr(args, "v6_preset", "large")
     print(
@@ -498,7 +524,7 @@ def run_gauntlet_v6(args) -> None:
             boss_hp_min_act = 2
             mc_lr_scale = 0.18 if (not is_scratch) else 0.25
             ppo_epochs = 1
-            critic_wu = 0 if is_scratch else ((12 if weights_only_resume else 8) if (device_str == "mps" and hw["envs"] >= 1024) else ((25 if weights_only_resume else 15) if device_str == "mps" else (40 if (weights_only_resume or rnd == 1) else 15)))
+            critic_wu = 0 if is_scratch else ((12 if weights_only_resume else 8) if (is_apple_local and hw["envs"] >= 1024) else ((25 if weights_only_resume else 15) if is_apple_local else (40 if (weights_only_resume or rnd == 1) else 15)))
             wu_resume = 10 if (weights_only_resume or critic_wu > 0) else 6
             if is_scratch:
                 mode = "scratch"
@@ -547,7 +573,7 @@ def run_gauntlet_v6(args) -> None:
                         lr, lr_min = (3.0e-5, 1.0e-5)
                         ent0, ent1 = 0.00035, 0.0001
                         if asc >= 10:
-                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if (hw["envs"] <= 1024 and device_str == "mps") else ("boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256")
+                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if (hw["envs"] <= 1024 and is_apple_local) else ("boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256")
                             harvest_share = 0.35
                         else:
                             harvest_spec = "boss3:1024,boss2:640,boss:384"
@@ -558,7 +584,7 @@ def run_gauntlet_v6(args) -> None:
                         lr, lr_min = (2.5e-5, 8.0e-6) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
                         ent0, ent1 = (0.00035, 0.0001) if best_val_wr < 0.35 else (0.00025, 0.00008)
                         if asc >= 10:
-                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if (hw["envs"] <= 1024 and device_str == "mps") else ("boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256")
+                            harvest_spec = "boss3:512,boss2:256,elite2:128,boss:128" if (hw["envs"] <= 1024 and is_apple_local) else ("boss3:512,boss2:256,elite2:128,boss:128" if hw["envs"] <= 512 else "boss3:1024,boss2:512,elite2:256,boss:256")
                             harvest_share = 0.35
                         else:
                             harvest_spec = "boss3:1024,boss2:640,boss:384"
@@ -627,7 +653,7 @@ def run_gauntlet_v6(args) -> None:
             )
 
             # Accurate per-GPU update count for entropy annealing so ent0 -> ent1 ACTUALLY completes inside this round!
-            base_s_upd = 55.0 if device_str == "mps" else (15.0 if hw["vram_gb"] >= 70.0 else (23.0 if hw["vram_gb"] >= 35.0 else (20.0 if hw["vram_gb"] >= 20.0 else 90.0)))
+            base_s_upd = 30.0 if device_str == "mlx" else (55.0 if device_str == "mps" else (15.0 if hw["vram_gb"] >= 70.0 else (23.0 if hw["vram_gb"] >= 35.0 else (20.0 if hw["vram_gb"] >= 20.0 else 90.0))))
             sec_per_upd = base_s_upd * (1.35 if ppo_epochs >= 2 else 1.0)
             est_upd = max(40, int((max(10.0, rnd_min - 5.0) * 60.0) / sec_per_upd))
             upd_start = int(resume_ck.get("updates", 0)) if resume_ck else 0
@@ -733,13 +759,13 @@ def run_gauntlet_v6(args) -> None:
                 # Runtime & eval
                 "device": device_str,
                 "amp": use_amp,
-                "allow_big_local": (device_str == "mps"),
+                "allow_big_local": is_apple_local,
                 "compile": "default" if (args.compile and device_str == "cuda") else "off",
                 "max_hours": rnd_min / 60.0,
                 "ckpt_every": 50,
                 "ckpt_every_min": 12.0,
                 "keep_ckpts": 2,
-                "eval_every": int(getattr(args, "eval_every", 30)) if device_str == "mps" else 50,
+                "eval_every": int(getattr(args, "eval_every", 30)) if is_apple_local else 50,
                 "eval_seedset": dev_ss,
                 "eval_threads": eval_threads,
                 "loop_breaker": False,
@@ -758,7 +784,10 @@ def run_gauntlet_v6(args) -> None:
                 sts2_train(cfg, resume=resume_ck, resume_path=resume_path)
             finally:
                 gc.collect()
-                if torch.cuda.is_available():
+                if device_str == "mlx":
+                    import mlx.core as mx
+                    mx.clear_cache()
+                elif torch.cuda.is_available():
                     torch.cuda.empty_cache()
 
             # Evaluate candidate checkpoints on disjoint val set (pure NN greedy, loop_breaker=False!)

@@ -76,14 +76,25 @@ def greedy_policy(model, device: str = "cpu", heads: "HeadLog | None" = None, br
     model with aux heads) every call also records the heads' readouts of the slots that act; with `breaker` the argmax
     goes through the loop breaker (``LoopBreaker.greedy``; it learns the game keys from the first call); with `force`
     (``sts2train.force``) the forced decisions' logits are restricted to the chosen forced row first."""
+    mlx_run = None
+    if str(device).lower() == "mlx":
+        from .mlx_backend.trainer_mlx import make_mlx_eval_runner
+        mlx_run, _ = make_mlx_eval_runner(model, bf16=False)
 
     def act(obs: dict, ctx) -> np.ndarray:
-        with torch.no_grad():
+        if mlx_run is not None:
             if heads is None:
-                logits, _ = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)))
+                logits, _ = mlx_run(obs, aux=False)
             else:
-                logits, _, h = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)), aux=True)
+                logits, _, h = mlx_run(obs, aux=True)
                 heads.record(obs, ctx, h)
+        else:
+            with torch.no_grad():
+                if heads is None:
+                    logits, _ = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)))
+                else:
+                    logits, _, h = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)), aux=True)
+                    heads.record(obs, ctx, h)
         if force is not None:
             logits = force.apply(obs, logits, ctx.live, ctx.keys)
         if breaker is None:
@@ -103,16 +114,27 @@ def sample_policy(model, device: str = "cpu", heads: "HeadLog | None" = None, br
     With `breaker` the logits go through ``LoopBreaker.apply`` first (rows taken at a revisited observation get
     probability 0) and ``commit`` records the actions (a loop break = a decision under a mask)."""
     rngs: list = []
+    mlx_run = None
+    if str(device).lower() == "mlx":
+        from .mlx_backend.trainer_mlx import make_mlx_eval_runner
+        mlx_run, _ = make_mlx_eval_runner(model, bf16=False)
 
     def act(obs: dict, ctx) -> np.ndarray:
         if not rngs:
             rngs.extend(sample_rng(seed, k, repeat) for k in ctx.keys)
-        with torch.no_grad():
+        if mlx_run is not None:
             if heads is None:
-                logits, _ = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)))
+                logits, _ = mlx_run(obs, aux=False)
             else:
-                logits, _, h = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)), aux=True)
+                logits, _, h = mlx_run(obs, aux=True)
                 heads.record(obs, ctx, h)
+        else:
+            with torch.no_grad():
+                if heads is None:
+                    logits, _ = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)))
+                else:
+                    logits, _, h = model(obs_to_torch(obs, device, buffers=getattr(model, "input_buffers", USED_BUFFERS)), aux=True)
+                    heads.record(obs, ctx, h)
         if force is not None:       # a forced decision keeps one live row: the draw takes it
             logits = force.apply(obs, logits, ctx.live, ctx.keys)
         if breaker is not None:
@@ -160,7 +182,7 @@ class DropCounter:
             self.c["actions"][i] += obs["cand"][i, a_[i], self.ids["kind_col"]] == self.ids["kind"]
             if self.on:
                 with torch.no_grad():
-                    x = obs_to_torch(obs, self.device)
+                    x = obs_to_torch(obs, "cpu" if str(self.device).lower() == "mlx" else self.device)
                     valid = torch.arange(x["cand"].shape[1]).view(1, -1).to(x["cand"].device) < x["cand_n"].view(-1, 1)
                     m, fb = self.model.drop_potion_masked(x, valid)
                     m, fb = m.sum(1).cpu().numpy(), fb.cpu().numpy()

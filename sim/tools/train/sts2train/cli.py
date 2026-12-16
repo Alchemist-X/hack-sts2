@@ -142,8 +142,8 @@ def _train_parser(sub) -> argparse.ArgumentParser:
     g = tr.add_argument_group("run")
     g.add_argument("--out", help=f"run directory (default {D.out}-<time>)")
     g.add_argument("--resume", help="checkpoint path, or 'auto' = the newest checkpoint under --out (fresh if none)")
-    g.add_argument("--device", help=f"cpu | mps | cuda[:i] | auto (default {D.device})")
-    g.add_argument("--amp", action=argparse.BooleanOptionalAction, help="bf16 autocast on CUDA (default off)")
+    g.add_argument("--device", help=f"cpu | mps | mlx | cuda[:i] | auto (default {D.device})")
+    g.add_argument("--amp", action=argparse.BooleanOptionalAction, help="bf16 compute on CUDA / MPS / MLX (default off)")
     _speed_flags(g, compile_default=D.compile)
     g.add_argument("--grad-checkpoint", dest="grad_ckpt", action=argparse.BooleanOptionalAction,
                    help="recompute the transformer blocks in backward: ~4x less activation memory for the large "
@@ -737,7 +737,7 @@ def main(argv=None) -> int:
     ev.add_argument("--checkpoint", required=True)
     ev.add_argument("--out", default=None, help="run directory (default tmp/eval/nn-<checkpoint>-<seedset>-<time>)")
     ev.add_argument("--threads", type=int, default=8)
-    ev.add_argument("--device", default="cpu")
+    ev.add_argument("--device", default="cpu", help="cpu | mps | mlx | cuda[:i]")
     ev.add_argument("--loop-breaker", "--breaker", dest="loop_breaker", choices=["off", "on"], default="on",
                     help="back at an observation a game already decided at (a no-op or a cycle), mask the candidates "
                          "taken there; from the --loop-breaker-k-th return prefer the rows that leave the screen "

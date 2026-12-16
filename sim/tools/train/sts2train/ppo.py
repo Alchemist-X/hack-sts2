@@ -316,8 +316,8 @@ class TrainConfig:
     aux_coef: float = 0.1           # weight of their losses (masked BCE + masked squared error)
     aux_bootstrap: bool = True      # episodes / combats still running at the window end: target = the head there
     # runtime
-    device: str = "cpu"             # cpu | mps | cuda[:i] | auto
-    amp: bool = False               # bf16 autocast (CUDA only)
+    device: str = "cpu"             # cpu | mps | mlx | cuda[:i] | auto
+    amp: bool = False               # bf16 autocast (CUDA / MPS / MLX)
     compile: str = "off"            # off | default | reduce-overhead: torch.compile of the update + rollout forwards
     static_rows: bool | None = None  # cand / prompt_options always max_rows wide (None = on iff compile != off)
     grad_ckpt: bool = False         # recompute the trunk blocks in backward (less activation memory, more compute)
@@ -870,7 +870,8 @@ def load_checkpoint(path, device="cpu", library: ModelSpec | None = None,
             ck["spec_compat"]["other_differences"] = list(ck["spec_compat"]["other_differences"]) + ck["effects_report"]
     ck["mask_drop_potion"] = checkpoint_mask_drop_potion(ck) if mask_drop_potion is None else bool(mask_drop_potion)
     model.set_mask_drop_potion(ck["mask_drop_potion"])
-    model.to(device).eval()
+    torch_dev = "cpu" if str(device).lower() == "mlx" else device
+    model.to(torch_dev).eval()
     return model, spec, ck
 
 
@@ -1617,6 +1618,11 @@ def cap_mps_memory(log=print) -> None:
 
 
 def pick_device(name: str) -> torch.device:
+    if str(name).lower() == "mlx":
+        from .mlx_backend import mlx_available
+        if not mlx_available():
+            raise RuntimeError("--device mlx requires Apple Silicon macOS with `mlx` installed")
+        return torch.device("cpu")
     if name == "auto":
         if torch.cuda.is_available():
             return torch.device("cuda")
@@ -1631,7 +1637,10 @@ def pick_device(name: str) -> torch.device:
     return dev
 
 
-def gpu_memory(device: torch.device) -> dict:
+def gpu_memory(device: torch.device | str) -> dict:
+    if isinstance(device, str) and device.lower() == "mlx":
+        from .mlx_backend import mlx_memory_stats
+        return mlx_memory_stats()
     mb = 2 ** 20
     if device.type == "cuda":
         return {"gpu_mem_alloc_mb": round(torch.cuda.memory_allocated(device) / mb, 1),
@@ -2343,6 +2352,8 @@ def drop_potion_stats(model: Policy, store: RolloutStore) -> dict:
     DiscardPotion rows the model's mask removed, summed over decisions) and drop_potion_mask_fallbacks (decisions
     whose legal rows would all have been removed, played unmasked); both 0 with the mask off. The store holds the
     very tensors the rollout forward ran on, so this is the mask the samples were drawn under (both overlap lanes)."""
+    if hasattr(store, "drop_potion_stats"):
+        return store.drop_potion_stats(model)
     ids = model._drop_ids
     if isinstance(ids, str):                # a spec without the names (never the live library's)
         return {k: (None if k == "drop_potion_actions" else 0) for k in DROP_POTION_METRICS}
@@ -2484,17 +2495,21 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
     else:
         isolation = {**guard.record(), "mode": "stream", "collisions_skipped": None, "refused": False}
     run.mkdir(parents=True, exist_ok=True)
+    use_mlx = str(cfg.device).lower() == "mlx"
     device = pick_device(cfg.device)
+    device_label = "mlx" if use_mlx else str(device)
     if device.type == "mps":
         cap_mps_memory(log)
     torch.set_num_threads(cfg.torch_threads or min(os.cpu_count() or 4, 16))
-    amp = bool(cfg.amp) and device.type in ("cuda", "mps")
+    amp = bool(cfg.amp) and (use_mlx or device.type in ("cuda", "mps"))
     if cfg.amp and not amp:
-        log(f"note: --amp only applies on CUDA/MPS; running {device} in float32")
+        log(f"note: --amp only applies on CUDA/MPS/MLX; running {device_label} in float32")
+    if use_mlx and cfg.overlap != "off":
+        raise ValueError("--device mlx requires --overlap off")
     if device.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
-    static = use_static_rows(cfg)
+    static = False if use_mlx else use_static_rows(cfg)
     rng = seed_rngs(cfg)                # legacy: torch.manual_seed(seed) + default_rng(seed), as before
 
     c = dict(updates=0, env_steps=0, episodes=0, wins=0, sim_error=0, content_gap=0, illegal=0, overflow_cand=0,
@@ -2801,11 +2816,19 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 f"replay={len(ei.replay.rows)} origin={cfg.ei_start_update}")
         updater = MinibatchUpdater(model, opt, cfg, amp, device)
         runner = InferenceRunner(model, amp, cfg.compile, device, static=static)
+        mlx_backend = None
+        if use_mlx:
+            from .mlx_backend.store_mlx import RolloutStoreMLX
+            from .mlx_backend.trainer_mlx import MLXTrainerBackend
+            mlx_backend = MLXTrainerBackend(model, cfg, log=log)
+            if resume is not None and resume.get("mlx_optimizer"):
+                if mlx_backend.restore_optimizer_state(resume.get("mlx_optimizer")):
+                    log("MLX optimizer state restored from checkpoint")
         tf32 = device.type == "cuda" and torch.backends.cuda.matmul.allow_tf32
         compile_check: dict = {}            # eager vs compiled, once per session (first rollout step / minibatch)
-        log(f"device: {device}" + (" [bf16 autocast]" if amp else "")
+        log(f"device: {device_label}" + (" [bf16 autocast]" if (amp and not use_mlx) else " [mlx bf16 mx.compile]" if (use_mlx and amp) else " [mlx fp32 mx.compile]" if use_mlx else "")
             + (" [trunk checkpointing]" if cfg.grad_ckpt else "")
-            + (f" [torch.compile {cfg.compile}: the first update compiles]" if cfg.compile != "off" else "")
+            + (f" [torch.compile {cfg.compile}: the first update compiles]" if (cfg.compile != "off" and not use_mlx) else "")
             + (f" [static rows: cand / prompt_options {cfg.max_rows} wide]" if static else ""))
 
         dtypes = {k: env.buffers[k].dtype for k in env.buffers.arrays}
@@ -2820,7 +2843,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                    + (mon.extra_buffers() if mon is not None else ())))
         if bufs != input_buffers(False, False) and ov is not None:
             raise ValueError("model inputs version 2 with --overlap double is not supported (run --overlap off)")
-        store = RolloutStore(spec, cfg.rollout, cfg.envs, cfg.max_rows, dtypes, device, buffers=bufs)
+        if use_mlx:
+            store = RolloutStoreMLX(spec, cfg.rollout, cfg.envs, cfg.max_rows, dtypes, buffers=bufs)
+        else:
+            store = RolloutStore(spec, cfg.rollout, cfg.envs, cfg.max_rows, dtypes, device, buffers=bufs)
         macro_exp_on = (ov is None and (float(getattr(cfg, "macro_explore_temp", 1.0)) > 1.001 or float(getattr(cfg, "macro_explore_eps", 0.0)) > 1e-6))
         macro_gc_on = (ov is None and bool(getattr(cfg, "macro_greedy_combat", False)) and int(getattr(cfg, "stream_group_size", 1)) >= 4)
         macro_ppo_pg_w = float(getattr(cfg, "macro_ppo_pg_weight", 1.0))
@@ -2831,7 +2857,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                    if explorer is not None and cfg.explore_push > 0 else None)
         ex_item = (np.full((cfg.rollout, cfg.envs), -1, dtype=np.int8)    # --explore-push-step: their explore item
                    if ex_mask is not None and cfg.explore_push_step > 0 else None)
-        log(f"rollout store: {store.nbytes / 2**20:.0f} MiB on {device}")
+        log(f"rollout store: {store.nbytes / 2**20:.0f} MiB on {device_label}")
         if mon is not None:                 # monitor hook: the store to read, the updater's grad probe (group D)
             mon.attach(store, updater)
 
@@ -2914,6 +2940,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
 
         def save(upd: int) -> Path:
             nonlocal last_ckpt_path, last_ckpt_upd
+            if mlx_backend is not None:
+                mlx_backend.sync_to_torch(model)
             if cfg.start_mode == "stream":
                 extra = {"seed_stream": track.state_dict()}
             else:                       # a pool session keeps a stream's counter for a later stream session
@@ -2922,6 +2950,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 extra["harvest"] = harvester.state_dict()
             if ei is not None:
                 extra["expert_iteration"] = ei.state_dict()
+            if mlx_backend is not None:
+                extra["mlx_optimizer"] = mlx_backend.export_optimizer_state()
             state = make_checkpoint(model, opt, spec, cfg, dict(c, updates=upd), rng, device, best_eval=best_eval,
                                     last_eval=last_eval, inflight=track.inflight(), **extra)
             last_ckpt_path = ckpts.save(state, upd)
@@ -2952,7 +2982,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                      log_dir=run, weights_hash=weights_hash(model))
                 rep = evaluate_model(model, spec, cfg.eval_seedset, str(out), weights_hash=weights_hash(model),
                                      checkpoint=str(last_ckpt_path), threads=cfg.eval_threads or min(os.cpu_count() or 4, 8),
-                                     device=str(device), loop_breaker=cfg.loop_breaker,
+                                     device=device_label, loop_breaker=cfg.loop_breaker,
                                      loop_breaker_k=cfg.loop_breaker_k, log=lambda m: None,
                                      allow_blind=cfg.allow_blind, blind_purpose=cfg.blind_purpose,
                                      macros=cfg.macros or None)
@@ -3021,7 +3051,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                          log_dir=run, weights_hash=wh)
                     rep = evaluate_model(model, spec, cfg.eval_at_seedset, str(out), weights_hash=wh,
                                          checkpoint=str(pinned),
-                                         threads=cfg.eval_threads or min(os.cpu_count() or 4, 8), device=str(device),
+                                         threads=cfg.eval_threads or min(os.cpu_count() or 4, 8), device=device_label,
                                          loop_breaker=br, loop_breaker_k=cfg.loop_breaker_k, policy=pol,
                                          sample_seed=cfg.eval_at_sample_seed, repeat=0, log=lambda m: None,
                                          allow_blind=cfg.allow_blind, blind_purpose=cfg.blind_purpose,
@@ -3078,7 +3108,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 "best_eval": best_eval, "last_eval": last_eval,
                 "last_checkpoint": _rel(last_ckpt_path, run),
                 "last_checkpoint_update": last_ckpt_upd if last_ckpt_upd >= 0 else None,
-                "objective": cfg.objective, "params": n_params, "device": str(device), "amp": amp,
+                "objective": cfg.objective, "params": n_params, "device": device_label, "amp": amp,
                 "max_hours": cfg.max_hours, "max_updates": cfg.max_updates, "max_env_steps": cfg.max_env_steps,
                 "start_mode": cfg.start_mode, "starts": c["starts"], "dropped_total": c["dropped"], **track.metrics(),
                 "pid": os.getpid(), "host": socket.gethostname(), "updated_at": _now_iso()})
@@ -3233,6 +3263,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             t_iter = time.monotonic()
             if device.type == "cuda":
                 torch.cuda.reset_peak_memory_stats(device)
+            elif use_mlx:
+                mlx_backend.reset_peak_memory()
             ep_this: list[dict] = []
             env_s = infer_s = 0.0
             n_steps = se_n = cg_n = il_n = over_n = fs_n = 0
@@ -3246,8 +3278,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         ei.count_decisions(obs)
                     if aux_tg is not None:
                         aux_tg.before(t, obs["aux"])
-                    x = obs_to_device(obs, device, max_rows=cfg.max_rows, static=static, buffers=store.buffers)
-                    if runner.compiled is not None and "forward" not in compile_check:
+                    x = None if use_mlx else obs_to_device(obs, device, max_rows=cfg.max_rows, static=static, buffers=store.buffers)
+                    if (not use_mlx) and runner.compiled is not None and "forward" not in compile_check:
                         compile_check["forward"] = chk = check_compiled_forward(runner, x, amp=amp, tf32=tf32)
                         log(f"compiled rollout forward vs eager: logits rel {chk['logits_rel']:.2e}, values rel "
                             f"{chk['value_rel']:.2e} (tol {chk['tol']:g}): {'OK' if chk['ok'] else 'MISMATCH'}")
@@ -3268,8 +3300,12 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         gc_mask = (gc_slots & fresh_t & is_comb_t & (cand_n > 0)) if macro_gc_on else np.zeros(cfg.envs, dtype=bool)
                         if m_mask.any() or gc_mask.any():
                             beh_box = [None]
-                            ck_gpu = x["cand"][:, :, macro_cand_kind_col] if m_mask.any() else None
-                            cc_gpu = x["cand"][:, :, macro_cand_card_col] if (m_mask.any() and _ucb_boost > 0.0) else None
+                            if use_mlx:
+                                ck_gpu = None
+                                cc_gpu = None
+                            else:
+                                ck_gpu = x["cand"][:, :, macro_cand_kind_col] if m_mask.any() else None
+                                cc_gpu = x["cand"][:, :, macro_cand_card_col] if (m_mask.any() and _ucb_boost > 0.0) else None
                             ucb_t = macro_mc.ucb_bonus_tensor(_ucb_boost, device) if (m_mask.any() and _ucb_boost > 0.0 and macro_mc is not None) else None
                             ucb_def_t = macro_mc.ucb_deficit_tensor(device) if (m_mask.any() and _ucb_boost > 0.0 and macro_mc is not None) else None
                             if m_mask.any():
@@ -3283,6 +3319,14 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                 _t_eff, _e_eff = 1.0, 0.0
                             def _macro_ex(lg, d_, a_, lp_, _mm=m_mask, _gm=gc_mask, _box=beh_box, _ck=ck_gpu, _cc=cc_gpu, _ub=ucb_t, _ud=ucb_def_t, _te=_t_eff, _ee=_e_eff):
                                 if _mm.any():
+                                    if _ck is None:
+                                        cw = lg.shape[1]
+                                        c_arr = obs["cand"][:, :min(cw, obs["cand"].shape[1])]
+                                        if c_arr.shape[1] < cw:
+                                            c_arr = np.pad(c_arr, ((0, 0), (0, cw - c_arr.shape[1]), (0, 0)))
+                                        _ck = torch.from_numpy(np.ascontiguousarray(c_arr[:, :, macro_cand_kind_col]))
+                                        if _ucb_boost > 0.0:
+                                            _cc = torch.from_numpy(np.ascontiguousarray(c_arr[:, :, macro_cand_card_col]))
                                     a_o, lp_b, lp_p = sample_macro_counterfactual(
                                         lg, a_, lp_, _mm,
                                         temp=_te,
@@ -3310,32 +3354,63 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                 return a_o, lp_p, w_is
                             ex_kw["explore"] = _macro_ex
                             lp_beh_override = beh_box
-                    if breaker is None:
-                        a, logp, value = runner.sample(x, **ex_kw)
-                    else:                               # obs is still this step's (the env steps below)
-                        a, logp, value = runner.sample(x, adjust=lambda lg: breaker.apply(obs, lg), **ex_kw)
-                    if adv_w is not None:
-                        if ex_kw and getattr(runner, "explore_w", None) is not None:
-                            adv_w[t] = runner.explore_w
-                        else:
-                            adv_w[t] = 1.0
-                    if ex_mask is not None:
-                        ex_mask[t] = explorer.last_explored
-                    if ex_item is not None:
-                        ex_item[t] = explorer.last_explored_item
-                    store.put(t, x, obs)
-                    a_np = a.cpu().numpy().astype(np.int32)
-                    valid = cand_n > 0
-                    a_np[~valid] = -1
-                    if breaker is not None:
-                        breaker.commit(a_np)
-                    cycles.commit(a_np, obs)            # sts2train.cycles: the actions taken here (obs still this step's)
-                    if run_stats is not None:           # episodes.jsonl fields: the observation decided at (pre-step)
-                        run_stats.observe(obs)
-                    store.actions[t] = np.maximum(a_np, 0)
-                    store.logp[t] = logp.cpu().numpy()
-                    store.values[t] = value.cpu().numpy()
-                    store.valid[t] = valid
+                    if use_mlx:
+                        mlx_seed = int(rng.integers(0, 2**31 - 1))
+                        a_np, logp_np, val_np = mlx_backend.infer_sample(
+                            obs,
+                            max_rows=cfg.max_rows,
+                            rng_seed=mlx_seed,
+                            adjust=(None if breaker is None else (lambda lg: breaker.apply(obs, lg))),
+                            **ex_kw,
+                        )
+                        if adv_w is not None:
+                            if ex_kw and mlx_backend.explore_w is not None:
+                                adv_w[t] = mlx_backend.explore_w
+                            else:
+                                adv_w[t] = 1.0
+                        if ex_mask is not None:
+                            ex_mask[t] = explorer.last_explored
+                        if ex_item is not None:
+                            ex_item[t] = explorer.last_explored_item
+                        store.put_obs(t, obs)
+                        valid = cand_n > 0
+                        a_np[~valid] = -1
+                        if breaker is not None:
+                            breaker.commit(a_np)
+                        cycles.commit(a_np, obs)
+                        if run_stats is not None:
+                            run_stats.observe(obs)
+                        store.actions[t] = np.maximum(a_np, 0)
+                        store.logp[t] = logp_np
+                        store.values[t] = val_np
+                        store.valid[t] = valid
+                    else:
+                        if breaker is None:
+                            a, logp, value = runner.sample(x, **ex_kw)
+                        else:                               # obs is still this step's (the env steps below)
+                            a, logp, value = runner.sample(x, adjust=lambda lg: breaker.apply(obs, lg), **ex_kw)
+                        if adv_w is not None:
+                            if ex_kw and getattr(runner, "explore_w", None) is not None:
+                                adv_w[t] = runner.explore_w
+                            else:
+                                adv_w[t] = 1.0
+                        if ex_mask is not None:
+                            ex_mask[t] = explorer.last_explored
+                        if ex_item is not None:
+                            ex_item[t] = explorer.last_explored_item
+                        store.put(t, x, obs)
+                        a_np = a.cpu().numpy().astype(np.int32)
+                        valid = cand_n > 0
+                        a_np[~valid] = -1
+                        if breaker is not None:
+                            breaker.commit(a_np)
+                        cycles.commit(a_np, obs)            # sts2train.cycles: the actions taken here (obs still this step's)
+                        if run_stats is not None:           # episodes.jsonl fields: the observation decided at (pre-step)
+                            run_stats.observe(obs)
+                        store.actions[t] = np.maximum(a_np, 0)
+                        store.logp[t] = logp.cpu().numpy()
+                        store.values[t] = value.cpu().numpy()
+                        store.valid[t] = valid
                     if comb_branch is not None:
                         comb_branch[t] = (obs["aux"][:, macro_is_comb_col] != 0) & valid & (cand_n > 1)
                     if non_boss_branch is not None:
@@ -3347,7 +3422,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         lp_beh_np = lp_beh_override[0].cpu().numpy() if (lp_beh_override is not None and lp_beh_override[0] is not None) else store.logp[t]
                         macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid, beh_logp=lp_beh_np)
                     if winner_sil is not None:
-                        winner_sil.record_before_step(obs, store.actions[t], runner.last_logits, valid)
+                        winner_sil.record_before_step(obs, store.actions[t], mlx_backend.last_logits if use_mlx else runner.last_logits, valid)
                     t1 = time.monotonic()
                     obs, rew, term, trunc, status, info = env.step(a_np)
                     t2 = time.monotonic()
@@ -3431,18 +3506,26 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 obs = env.obs
             # bootstrap value of the state after the rollout
             t0 = time.monotonic()
-            x_last = obs_to_device(obs, device, max_rows=cfg.max_rows, static=static, buffers=store.buffers)
-            _, last_v = runner.forward(x_last)
-            last_v = last_v.cpu().numpy()
             aux_np, aux_st = (), {}
-            if aux_tg is not None:                  # the heads at the state after the window (bootstrap targets)
-                with torch.no_grad(), _autocast(amp):
-                    _, _, hb = model(x_last, aux=True)
-                win_b, cmb_b = (torch.sigmoid(hb[k]).cpu().numpy() for k in ("win_logit", "combat_logit"))
-                *aux_np, aux_st = aux_tg.targets(win_b, cmb_b)
-                in_cmb = obs["aux"][:, spec.aux_fields.index("is_combat")] != 0
-                aux_st.update(aux_win_prob_mean=float(win_b.mean()),
-                              aux_combat_pred_mean=float(cmb_b[in_cmb].mean()) if in_cmb.any() else None)
+            if use_mlx:
+                last_v, win_b, cmb_b = mlx_backend.infer_bootstrap(obs, max_rows=cfg.max_rows, aux=(aux_tg is not None))
+                if aux_tg is not None:
+                    *aux_np, aux_st = aux_tg.targets(win_b, cmb_b)
+                    in_cmb = obs["aux"][:, spec.aux_fields.index("is_combat")] != 0
+                    aux_st.update(aux_win_prob_mean=float(win_b.mean()),
+                                  aux_combat_pred_mean=float(cmb_b[in_cmb].mean()) if in_cmb.any() else None)
+            else:
+                x_last = obs_to_device(obs, device, max_rows=cfg.max_rows, static=static, buffers=store.buffers)
+                _, last_v = runner.forward(x_last)
+                last_v = last_v.cpu().numpy()
+                if aux_tg is not None:                  # the heads at the state after the window (bootstrap targets)
+                    with torch.no_grad(), _autocast(amp):
+                        _, _, hb = model(x_last, aux=True)
+                    win_b, cmb_b = (torch.sigmoid(hb[k]).cpu().numpy() for k in ("win_logit", "combat_logit"))
+                    *aux_np, aux_st = aux_tg.targets(win_b, cmb_b)
+                    in_cmb = obs["aux"][:, spec.aux_fields.index("is_combat")] != 0
+                    aux_st.update(aux_win_prob_mean=float(win_b.mean()),
+                                  aux_combat_pred_mean=float(cmb_b[in_cmb].mean()) if in_cmb.any() else None)
             infer_s += time.monotonic() - t0
             adv = np.zeros_like(store.rewards)
             gae = np.zeros(cfg.envs, dtype=np.float32)
@@ -3455,6 +3538,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             ret = adv + store.values
             sess_u = (upd - upd0) + 1
             in_critic_warmup = (opt_critic is not None) and (sess_u <= critic_warm_n)
+            if use_mlx and ei is not None and not in_critic_warmup:
+                mlx_backend.sync_to_torch(model)
             ei_search_s = ei.phase(env, upd + 1) if (ei is not None and not in_critic_warmup) else 0.0
             if mon is not None:                 # monitor hook: parameter snapshot (group D)
                 mon.before_update(upd + 1)
@@ -3478,6 +3563,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     lr_now = cfg.lr
                 if cfg.warmup_updates > 0 and s_u <= cfg.warmup_updates:
                     lr_now *= 0.2 + 0.8 * (s_u / float(cfg.warmup_updates))
+                if use_mlx:
+                    mlx_backend.set_lr(lr_now)
                 for pg_opt in opt.param_groups:
                     pg_opt["lr"] = lr_now
                 if opt_aux is not None:
@@ -3485,7 +3572,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         pg_aux["lr"] = lr_now * float(pg_aux.get("lr_mult", 1.0))
             if ent_sched:
                 ent_now = ent_coef_at(cfg, upd + 1)
-                updater.set_ent_coef(ent_now)
+                if use_mlx:
+                    mlx_backend.set_ent_coef(ent_now)
+                else:
+                    updater.set_ent_coef(ent_now)
             if teacher is not None:             # wave 22: this update's kick coefficients (in place, no recompile)
                 kick_now = kick_coef_at(cfg, upd + 1)
                 updater.set_kick_coef(*kick_now)
@@ -3529,7 +3619,80 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             n_pe = max(1, len(mbs) // cfg.epochs)       # minibatches per epoch (every epoch has the same count)
             mc_st = None
             sil_st = None
-            if in_critic_warmup:
+            if use_mlx:
+                aux_flats = tuple(a_.reshape(-1).astype(np.float32) for a_ in aux_np)
+                if in_critic_warmup:
+                    stats = mlx_backend.run_ppo_minibatches(
+                        store, mbs, store.actions.reshape(-1), store.logp.reshape(-1),
+                        n_adv.astype(np.float32), ret.reshape(-1).astype(np.float32),
+                        store.values.reshape(-1).astype(np.float32), aux_flats, critic_only=True,
+                    )
+                    if macro_mc is not None:
+                        mc_st = mlx_backend.macro_mc_step(
+                            macro_mc, store, None, rng,
+                            lr_scale=0.35, macro_ent_coef=0.0, max_batch=1024, max_steps=2,
+                            critic_only=True,
+                        )
+                    if sess_u == critic_warm_n:
+                        mlx_backend.reset_critic_moments()
+                    if ema_state is not None:
+                        mlx_backend.sync_to_torch(model)
+                        with torch.no_grad():
+                            for k_e, v_m in model.state_dict().items():
+                                ema_state[k_e].copy_(v_m.detach().cpu())
+                else:
+                    if ei is not None:
+                        ei.before_learning(upd + 1)
+                    ei_plan = ei.learning_plan(upd + 1, len(mbs)) if ei is not None else {}
+                    ei_ns_ckl = float("nan")
+                    stats = mlx_backend.run_ppo_minibatches(
+                        store, mbs, store.actions.reshape(-1), store.logp.reshape(-1),
+                        n_adv.astype(np.float32), ret.reshape(-1).astype(np.float32),
+                        store.values.reshape(-1).astype(np.float32), aux_flats, critic_only=False,
+                    )
+                    if ei is not None and ei_plan and ei.coef > 0.0:
+                        ei_ns_ckl = mlx_backend.ei_nullspace_step(
+                            ei, ei_plan, store, non_boss_branch, rng, ei_ns_beta=ei_ns_beta,
+                        )
+                    if ei is not None:
+                        ei.after_learning()
+                        if np.isfinite(ei_ns_ckl):
+                            ei.grad_metrics["ei_ns_ckl"] = ei_ns_ckl
+                    if macro_mc is not None:
+                        mc_st = mlx_backend.macro_mc_step(
+                            macro_mc, store, comb_branch, rng,
+                            lr_scale=float(cfg.macro_mc_lr_scale),
+                            macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
+                            max_batch=1024, max_steps=2,
+                            combat_kl_beta=comb_kl_beta,
+                            discovery_is_floor=float(getattr(cfg, "macro_discovery_is_floor", 0.0)),
+                            macro_logit_l2=float(getattr(cfg, "macro_logit_l2", 0.0)),
+                            critic_only=False,
+                        )
+                    if winner_sil is not None:
+                        mlx_backend.sync_to_torch(model)
+                        sil_st = winner_sil.step_update(
+                            model, opt_aux if opt_aux is not None else opt, device,
+                            amp=False, max_grad_norm=cfg.max_grad_norm,
+                            lr_scale=float(cfg.winner_sil_lr_scale),
+                            beta_kl=float(cfg.winner_sil_beta_kl), max_steps=2,
+                        )
+                        from .mlx_backend.weights_bridge import load_torch_state_dict_into_mlx
+                        load_torch_state_dict_into_mlx(mlx_backend.model, model.state_dict())
+                    if ema_state is not None:
+                        mlx_backend.sync_to_torch(model)
+                        ema_n += 1
+                        d_ema = min(float(cfg.ema_decay), (ema_n + 1.0) / (ema_n + 10.0))
+                        with torch.no_grad():
+                            for k_e, v_m in model.state_dict().items():
+                                v_cpu = v_m.detach().cpu()
+                                if (k_e in ema_param_keys) and v_cpu.is_floating_point():
+                                    ema_state[k_e].lerp_(v_cpu, 1.0 - d_ema)
+                                else:
+                                    ema_state[k_e].copy_(v_cpu)
+                mlx_backend.refresh_eff_cache()
+                mlx_backend.clear_cache()
+            elif in_critic_warmup:
                 stats = []
                 try:
                     for p_nc in non_critic_params:
@@ -3835,7 +3998,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                    **aux_st, **shaping_stats(store.rewards if cyc_r is None else store.rewards + cyc_r, r_obj, idx_all,
                                              ep_this, shaper), **lb_st, **cy_st, **ex_st,
                    "reward_sum_trained": float(store.rewards.reshape(-1)[idx_all].sum(dtype=np.float64)),
-                   **gpu_memory(device)}
+                   **gpu_memory(device_label if use_mlx else device)}
             if mon is not None:                 # monitor hook: the diagnostics fields (read-only)
                 row.update(mon.after_update(upd, adv=adv, ret=ret, idx_all=idx_all, row=row))
             metrics.write(row)
@@ -3911,12 +4074,14 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        f"+{int(sil_st['m_eps'])}w/+{int(sil_st['b_fights'])}bk kl={sil_st['kl']:.4f} "
                        f"a={sil_st['alpha']:.2f} pm={fmt(sil_st.get('p_macro'), '.2f')} pb={fmt(sil_st.get('p_boss'), '.2f')}"
                        if sil_st is not None else "")
-                    + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if device.type == "cuda" else ""))
+                    + (f" gpu_peak={row.get('gpu_mem_peak_mb')}MB" if (device.type == "cuda" or use_mlx) else ""))
 
         # session end: checkpoint, final eval (budget stops only), status, summary
         log(f"stopping: {reason} at update {upd:,} ({c['env_steps']:,} env steps)")
         if upd > upd0 and last_ckpt_upd != upd:
             save(upd)
+        elif mlx_backend is not None:
+            mlx_backend.sync_to_torch(model)
         if cfg.eval_every and upd > upd0 and not stop["signal"] and (last_eval or {}).get("update") != upd:
             t = time.monotonic()
             run_eval(upd)
@@ -3934,7 +4099,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             "config": config_dict(cfg), "objective": cfg.objective, "encoder_version": spec.encoder_version,
             "checkpoint_encoder_version": compat["checkpoint_encoder_version"] if compat else None,
             "floor_step_cap": floor_cap, "params": n_params, "arch": arch, "weights_hash": weights_hash(model),
-            "device": str(device), "amp": amp,
+            "device": device_label, "amp": amp,
             "stop_reason": reason, "session": c["sessions"], "update_start": upd0, "updates": upd,
             "session_updates": upd - upd0, "pool_warm_s": round(warm_s, 2), "pool_warmed": warmed,
             "baseline": baseline, "env_steps": c["env_steps"], "session_env_steps": session_steps,

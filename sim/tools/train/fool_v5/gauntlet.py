@@ -524,6 +524,7 @@ def main():
     p.add_argument("--ei-r", type=int, default=4)
     p.add_argument("--ei-coef", type=float, default=0.25)
     p.add_argument("--engine", default="v6", choices=["v5", "v6"])
+    p.add_argument("--backend", default="auto", choices=["auto", "mlx", "torch"], help="Compute backend for v6: auto (CUDA on NVIDIA, MLX on Apple Silicon if installed, else MPS/CPU), mlx, or torch")
     p.add_argument("--v6-preset", default="large")
     p.add_argument("--compile", action="store_true")
     p.add_argument("--enable-ei", action="store_true", help="Opt-in periodic Boss Fight EI rounds in v6 (default off)")
