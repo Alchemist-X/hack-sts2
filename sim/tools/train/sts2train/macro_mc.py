@@ -749,19 +749,16 @@ class MacroMCTracker:
                 w_cal = torch.where(won > 0.5, torch.full_like(won, w_win_val), torch.full_like(won, w_loss_val))
 
                 adv = (adv_raw - adv_mean) / adv_std
-                # Unbiased symmetric importance weighting + exact population-weighted centering (Fool v9.1):
-                # - Standard transitions & losing episodes: symmetric min(1, pi_old / b) -> zero noise drift.
-                # - Genuine VICTORY discoveries (won > 0.5 & adv > 0.5): bounded discovery floor max(w_is, 0.5).
-                # - Population-weighted centering with `w_cal` cures the v9.0 win-oversampling mean-shift bug
-                #   that had turned neutral Act 2/3 decisions negative and pushed `ment` up to 0.42!
+                # Pure symmetric IS + exact PG-weight-matched centering (Fool v11.2):
+                # - Strictly symmetric w_is = min(1, pi_old / b) eliminates rare-action entropy inflation.
+                # - Centering under exact `pg_mask_w = pg_w * is_strat * w_cal` guarantees
+                #   sum(adv_eff * pg_mask_w) === 0 identically (zero win-oversampling or pg_w mean shift!).
                 w_is = torch.exp((old_logp - beh_logp).clamp(-20.0, 0.0))
-                is_win_disc = (won > 0.5) & (adv > 0.5)
-                w_eff = torch.where(is_win_disc, torch.clamp(w_is, min=0.5), w_is)
-                adv_eff = adv * w_eff
-                w_ctr = w_cal * is_strat
-                ctr_den = w_ctr.sum()
-                if float(ctr_den.item()) > 1e-6:
-                    adv_eff = adv_eff - (adv_eff * w_ctr).sum() / ctr_den
+                adv_eff = adv * w_is
+                pg_mask_w = pg_w * is_strat * w_cal
+                pg_w_sum = pg_mask_w.sum()
+                if float(pg_w_sum.item()) > 1e-6:
+                    adv_eff = adv_eff - (adv_eff * pg_mask_w).sum() / pg_w_sum
                 else:
                     adv_eff = adv_eff - adv_eff.mean()
 
@@ -811,12 +808,12 @@ class MacroMCTracker:
                     surr = torch.minimum(s1, s2)
                     if dual_clip > 1.0:
                         surr = torch.where(adv_eff < 0.0, torch.maximum(surr, float(dual_clip) * adv_eff), surr)
-                    # Strategic-only Victory-Contrastive PG (Fool v10.2 fix):
-                    # Divide by `strat_den` (NOT `pg_mask_w.sum()`!) so mixed-group items stay at exact 1.0x scale
-                    # while all-loss groups genuinely damp to 0.20x (fixes the 8x-20x gradient explosion when mix is small!).
-                    pg_mask_w = pg_w * is_strat
-                    if float(strat_den.item()) > 0.5:
-                        pg_loss = -(surr * pg_mask_w).sum() / strat_den.clamp_min(1.0)
+                    # Strategic-only Victory-Contrastive PG with exact w_cal population scaling (Fool v11.2):
+                    # Divide by `(is_strat * w_cal).sum()` so mixed-group items stay at exact 1.0x unbiased scale
+                    # while all-loss groups genuinely damp to 0.20x!
+                    cal_strat_den = (is_strat * w_cal).sum()
+                    if float(cal_strat_den.item()) > 1e-6:
+                        pg_loss = -(surr * pg_mask_w).sum() / cal_strat_den
                     else:
                         pg_loss = -surr.mean() * 0.0
 
