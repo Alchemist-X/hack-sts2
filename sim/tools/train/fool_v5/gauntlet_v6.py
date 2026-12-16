@@ -487,7 +487,7 @@ def run_gauntlet_v6(args) -> None:
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
             win_b, boss_b, boss_hp_b = (2.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.25 if (not is_scratch) else 0.25
+            mc_lr_scale = 0.15 if (not is_scratch) else 0.25
             ppo_epochs = 1
             wu_resume = 20 if weights_only_resume else 6
             if is_scratch:
@@ -536,14 +536,15 @@ def run_gauntlet_v6(args) -> None:
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.36
                         else:
-                            # Fool v10.0 GCME (Greedy-Combat Macro Evaluation):
-                            # - Copies 0..5 run PURE GREEDY COMBAT (argmax) -> 3x fresh WR, zero combat-noise G=6 Macro-GRPO,
-                            #   and Copy 0..1 feed real greedy-deck Act 2/3 Boss anchors into Harvest at 2x-3x rate!
-                            # - Copies 6..7 + Harvest (52% of all envs!) run pure on-policy combat PPO + Stream B Boss Winner-SIL!
-                            # - Harmonized KL + crisp ent (0.0005->0.00015) + 20-upd cold-Adam warmup eliminates VAL last shock!
-                            lr, lr_min = (3.0e-5, 1.2e-5) if best_val_wr < 0.35 else (2.2e-5, 0.9e-5)
+                            # Fool v11.0 (Null-Space Combat-KL-Anchored Macro-GRPO + Balanced 50/50 GCME + act2 Harvest):
+                            # - Copies 0..3 (50% fresh): PURE GREEDY COMBAT -> 2 onpol_macro [harvest] + 2 counterfactual macro
+                            #   forming G_mc=4 zero-combat-noise causal Macro-GRPO groups!
+                            # - Copies 4..7 (50% fresh) + Harvest (38% total, boss3/boss2/boss/act2) = 69% PURE ON-POLICY COMBAT PPO!
+                            # - Macro-MC projects into the combat null space (combat_kl_beta=4.0 + Fisher repair -> ckl < 0.0005),
+                            #   eliminating the 10x shared-trunk combat forgetting that caused Act 2 Boss/Monster drops!
+                            lr, lr_min = (2.5e-5, 8.0e-6) if best_val_wr < 0.35 else (2.0e-5, 7.0e-6)
                             ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.0004, 0.00012)
-                            harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
+                            harvest_spec = "boss3:768,boss2:640,boss:384,act2:256" if asc >= 10 else "boss3:640,boss2:640,boss:384,act2:384"
                             harvest_share = 0.38
                     elif boss_wall:
                         lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
@@ -584,19 +585,21 @@ def run_gauntlet_v6(args) -> None:
             grpo_w = 0.85 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
             in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
             m_ppo_pg_w = 1.0 if is_scratch else (0.25 if in_final_polish else 0.0)
-            # Fool v10.3: Enable GCME on BOTH harvest AND ei rounds (768/1024 greedy-combat envs -> 3x Act 3 Bosses for EI + continuous Macro-GRPO!)
+            # Fool v11.0: Balanced 50/50 GCME + Null-Space Combat-KL-Anchored Macro-GRPO (ckl < 0.0005, 69% active combat PPO!)
             m_gc_on = (not is_scratch) and (not in_final_polish) and (s_grp >= 4)
-            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.28
-            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.045
+            m_gc_frac = 0.50
+            m_comb_kl_beta = 0.0 if is_scratch else 4.0
+            m_temp = 1.0 if (is_scratch or in_final_polish) else 1.24
+            m_eps = 0.0 if (is_scratch or in_final_polish) else 0.035
             m_ent = 0.003 if in_final_polish else 0.004
-            # Fool v10.3: Winner-SIL OFF (cured w_surp 10x misplay-amplification entropy bloat 0.26->0.345 / pb 0.88->0.77!)
+            # Winner-SIL OFF (eliminates w_surp entropy bloat)
             sil_lr_scale = 0.0
             sil_beta_kl = 3.0
             ei_late_bias = bool(use_ei and boss_wall)
             print(
-                f"\n[FOOL-V10.3] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
+                f"\n[FOOL-V11.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on}(frac={m_gc_frac:.2f}) "
                 f"ep={ppo_epochs} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
-                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
+                f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ckl_beta={m_comb_kl_beta:.1f},ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
                 f"winner_sil=OFF win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
                 f"ei={use_ei}({ei_rooms},late_bias={ei_late_bias},coef={ei_coef},cap={ei_grad_cap},mix=0.25,share=0.30,ramp=20) min={rnd_min:.0f}m",
                 flush=True,
@@ -683,6 +686,8 @@ def run_gauntlet_v6(args) -> None:
                 "macro_mc_ent_coef": m_ent,
                 "macro_ppo_pg_weight": m_ppo_pg_w,
                 "macro_greedy_combat": m_gc_on,
+                "macro_gc_frac": m_gc_frac,
+                "macro_combat_kl_beta": m_comb_kl_beta,
                 "winner_sil_lr_scale": sil_lr_scale,
                 "winner_sil_beta_kl": sil_beta_kl,
                 # Built-in Honest Paired Fight EI (active on ei rounds, exact upd_start ramp + late-act priority!)

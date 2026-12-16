@@ -161,7 +161,8 @@ NOT_INHERITED = (
     "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
     "macro_mc_lr_scale", "best_metric", "stream_group_size", "macro_mc_grpo_weight",
     "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef", "macro_ppo_pg_weight",
-    "macro_greedy_combat", "winner_sil_lr_scale", "winner_sil_beta_kl",
+    "macro_greedy_combat", "macro_gc_frac", "macro_combat_kl_beta",
+    "winner_sil_lr_scale", "winner_sil_beta_kl",
     "ei_late_act_bias",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
@@ -231,6 +232,8 @@ class TrainConfig:
     macro_mc_ent_coef: float = 0.0  # > 0.0: dedicated macro-only entropy bonus inside Macro-MC (never inflates combat ent!)
     macro_ppo_pg_weight: float = 1.0  # < 1.0 (e.g. 0.0): decouple myopic PPO pg_loss from non-combat macro steps so Macro-GRPO owns macro!
     macro_greedy_combat: bool = False  # True (Fool v10.0 GCME): run greedy argmax combat on macro-evaluation copies (adv_w=0 in PPO) so Macro-GRPO & Winner-SIL evaluate true J_greedy(macro) with zero combat-sampling noise!
+    macro_gc_frac: float = 0.75       # fraction of G copies using greedy combat under GCME (v11.0 uses 0.50 -> 4 greedy + 4 stochastic = 69% active combat PPO!)
+    macro_combat_kl_beta: float = 0.0  # > 0 (Fool v11.0): Null-Space Combat-KL anchor weight during Macro-MC (prevents shared-trunk combat forgetting!)
     winner_sil_lr_scale: float = 0.0  # > 0.0: bounded-KL ReST-EM Winner-SIL on own winning Macro + Act 2+ Boss fights!
     winner_sil_beta_kl: float = 2.0   # trust-region KL anchor weight (alpha = w_surp / (beta_kl + w_surp))
     gamma: float = 1.0
@@ -3025,7 +3028,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         macro_strat_spec = StrategicMacroSpec(spec)
         s_grp_eff = max(1, int(getattr(cfg, "stream_group_size", 1)))
         _n_on_pol = max(1, s_grp_eff // 4) if s_grp_eff > 1 else 1
-        _n_gc = (s_grp_eff - _n_on_pol) if macro_gc_on else s_grp_eff
+        _gc_frac = float(getattr(cfg, "macro_gc_frac", 0.75))
+        _n_gc = max(_n_on_pol + 1, min(s_grp_eff - 1, int(round(s_grp_eff * _gc_frac)))) if macro_gc_on else s_grp_eff
         gc_slots = ((np.arange(cfg.envs) % s_grp_eff) < _n_gc) if macro_gc_on else np.zeros(cfg.envs, dtype=bool)
         if macro_gc_on:
             macro_exp_slots = ((np.arange(cfg.envs) % s_grp_eff) >= _n_on_pol) & gc_slots
@@ -3067,6 +3071,11 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         opt_aux = (
             torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
             if (macro_mc is not None or winner_sil is not None) else None
+        )
+        comb_kl_beta = float(getattr(cfg, "macro_combat_kl_beta", 0.0))
+        comb_branch = (
+            np.zeros((cfg.rollout, cfg.envs), dtype=bool)
+            if (macro_mc is not None and comb_kl_beta > 0.0 and ov is None) else None
         )
         r_obj = None
         if shaper is not None:
@@ -3206,6 +3215,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     store.logp[t] = logp.cpu().numpy()
                     store.values[t] = value.cpu().numpy()
                     store.valid[t] = valid
+                    if comb_branch is not None:
+                        comb_branch[t] = (obs["aux"][:, macro_is_comb_col] != 0) & valid & (cand_n > 1)
                     if macro_mc is not None:
                         lp_beh_np = lp_beh_override[0].cpu().numpy() if (lp_beh_override is not None and lp_beh_override[0] is not None) else store.logp[t]
                         macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid, beh_logp=lp_beh_np)
@@ -3423,6 +3434,23 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     pg_aux["lr"] = cur_lr
             mc_st = None
             if macro_mc is not None:
+                c_anchor = None
+                if comb_branch is not None and len(macro_mc.ready) >= 512:
+                    c_all = np.flatnonzero(comb_branch.reshape(-1))
+                    if len(c_all) >= 64:
+                        c_take = min(1024, len(c_all))
+                        c_idx_h = np.sort(rng.choice(c_all, size=c_take, replace=False))
+                        c_idx_d = torch.from_numpy(c_idx_h).to(device)
+                        c_xb = store.batch(c_idx_d, rows=None if static else store.rows(c_idx_h), static=static)
+                        with torch.no_grad():
+                            if amp and device.type == "cuda":
+                                with torch.autocast("cuda", dtype=torch.bfloat16):
+                                    c_ref_lg, _ = model(c_xb)
+                            else:
+                                c_ref_lg, _ = model(c_xb)
+                            c_ref_lp = F.log_softmax(c_ref_lg.float(), dim=-1)
+                            c_ref_p = c_ref_lp.exp()
+                        c_anchor = (c_xb, c_ref_p, c_ref_lp)
                 mc_st = macro_mc.step_update(
                     model, opt_aux if opt_aux is not None else opt, device,
                     amp=amp, clip=cfg.clip, dual_clip=cfg.dual_clip,
@@ -3431,7 +3459,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     max_grad_norm=cfg.max_grad_norm,
                     lr_scale=float(cfg.macro_mc_lr_scale),
                     macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
-                    max_steps=4 if macro_decouple_on else 2,
+                    max_steps=2,
+                    combat_anchor=c_anchor,
+                    combat_kl_beta=comb_kl_beta,
                 )
             sil_st = None
             if winner_sil is not None:
@@ -3629,7 +3659,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                        + f"ment={mc_st.get('ment', 0.0):.2f} "
                        + (f"skip={mc_st['c0_skip']*100:.0f}% " if np.isfinite(mc_st.get('c0_skip', float('nan'))) else "")
                        + (f"smth={mc_st['c0_smith']*100:.0f}% " if np.isfinite(mc_st.get('c0_smith', float('nan'))) else "")
-                       + f"kl={mc_st['kl']:.4f} vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
+                       + f"kl={mc_st['kl']:.4f}"
+                       + (f" ckl={mc_st['combat_kl']:.4f}" if np.isfinite(mc_st.get('combat_kl', float('nan'))) else "")
+                       + f" vl={mc_st['vl']:.3f} wb={mc_st['wb']:.3f} g={mc_st['g_mean']:.2f}"
                        if mc_st is not None else "")
                     + (f" | sil n={int(sil_st['n'])} buf={int(sil_st['buf_m'])}m/{int(sil_st['buf_b'])}b "
                        f"+{int(sil_st['m_eps'])}w/+{int(sil_st['b_fights'])}bk kl={sil_st['kl']:.4f} "

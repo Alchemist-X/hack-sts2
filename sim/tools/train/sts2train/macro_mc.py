@@ -615,6 +615,8 @@ class MacroMCTracker:
         min_batch: int = 512,
         max_batch: int = 2048,
         max_steps: int = 2,
+        combat_anchor: tuple[dict[str, torch.Tensor], torch.Tensor, torch.Tensor] | None = None,
+        combat_kl_beta: float = 0.0,
     ) -> dict[str, float] | None:
         """Run 1-2 gentle eager full-horizon PPO+Value+WinProb steps shuffled across ALL newly completed fresh runs."""
         self._upd_idx += 1
@@ -685,12 +687,47 @@ class MacroMCTracker:
         mc_clip = min(float(clip), 0.15)
         orig_lrs = [pg["lr"] for pg in opt.param_groups]
         pg_sum = vl_sum = wb_sum = kl_sum = g_sum = v_sum = wf_sum = ment_sum = 0.0
+        combat_kl_after = float("nan")
         n_tot = 0
         n_done = 0
+        use_c_anchor = (combat_anchor is not None and float(combat_kl_beta) > 0.0)
+        c_xb_all = c_ref_p_all = c_ref_lp_all = None
+        c_total = 0
+        if use_c_anchor:
+            c_xb_all, c_ref_p_all, c_ref_lp_all = combat_anchor
+            c_total = int(c_ref_p_all.shape[0])
+            if c_total <= 0:
+                use_c_anchor = False
+
+        def _combat_slice(step_k: int, sub_n: int = 512):
+            if c_total <= sub_n:
+                return c_xb_all, c_ref_p_all, c_ref_lp_all
+            start = (step_k * sub_n) % c_total
+            end = start + sub_n
+            if end <= c_total:
+                idx = slice(start, end)
+                return {k: v[idx] for k, v in c_xb_all.items()}, c_ref_p_all[idx], c_ref_lp_all[idx]
+            sel_i = torch.arange(start, end, device=c_ref_p_all.device) % c_total
+            return {k: v.index_select(0, sel_i) for k, v in c_xb_all.items()}, c_ref_p_all.index_select(0, sel_i), c_ref_lp_all.index_select(0, sel_i)
+
+        def _forward_combat_kl(c_xb, c_rp, c_rlp) -> torch.Tensor:
+            if amp and device.type == "cuda":
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    c_lg, _ = model(c_xb)
+            else:
+                c_lg, _ = model(c_xb)
+            c_lp = F.log_softmax(c_lg.float(), dim=-1)
+            c_w = min(c_lp.shape[-1], c_rp.shape[-1])
+            rp = c_rp[:, :c_w]
+            rlp = c_rlp[:, :c_w]
+            lp = c_lp[:, :c_w]
+            pos_c = rp > 1e-12
+            return torch.where(pos_c, rp * (rlp - lp), torch.zeros_like(lp)).sum(dim=-1).mean()
+
         try:
             for pg, base_lr in zip(opt.param_groups, orig_lrs):
                 pg["lr"] = base_lr * float(lr_scale)
-            for batch in chunks:
+            for step_k, batch in enumerate(chunks):
                 xb: dict[str, torch.Tensor] = {}
                 c_max = max(1, min(self.max_rows, max(int(r.obs["cand_n"]) for r in batch)))
                 for k in self.buffers:
@@ -783,6 +820,13 @@ class MacroMCTracker:
                     wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
                     loss = loss + max(float(aux_coef), 0.15) * wl
                     wb_val = float(wl.detach().item())
+                if use_c_anchor:
+                    # Null-Space Combat-KL Preservation Anchor (Fool v11.0):
+                    # Penalizes forward KL on live rollout combat states so Macro-GRPO updates project cleanly
+                    # into the orthogonal complement of combat (zero Act 2/3 combat forgetting or ent bloat!).
+                    c_xb, c_rp, c_rlp = _combat_slice(step_k)
+                    c_kl = _forward_combat_kl(c_xb, c_rp, c_rlp)
+                    loss = loss + float(combat_kl_beta) * c_kl
 
                 if not torch.isfinite(loss):
                     opt.zero_grad(set_to_none=True)
@@ -804,6 +848,21 @@ class MacroMCTracker:
                 v_sum += float(v_f.detach().mean().item())
                 wf_sum += float(won.mean().item())
                 ment_sum += float(ent.detach().item())
+            if use_c_anchor and n_done > 0:
+                # Exact post-update combat drift audit + 1-step proximal Fisher repair if combat KL > 0.001!
+                c_xb_chk, c_rp_chk, c_rlp_chk = _combat_slice(0, sub_n=min(512, c_total))
+                with torch.no_grad():
+                    ckl_now = float(_forward_combat_kl(c_xb_chk, c_rp_chk, c_rlp_chk).item())
+                if np.isfinite(ckl_now) and ckl_now > 0.0010:
+                    opt.zero_grad(set_to_none=True)
+                    c_kl_fix = _forward_combat_kl(c_xb_chk, c_rp_chk, c_rlp_chk)
+                    if torch.isfinite(c_kl_fix):
+                        (float(combat_kl_beta) * c_kl_fix).backward()
+                        torch.nn.utils.clip_grad_norm_(model.parameters(), float(max_grad_norm))
+                        opt.step()
+                        with torch.no_grad():
+                            ckl_now = float(_forward_combat_kl(c_xb_chk, c_rp_chk, c_rlp_chk).item())
+                combat_kl_after = ckl_now
         finally:
             for pg, base_lr in zip(opt.param_groups, orig_lrs):
                 pg["lr"] = base_lr
@@ -828,6 +887,7 @@ class MacroMCTracker:
             "v_mean": v_sum * inv,
             "win_frac": wf_sum * inv,
             "ment": ment_cur,
+            "combat_kl": combat_kl_after,
             "c0_skip": c0_skip_rate,
             "c0_smith": c0_smith_rate,
         }

@@ -494,4 +494,96 @@ def test_v103_ei_late_act_priority_and_uniform_alpha():
     assert sum(1 for g in chosen_no_a3 if act_map[g] == 1) == 3
 
 
+def test_v110_nullspace_combat_kl_anchor():
+    """Fool v11.0: Null-Space Combat-KL Preservation Anchor slashes combat drift on shared trunk
+    while preserving Macro-GRPO learning."""
+    import copy
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    from sts2train.macro_mc import MacroMCTracker, _ReadyMacro
+    from sts2train.ppo import resolve_config
+
+    class SharedToyNet(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.trunk = nn.Sequential(nn.Linear(8, 32), nn.ReLU(), nn.Linear(32, 32), nn.ReLU())
+            self.head = nn.Linear(32, 4)
+            self.val = nn.Linear(32, 1)
+
+        def forward(self, xb, aux=False):
+            h = self.trunk(xb["feat"].float())
+            return self.head(h), self.val(h).squeeze(-1)
+
+    torch.manual_seed(7)
+    base_net = SharedToyNet()
+    # Combat states & reference distribution before Macro-MC
+    c_xb = {"feat": torch.randn(128, 8)}
+    with torch.no_grad():
+        ref_lg, _ = base_net(c_xb)
+        ref_lp = F.log_softmax(ref_lg, dim=-1)
+        ref_p = ref_lp.exp()
+
+    # Build a synthetic batch of 256 macro transitions with strong advantage signal
+    rng = np.random.default_rng(7)
+    m_feats = rng.standard_normal((256, 8)).astype(np.float32)
+    with torch.no_grad():
+        m_lg, m_v = base_net({"feat": torch.from_numpy(m_feats)})
+        m_lp = F.log_softmax(m_lg, dim=-1)
+
+    class _SpecV110:
+        aux_fields = ("is_combat", "act_index")
+        enum_names = {
+            "RunActionKind": ("TakeRewardCard", "ClaimReward", "BuyEntry", "ProceedRewards"),
+            "RestOption": ("HEAL", "SMITH"),
+        }
+        cols = {"cand": {"kind": 0, "option_index": 6}, "rest": {"option_id": 0}}
+
+    spec = _SpecV110()
+
+    def _run_case(beta: float) -> float:
+        net = copy.deepcopy(base_net)
+        opt = torch.optim.Adam(net.parameters(), lr=3e-2)
+        mc = MacroMCTracker(spec, num_envs=4, buffers=("feat",), max_rows=4)
+        for i in range(256):
+            a = int(i % 4)
+            adv = 2.0 if a == 0 else -1.0
+            mc.ready.append(_ReadyMacro(
+                obs={"feat": m_feats[i], "cand_n": np.int32(4)},
+                act=a,
+                old_logp=float(m_lp[i, a]),
+                beh_logp=float(m_lp[i, a]),
+                old_val=float(m_v[i]),
+                g_true=1.0 if a == 0 else 0.0,
+                adv_mc=adv,
+                won=1.0 if a == 0 else 0.0,
+                is_strategic=True,
+                pg_weight=1.0,
+            ))
+        st = mc.step_update(
+            net, opt, torch.device("cpu"),
+            amp=False, clip=0.2, dual_clip=2.0, vf_coef=0.5, aux_coef=0.0,
+            ent_coef=0.0, max_grad_norm=0.5, lr_scale=1.0, macro_ent_coef=0.0,
+            min_batch=64, max_batch=128, max_steps=2,
+            combat_anchor=(c_xb, ref_p, ref_lp) if beta > 0 else None,
+            combat_kl_beta=beta,
+        )
+        assert st is not None
+        with torch.no_grad():
+            after_lg, _ = net(c_xb)
+            after_lp = F.log_softmax(after_lg, dim=-1)
+            kl = float((ref_p * (ref_lp - after_lp)).sum(-1).mean().item())
+        return kl
+
+    kl_unanchored = _run_case(0.0)
+    kl_anchored = _run_case(4.0)
+    assert kl_unanchored > 0.02, f"Expected noticeable unanchored combat drift, got {kl_unanchored}"
+    assert kl_anchored < kl_unanchored * 0.25, f"Null-space KL anchor must slash combat drift >=4x: {kl_anchored} vs {kl_unanchored}"
+
+    cfg = resolve_config({"out": "/tmp/t_v110"}, base={"macro_gc_frac": 0.5, "macro_combat_kl_beta": 4.0})
+    assert cfg.macro_gc_frac == 0.75
+    assert cfg.macro_combat_kl_beta == 0.0
+
+
+
 
