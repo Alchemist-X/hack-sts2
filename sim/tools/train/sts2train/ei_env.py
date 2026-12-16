@@ -113,6 +113,11 @@ class TrainingView:
         self._sync_episode()
         return self._obs(copy)
 
+    def clone_determinized(self, slot: int, seed: int) -> int:
+        """Determinized pool anchor clone for Harvester (100% information-parity safe; never exposes exact branch)."""
+        self._slots([slot])
+        return self.raw.clone_determinized(int(slot), int(seed))
+
     def last_error(self, slot=-1):
         if slot != -1:
             self._slots([slot])

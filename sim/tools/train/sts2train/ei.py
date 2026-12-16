@@ -34,7 +34,8 @@ def resolve_ei(cfg):
         return
     if cfg.start_mode != "stream" or cfg.overlap != "off":
         raise ValueError("EI v1 requires --start-mode stream --overlap off")
-    if cfg.harvest or cfg.start_saves or cfg.teacher or cfg.explore_push or cfg.dual_clip:
+    allow_h = bool(getattr(cfg, "ei_allow_harvest", False))
+    if (not allow_h and (cfg.harvest or cfg.dual_clip)) or cfg.start_saves or cfg.teacher or cfg.explore_push:
         raise ValueError("EI v1 requires harvest, save starts, teacher, explore-push and dual-clip off")
     if cfg.step_cap <= ROLL_CAP:
         raise ValueError("EI requires step_cap > 600 so native truncation cannot alias the fight cap")

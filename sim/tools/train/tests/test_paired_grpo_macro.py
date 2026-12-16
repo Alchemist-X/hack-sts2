@@ -690,6 +690,34 @@ def test_v111_critic_only_warmup_bit_exact():
     assert vl_after < vl_before * 0.25, f"Value loss did not drop during critic warmup: {vl_before} -> {vl_after}"
 
 
+def test_v120_harvest_nullspace_ei_config():
+    """Fool v12.0: ei_allow_harvest permits Harvest + DualClip alongside EI; non-inherited guard preserved."""
+    import pytest
+    from sts2train.ppo import resolve_config
+
+    # Default (ei_allow_harvest=False): still raises ValueError on harvest + ei
+    with pytest.raises(ValueError):
+        resolve_config({"out": "/tmp/t_v120_off", "start_mode": "stream", "ei": True, "harvest": "boss:8"})
+
+    # Enabled (ei_allow_harvest=True): permits harvest + dual_clip cleanly
+    cfg = resolve_config({
+        "out": "/tmp/t_v120_on",
+        "start_mode": "stream",
+        "ei": True,
+        "ei_allow_harvest": True,
+        "ei_nullspace_beta": 4.0,
+        "harvest": "boss3:16,boss2:16,boss:8",
+        "dual_clip": 2.0,
+    })
+    assert cfg.ei is True and cfg.ei_allow_harvest is True and cfg.ei_nullspace_beta == 4.0
+    assert cfg.dual_clip == 2.0 and "boss3:16" in cfg.harvest
+
+    # Non-inheritance check
+    cfg2 = resolve_config({"out": "/tmp/t_v120_ni"}, base={"ei_allow_harvest": True, "ei_nullspace_beta": 4.0})
+    assert cfg2.ei_allow_harvest is False and cfg2.ei_nullspace_beta == 0.0
+
+
+
 
 
 

@@ -526,56 +526,39 @@ def run_gauntlet_v6(args) -> None:
                 wu = wu_resume
                 polish_streak = 0
             else:
-                run_ei_now = enable_ei and (best_val_wr >= 0.14) and (ei_toggle % 2 == 1)
-                if not run_ei_now:
-                    mode = "harvest"
-                    if asc >= 5:
-                        if not boss_wall:
-                            # Early A5/A8/A9/A10 transfer: fast 1-ep PPO + balanced boss3/boss2/boss rings + G=8 GCME GRPO-Macro!
-                            lr, lr_min = 4.0e-5, 1.5e-5
-                            ent0, ent1 = 0.0012, 0.0005
-                            harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
-                            harvest_share = 0.36
-                        else:
-                            # Fool v11.3 (The Missing Quadrant: Critic-Only Warmup + Balanced win_bonus=2.0 + Pure On-Policy G=8 Null-Space Macro-GRPO):
-                            # - 2x2 factorial on G4 proved:
-                            #     * win_bonus=5.0 causes right-skewed negative-advantage flattening (ent 0.27->0.31, ment 0.33->0.41, harvest gain 0.19->0.12)
-                            #     * win_bonus=2.0 keeps ent razor-crisp (0.26->0.21), ment crisp (0.34->0.27), fresh prog ~0.64, harvest gain ~0.19
-                            #     * Critic-Only Warmup (cwu=40 @ lr=4e-4 -> KL===0.000000!) eliminates the 5.0->2.0 value-scale shock completely!
-                            # - Pure On-Policy Combat (gcme=False -> 100% active combat PPO, ZERO V_greedy-V_stoch bias, full G=8 Macro-GRPO!)
-                            # - Strictly symmetric IS + exact pg_w*is_strat*w_cal centering + Null-Space Combat-KL Anchor (ckl=0.0000)!
-                            # - Pure Boss Harvest (boss3:1024, boss2:640, boss:384) + win/boss/bhp = 2.0/0.35/0.25 across A5->A8->A9->A10!
-                            lr, lr_min = (2.5e-5, 9.0e-6) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
-                            ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.00035, 0.0001)
-                            harvest_spec = "boss3:1024,boss2:640,boss:384"
-                            harvest_share = 0.38
-                    elif boss_wall:
-                        lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
-                        ent0, ent1 = 0.0035, 0.0018
-                        harvest_spec = "boss2:1536,boss:512"
-                        harvest_share = 0.45
+                run_ei_now = enable_ei and (asc >= 5) and (best_val_prog >= 0.45 or best_val_wr >= 0.05)
+                mode = "harvest_ns_ei" if run_ei_now else "harvest"
+                if asc >= 5:
+                    if not boss_wall:
+                        # Early A5/A8/A9/A10 transfer: 40-upd Critic Warmup + Pure Boss Harvest + G=8 Macro-GRPO (+ optional Null-Space Boss EI)!
+                        lr, lr_min = 3.0e-5, 1.0e-5
+                        ent0, ent1 = 0.0007, 0.0002
+                        harvest_spec = "boss3:1024,boss2:640,boss:384"
+                        harvest_share = 0.38
+                        boss_hp_min_act = 1 if asc >= 10 else 2
                     else:
-                        lr, lr_min = 1.2e-4, 5.0e-5
-                        ent0, ent1 = 0.0055, 0.0028
-                        harvest_spec = "boss2:768,boss:512,elite:256,act2:512"
-                        harvest_share = 0.35
-                    wu = wu_resume
+                        # Fool v12.0 (40-upd Critic Warmup + Balanced win=2.0 + Pure On-Policy G=8 Null-Space Macro-GRPO
+                        #             + Optional Harvest-Compatible Null-Space Boss FightSearch EI!):
+                        lr, lr_min = (2.5e-5, 9.0e-6) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
+                        ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.00035, 0.0001)
+                        harvest_spec = "boss3:1024,boss2:640,boss:384"
+                        harvest_share = 0.38
+                    if run_ei_now:
+                        use_ei = True
+                        ei_rooms = "boss"
+                        ei_coef = 0.25
+                        ei_grad_cap = 0.25
+                elif boss_wall:
+                    lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
+                    ent0, ent1 = 0.0035, 0.0018
+                    harvest_spec = "boss2:1536,boss:512"
+                    harvest_share = 0.45
                 else:
-                    mode = "ei"
-                    # Fool v10.3 GCME + Act-2/3-Priority Fixed-Ramp Boss EI (ZERO Winner-SIL):
-                    # - GCME runs Copies 0..5 with PURE GREEDY COMBAT -> 3x Act 3 Boss reach (~40%) on real greedy decks
-                    #   AND continuous G_mc=6 zero-noise causal Macro-GRPO!
-                    # - Late-Act-Priority EI (Act 3 = 4x, Act 2 = 2x, Act 1 = 1x) distills +9.4% paired FightSearch Boss micro
-                    #   with exact upd_start ramp (20 upd), shrink=1.0, mix=0.25, R32 gain audit, grad_cap=0.25!
-                    lr, lr_min = (2.8e-5, 1.0e-5) if best_val_wr < 0.35 else (2.0e-5, 0.8e-5)
-                    ent0, ent1 = (0.0004, 0.00012) if best_val_wr < 0.35 else (0.0003, 0.0001)
-                    ei_coef = 0.20
-                    ei_grad_cap = 0.25
-                    harvest_spec = ""       # sts2train EI requires harvest off
-                    harvest_share = None
-                    use_ei = True
-                    dual_clip = 0.0  # sts2train EI requires dual_clip == 0
-                    wu = wu_resume
+                    lr, lr_min = 1.2e-4, 5.0e-5
+                    ent0, ent1 = 0.0055, 0.0028
+                    harvest_spec = "boss2:768,boss:512,elite:256,act2:512"
+                    harvest_share = 0.35
+                wu = wu_resume
                 ei_toggle += 1
                 polish_streak = 0
 
@@ -599,13 +582,14 @@ def run_gauntlet_v6(args) -> None:
             # Winner-SIL OFF (eliminates w_surp entropy bloat)
             sil_lr_scale = 0.0
             sil_beta_kl = 3.0
-            ei_late_bias = bool(use_ei and boss_wall)
+            ei_late_bias = bool(use_ei and (boss_wall or asc >= 5))
+            ei_ns_beta = 4.0 if use_ei else 0.0
             print(
-                f"\n[FOOL-V11.3] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
+                f"\n[FOOL-V12.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
                 f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},sym_is,pg_ctr,ckl_beta={m_comb_kl_beta:.1f},ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
                 f"winner_sil=OFF win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
-                f"ei={use_ei}({ei_rooms},late_bias={ei_late_bias},coef={ei_coef},cap={ei_grad_cap},mix=0.25,share=0.30,ramp=20) min={rnd_min:.0f}m",
+                f"ei={use_ei}({ei_rooms},allow_h=True,ns_beta={ei_ns_beta:.1f},late_bias={ei_late_bias},coef={ei_coef},mix=0.25,share=0.22,ramp=15) min={rnd_min:.0f}m",
                 flush=True,
             )
 
@@ -695,19 +679,21 @@ def run_gauntlet_v6(args) -> None:
                 "macro_combat_kl_beta": m_comb_kl_beta,
                 "winner_sil_lr_scale": sil_lr_scale,
                 "winner_sil_beta_kl": sil_beta_kl,
-                # Built-in Honest Paired Fight EI (active on ei rounds, exact upd_start ramp + late-act priority!)
+                # Harvest-Compatible Null-Space Boss FightSearch EI (Fool v12.0!)
                 "ei": use_ei,
+                "ei_allow_harvest": bool(use_ei),
+                "ei_nullspace_beta": ei_ns_beta,
                 "ei_rooms": ei_rooms,
                 "ei_late_act_bias": ei_late_bias,
                 "ei_batch_states": 16 if hw["envs"] <= 1024 else 32,
                 "ei_k": 6,
                 "ei_r": 8,
-                "ei_share": 0.30,
+                "ei_share": 0.22,
                 "ei_mix": 0.25,
                 "ei_shrink": 1.0,
                 "ei_coef": ei_coef,
-                "ei_start_update": upd_start,
-                "ei_ramp": 20,
+                "ei_start_update": upd_start + critic_wu,
+                "ei_ramp": 15,
                 "ei_grad_cap": ei_grad_cap,
                 "ei_gain_audit": 0.20,
                 "ei_gate_min": 150,

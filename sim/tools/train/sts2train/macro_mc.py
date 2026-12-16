@@ -504,9 +504,13 @@ class MacroMCTracker:
         # All-loss (0/G) or all-win (G/G) groups keep 1.0x weight on unbiased V(s) & win_prob calibration,
         # while damping macro PG to `unmixed_pg_weight` (0.20) so Act-1 tempo survival doesn't drown out Victory!
         grp_mixed = bool(has_group and has_w and has_l)
+        # Adaptive high-spread Act-3-reach credit on early A10 (when wins are still sparse):
+        # if a same-seed group has large return spread (r_std >= 0.45, e.g. Act 3 reach vs Act 1 death),
+        # lift its PG weight from 0.20 -> 0.45 while keeping Victory-contrastive mixed groups at full 1.0x!
+        unmix_w = max(self.unmixed_pg_weight, 0.45) if (has_group and not grp_mixed and r_std >= 0.45) else self.unmixed_pg_weight
         for ep in eps:
             adv_grpo = ep.r_tot - r_bar
-            ep_pg_w = 1.0 if grp_mixed else (self.unmixed_pg_weight if has_group else (1.0 if ep.won > 0.5 else self.unmixed_pg_weight))
+            ep_pg_w = 1.0 if grp_mixed else (unmix_w if has_group else (1.0 if ep.won > 0.5 else self.unmixed_pg_weight))
             for rec in ep.recs:
                 # Exact shaped remaining return G_shaped = G_unshaped - phi(s_t) so V(s) matches PPO's HpShaping target 100%!
                 g_true = ep.r_tot - rec.cum_r_before - rec.phi_hp

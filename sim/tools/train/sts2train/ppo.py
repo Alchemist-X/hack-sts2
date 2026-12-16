@@ -163,7 +163,7 @@ NOT_INHERITED = (
     "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef", "macro_ppo_pg_weight",
     "macro_greedy_combat", "macro_gc_frac", "macro_combat_kl_beta",
     "winner_sil_lr_scale", "winner_sil_beta_kl",
-    "ei_late_act_bias",
+    "ei_late_act_bias", "ei_allow_harvest", "ei_nullspace_beta",
 )   # never taken from a checkpoint's config
 CRITIC_HEAD_PREFIXES = ("value_head.", "win_head.", "combat_head.")
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
@@ -285,6 +285,8 @@ class TrainConfig:
     ei_gate_min: int = 200       # audits before the gain gate may stop the imitation (0 = no gate)
     ei_mix: float = 0.3          # largest share a label moves to the search's choice (0 = exponential tilt rule)
     ei_late_act_bias: bool = False  # True (Fool v10.3): prioritize Act 3 (4x) & Act 2 (2x) Bosses over Act 1 (1x) in EI sampling
+    ei_allow_harvest: bool = False  # True (Fool v12.0): permit EI to coexist with --harvest & --dual-clip (600+ live Boss states!)
+    ei_nullspace_beta: float = 0.0  # > 0 (Fool v12.0): distill Boss FightSearch EI on isolated opt_aux with non-boss+macro Null-Space KL anchor!
     max_grad_norm: float = 0.5
     max_rows: int = 64              # training candidate / prompt-option rows (actions restricted to j < min(cand_n, 64))
     # model (sts2train.model.PRESETS)
@@ -3115,11 +3117,12 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             log(f"winner_sil: bounded-KL ReST-EM Winner-SIL enabled "
                 f"(lr_scale={float(cfg.winner_sil_lr_scale):g}, beta_kl={float(cfg.winner_sil_beta_kl):g}, "
                 f"streams={'GreedyMacroWin+StochAct2+BossWin' if macro_gc_on else 'MacroWin+Act2+BossWin'})")
-        # Isolated Adam optimizer for Macro-MC & Winner-SIL (Fool v10.2): prevents auxiliary macro/imitation steps
-        # from corrupting PPO's Adam first/second moments (m_t, v_t) between updates!
+        # Isolated Adam optimizer for Macro-MC, Winner-SIL & Null-Space EI (Fool v10.2/v12.0): prevents auxiliary
+        # steps from corrupting PPO's Adam first/second moments (m_t, v_t) between updates!
+        ei_ns_beta = float(getattr(cfg, "ei_nullspace_beta", 0.0)) if ei is not None else 0.0
         opt_aux = (
             torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
-            if (macro_mc is not None or winner_sil is not None) else None
+            if (macro_mc is not None or winner_sil is not None or ei_ns_beta > 0.0) else None
         )
         # Critic+Aux-only warmup optimizer (Fool v11.1): eliminates value-scale shock & empty-Harvest Act-1 flood on
         # every weights-only resume, reward change, or ascension jump (A8->A9->A10) with EXACT KL === 0.000000!
@@ -3139,6 +3142,16 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             np.zeros((cfg.rollout, cfg.envs), dtype=bool)
             if (macro_mc is not None and comb_kl_beta > 0.0 and ov is None) else None
         )
+        non_boss_branch = (
+            np.zeros((cfg.rollout, cfg.envs), dtype=bool)
+            if (ei is not None and ei_ns_beta > 0.0 and ov is None) else None
+        )
+        ei_mn_pt = spec.cols["map_nodes"]["point_type"] if non_boss_branch is not None else -1
+        ei_mn_cur = spec.cols["map_nodes"]["current"] if non_boss_branch is not None else -1
+        ei_pt_boss = (spec.enum_names["MapPointType"].index("Boss")
+                      if (non_boss_branch is not None and "Boss" in spec.enum_names.get("MapPointType", ())) else -1)
+        if non_boss_branch is not None:
+            log(f"ei_nullspace: isolated opt_aux Boss FightSearch distillation with non-boss+macro KL anchor (beta={ei_ns_beta:g})")
         r_obj = None
         if shaper is not None:
             if ov is None:
@@ -3279,6 +3292,11 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     store.valid[t] = valid
                     if comb_branch is not None:
                         comb_branch[t] = (obs["aux"][:, macro_is_comb_col] != 0) & valid & (cand_n > 1)
+                    if non_boss_branch is not None:
+                        _mn = obs["map_nodes"]
+                        _is_b_cell = ((_mn[:, :, :, ei_mn_pt] == ei_pt_boss) & (_mn[:, :, :, ei_mn_cur] != 0)).any(axis=(1, 2))
+                        _is_b_comb = _is_b_cell & (obs["aux"][:, macro_is_comb_col] != 0)
+                        non_boss_branch[t] = valid & (cand_n > 1) & (~_is_b_comb)
                     if macro_mc is not None:
                         lp_beh_np = lp_beh_override[0].cpu().numpy() if (lp_beh_override is not None and lp_beh_override[0] is not None) else store.logp[t]
                         macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid, beh_logp=lp_beh_np)
@@ -3515,12 +3533,14 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 if ei is not None:
                     ei.before_learning(upd + 1)
                 ei_plan = ei.learning_plan(upd + 1, len(mbs)) if ei is not None else {}
+                ei_ns_mode = (ei is not None and ei_ns_beta > 0.0 and opt_aux is not None)
+                ei_ns_ckl = float("nan")
                 stats = []
                 for k_mb, (mb_h, mb) in enumerate(zip(mbs, d_mbs)):
                     if f_item is not None and k_mb % n_pe == 0:
                         updater.reset_push_budget()         # wave 14b: the push budget is per epoch of the update
                     ei_kw = {}
-                    if k_mb in ei_plan:
+                    if (not ei_ns_mode) and k_mb in ei_plan:
                         ei_kw = dict(ei_batch=ei.learn_batch(ei_plan[k_mb]), ei_coef=ei.coef, ei_cap=cfg.ei_grad_cap,
                                      ei_grad_probe=(upd % 25 == 0 and k_mb == min(ei_plan)))
                     stats.append(updater(*mb_args(mb_h, mb), compiled=len(mb_h) == cfg.minibatch,
@@ -3529,12 +3549,77 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         ei.learned(ei_plan[k_mb], updater.ei_loss, updater.ei_seconds, updater.ei_grad_metrics)
                         ei.grad_metrics.update(updater.ei_grad_metrics)
                 stats = torch.stack(stats).cpu().numpy() if stats else None
-                if ei is not None:
-                    ei.after_learning()
                 if opt_aux is not None:
                     cur_lr = opt.param_groups[0]["lr"]
                     for pg_aux in opt_aux.param_groups:
                         pg_aux["lr"] = cur_lr
+                if ei_ns_mode and ei_plan and ei.coef > 0.0:
+                    # Null-Space Boss FightSearch EI distillation (Fool v12.0):
+                    # Distills accepted Boss FightSearch overrides on isolated opt_aux while anchoring ALL
+                    # non-boss combat + macro states at D_KL === 0.0000 (+ proximal Fisher KL repair)!
+                    from .ei import imitation_loss as _ei_imitation_loss
+                    nb_all = np.flatnonzero(non_boss_branch.reshape(-1)) if non_boss_branch is not None else np.array([], dtype=np.int64)
+                    e_anchor = None
+                    if len(nb_all) >= 64:
+                        nb_take = min(512, len(nb_all))
+                        nb_idx_h = np.sort(rng.choice(nb_all, size=nb_take, replace=False))
+                        nb_idx_d = torch.from_numpy(nb_idx_h).to(device)
+                        nb_xb = store.batch(nb_idx_d, rows=None if static else store.rows(nb_idx_h), static=static)
+                        with torch.no_grad(), _autocast(amp):
+                            nb_ref_lg, _ = model(nb_xb)
+                        nb_ref_lp = F.log_softmax(nb_ref_lg.float(), dim=-1)
+                        nb_ref_p = nb_ref_lp.exp()
+                        e_anchor = (nb_xb, nb_ref_p, nb_ref_lp)
+
+                    def _ei_anchor_kl() -> torch.Tensor:
+                        a_xb, a_rp, a_rlp = e_anchor
+                        with _autocast(amp):
+                            a_lg, _ = model(a_xb)
+                        a_lp = F.log_softmax(a_lg.float(), dim=-1)
+                        a_w = min(a_lp.shape[-1], a_rp.shape[-1])
+                        rp, rlp, lp = a_rp[:, :a_w], a_rlp[:, :a_w], a_lp[:, :a_w]
+                        return torch.where(rp > 1e-12, rp * (rlp - lp), torch.zeros_like(lp)).sum(dim=-1).mean()
+
+                    ei_lr_s = min(1.0, max(0.15, float(ei.coef) * 1.5))
+                    orig_aux_lrs = [pg_a["lr"] for pg_a in opt_aux.param_groups]
+                    n_ei_steps = 0
+                    try:
+                        for pg_a, blr in zip(opt_aux.param_groups, orig_aux_lrs):
+                            pg_a["lr"] = blr * ei_lr_s
+                        for _k_ei in sorted(ei_plan)[:4]:
+                            ids_ei = ei_plan[_k_ei]
+                            t_ei_s = time.monotonic()
+                            eb = ei.learn_batch(ids_ei)
+                            opt_aux.zero_grad(set_to_none=True)
+                            with _autocast(amp):
+                                l_im = _ei_imitation_loss(model, eb)
+                            l_tot = l_im + (ei_ns_beta * _ei_anchor_kl() if e_anchor is not None else 0.0)
+                            if torch.isfinite(l_tot):
+                                l_tot.backward()
+                                torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
+                                opt_aux.step()
+                                n_ei_steps += 1
+                            ei.learned(ids_ei, float(l_im.detach()), time.monotonic() - t_ei_s, {})
+                        if e_anchor is not None and n_ei_steps > 0:
+                            with torch.no_grad():
+                                ckl_ei = float(_ei_anchor_kl().item())
+                            if np.isfinite(ckl_ei) and ckl_ei > 0.0008:
+                                opt_aux.zero_grad(set_to_none=True)
+                                l_fix = ei_ns_beta * _ei_anchor_kl()
+                                if torch.isfinite(l_fix):
+                                    l_fix.backward()
+                                    torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
+                                    opt_aux.step()
+                                    with torch.no_grad():
+                                        ckl_ei = float(_ei_anchor_kl().item())
+                            ei_ns_ckl = ckl_ei
+                    finally:
+                        for pg_a, blr in zip(opt_aux.param_groups, orig_aux_lrs):
+                            pg_a["lr"] = blr
+                if ei is not None:
+                    ei.after_learning()
+                    if np.isfinite(ei_ns_ckl):
+                        ei.grad_metrics["ei_ns_ckl"] = ei_ns_ckl
                 if macro_mc is not None:
                     c_anchor = None
                     if comb_branch is not None and len(macro_mc.ready) >= 512:
@@ -3632,8 +3717,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             cy_counts, cy_events = cycles.pop()     # --- sts2train.cycles: this update's cycles
             cy_st = cycle_update_stats(cy_counts, ep_this, cyc_cost)
             c["cycles"] += cy_counts["cycles"]
-            for ev in cy_events:
-                cycle_log.write({"update": upd, **ev})
+            for cy_ev in cy_events:
+                cycle_log.write({"update": upd, **cy_ev})
             recent.append({"episodes": len(ep_this), "wins": es["wins"],
                            "progress_sum": sum(e["progress"] or 0.0 for e in ep_this),
                            "floor_sum": sum(e["floor"] for e in ep_this), **recent_sums(ep_this, starts, harvester)})
@@ -3723,7 +3808,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     + (f" | EI labels={ei_metrics['ei_accepted']}/{ei_metrics['ei_searched']} "
                        f"accept={ei_metrics['ei_acceptance']:.3f} agree={ei_metrics['ei_search_network_agreement']} "
                        f"audit={ei_metrics['ei_audit_agreement']} share={ei_metrics['ei_search_share']:.3f} "
-                       f"kl={ei_metrics['ei_imitation_kl']}" if ei_metrics else "")
+                       f"kl={ei_metrics['ei_imitation_kl']}"
+                       + (f" ns_ckl={ei_metrics['ei_ns_ckl']:.4f}" if ei_metrics.get('ei_ns_ckl') is not None else "")
+                       if ei_metrics else "")
                     + (f" ent_coef={ent_now:.5f}" if ent_sched else "")
                     + (f" dual_clipped={fmt(sm.get('dual_clipped'), '.4f')}" if cfg.dual_clip > 0 else "")
                     + (f" | kick coef={kick_now[0]:.4g},{kick_now[1]:.4g} kl={fmt(sm.get('kick_kl'), '.4f')} "
