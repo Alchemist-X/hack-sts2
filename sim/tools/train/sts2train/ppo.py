@@ -3127,7 +3127,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         critic_params = [p for n, p in model.named_parameters() if n.startswith(CRITIC_HEAD_PREFIXES)]
         non_critic_params = [p for n, p in model.named_parameters() if not n.startswith(CRITIC_HEAD_PREFIXES)]
         opt_critic = (
-            torch.optim.Adam(critic_params, lr=max(float(cfg.lr) * 8.0, 2.5e-4), eps=1e-5)
+            torch.optim.Adam(critic_params, lr=max(float(cfg.lr) * 10.0, 4.0e-4), eps=1e-5)
             if (critic_warm_n > 0 and critic_params) else None
         )
         if opt_critic is not None:
