@@ -530,23 +530,24 @@ def run_gauntlet_v6(args) -> None:
                 mode = "harvest_ns_ei" if run_ei_now else "harvest"
                 if asc >= 5:
                     if not boss_wall:
-                        # Early A5/A8/A9/A10 transfer: 40-upd Critic Warmup + Pure Boss Harvest + G=8 Macro-GRPO (+ optional Null-Space Boss EI)!
+                        # Early A5/A8/A9/A10 transfer: 40-upd Critic Warmup + Pure Boss Harvest + G=8 Macro-GRPO (+ Sharp-Flip Full-Null-Space Boss EI)!
                         lr, lr_min = 3.0e-5, 1.0e-5
-                        ent0, ent1 = 0.0007, 0.0002
+                        ent0, ent1 = 0.0005, 0.00015
                         harvest_spec = "boss3:1024,boss2:640,boss:384"
                         harvest_share = 0.38
                         boss_hp_min_act = 1 if asc >= 10 else 2
                     else:
-                        # Fool v12.0 (40-upd Critic Warmup + Balanced win=2.0 + Pure On-Policy G=8 Null-Space Macro-GRPO
-                        #             + Optional Harvest-Compatible Null-Space Boss FightSearch EI!):
+                        # Fool v12.1 (40-upd Critic Warmup + Balanced win=2.5/boss=0.50/bhp=0.25 + Pure On-Policy G=8 Null-Space Macro-GRPO
+                        #             + Sharp-Flip Full-Null-Space Harvest-Boss FightSearch EI!):
                         lr, lr_min = (2.5e-5, 9.0e-6) if best_val_wr < 0.35 else (1.8e-5, 6.0e-6)
                         ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.00035, 0.0001)
                         harvest_spec = "boss3:1024,boss2:640,boss:384"
                         harvest_share = 0.38
+                        boss_hp_min_act = 1 if (asc >= 10 and best_val_wr < 0.25) else 2
                     if run_ei_now:
                         use_ei = True
                         ei_rooms = "boss"
-                        ei_coef = 0.35
+                        ei_coef = 0.15
                         ei_grad_cap = 0.25
                 elif boss_wall:
                     lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
@@ -583,13 +584,13 @@ def run_gauntlet_v6(args) -> None:
             sil_lr_scale = 0.0
             sil_beta_kl = 3.0
             ei_late_bias = bool(use_ei and (boss_wall or asc >= 5))
-            ei_ns_beta = 4.0 if use_ei else 0.0
+            ei_ns_beta = 6.0 if use_ei else 0.0
             print(
-                f"\n[FOOL-V12.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
+                f"\n[FOOL-V12.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
                 f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},sym_is,pg_ctr,ckl_beta={m_comb_kl_beta:.1f},ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
                 f"winner_sil=OFF win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
-                f"ei={use_ei}({ei_rooms},allow_h=True,ns_beta={ei_ns_beta:.1f},late_bias={ei_late_bias},coef={ei_coef},mix=0.25,share=0.30,ramp=10) min={rnd_min:.0f}m",
+                f"ei={use_ei}({ei_rooms},allow_h=True,full_ns_beta={ei_ns_beta:.1f},late_bias={ei_late_bias},coef={ei_coef},mix=0.85,shrink=1.5,share=0.25,ramp=15) min={rnd_min:.0f}m",
                 flush=True,
             )
 
@@ -679,7 +680,7 @@ def run_gauntlet_v6(args) -> None:
                 "macro_combat_kl_beta": m_comb_kl_beta,
                 "winner_sil_lr_scale": sil_lr_scale,
                 "winner_sil_beta_kl": sil_beta_kl,
-                # Harvest-Compatible Null-Space Boss FightSearch EI (Fool v12.0!)
+                # Sharp-Flip Full-Null-Space Harvest-Boss FightSearch EI (Fool v12.1!)
                 "ei": use_ei,
                 "ei_allow_harvest": bool(use_ei),
                 "ei_nullspace_beta": ei_ns_beta,
@@ -688,12 +689,12 @@ def run_gauntlet_v6(args) -> None:
                 "ei_batch_states": 16 if hw["envs"] <= 1024 else 32,
                 "ei_k": 6,
                 "ei_r": 8,
-                "ei_share": 0.30,
-                "ei_mix": 0.25,
-                "ei_shrink": 1.0,
+                "ei_share": 0.25,
+                "ei_mix": 0.85,
+                "ei_shrink": 1.5,
                 "ei_coef": ei_coef,
                 "ei_start_update": upd_start + critic_wu,
-                "ei_ramp": 10,
+                "ei_ramp": 15,
                 "ei_grad_cap": ei_grad_cap,
                 "ei_gain_audit": 0.15,
                 "ei_gate_min": 150,

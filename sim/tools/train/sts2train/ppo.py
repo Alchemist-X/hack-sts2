@@ -3151,7 +3151,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
         ei_pt_boss = (spec.enum_names["MapPointType"].index("Boss")
                       if (non_boss_branch is not None and "Boss" in spec.enum_names.get("MapPointType", ())) else -1)
         if non_boss_branch is not None:
-            log(f"ei_nullspace: isolated opt_aux Boss FightSearch distillation with non-boss+macro KL anchor (beta={ei_ns_beta:g})")
+            log(f"ei_nullspace: isolated opt_aux Boss FightSearch distillation with full-distribution KL anchor (beta={ei_ns_beta:g})")
         r_obj = None
         if shaper is not None:
             if ov is None:
@@ -3293,10 +3293,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                     if comb_branch is not None:
                         comb_branch[t] = (obs["aux"][:, macro_is_comb_col] != 0) & valid & (cand_n > 1)
                     if non_boss_branch is not None:
-                        _mn = obs["map_nodes"]
-                        _is_b_cell = ((_mn[:, :, :, ei_mn_pt] == ei_pt_boss) & (_mn[:, :, :, ei_mn_cur] != 0)).any(axis=(1, 2))
-                        _is_b_comb = _is_b_cell & (obs["aux"][:, macro_is_comb_col] != 0)
-                        non_boss_branch[t] = valid & (cand_n > 1) & (~_is_b_comb)
+                        # Full-distribution Null-Space Anchor (Fool v12.1): anchor ALL live branching states
+                        # (Boss + Elite + Hallway + Macro) so sharp-flip EI overrides on 16 searched Boss states
+                        # NEVER smear global Boss combat entropy (fixes v12.0 ent 0.266->0.432 blowup)!
+                        non_boss_branch[t] = valid & (cand_n > 1)
                     if macro_mc is not None:
                         lp_beh_np = lp_beh_override[0].cpu().numpy() if (lp_beh_override is not None and lp_beh_override[0] is not None) else store.logp[t]
                         macro_mc.record_before_step(obs, store.actions[t], store.logp[t], store.values[t], valid, beh_logp=lp_beh_np)
@@ -3580,13 +3580,13 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         rp, rlp, lp = a_rp[:, :a_w], a_rlp[:, :a_w], a_lp[:, :a_w]
                         return torch.where(rp > 1e-12, rp * (rlp - lp), torch.zeros_like(lp)).sum(dim=-1).mean()
 
-                    ei_lr_s = min(1.0, max(0.15, float(ei.coef) * 1.5))
+                    ei_lr_s = min(0.35, max(0.10, float(ei.coef) * 1.2))
                     orig_aux_lrs = [pg_a["lr"] for pg_a in opt_aux.param_groups]
                     n_ei_steps = 0
                     try:
                         for pg_a, blr in zip(opt_aux.param_groups, orig_aux_lrs):
                             pg_a["lr"] = blr * ei_lr_s
-                        for _k_ei in sorted(ei_plan)[:6]:
+                        for _k_ei in sorted(ei_plan)[:3]:
                             ids_ei = ei_plan[_k_ei]
                             t_ei_s = time.monotonic()
                             eb = ei.learn_batch(ids_ei)
@@ -3603,7 +3603,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         if e_anchor is not None and n_ei_steps > 0:
                             with torch.no_grad():
                                 ckl_ei = float(_ei_anchor_kl().item())
-                            if np.isfinite(ckl_ei) and ckl_ei > 0.0008:
+                            if np.isfinite(ckl_ei) and ckl_ei > 0.0005:
                                 opt_aux.zero_grad(set_to_none=True)
                                 l_fix = ei_ns_beta * _ei_anchor_kl()
                                 if torch.isfinite(l_fix):
