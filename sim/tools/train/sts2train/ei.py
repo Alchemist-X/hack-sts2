@@ -539,6 +539,41 @@ class ExpertIteration:
 
     def _sample(self, obs, eligible, count):
         count = min(count, len(eligible))
+        if bool(getattr(self.cfg, "ei_late_act_bias", False)) and count > 0:
+            # Late-Act Boss Priority Sampling (Fool v10.3):
+            # Weight strata by Act (Act 3 = 4x, Act 2 = 2x, Act 1 = 1x) with turn round-robin within each act,
+            # pouring EI search compute directly into Act 2 & Act 3 Boss fights where FightSearch gains +9.4% WR!
+            by_stratum = defaultdict(list)
+            for g in eligible:
+                by_stratum[self.search.stratum(obs, g)].append(g)
+            by_act = defaultdict(list)
+            for k in sorted(by_stratum):
+                act_num = min(3, max(1, int(k.split("/")[0])))
+                by_act[act_num].append(k)
+            for a in by_act:
+                by_act[a] = self.select_rng.permutation(by_act[a]).tolist()
+            act_schedule = (3, 3, 3, 3, 2, 2, 1)
+            rr = {1: 0, 2: 0, 3: 0}
+            chosen = []
+            while len(chosen) < count:
+                progressed = False
+                for a in act_schedule:
+                    if len(chosen) >= count:
+                        break
+                    ks = by_act.get(a)
+                    if not ks:
+                        continue
+                    for _ in range(len(ks)):
+                        k = ks[rr[a] % len(ks)]
+                        rr[a] += 1
+                        if by_stratum[k]:
+                            j = int(self.select_rng.integers(len(by_stratum[k])))
+                            chosen.append(by_stratum[k].pop(j))
+                            progressed = True
+                            break
+                if not progressed:
+                    break
+            return chosen
         uniform = min(count, int(count * 0.75))
         chosen = self.select_rng.permutation(eligible)[:uniform].tolist()
         rest = defaultdict(list)
@@ -674,7 +709,8 @@ class ExpertIteration:
                                        public_digest=public_digest(snap), room=self.search.pt_names[search._room_pt(obs, g)],
                                        act=int(gi[search.G.act_index]) + 1, turn=int(gi[search.G.turn]),
                                        floor=int(gi[search.G.total_floor]), hp=int(gi[search.G.hp]),
-                                       stratum=search.stratum(obs, g), selection="75%-uniform+25%-strata",
+                                       stratum=search.stratum(obs, g),
+                                       selection=("late-act-4x2x1x" if getattr(self.cfg, "ei_late_act_bias", False) else "75%-uniform+25%-strata"),
                                        selection_probability=None,
                                        eligible=len(eligible), sampled=len(chosen), k=self.cfg.ei_k, r=self.cfg.ei_r,
                                        temperature=self.cfg.ei_temperature, tilt=self.cfg.ei_tilt,

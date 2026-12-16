@@ -451,7 +451,47 @@ def test_v100_gcme_slot_mask_and_winner_sil_split():
     assert all(len(sil.boss_fight_buf[s]) == 0 for s in range(1, 6)), "fresh greedy-combat slots 1..5 must NOT enter Stream B"
     assert all(len(sil.boss_fight_buf[s]) == 1 for s in (6, 7)), "stochastic-combat slots 6..7 MUST enter Stream B"
     # Verify non-inherited default
-    cfg = resolve_config({"out": "/tmp/t_v100"}, base={"macro_greedy_combat": True})
+    cfg = resolve_config({"out": "/tmp/t_v100"}, base={"macro_greedy_combat": True, "ei_late_act_bias": True})
     assert cfg.macro_greedy_combat is False
+    assert cfg.ei_late_act_bias is False
+
+
+def test_v103_ei_late_act_priority_and_uniform_alpha():
+    """Fool v10.3: late-act EI sampling prioritizes Act 3 (4x) & Act 2 (2x) over Act 1 (1x) cleanly,
+    and uniform_alpha eliminates w_surp misplay amplification."""
+    from types import SimpleNamespace
+    import torch
+    from sts2train.ei import ExpertIteration
+    from sts2train.winner_sil import bounded_trust_target
+
+    # 1. Verify bounded_trust_target(uniform_alpha=0.06) produces identical alpha for optimal & surprise actions
+    p = torch.tensor([[0.95, 0.05], [0.05, 0.95]], dtype=torch.float32)
+    act = torch.tensor([0, 0], dtype=torch.long)
+    t_unif, a_unif = bounded_trust_target(p, act, uniform_alpha=0.06)
+    assert torch.allclose(a_unif, torch.tensor([0.06, 0.06]))
+    assert torch.allclose(t_unif.sum(dim=-1), torch.ones(2), atol=1e-6)
+
+    # 2. Verify ExpertIteration._sample with ei_late_act_bias=True
+    dummy = object.__new__(ExpertIteration)
+    dummy.cfg = SimpleNamespace(ei_late_act_bias=True)
+    dummy.select_rng = np.random.default_rng(42)
+    # 10 Act 1 slots (0..9), 6 Act 2 slots (10..15), 4 Act 3 slots (16..19)
+    act_map = {g: (1 if g < 10 else (2 if g < 16 else 3)) for g in range(20)}
+    dummy.search = SimpleNamespace(stratum=lambda obs, g: f"{act_map[g]}/Boss/{(g % 3) + 1}")
+    chosen = dummy._sample({}, list(range(20)), 10)
+    assert len(chosen) == 10 and len(set(chosen)) == 10
+    n_a3 = sum(1 for g in chosen if act_map[g] == 3)
+    n_a2 = sum(1 for g in chosen if act_map[g] == 2)
+    n_a1 = sum(1 for g in chosen if act_map[g] == 1)
+    assert n_a3 == 4, f"Expected all 4 Act 3 bosses sampled, got {n_a3}"
+    assert n_a2 >= 4, f"Expected >=4 Act 2 bosses sampled, got {n_a2}"
+    assert n_a1 <= 2, f"Expected <=2 Act 1 bosses sampled, got {n_a1}"
+
+    # 3. Graceful fallback when Act 3 is empty (only Act 1 & Act 2 present)
+    chosen_no_a3 = dummy._sample({}, list(range(16)), 9)
+    assert len(chosen_no_a3) == 9 and len(set(chosen_no_a3)) == 9
+    assert sum(1 for g in chosen_no_a3 if act_map[g] == 2) == 6
+    assert sum(1 for g in chosen_no_a3 if act_map[g] == 1) == 3
+
 
 

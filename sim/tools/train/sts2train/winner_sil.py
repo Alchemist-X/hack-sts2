@@ -60,16 +60,22 @@ def bounded_trust_target(
     *,
     beta_kl: float = 2.0,
     min_surp: float = 0.10,
+    uniform_alpha: float | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Closed-form bounded trust-region target: target = (1 - alpha) * pi_old + alpha * onehot(act).
 
+    When `uniform_alpha` is set (> 0), uses constant step size alpha instead of `1 - p(a*)` surprise weighting,
+    eliminating random-misplay entropy amplification inside winning runs.
     Returns (target [B, C] float32, alpha [B] float32).
     """
     p = old_probs.float().clamp_min(0.0)
     p = p / p.sum(dim=-1, keepdim=True).clamp_min(1e-12)
-    p_act = p.gather(1, act.unsqueeze(1)).squeeze(1)
-    w_surp = (1.0 - p_act).clamp(float(min_surp), 1.0)
-    alpha = w_surp / (max(float(beta_kl), 1e-3) + w_surp)
+    if uniform_alpha is not None:
+        alpha = torch.full((p.shape[0],), float(max(0.0, min(1.0, uniform_alpha))), dtype=torch.float32, device=p.device)
+    else:
+        p_act = p.gather(1, act.unsqueeze(1)).squeeze(1)
+        w_surp = (1.0 - p_act).clamp(float(min_surp), 1.0)
+        alpha = w_surp / (max(float(beta_kl), 1e-3) + w_surp)
     target = (1.0 - alpha.unsqueeze(1)) * p
     target.scatter_add_(1, act.unsqueeze(1), alpha.unsqueeze(1))
     target = target / target.sum(dim=-1, keepdim=True).clamp_min(1e-12)

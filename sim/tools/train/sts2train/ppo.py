@@ -162,6 +162,7 @@ NOT_INHERITED = (
     "macro_mc_lr_scale", "best_metric", "stream_group_size", "macro_mc_grpo_weight",
     "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef", "macro_ppo_pg_weight",
     "macro_greedy_combat", "winner_sil_lr_scale", "winner_sil_beta_kl",
+    "ei_late_act_bias",
 )   # never taken from a checkpoint's config
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
@@ -278,6 +279,7 @@ class TrainConfig:
     ei_gain_audit: float = 0.3   # share of accepted labels re-valued on fresh R32 copies
     ei_gate_min: int = 200       # audits before the gain gate may stop the imitation (0 = no gate)
     ei_mix: float = 0.3          # largest share a label moves to the search's choice (0 = exponential tilt rule)
+    ei_late_act_bias: bool = False  # True (Fool v10.3): prioritize Act 3 (4x) & Act 2 (2x) Bosses over Act 1 (1x) in EI sampling
     max_grad_norm: float = 0.5
     max_rows: int = 64              # training candidate / prompt-option rows (actions restricted to j < min(cand_n, 64))
     # model (sts2train.model.PRESETS)

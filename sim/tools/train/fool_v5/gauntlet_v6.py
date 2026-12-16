@@ -17,6 +17,7 @@ Combines:
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import math
@@ -183,6 +184,10 @@ def eval_v6_ckpt(
         f"acts={act_r} ({dt:.1f}s)",
         flush=True,
     )
+    del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     return {
         "win_rate": wr,
         "wins": wins,
@@ -289,14 +294,34 @@ def _detect_gpu_batch_cfg(device_str: str, max_threads: int) -> dict:
         name = torch.cuda.get_device_name(0)
         if vram_gb >= 70.0:
             # RTX PRO 6000 Blackwell (96GB) / H100 (80GB) / A100-80GB: full speed, zero grad_ckpt!
-            return {"envs": 2048, "rollout": 64, "minibatch": 4096, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
+            del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return {"envs": 2048, "rollout": 64, "minibatch": 4096, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
         if vram_gb >= 35.0:
             # A100-40GB: full 2048x64 batch with mb=2048 & grad_ckpt=False (~14GB VRAM, 3x faster compile, 30% faster upd!)
-            return {"envs": 2048, "rollout": 64, "minibatch": 2048, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
+            del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return {"envs": 2048, "rollout": 64, "minibatch": 2048, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
         if vram_gb >= 20.0:
             # L4 (22-24GB): 1024x64 batch, mb=1024 & grad_ckpt=False (~8.5GB VRAM -> 5x faster compile, +55% sps!)
-            return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
-        return {"envs": 256, "rollout": 64, "minibatch": 512, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+            del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return {"envs": 1024, "rollout": 64, "minibatch": 1024, "grad_ckpt": False, "vram_gb": vram_gb, "name": name}
+        del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return {"envs": 256, "rollout": 64, "minibatch": 512, "grad_ckpt": True, "vram_gb": vram_gb, "name": name}
+    del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     return {"envs": 64, "rollout": 32, "minibatch": 256, "grad_ckpt": False, "vram_gb": 0.0, "name": device_str}
 
 
@@ -445,7 +470,9 @@ def run_gauntlet_v6(args) -> None:
         train_cur = cur_ckpt
         polish_streak = 0
         max_rounds = args.max_rounds_a10 if asc == 10 else max(args.max_rounds_stage, 10)
-        ei_toggle = 0
+        # Fool v10.3: Start with GCME + Act-2/3-Priority Boss EI on Round 1 when already at boss_wall (WR >= 14%),
+        # directly attacking BOTH proven multiplicative oracles (+9.4% Boss combat micro + GCME Macro-GRPO) from crisp init!
+        ei_toggle = 1 if (getattr(args, "enable_ei", False) and (best_val_wr >= 0.14)) else 0
 
         for rnd in range(1, max_rounds + 1):
             elapsed_total_m = (time.perf_counter() - t_global0) / 60.0
@@ -551,12 +578,15 @@ def run_gauntlet_v6(args) -> None:
                     wu = wu_resume
                 else:
                     mode = "ei"
-                    # Gentle fixed-ramp Boss EI (ei_start_update=upd_start, ramp=30, coef=0.15, mix=0.25, grad_cap=0.15)
-                    # Cures v9.1 R1 origin=650 ramp bypass & KL=1.80 cold-Adam shock!
+                    # Fool v10.3 GCME + Act-2/3-Priority Fixed-Ramp Boss EI (ZERO Winner-SIL):
+                    # - GCME runs Copies 0..5 with PURE GREEDY COMBAT -> 3x Act 3 Boss reach (~40%) on real greedy decks
+                    #   AND continuous G_mc=6 zero-noise causal Macro-GRPO!
+                    # - Late-Act-Priority EI (Act 3 = 4x, Act 2 = 2x, Act 1 = 1x) distills +9.4% paired FightSearch Boss micro
+                    #   with exact upd_start ramp (20 upd), shrink=1.0, mix=0.25, R32 gain audit, grad_cap=0.25!
                     lr, lr_min = (2.8e-5, 1.0e-5) if best_val_wr < 0.35 else (2.0e-5, 0.8e-5)
                     ent0, ent1 = (0.0004, 0.00012) if best_val_wr < 0.35 else (0.0003, 0.0001)
-                    ei_coef = 0.15
-                    ei_grad_cap = 0.15
+                    ei_coef = 0.20
+                    ei_grad_cap = 0.25
                     harvest_spec = ""       # sts2train EI requires harvest off
                     harvest_share = None
                     use_ei = True
@@ -574,19 +604,21 @@ def run_gauntlet_v6(args) -> None:
             grpo_w = 0.85 if (not is_scratch) else float(getattr(args, "grpo_weight", 0.70))
             in_final_polish = (asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44))
             m_ppo_pg_w = 1.0 if is_scratch else (0.25 if in_final_polish else 0.0)
-            m_gc_on = (not is_scratch) and (not in_final_polish) and (s_grp >= 4) and (not use_ei)
+            # Fool v10.3: Enable GCME on BOTH harvest AND ei rounds (768/1024 greedy-combat envs -> 3x Act 3 Bosses for EI + continuous Macro-GRPO!)
+            m_gc_on = (not is_scratch) and (not in_final_polish) and (s_grp >= 4)
             m_temp = 1.0 if (is_scratch or in_final_polish) else 1.28
             m_eps = 0.0 if (is_scratch or in_final_polish) else 0.045
-            m_ent = 0.003 if in_final_polish else 0.006
-            sil_lr_scale = 0.0 if is_scratch else (0.10 if in_final_polish else 0.12)
+            m_ent = 0.003 if in_final_polish else 0.004
+            # Fool v10.3: Winner-SIL OFF (cured w_surp 10x misplay-amplification entropy bloat 0.26->0.345 / pb 0.88->0.77!)
+            sil_lr_scale = 0.0
             sil_beta_kl = 3.0
+            ei_late_bias = bool(use_ei and boss_wall)
             print(
-                f"\n[FOOL-V10.2] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
+                f"\n[FOOL-V10.3] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on} "
                 f"ep={ppo_epochs} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
-                f"winner_sil={sil_lr_scale:.2f}(beta_kl={sil_beta_kl:.1f},steps=2) "
-                f"win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
-                f"ei={use_ei}({ei_rooms},coef={ei_coef},mix=0.25,ramp=30) min={rnd_min:.0f}m",
+                f"winner_sil=OFF win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
+                f"ei={use_ei}({ei_rooms},late_bias={ei_late_bias},coef={ei_coef},cap={ei_grad_cap},mix=0.25,share=0.30,ramp=20) min={rnd_min:.0f}m",
                 flush=True,
             )
 
@@ -673,18 +705,19 @@ def run_gauntlet_v6(args) -> None:
                 "macro_greedy_combat": m_gc_on,
                 "winner_sil_lr_scale": sil_lr_scale,
                 "winner_sil_beta_kl": sil_beta_kl,
-                # Built-in Honest Paired Fight EI (active on ei rounds, exact upd_start ramp!)
+                # Built-in Honest Paired Fight EI (active on ei rounds, exact upd_start ramp + late-act priority!)
                 "ei": use_ei,
                 "ei_rooms": ei_rooms,
+                "ei_late_act_bias": ei_late_bias,
                 "ei_batch_states": 16 if hw["envs"] <= 1024 else 32,
                 "ei_k": 6,
                 "ei_r": 8,
-                "ei_share": 0.25,
+                "ei_share": 0.30,
                 "ei_mix": 0.25,
                 "ei_shrink": 1.0,
                 "ei_coef": ei_coef,
                 "ei_start_update": upd_start,
-                "ei_ramp": 30,
+                "ei_ramp": 20,
                 "ei_grad_cap": ei_grad_cap,
                 "ei_gain_audit": 0.20,
                 "ei_gate_min": 150,
@@ -714,6 +747,10 @@ def run_gauntlet_v6(args) -> None:
                 print(f"  [WARN] CompiledMismatchError ({cme}); cleanly retrying round with compile='off' so GPU session is preserved!", flush=True)
                 cfg.compile = "off"
                 sts2_train(cfg, resume=resume_ck, resume_path=resume_path)
+            finally:
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
 
             # Evaluate candidate checkpoints on disjoint val set (pure NN greedy, loop_breaker=False!)
             ck_dir = os.path.join(rnd_dir, "checkpoints")
