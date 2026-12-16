@@ -3547,6 +3547,7 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                             max_grad_norm=cfg.max_grad_norm,
                             lr_scale=0.35,
                             macro_ent_coef=0.0,
+                            max_batch=(1024 if device.type == "mps" else 2048),
                             max_steps=2,
                             critic_only=True,
                         )
@@ -3717,6 +3718,8 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                                 ema_state[k_e].lerp_(v_cpu, 1.0 - d_ema)
                             else:
                                 ema_state[k_e].copy_(v_cpu)
+            if device.type == "mps":
+                torch.mps.empty_cache()
             update_s = time.monotonic() - t_up
             ei_metrics = ei.metrics(upd + 1, time.monotonic() - t_iter - ei_search_s, len(mbs)) if (ei is not None and not in_critic_warmup) else {}
             if stats is not None and not np.isfinite(stats[:, STAT_NAMES.index("loss")]).all():
