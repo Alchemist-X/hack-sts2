@@ -617,6 +617,7 @@ class MacroMCTracker:
         max_steps: int = 2,
         combat_anchor: tuple[dict[str, torch.Tensor], torch.Tensor, torch.Tensor] | None = None,
         combat_kl_beta: float = 0.0,
+        critic_only: bool = False,
     ) -> dict[str, float] | None:
         """Run 1-2 gentle eager full-horizon PPO+Value+WinProb steps shuffled across ALL newly completed fresh runs."""
         self._upd_idx += 1
@@ -690,7 +691,7 @@ class MacroMCTracker:
         combat_kl_after = float("nan")
         n_tot = 0
         n_done = 0
-        use_c_anchor = (combat_anchor is not None and float(combat_kl_beta) > 0.0)
+        use_c_anchor = (not critic_only) and (combat_anchor is not None and float(combat_kl_beta) > 0.0)
         c_xb_all = c_ref_p_all = c_ref_lp_all = None
         c_total = 0
         if use_c_anchor:
@@ -787,57 +788,69 @@ class MacroMCTracker:
                 strat_den = is_strat.sum()
                 ent = (ent_per * is_strat).sum() / strat_den.clamp_min(1.0) if float(strat_den.item()) > 0.5 else ent_per.mean()
 
-                # Bound reference logp on thawed frozen actions (e.g. old_logp=-22 -> new_logp=-7) so ratio never explodes to 1e6!
-                ref_logp = torch.maximum(old_logp, beh_logp - 2.0)
-                logr = (new_logp - ref_logp).clamp(-2.5, 2.5)
-                ratio = logr.exp()
-                s1 = ratio * adv_eff
-                s2 = ratio.clamp(1.0 - mc_clip, 1.0 + mc_clip) * adv_eff
-                surr = torch.minimum(s1, s2)
-                if dual_clip > 1.0:
-                    surr = torch.where(adv_eff < 0.0, torch.maximum(surr, float(dual_clip) * adv_eff), surr)
-                # Strategic-only Victory-Contrastive PG (Fool v10.2 fix):
-                # Divide by `strat_den` (NOT `pg_mask_w.sum()`!) so mixed-group items stay at exact 1.0x scale
-                # while all-loss groups genuinely damp to 0.20x (fixes the 8x-20x gradient explosion when mix is small!).
-                pg_mask_w = pg_w * is_strat
-                if float(strat_den.item()) > 0.5:
-                    pg_loss = -(surr * pg_mask_w).sum() / strat_den.clamp_min(1.0)
-                else:
-                    pg_loss = -surr.mean() * 0.0
-
                 v_f = v.float()
                 # Huber Smooth-L1 value loss (beta=1.0, weight<=0.15) eliminates binary-win MSE trunk jolts!
                 vl = (w_cal * F.smooth_l1_loss(v_f, g_true, beta=1.0, reduction="none")).mean()
-                mc_vf_w = min(float(vf_coef), 0.15)
-                # Self-regulating strategic macro entropy: thaws frozen habits (< 0.14) at 1.0x, smoothly tapers to 0.0
-                # at golden-zone target_ment=0.26 so Macro-GRPO sharpens around winning builds without over-smearing!
-                mc_ent_base = max(float(macro_ent_coef), float(ent_coef))
-                ent_reg = float(np.clip((0.26 - float(ent.detach().item())) / 0.12, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
-                mc_ent_w = mc_ent_base * ent_reg
-                loss = pg_loss + mc_vf_w * vl - mc_ent_w * ent
-                wb_val = 0.0
-                if heads is not None and "win_logit" in heads:
-                    wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
-                    loss = loss + max(float(aux_coef), 0.15) * wl
-                    wb_val = float(wl.detach().item())
-                if use_c_anchor:
-                    # Null-Space Combat-KL Preservation Anchor (Fool v11.0):
-                    # Penalizes forward KL on live rollout combat states so Macro-GRPO updates project cleanly
-                    # into the orthogonal complement of combat (zero Act 2/3 combat forgetting or ent bloat!).
-                    c_xb, c_rp, c_rlp = _combat_slice(step_k)
-                    c_kl = _forward_combat_kl(c_xb, c_rp, c_rlp)
-                    loss = loss + float(combat_kl_beta) * c_kl
+                if critic_only:
+                    # Critic+Aux-only warmup (Fool v11.1): calibrate V(s) and win_prob on full-horizon Floor-1 MC returns
+                    # with ZERO policy gradient so actor logits stay bit-identical (KL === 0.000000)!
+                    pg_loss = torch.zeros((), dtype=torch.float32, device=device)
+                    loss = vl
+                    wb_val = 0.0
+                    if heads is not None and "win_logit" in heads:
+                        wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
+                        loss = loss + max(float(aux_coef), 0.15) * wl
+                        wb_val = float(wl.detach().item())
+                else:
+                    # Bound reference logp on thawed frozen actions (e.g. old_logp=-22 -> new_logp=-7) so ratio never explodes to 1e6!
+                    ref_logp = torch.maximum(old_logp, beh_logp - 2.0)
+                    logr = (new_logp - ref_logp).clamp(-2.5, 2.5)
+                    ratio = logr.exp()
+                    s1 = ratio * adv_eff
+                    s2 = ratio.clamp(1.0 - mc_clip, 1.0 + mc_clip) * adv_eff
+                    surr = torch.minimum(s1, s2)
+                    if dual_clip > 1.0:
+                        surr = torch.where(adv_eff < 0.0, torch.maximum(surr, float(dual_clip) * adv_eff), surr)
+                    # Strategic-only Victory-Contrastive PG (Fool v10.2 fix):
+                    # Divide by `strat_den` (NOT `pg_mask_w.sum()`!) so mixed-group items stay at exact 1.0x scale
+                    # while all-loss groups genuinely damp to 0.20x (fixes the 8x-20x gradient explosion when mix is small!).
+                    pg_mask_w = pg_w * is_strat
+                    if float(strat_den.item()) > 0.5:
+                        pg_loss = -(surr * pg_mask_w).sum() / strat_den.clamp_min(1.0)
+                    else:
+                        pg_loss = -surr.mean() * 0.0
+
+                    mc_vf_w = min(float(vf_coef), 0.15)
+                    # Self-regulating strategic macro entropy: thaws frozen habits (< 0.14) at 1.0x, smoothly tapers to 0.0
+                    # at golden-zone target_ment=0.26 so Macro-GRPO sharpens around winning builds without over-smearing!
+                    mc_ent_base = max(float(macro_ent_coef), float(ent_coef))
+                    ent_reg = float(np.clip((0.26 - float(ent.detach().item())) / 0.12, 0.0, 1.0)) if float(macro_ent_coef) > 0.0 else 1.0
+                    mc_ent_w = mc_ent_base * ent_reg
+                    loss = pg_loss + mc_vf_w * vl - mc_ent_w * ent
+                    wb_val = 0.0
+                    if heads is not None and "win_logit" in heads:
+                        wl = (w_cal * F.binary_cross_entropy_with_logits(heads["win_logit"].float(), won, reduction="none")).mean()
+                        loss = loss + max(float(aux_coef), 0.15) * wl
+                        wb_val = float(wl.detach().item())
+                    if use_c_anchor:
+                        # Null-Space Combat-KL Preservation Anchor (Fool v11.0):
+                        # Penalizes forward KL on live rollout combat states so Macro-GRPO updates project cleanly
+                        # into the orthogonal complement of combat (zero Act 2/3 combat forgetting or ent bloat!).
+                        c_xb, c_rp, c_rlp = _combat_slice(step_k)
+                        c_kl = _forward_combat_kl(c_xb, c_rp, c_rlp)
+                        loss = loss + float(combat_kl_beta) * c_kl
 
                 if not torch.isfinite(loss):
                     opt.zero_grad(set_to_none=True)
                     continue
 
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), float(max_grad_norm))
+                grad_params = [p for p in model.parameters() if p.requires_grad]
+                torch.nn.utils.clip_grad_norm_(grad_params, float(max_grad_norm))
                 opt.step()
 
                 with torch.no_grad():
-                    kl = float(((ratio - 1.0) - logr).mean().item())
+                    kl = 0.0 if critic_only else float(((ratio - 1.0) - logr).mean().item())
                 n_tot += len(batch)
                 n_done += 1
                 pg_sum += float(pg_loss.detach().item())

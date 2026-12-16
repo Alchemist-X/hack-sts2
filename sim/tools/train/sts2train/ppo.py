@@ -158,13 +158,14 @@ RNG_SCHEMES = ("legacy", "decoupled")
 SEED_FIELDS = ("init_seed", "sample_seed", "env_seed", "start_seed")
 NOT_INHERITED = (
     "allow_big_local", "allow_blind", "blind_purpose",
-    "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "live_best_path",
+    "fresh_outlet_init", "ema_decay", "cosine_lr_min", "warmup_updates", "critic_warmup_updates", "live_best_path",
     "macro_mc_lr_scale", "best_metric", "stream_group_size", "macro_mc_grpo_weight",
     "macro_explore_temp", "macro_explore_eps", "macro_mc_ent_coef", "macro_ppo_pg_weight",
     "macro_greedy_combat", "macro_gc_frac", "macro_combat_kl_beta",
     "winner_sil_lr_scale", "winner_sil_beta_kl",
     "ei_late_act_bias",
 )   # never taken from a checkpoint's config
+CRITIC_HEAD_PREFIXES = ("value_head.", "win_head.", "combat_head.")
 MPS_HIGH_WATERMARK = "0.3"          # default PYTORCH_MPS_HIGH_WATERMARK_RATIO (a 24 GB Mac is a smoke box)
 
 
@@ -221,6 +222,7 @@ class TrainConfig:
     lr: float = 3e-4
     cosine_lr_min: float = 0.0      # > 0: smooth wall-clock/update cosine decay from lr -> cosine_lr_min within session
     warmup_updates: int = 0         # > 0: linear LR ramp from 0.2*lr -> lr over first N session updates (smooth resume!)
+    critic_warmup_updates: int = 0  # > 0 (Fool v11.1): freeze actor/trunk for first N session updates (value/aux heads only -> KL === 0!)
     fresh_outlet_init: bool = False  # fresh non-resume scratch init: orthogonal(gain=0.10) on v2/effects/fool/v3/v4 outlets
     ema_decay: float = 0.0          # > 0: maintain Polyak EMA shadow weights on CPU and save checkpoints/ema.pt
     live_best_path: str | None = None  # optional compact weights-only live best sync path for remote keeper
@@ -523,7 +525,7 @@ def resolve_config(given: dict, base: dict | None = None) -> TrainConfig:
         parse_mode(m)                       # ValueError on an unknown mode
     if out.eval_at and not out.eval_at_modes:
         raise ValueError("eval_at is set but eval_at_modes is empty")
-    for k in ("eval_at_every", "pin_every"):
+    for k in ("eval_at_every", "pin_every", "critic_warmup_updates"):
         if int(getattr(out, k)) < 0:
             raise ValueError(f"{k} {getattr(out, k)} must be >= 0 (0 = off)")
         setattr(out, k, int(getattr(out, k)))
@@ -1938,6 +1940,7 @@ class MinibatchUpdater:
             kick_c, kick_vc = self.kick_t
         self.split = self.split or self.aux or push > 0 or self.kick
         aux_coef = float(getattr(cfg, "aux_coef", 0.0))
+        self.aux_coef = aux_coef
 
         if self.kick and self.aux:      # (kick excludes push / dual clip: resolve_kick)
             def loss_fn(xb, act, oldlogp, madv, vret, vold, win_y, win_m, combat_y, combat_m, t_logp, t_v):
@@ -2053,6 +2056,52 @@ class MinibatchUpdater:
         if self.split:          # [6 PPO] + grad_norm + [dual_clipped] + [push 4] + [push step 5] + [aux heads' 4]
             return torch.cat([st[:6], gn.detach().float().view(1), st[6:]])
         return torch.cat([st, gn.detach().float().view(1)])
+
+    def critic_only_step(
+        self,
+        *args,
+        opt_critic: torch.optim.Optimizer,
+        critic_params: list[torch.nn.Parameter],
+    ) -> torch.Tensor:
+        """Critic+Aux-only warmup minibatch step (Fool v11.1):
+        Updates ONLY value_head / win_head / combat_head via unclipped MSE + aux BCE/SE while ALL encoder / trunk /
+        actor parameters stay frozen (`requires_grad=False`) -> exact 0.000000 policy drift (KL === 0)!"""
+        xb, _act, _oldlogp, _madv, vret, _vold = args[:6]
+        aux_off = 6 + (1 if self.push > 0 else 0)
+        aux_t = args[aux_off:aux_off + 4] if self.aux else None
+        opt_critic.zero_grad(set_to_none=True)
+        heads = None
+        with _autocast(self.amp):
+            if aux_t is not None:
+                logits, v, heads = self.model(xb, aux=True)
+            else:
+                logits, v = self.model(xb)
+        vl = 0.5 * ((v.float() - vret.float()) ** 2).mean()
+        loss = self.coefs[0] * vl
+        aux_vals = None
+        if heads is not None and aux_t is not None:
+            wl, cl, wf, cf_ = aux_losses(heads, *aux_t)
+            loss = loss + self.aux_coef * (wl + cl)
+            aux_vals = [wl.detach(), cl.detach(), wf, cf_]
+        loss.backward()
+        gn = torch.nn.utils.clip_grad_norm_(critic_params, self.max_grad_norm)
+        opt_critic.step()
+        with torch.no_grad():
+            logp_all = F.log_softmax(logits.float(), -1)
+            ent = -(logp_all.exp() * logp_all.clamp_min(-1e4)).sum(-1).mean()
+        z = torch.zeros((), dtype=torch.float32, device=v.device)
+        st = [ent.detach(), vl.detach(), z, z, z, loss.detach(), gn.detach().float()]
+        if self.dual_clip > 0:
+            st.append(z)
+        if self.push > 0:
+            st += [z, z, z, z]
+        if self.push_step_eta > 0:
+            st += [z, z, z, z, z]
+        if aux_vals is not None:
+            st += aux_vals
+        if self.kick:
+            st += [z, z, z]
+        return torch.stack(st)
 
     def _logp(self, xb: dict[str, torch.Tensor], act: torch.Tensor, amp: bool = False) -> torch.Tensor:
         with _autocast(amp):
@@ -3072,6 +3121,19 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
             if (macro_mc is not None or winner_sil is not None) else None
         )
+        # Critic+Aux-only warmup optimizer (Fool v11.1): eliminates value-scale shock & empty-Harvest Act-1 flood on
+        # every weights-only resume, reward change, or ascension jump (A8->A9->A10) with EXACT KL === 0.000000!
+        critic_warm_n = max(0, int(getattr(cfg, "critic_warmup_updates", 0)))
+        critic_params = [p for n, p in model.named_parameters() if n.startswith(CRITIC_HEAD_PREFIXES)]
+        non_critic_params = [p for n, p in model.named_parameters() if not n.startswith(CRITIC_HEAD_PREFIXES)]
+        opt_critic = (
+            torch.optim.Adam(critic_params, lr=max(float(cfg.lr) * 8.0, 2.5e-4), eps=1e-5)
+            if (critic_warm_n > 0 and critic_params) else None
+        )
+        if opt_critic is not None:
+            log(f"critic_warmup: freezing actor/trunk for first {critic_warm_n} session updates "
+                f"(value/aux heads only, {sum(p.numel() for p in critic_params):,} params, "
+                f"lr={opt_critic.param_groups[0]['lr']:.1e}, KL=0.000000 exact)")
         comb_kl_beta = float(getattr(cfg, "macro_combat_kl_beta", 0.0))
         comb_branch = (
             np.zeros((cfg.rollout, cfg.envs), dtype=bool)
@@ -3327,7 +3389,9 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 gae = delta + cfg.gamma * cfg.lam * nonterm * gae
                 adv[t] = gae
             ret = adv + store.values
-            ei_search_s = ei.phase(env, upd + 1) if ei is not None else 0.0
+            sess_u = (upd - upd0) + 1
+            in_critic_warmup = (opt_critic is not None) and (sess_u <= critic_warm_n)
+            ei_search_s = ei.phase(env, upd + 1) if (ei is not None and not in_critic_warmup) else 0.0
             if mon is not None:                 # monitor hook: parameter snapshot (group D)
                 mon.before_update(upd + 1)
 
@@ -3338,9 +3402,10 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
             # cuts come from host counts and the statistics come back once, so the minibatches queue without a sync
             t_up = time.monotonic()
             # Optional session cosine LR decay + warmup (cleanly disabled when both are 0!)
-            if cfg.cosine_lr_min > 0.0 or cfg.warmup_updates > 0:
-                s_u = (upd - upd0) + 1
-                f_u = (s_u - 1) / max(1, (cfg.max_updates - upd0)) if (cfg.max_updates and cfg.max_updates > upd0) else 0.0
+            if (not in_critic_warmup) and (cfg.cosine_lr_min > 0.0 or cfg.warmup_updates > 0):
+                s_u = max(1, sess_u - critic_warm_n)
+                eff_max_u = max(1, (cfg.max_updates - upd0 - critic_warm_n)) if (cfg.max_updates and cfg.max_updates > upd0 + critic_warm_n) else 0
+                f_u = (s_u - 1) / eff_max_u if eff_max_u > 0 else 0.0
                 f_t = (time.monotonic() - session_start) / max(1.0, cfg.max_hours * 3600.0) if cfg.max_hours > 0.0 else 0.0
                 frac_lr = min(1.0, max(f_u, f_t))
                 if cfg.cosine_lr_min > 0.0:
@@ -3394,97 +3459,133 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                         *(a_[mb] for a_ in d_aux),
                         *(teacher_targets(teacher, xb, amp) if teacher is not None else ()))   # wave 22 (eager)
 
-            if updater.compiled is not None and "update" not in compile_check and mbs \
-                    and len(mbs[0]) == cfg.minibatch:
-                compile_check["update"] = chk = check_compiled(updater, mb_args(mbs[0], d_mbs[0]), amp=amp, tf32=tf32)
-                log(f"compiled minibatch update vs eager: loss {chk['loss_compiled']:.6g} vs {chk['loss_eager']:.6g} "
-                    f"(rel {chk['loss_rel']:.2e} of scale {chk['scale']:.3g} = max(|loss| {chk['scale_loss']:.3g}, "
-                    f"terms {chk['scale_terms']:.3g}, per-sample {chk['scale_per_sample']:.3g} with mean |adv| "
-                    f"{chk['adv_abs_mean']:.3g}), tol {chk['tol_loss']:g}), worst parameter gradient norm "
-                    f"{chk['worst_param']} rel {chk['worst_param_grad_rel']:.2e} (tol {chk['tol_grad']:g}): "
-                    f"{'OK' if chk['ok'] else 'MISMATCH'}")
-                if not chk["ok"]:
-                    raise CompiledMismatchError(f"the compiled PPO update disagrees with eager ({chk}); rerun with "
-                                                f"--compile off")
-            f_item = (push_groups(ex_item.reshape(-1), store.logp.reshape(-1))     # --explore-push-step (host)
-                      if ex_item is not None else None)
             n_pe = max(1, len(mbs) // cfg.epochs)       # minibatches per epoch (every epoch has the same count)
-            if ei is not None:
-                ei.before_learning(upd + 1)
-            ei_plan = ei.learning_plan(upd + 1, len(mbs)) if ei is not None else {}
-            stats = []
-            for k_mb, (mb_h, mb) in enumerate(zip(mbs, d_mbs)):
-                if f_item is not None and k_mb % n_pe == 0:
-                    updater.reset_push_budget()         # wave 14b: the push budget is per epoch of the update
-                ei_kw = {}
-                if k_mb in ei_plan:
-                    ei_kw = dict(ei_batch=ei.learn_batch(ei_plan[k_mb]), ei_coef=ei.coef, ei_cap=cfg.ei_grad_cap,
-                                 ei_grad_probe=(upd % 25 == 0 and k_mb == min(ei_plan)))
-                stats.append(updater(*mb_args(mb_h, mb), compiled=len(mb_h) == cfg.minibatch,
-                                     **({"explored_item": f_item[mb_h]} if f_item is not None else {}), **ei_kw))
-                if ei_kw:
-                    ei.learned(ei_plan[k_mb], updater.ei_loss, updater.ei_seconds, updater.ei_grad_metrics)
-                    ei.grad_metrics.update(updater.ei_grad_metrics)
-            stats = torch.stack(stats).cpu().numpy() if stats else None
-            if ei is not None:
-                ei.after_learning()
-            if opt_aux is not None:
-                cur_lr = opt.param_groups[0]["lr"]
-                for pg_aux in opt_aux.param_groups:
-                    pg_aux["lr"] = cur_lr
             mc_st = None
-            if macro_mc is not None:
-                c_anchor = None
-                if comb_branch is not None and len(macro_mc.ready) >= 512:
-                    c_all = np.flatnonzero(comb_branch.reshape(-1))
-                    if len(c_all) >= 64:
-                        c_take = min(1024, len(c_all))
-                        c_idx_h = np.sort(rng.choice(c_all, size=c_take, replace=False))
-                        c_idx_d = torch.from_numpy(c_idx_h).to(device)
-                        c_xb = store.batch(c_idx_d, rows=None if static else store.rows(c_idx_h), static=static)
-                        with torch.no_grad():
-                            if amp and device.type == "cuda":
-                                with torch.autocast("cuda", dtype=torch.bfloat16):
-                                    c_ref_lg, _ = model(c_xb)
-                            else:
-                                c_ref_lg, _ = model(c_xb)
-                            c_ref_lp = F.log_softmax(c_ref_lg.float(), dim=-1)
-                            c_ref_p = c_ref_lp.exp()
-                        c_anchor = (c_xb, c_ref_p, c_ref_lp)
-                mc_st = macro_mc.step_update(
-                    model, opt_aux if opt_aux is not None else opt, device,
-                    amp=amp, clip=cfg.clip, dual_clip=cfg.dual_clip,
-                    vf_coef=cfg.vf_coef, aux_coef=cfg.aux_coef,
-                    ent_coef=ent_now if ent_sched else cfg.ent_coef,
-                    max_grad_norm=cfg.max_grad_norm,
-                    lr_scale=float(cfg.macro_mc_lr_scale),
-                    macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
-                    max_steps=2,
-                    combat_anchor=c_anchor,
-                    combat_kl_beta=comb_kl_beta,
-                )
             sil_st = None
-            if winner_sil is not None:
-                sil_st = winner_sil.step_update(
-                    model, opt_aux if opt_aux is not None else opt, device,
-                    amp=amp,
-                    max_grad_norm=cfg.max_grad_norm,
-                    lr_scale=float(cfg.winner_sil_lr_scale),
-                    beta_kl=float(cfg.winner_sil_beta_kl),
-                    max_steps=2,
-                )
-            if ema_state is not None:
-                ema_n += 1
-                d_ema = min(float(cfg.ema_decay), (ema_n + 1.0) / (ema_n + 10.0))
-                with torch.no_grad():
-                    for k_e, v_m in model.state_dict().items():
-                        v_cpu = v_m.detach().cpu()
-                        if (k_e in ema_param_keys) and v_cpu.is_floating_point():
-                            ema_state[k_e].lerp_(v_cpu, 1.0 - d_ema)
-                        else:
-                            ema_state[k_e].copy_(v_cpu)
+            if in_critic_warmup:
+                stats = []
+                try:
+                    for p_nc in non_critic_params:
+                        p_nc.requires_grad_(False)
+                    for mb_h, mb in zip(mbs, d_mbs):
+                        stats.append(updater.critic_only_step(
+                            *mb_args(mb_h, mb), opt_critic=opt_critic, critic_params=critic_params
+                        ))
+                    if macro_mc is not None:
+                        mc_st = macro_mc.step_update(
+                            model, opt_critic, device,
+                            amp=amp, clip=cfg.clip, dual_clip=cfg.dual_clip,
+                            vf_coef=cfg.vf_coef, aux_coef=cfg.aux_coef,
+                            ent_coef=ent_now if ent_sched else cfg.ent_coef,
+                            max_grad_norm=cfg.max_grad_norm,
+                            lr_scale=0.35,
+                            macro_ent_coef=0.0,
+                            max_steps=2,
+                            critic_only=True,
+                        )
+                finally:
+                    for p_nc in non_critic_params:
+                        p_nc.requires_grad_(True)
+                stats = torch.stack(stats).cpu().numpy() if stats else None
+                if sess_u == critic_warm_n:
+                    # Reset any stale Adam moments for the recalibrated critic heads in main/aux optimizers
+                    for p_c in critic_params:
+                        opt.state.pop(p_c, None)
+                        if opt_aux is not None:
+                            opt_aux.state.pop(p_c, None)
+                if ema_state is not None:
+                    with torch.no_grad():
+                        for k_e, v_m in model.state_dict().items():
+                            ema_state[k_e].copy_(v_m.detach().cpu())
+            else:
+                if updater.compiled is not None and "update" not in compile_check and mbs \
+                        and len(mbs[0]) == cfg.minibatch:
+                    compile_check["update"] = chk = check_compiled(updater, mb_args(mbs[0], d_mbs[0]), amp=amp, tf32=tf32)
+                    log(f"compiled minibatch update vs eager: loss {chk['loss_compiled']:.6g} vs {chk['loss_eager']:.6g} "
+                        f"(rel {chk['loss_rel']:.2e} of scale {chk['scale']:.3g} = max(|loss| {chk['scale_loss']:.3g}, "
+                        f"terms {chk['scale_terms']:.3g}, per-sample {chk['scale_per_sample']:.3g} with mean |adv| "
+                        f"{chk['adv_abs_mean']:.3g}), tol {chk['tol_loss']:g}), worst parameter gradient norm "
+                        f"{chk['worst_param']} rel {chk['worst_param_grad_rel']:.2e} (tol {chk['tol_grad']:g}): "
+                        f"{'OK' if chk['ok'] else 'MISMATCH'}")
+                    if not chk["ok"]:
+                        raise CompiledMismatchError(f"the compiled PPO update disagrees with eager ({chk}); rerun with "
+                                                    f"--compile off")
+                f_item = (push_groups(ex_item.reshape(-1), store.logp.reshape(-1))     # --explore-push-step (host)
+                          if ex_item is not None else None)
+                if ei is not None:
+                    ei.before_learning(upd + 1)
+                ei_plan = ei.learning_plan(upd + 1, len(mbs)) if ei is not None else {}
+                stats = []
+                for k_mb, (mb_h, mb) in enumerate(zip(mbs, d_mbs)):
+                    if f_item is not None and k_mb % n_pe == 0:
+                        updater.reset_push_budget()         # wave 14b: the push budget is per epoch of the update
+                    ei_kw = {}
+                    if k_mb in ei_plan:
+                        ei_kw = dict(ei_batch=ei.learn_batch(ei_plan[k_mb]), ei_coef=ei.coef, ei_cap=cfg.ei_grad_cap,
+                                     ei_grad_probe=(upd % 25 == 0 and k_mb == min(ei_plan)))
+                    stats.append(updater(*mb_args(mb_h, mb), compiled=len(mb_h) == cfg.minibatch,
+                                         **({"explored_item": f_item[mb_h]} if f_item is not None else {}), **ei_kw))
+                    if ei_kw:
+                        ei.learned(ei_plan[k_mb], updater.ei_loss, updater.ei_seconds, updater.ei_grad_metrics)
+                        ei.grad_metrics.update(updater.ei_grad_metrics)
+                stats = torch.stack(stats).cpu().numpy() if stats else None
+                if ei is not None:
+                    ei.after_learning()
+                if opt_aux is not None:
+                    cur_lr = opt.param_groups[0]["lr"]
+                    for pg_aux in opt_aux.param_groups:
+                        pg_aux["lr"] = cur_lr
+                if macro_mc is not None:
+                    c_anchor = None
+                    if comb_branch is not None and len(macro_mc.ready) >= 512:
+                        c_all = np.flatnonzero(comb_branch.reshape(-1))
+                        if len(c_all) >= 64:
+                            c_take = min(1024, len(c_all))
+                            c_idx_h = np.sort(rng.choice(c_all, size=c_take, replace=False))
+                            c_idx_d = torch.from_numpy(c_idx_h).to(device)
+                            c_xb = store.batch(c_idx_d, rows=None if static else store.rows(c_idx_h), static=static)
+                            with torch.no_grad():
+                                if amp and device.type == "cuda":
+                                    with torch.autocast("cuda", dtype=torch.bfloat16):
+                                        c_ref_lg, _ = model(c_xb)
+                                else:
+                                    c_ref_lg, _ = model(c_xb)
+                                c_ref_lp = F.log_softmax(c_ref_lg.float(), dim=-1)
+                                c_ref_p = c_ref_lp.exp()
+                            c_anchor = (c_xb, c_ref_p, c_ref_lp)
+                    mc_st = macro_mc.step_update(
+                        model, opt_aux if opt_aux is not None else opt, device,
+                        amp=amp, clip=cfg.clip, dual_clip=cfg.dual_clip,
+                        vf_coef=cfg.vf_coef, aux_coef=cfg.aux_coef,
+                        ent_coef=ent_now if ent_sched else cfg.ent_coef,
+                        max_grad_norm=cfg.max_grad_norm,
+                        lr_scale=float(cfg.macro_mc_lr_scale),
+                        macro_ent_coef=float(getattr(cfg, "macro_mc_ent_coef", 0.0)),
+                        max_steps=2,
+                        combat_anchor=c_anchor,
+                        combat_kl_beta=comb_kl_beta,
+                    )
+                if winner_sil is not None:
+                    sil_st = winner_sil.step_update(
+                        model, opt_aux if opt_aux is not None else opt, device,
+                        amp=amp,
+                        max_grad_norm=cfg.max_grad_norm,
+                        lr_scale=float(cfg.winner_sil_lr_scale),
+                        beta_kl=float(cfg.winner_sil_beta_kl),
+                        max_steps=2,
+                    )
+                if ema_state is not None:
+                    ema_n += 1
+                    d_ema = min(float(cfg.ema_decay), (ema_n + 1.0) / (ema_n + 10.0))
+                    with torch.no_grad():
+                        for k_e, v_m in model.state_dict().items():
+                            v_cpu = v_m.detach().cpu()
+                            if (k_e in ema_param_keys) and v_cpu.is_floating_point():
+                                ema_state[k_e].lerp_(v_cpu, 1.0 - d_ema)
+                            else:
+                                ema_state[k_e].copy_(v_cpu)
             update_s = time.monotonic() - t_up
-            ei_metrics = ei.metrics(upd + 1, time.monotonic() - t_iter - ei_search_s, len(mbs)) if ei is not None else {}
+            ei_metrics = ei.metrics(upd + 1, time.monotonic() - t_iter - ei_search_s, len(mbs)) if (ei is not None and not in_critic_warmup) else {}
             if stats is not None and not np.isfinite(stats[:, STAT_NAMES.index("loss")]).all():
                 if mon is not None:             # monitor hook: report before the (unchanged) stop
                     mon.on_nonfinite_loss(upd + 1, dict(zip(stat_names(cfg), (float(x) for x in
@@ -3616,11 +3717,13 @@ def train(cfg: TrainConfig, log=print, resume: dict | None = None, resume_path: 
                 log(f"update {upd} t={(t_end - train_start) / 60:.1f} min steps={c['env_steps']:,} sps={sps:,.0f} "
                     f"env={env_s:.2f}s infer={infer_s:.2f}s upd={update_s:.2f}s eps={len(ep_this)} "
                     f"prog={fmt(es['progress_mean'], '.4f')} floor={fmt(es['floor_mean'], '.2f')} wins={es['wins']} "
-                    f"ent={fmt(sm.get('entropy'), '.3f')} kl={fmt(sm.get('approx_kl'), '.4f')}"
+                    f"ent={fmt(sm.get('entropy'), '.3f')} kl={fmt(sm.get('approx_kl'), '.4f')} "
+                    f"vl={fmt(sm.get('value_loss'), '.3f')} ev={fmt(ev, '.3f')}"
+                    + (f" [critic-warmup {sess_u}/{critic_warm_n}]" if in_critic_warmup else "")
                     + (f" | EI labels={ei_metrics['ei_accepted']}/{ei_metrics['ei_searched']} "
                        f"accept={ei_metrics['ei_acceptance']:.3f} agree={ei_metrics['ei_search_network_agreement']} "
                        f"audit={ei_metrics['ei_audit_agreement']} share={ei_metrics['ei_search_share']:.3f} "
-                       f"kl={ei_metrics['ei_imitation_kl']}" if ei is not None else "")
+                       f"kl={ei_metrics['ei_imitation_kl']}" if ei_metrics else "")
                     + (f" ent_coef={ent_now:.5f}" if ent_sched else "")
                     + (f" dual_clipped={fmt(sm.get('dual_clipped'), '.4f')}" if cfg.dual_clip > 0 else "")
                     + (f" | kick coef={kick_now[0]:.4g},{kick_now[1]:.4g} kl={fmt(sm.get('kick_kl'), '.4f')} "

@@ -585,5 +585,111 @@ def test_v110_nullspace_combat_kl_anchor():
     assert cfg.macro_combat_kl_beta == 0.0
 
 
+def test_v111_critic_only_warmup_bit_exact():
+    """Fool v11.1: Critic-only warmup updates ONLY value_head/win_head/combat_head -> BIT-EXACT 0.0 policy drift."""
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    from sts2train.macro_mc import MacroMCTracker, _ReadyMacro
+    from sts2train.ppo import CRITIC_HEAD_PREFIXES, MinibatchUpdater, resolve_config, stat_names
+
+    # 1. Config non-inheritance check
+    cfg = resolve_config({"out": "/tmp/t_v111", "aux_heads": True, "dual_clip": 2.0}, base={"critic_warmup_updates": 30})
+    assert cfg.critic_warmup_updates == 0
+
+    class ToyPolicy(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.aux_heads = True
+            self.trunk = nn.Sequential(nn.Linear(8, 32), nn.ReLU())
+            self.actor_head = nn.Linear(32, 4)
+            self.value_head = nn.Sequential(nn.Linear(32, 16), nn.ReLU(), nn.Linear(16, 1))
+            self.win_head = nn.Sequential(nn.Linear(32, 16), nn.ReLU(), nn.Linear(16, 1))
+            self.combat_head = nn.Sequential(nn.Linear(32, 16), nn.ReLU(), nn.Linear(16, 1))
+
+        def forward(self, xb, aux=False):
+            s = self.trunk(xb["feat"].float())
+            lg = self.actor_head(s)
+            v = self.value_head(s).squeeze(-1)
+            if aux:
+                return lg, v, {
+                    "win_logit": self.win_head(s).squeeze(-1),
+                    "combat_logit": self.combat_head(s).squeeze(-1),
+                }
+            return lg, v
+
+    torch.manual_seed(111)
+    net = ToyPolicy()
+    critic_params = [p for n, p in net.named_parameters() if n.startswith(CRITIC_HEAD_PREFIXES)]
+    non_critic_params = [p for n, p in net.named_parameters() if not n.startswith(CRITIC_HEAD_PREFIXES)]
+    assert len(critic_params) == 12  # 3 heads x (w1,b1,w2,b2)
+    assert len(non_critic_params) == 4  # trunk + actor_head
+
+    opt = torch.optim.Adam(net.parameters(), lr=1e-4)
+    opt_critic = torch.optim.Adam(critic_params, lr=5e-3)
+    updater = MinibatchUpdater(net, opt, cfg, amp=False, device="cpu")
+
+    B = 64
+    xb = {"feat": torch.randn(B, 8)}
+    act = torch.randint(0, 4, (B,))
+    old_lp = torch.full((B,), -1.3)
+    madv = torch.randn(B)
+    vret = torch.full((B,), 5.0)   # massive value scale shift (e.g. win_bonus=5.0)!
+    vold = torch.zeros(B)
+    win_y = torch.ones(B)
+    win_m = torch.ones(B)
+    cmb_y = torch.full((B,), 0.8)
+    cmb_m = torch.ones(B)
+
+    with torch.no_grad():
+        lg_before, v_before = net(xb)
+        vl_before = 0.5 * ((v_before - vret) ** 2).mean().item()
+
+    for p in non_critic_params:
+        p.requires_grad_(False)
+    for _ in range(40):
+        st = updater.critic_only_step(
+            xb, act, old_lp, madv, vret, vold, win_y, win_m, cmb_y, cmb_m,
+            opt_critic=opt_critic, critic_params=critic_params,
+        )
+        assert len(st) == len(stat_names(cfg))
+
+    # Also test MacroMCTracker.step_update(..., critic_only=True)
+    class _SpecV111:
+        aux_fields = ("is_combat", "act_index")
+        enum_names = {
+            "RunActionKind": ("TakeRewardCard", "ClaimReward", "BuyEntry", "ProceedRewards"),
+            "RestOption": ("HEAL", "SMITH"),
+        }
+        cols = {"cand": {"kind": 0, "option_index": 6}, "rest": {"option_id": 0}}
+
+    mc = MacroMCTracker(_SpecV111(), num_envs=4, buffers=("feat",), max_rows=4)
+    for i in range(64):
+        mc.ready.append(_ReadyMacro(
+            obs={"feat": xb["feat"][i].numpy(), "cand_n": np.int32(4)},
+            act=int(act[i]), old_logp=-1.3, beh_logp=-1.3, old_val=0.0,
+            g_true=5.0, adv_mc=5.0, won=1.0, is_strategic=True, pg_weight=1.0,
+        ))
+    mc_st = mc.step_update(
+        net, opt_critic, torch.device("cpu"),
+        amp=False, clip=0.2, dual_clip=2.0, vf_coef=0.5, aux_coef=0.1,
+        ent_coef=0.0, max_grad_norm=0.5, lr_scale=0.35, macro_ent_coef=0.0,
+        min_batch=32, max_batch=64, max_steps=2, critic_only=True,
+    )
+    assert mc_st is not None and mc_st["kl"] == 0.0
+
+    for p in non_critic_params:
+        p.requires_grad_(True)
+
+    with torch.no_grad():
+        lg_after, v_after = net(xb)
+        vl_after = 0.5 * ((v_after - vret) ** 2).mean().item()
+        max_logit_diff = float((lg_after - lg_before).abs().max().item())
+
+    assert max_logit_diff == 0.0, f"Policy logits moved during critic warmup: max_diff={max_logit_diff}"
+    assert vl_after < vl_before * 0.25, f"Value loss did not drop during critic warmup: {vl_before} -> {vl_after}"
+
+
+
 
 

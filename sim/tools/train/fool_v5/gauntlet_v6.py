@@ -485,11 +485,12 @@ def run_gauntlet_v6(args) -> None:
             dual_clip = 2.0
             acq_on = (asc == 0) and (not boss_wall)
             hp_shaping = 0.0  # Empirically proved unshaped rewards yield cleaner Soup, more upgrades/relics & better A10 transfer!
-            win_b, boss_b, boss_hp_b = (2.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
+            win_b, boss_b, boss_hp_b = (5.0, 0.35, 0.15) if (boss_wall or asc >= 5) else (2.0, 0.25, 0.15)
             boss_hp_min_act = 2
-            mc_lr_scale = 0.15 if (not is_scratch) else 0.25
+            mc_lr_scale = 0.18 if (not is_scratch) else 0.25
             ppo_epochs = 1
-            wu_resume = 20 if weights_only_resume else 6
+            critic_wu = 0 if is_scratch else (30 if (weights_only_resume or rnd == 1) else 15)
+            wu_resume = 10 if (weights_only_resume or critic_wu > 0) else 6
             if is_scratch:
                 mode = "scratch"
                 acq_on = True
@@ -501,7 +502,7 @@ def run_gauntlet_v6(args) -> None:
             elif asc == 10 and (gap <= 0.08 or best_val_wr >= 0.44):
                 mode = f"polish_s{polish_streak}"
                 acq_on = False  # Pure Win + Protocol maximization in A10 polish!
-                win_b, boss_b, boss_hp_b = 3.5, 0.30, 0.20
+                win_b, boss_b, boss_hp_b = 5.0, 0.35, 0.15
                 if polish_streak == 0:
                     lr, lr_min = 3.5e-5, 1.2e-5
                     ent0, ent1 = 0.0022, 0.0012
@@ -536,15 +537,17 @@ def run_gauntlet_v6(args) -> None:
                             harvest_spec = "boss3:1024,boss2:768,boss:512" if asc >= 10 else "boss3:768,boss2:768,boss:512"
                             harvest_share = 0.36
                         else:
-                            # Fool v11.0 (Null-Space Combat-KL-Anchored Macro-GRPO + Balanced 50/50 GCME + act2 Harvest):
+                            # Fool v11.1 (Bit-Exact Critic-Only Warmup + Matched Value Scale + Null-Space Macro-GRPO):
+                            # - First `critic_wu` updates (30 cold/jump, 15 warm): actor/trunk FROZEN (KL === 0.000000!),
+                            #   recalibrating value_head+aux_heads with unclipped MSE & refilling 100% Harvest rings!
+                            # - Matched reward scale (win=5.0, boss=0.35, bhp=0.15) across A5->A8->A9->A10->polish!
                             # - Copies 0..3 (50% fresh): PURE GREEDY COMBAT -> 2 onpol_macro [harvest] + 2 counterfactual macro
                             #   forming G_mc=4 zero-combat-noise causal Macro-GRPO groups!
-                            # - Copies 4..7 (50% fresh) + Harvest (38% total, boss3/boss2/boss/act2) = 69% PURE ON-POLICY COMBAT PPO!
-                            # - Macro-MC projects into the combat null space (combat_kl_beta=4.0 + Fisher repair -> ckl < 0.0005),
-                            #   eliminating the 10x shared-trunk combat forgetting that caused Act 2 Boss/Monster drops!
-                            lr, lr_min = (2.5e-5, 8.0e-6) if best_val_wr < 0.35 else (2.0e-5, 7.0e-6)
-                            ent0, ent1 = (0.0005, 0.00015) if best_val_wr < 0.35 else (0.0004, 0.00012)
-                            harvest_spec = "boss3:768,boss2:640,boss:384,act2:256" if asc >= 10 else "boss3:640,boss2:640,boss:384,act2:384"
+                            # - Copies 4..7 (50% fresh) + Harvest (38% total, boss3:768/boss2:640/boss:384/act2:256) = 69% active combat PPO!
+                            # - Null-Space Combat-KL Anchor (combat_kl_beta=4.0 + Fisher repair -> ckl = 0.0000)!
+                            lr, lr_min = (3.0e-5, 1.0e-5) if best_val_wr < 0.35 else (2.0e-5, 7.0e-6)
+                            ent0, ent1 = (0.0006, 0.0002) if best_val_wr < 0.35 else (0.0004, 0.00012)
+                            harvest_spec = "boss3:768,boss2:640,boss:384,act2:256"
                             harvest_share = 0.38
                     elif boss_wall:
                         lr, lr_min = (8.5e-5, 3.5e-5) if best_val_wr < 0.35 else (6.0e-5, 2.5e-5)
@@ -597,8 +600,8 @@ def run_gauntlet_v6(args) -> None:
             sil_beta_kl = 3.0
             ei_late_bias = bool(use_ei and boss_wall)
             print(
-                f"\n[FOOL-V11.0] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on}(frac={m_gc_frac:.2f}) "
-                f"ep={ppo_epochs} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
+                f"\n[FOOL-V11.1] {stage_key} Round {rnd}/{max_rounds} mode={mode} boss_wall={boss_wall} gcme={m_gc_on}(frac={m_gc_frac:.2f}) "
+                f"ep={ppo_epochs} cwu={critic_wu} wu={wu} lr={lr:.1e}->{lr_min:.1e} ent={ent0:.4f}->{ent1:.4f} acq={acq_on} "
                 f"macro_mc={mc_lr_scale:.2f}(G={s_grp},grpo={grpo_w:.2f},mix_vc,pop_ctr,ckl_beta={m_comb_kl_beta:.1f},ppo_pg_w={m_ppo_pg_w:.2f},m_ent={m_ent:.3f}->0@0.26,T={m_temp:.2f}->1.18,eps={m_eps:.3f}->0.025) "
                 f"winner_sil=OFF win/boss/bhp={win_b}/{boss_b}/{boss_hp_b}(act>={boss_hp_min_act}) harvest='{harvest_spec}'(share={harvest_share},onpol=25%) "
                 f"ei={use_ei}({ei_rooms},late_bias={ei_late_bias},coef={ei_coef},cap={ei_grad_cap},mix=0.25,share=0.30,ramp=20) min={rnd_min:.0f}m",
@@ -664,10 +667,11 @@ def run_gauntlet_v6(args) -> None:
                 "acq_upgrade_coef": 0.012,
                 "hp_shaping_coef": hp_shaping,
                 "cycle_cost": 0.01,
-                # Ultra-clean low-KL PPO + Cosine LR + Polyak EMA
+                # Ultra-clean low-KL PPO + Cosine LR + Polyak EMA + Bit-Exact Critic-Only Warmup
                 "lr": lr,
                 "cosine_lr_min": lr_min,
                 "warmup_updates": wu,
+                "critic_warmup_updates": critic_wu,
                 "gamma": 1.0,
                 "lam": 0.99,
                 "clip": 0.20,
@@ -675,8 +679,8 @@ def run_gauntlet_v6(args) -> None:
                 "vf_coef": 0.50,
                 "ent_coef": ent0,
                 "ent_coef_final": ent1,
-                "ent_anneal_updates": est_upd,
-                "ent_anneal_start": upd_start,
+                "ent_anneal_updates": max(40, est_upd - critic_wu),
+                "ent_anneal_start": upd_start + critic_wu,
                 "max_grad_norm": 0.50,
                 "ema_decay": 0.992,
                 "macro_mc_lr_scale": mc_lr_scale,
