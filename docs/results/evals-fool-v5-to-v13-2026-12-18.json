@@ -1,0 +1,1614 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-18",
+  "branch": "feat/fool-rl-v5",
+  "release_tag": "fool-rl-v13-mlx-2026-12-18",
+  "release_url": "https://github.com/Alchemist-X/hack-sts2/releases/tag/fool-rl-v13-mlx-2026-12-18",
+  "character": "FOOL",
+  "sim_version": "v0.113.0",
+  "protocol_version": "v0.2",
+  "policy_setting": "pure neural network greedy-off (loop_breaker=off, macros=all, mask_drop_potion=True, zero eval-time search)",
+  "final_holdout_untouched": {
+    "seedset": "sim/tools/eval/seedsets/fool-a10-ab2-s512.json",
+    "evaluated": false,
+    "note": "Strictly preserved untouched as final exam set."
+  },
+  "checkpoints": [
+    {
+      "filename": "fool-a10-best-v121-u4450.pt",
+      "description": "A10 ab-512 Champion (v12.1): 8/512 (1.56%), prog 0.5255, Act3 106/512",
+      "size_bytes": 71046141,
+      "sha256": "b5dd12de2012306f51388b3dbe543d221da0244e91b8f0a5fd75e043284e4c0c",
+      "weights_hash": "f61425e36d030d2b",
+      "params": 16857808,
+      "preset": "large",
+      "ascension_trained": 10,
+      "updates": 4450,
+      "env_steps": 583270400,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": false,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    },
+    {
+      "filename": "fool-a10-best-syn-v130-init-u4450.pt",
+      "description": "Bit-exact CandSynergyBlock (18.07M) transplant of A10 Champion (0.00e+00 diff, MLX/CUDA ready)",
+      "size_bytes": 75898984,
+      "sha256": "958d4c8b315457efa9bd2fbe5fdece8a80a3ed8c58a1cf334380b06255ff5299",
+      "weights_hash": "42d911d3b2ea4d6d",
+      "params": 18068944,
+      "preset": "large",
+      "ascension_trained": 10,
+      "updates": 4450,
+      "env_steps": 583270400,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": true,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    },
+    {
+      "filename": "fool-a10-live-peak-v121-u4500.pt",
+      "description": "A10 dev-128 Peak (v12.1 u4500): prog 0.5624, 3/128 (2.34%), flr 28.92, Act3 31/128",
+      "size_bytes": 71046525,
+      "sha256": "52877bd0e3de436b6f0f970ce231dff0eeb2320deed974091236708c7b806eee",
+      "weights_hash": "e10f83140346b0c2",
+      "params": 16857808,
+      "preset": "large",
+      "ascension_trained": 10,
+      "updates": null,
+      "env_steps": null,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": false,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    },
+    {
+      "filename": "fool-a10-v130-syn-u4530.pt",
+      "description": "Trained CandSynergyBlock (v13.0 u4530): dev-128 prog 0.5561 (3/128), ab-512 4/512 (0.5162)",
+      "size_bytes": 75896601,
+      "sha256": "8b8f12526698fc8a72ae1fa79008751d7f9bc7316ee5d9f093a27d1c148712e3",
+      "weights_hash": "76e44c29258ccbae",
+      "params": 18068944,
+      "preset": "large",
+      "ascension_trained": 10,
+      "updates": 4530,
+      "env_steps": 585891840,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": true,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    },
+    {
+      "filename": "fool-a10-v133-syn-ema-u4482.pt",
+      "description": "Latest v13.3 M5 Pro 30-min EMA (u4482): ab-512 6/512 (1.17%), prog 0.5133",
+      "size_bytes": 75896281,
+      "sha256": "d08c0366e6eec5473a4d7b3e5ca90ed95e28aaf32b48095e452e8eb828fcb7a2",
+      "weights_hash": "e0db6c4cb3cfff5d",
+      "params": 18068944,
+      "preset": "large",
+      "ascension_trained": 10,
+      "updates": null,
+      "env_steps": null,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": true,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    },
+    {
+      "filename": "fool-a8-best-v82-u3650.pt",
+      "description": "A8 Champion (v8.2 u3650): 46/256 (17.97%) val, 21/128 (16.41%, prog 0.7229) unseen A8, 0.5304 ZS A10",
+      "size_bytes": 71045501,
+      "sha256": "4d132cafab23c9662bc9b9311b0c6a70c18723b90fe3298808ce93faa0ff86fa",
+      "weights_hash": "03b86ef775f8df26",
+      "params": 16857808,
+      "preset": "large",
+      "ascension_trained": 8,
+      "updates": 3650,
+      "env_steps": 478412800,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": false,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    },
+    {
+      "filename": "fool-a5-soup-v65-u2550.pt",
+      "description": "A5 Milestone Soup (v6.5 u2550): 69/256 (26.95%) val",
+      "size_bytes": 71045373,
+      "sha256": "b779881fd56d0a6c258181ad63de11216a2a5f5f5f90c5470f0f018fb66817aa",
+      "weights_hash": "c54af529698d4e67",
+      "params": 16857808,
+      "preset": "large",
+      "ascension_trained": 0,
+      "updates": 2550,
+      "env_steps": 334233600,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": false,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    },
+    {
+      "filename": "fool-a0-champion-v65-u2350.pt",
+      "description": "A0 Champion (v6.5 GRPO-Macro u2350): 108/256 (42.19%), prog 0.8113, Act3 168/256",
+      "size_bytes": 71045373,
+      "sha256": "11dbbce28837762510e0c64885cf2edf4bec29a64045c392f74332c927ca9983",
+      "weights_hash": "74db062e3e020110",
+      "params": 16857808,
+      "preset": "large",
+      "ascension_trained": 0,
+      "updates": 2350,
+      "env_steps": 308019200,
+      "flags": {
+        "aux_heads": true,
+        "deck_counts": true,
+        "inputs_v2": true,
+        "inputs_effects": true,
+        "inputs_fool": true,
+        "inputs_v3": true,
+        "inputs_v4": true,
+        "cand_synergy": false,
+        "mask_drop_potion": true
+      },
+      "weights_only": true
+    }
+  ],
+  "eval_reports_archive": {
+    "filename": "eval-reports-fool-v5-to-v13.tar.gz",
+    "size_bytes": 276838,
+    "sha256": "c93cf0c8d6043aeaddc06e659b49691eecd3a7c749ed554ca61b97155942e946",
+    "count": 39
+  },
+  "evaluations": [
+    {
+      "id": "a0_v6_r2_dev128",
+      "label": "v6.0 R2 (A0, u~650)",
+      "checkpoint": "a0_best_w_r2.pt",
+      "seedset_id": "fool-a0-dev-v1",
+      "seedset_sha256": "bcb3228c9e498e126bf722ebadcdb8757cfb4f88ffaaeff990d9c32fa1b7a779",
+      "seedset_frozen": true,
+      "ascension": 0,
+      "eval_mode": "greedy-on",
+      "games": 128,
+      "wins": 6,
+      "win_rate": 0.046875,
+      "win_rate_ci95": [
+        0.021658,
+        0.098499
+      ],
+      "progress_mean": 0.6994,
+      "progress_ci95": [
+        0.6594,
+        0.7394
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 35.2,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 20,
+        "2": 63,
+        "3": 45
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_v6_r5_dev128",
+      "label": "v6.2 R5 (A0, Macro-MC)",
+      "checkpoint": "a0_best_w_r5.pt",
+      "seedset_id": "fool-a0-dev-v1",
+      "seedset_sha256": "bcb3228c9e498e126bf722ebadcdb8757cfb4f88ffaaeff990d9c32fa1b7a779",
+      "seedset_frozen": true,
+      "ascension": 0,
+      "eval_mode": "greedy-on",
+      "games": 128,
+      "wins": 10,
+      "win_rate": 0.078125,
+      "win_rate_ci95": [
+        0.042987,
+        0.137848
+      ],
+      "progress_mean": 0.7624,
+      "progress_ci95": [
+        0.7249,
+        0.7998
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 38.09,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 11,
+        "2": 57,
+        "3": 60
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_v63_r7_zs_a5",
+      "label": "v6.3 R7 (A0 -> ZS A5)",
+      "checkpoint": "a0_best_w_r7.pt",
+      "seedset_id": "probe-a5-s128-v1",
+      "seedset_sha256": "ca1e6720bca58201a0a65713c1650f3dae4aaeccba5a7b6af5db153abe1d6120",
+      "seedset_frozen": false,
+      "ascension": 5,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 17,
+      "win_rate": 0.132812,
+      "win_rate_ci95": [
+        0.084602,
+        0.202422
+      ],
+      "progress_mean": 0.687,
+      "progress_ci95": [
+        0.6403,
+        0.7336
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 34.45,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 29,
+        "2": 46,
+        "3": 53
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_v63_r7_zs_a8",
+      "label": "v6.3 R7 (A0 -> ZS A8)",
+      "checkpoint": "a0_best_w_r7.pt",
+      "seedset_id": "probe-a8-s128-v1",
+      "seedset_sha256": "f344e0a677ece3dc6b0fb0d37fc2cfe1fc3cbb66181223ac33a13ba62c4bae1d",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.5666,
+      "progress_ci95": [
+        0.5226,
+        0.6105
+      ],
+      "progress_median": 0.625,
+      "floor_mean": 28.95,
+      "floor_median": 32.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 44,
+        "2": 55,
+        "3": 29
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_v63_r7_zs_a10",
+      "label": "v6.3 R7 (A0 -> ZS A10)",
+      "checkpoint": "a0_best_w_r7.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.406,
+      "progress_ci95": [
+        0.369,
+        0.4431
+      ],
+      "progress_median": 0.3137,
+      "floor_mean": 21.35,
+      "floor_median": 17.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 80,
+        "2": 40,
+        "3": 8
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_v64_r1_zs_a5",
+      "label": "v6.4 R1 (A0 29.3% -> ZS A5)",
+      "checkpoint": "a0_best_w_v64r1_29pct.pt",
+      "seedset_id": "probe-a5-s128-v1",
+      "seedset_sha256": "ca1e6720bca58201a0a65713c1650f3dae4aaeccba5a7b6af5db153abe1d6120",
+      "seedset_frozen": false,
+      "ascension": 5,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 16,
+      "win_rate": 0.125,
+      "win_rate_ci95": [
+        0.078426,
+        0.193428
+      ],
+      "progress_mean": 0.6787,
+      "progress_ci95": [
+        0.632,
+        0.7254
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 34.06,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 28,
+        "2": 48,
+        "3": 52
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_v64_r1_zs_a10",
+      "label": "v6.4 R1 (A0 29.3% -> ZS A10)",
+      "checkpoint": "a0_best_w_v64r1_29pct.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 0,
+      "win_rate": 0.0,
+      "win_rate_ci95": [
+        0.0,
+        0.029138
+      ],
+      "progress_mean": 0.4406,
+      "progress_ci95": [
+        0.4014,
+        0.4797
+      ],
+      "progress_median": 0.3137,
+      "floor_mean": 23.05,
+      "floor_median": 17.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 71,
+        "2": 45,
+        "3": 12
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_champ_v65_zs_a7",
+      "label": "v6.5 A0 Champ (42.2% -> ZS A7)",
+      "checkpoint": "fool-a0-champion-v65-u2350.pt",
+      "seedset_id": "probe-a7-s128-v1",
+      "seedset_sha256": "866ee4bbb77326a8f6c8ca6d93c5af15ed5f8b0da992d0bc86319ef63fd6dab3",
+      "seedset_frozen": false,
+      "ascension": 7,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 26,
+      "win_rate": 0.203125,
+      "win_rate_ci95": [
+        0.142556,
+        0.280994
+      ],
+      "progress_mean": 0.7107,
+      "progress_ci95": [
+        0.6595,
+        0.7619
+      ],
+      "progress_median": 0.7118,
+      "floor_mean": 35.41,
+      "floor_median": 36.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 31,
+        "2": 33,
+        "3": 64
+      },
+      "stuck": 0,
+      "capped": 1,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_champ_v65_zs_a8",
+      "label": "v6.5 A0 Champ (42.2% -> ZS A8)",
+      "checkpoint": "fool-a0-champion-v65-u2350.pt",
+      "seedset_id": "probe-a8-s128-v1",
+      "seedset_sha256": "f344e0a677ece3dc6b0fb0d37fc2cfe1fc3cbb66181223ac33a13ba62c4bae1d",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 17,
+      "win_rate": 0.132812,
+      "win_rate_ci95": [
+        0.084602,
+        0.202422
+      ],
+      "progress_mean": 0.6076,
+      "progress_ci95": [
+        0.5589,
+        0.6562
+      ],
+      "progress_median": 0.625,
+      "floor_mean": 30.7,
+      "floor_median": 32.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 42,
+        "2": 45,
+        "3": 41
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_champ_v65_zs_a9",
+      "label": "v6.5 A0 Champ (42.2% -> ZS A9)",
+      "checkpoint": "fool-a0-champion-v65-u2350.pt",
+      "seedset_id": "probe-a9-s128-v1",
+      "seedset_sha256": "8e0348d01f19ea6ec53a0e8af099e7cd2c4c332afaa2b6c8e0de3445668f657b",
+      "seedset_frozen": false,
+      "ascension": 9,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 3,
+      "win_rate": 0.023438,
+      "win_rate_ci95": [
+        0.008002,
+        0.066645
+      ],
+      "progress_mean": 0.4197,
+      "progress_ci95": [
+        0.3806,
+        0.4588
+      ],
+      "progress_median": 0.3137,
+      "floor_mean": 21.92,
+      "floor_median": 17.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 76,
+        "2": 39,
+        "3": 13
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a0_champ_v65_zs_a10",
+      "label": "v6.5 A0 Champ (42.2% -> ZS A10)",
+      "checkpoint": "fool-a0-champion-v65-u2350.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.4923,
+      "progress_ci95": [
+        0.4451,
+        0.5395
+      ],
+      "progress_median": 0.4167,
+      "floor_mean": 25.52,
+      "floor_median": 22.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 61,
+        "2": 41,
+        "3": 26
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a5_soup_v65_zs_a10",
+      "label": "v6.5 A5 Soup (26.95% -> ZS A10)",
+      "checkpoint": "fool-a5-soup-v65-u2550.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.4532,
+      "progress_ci95": [
+        0.4099,
+        0.4964
+      ],
+      "progress_median": 0.3137,
+      "floor_mean": 23.62,
+      "floor_median": 17.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 68,
+        "2": 42,
+        "3": 18
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_direct_v66_r1_zs_a7",
+      "label": "v6.6 Direct A10 R1 -> ZS A7 (dead-zone regression)",
+      "checkpoint": "a10_best_r1_soup_5031.pt",
+      "seedset_id": "probe-a7-s128-v1",
+      "seedset_sha256": "866ee4bbb77326a8f6c8ca6d93c5af15ed5f8b0da992d0bc86319ef63fd6dab3",
+      "seedset_frozen": false,
+      "ascension": 7,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 14,
+      "win_rate": 0.109375,
+      "win_rate_ci95": [
+        0.066278,
+        0.175236
+      ],
+      "progress_mean": 0.7364,
+      "progress_ci95": [
+        0.6949,
+        0.7778
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 36.81,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 18,
+        "2": 50,
+        "3": 60
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_direct_v66_r1_zs_a8",
+      "label": "v6.6 Direct A10 R1 -> ZS A8 (dead-zone regression)",
+      "checkpoint": "a10_best_r1_soup_5031.pt",
+      "seedset_id": "probe-a8-s128-v1",
+      "seedset_sha256": "f344e0a677ece3dc6b0fb0d37fc2cfe1fc3cbb66181223ac33a13ba62c4bae1d",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 9,
+      "win_rate": 0.070312,
+      "win_rate_ci95": [
+        0.037429,
+        0.128236
+      ],
+      "progress_mean": 0.6599,
+      "progress_ci95": [
+        0.6141,
+        0.7056
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 33.26,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 30,
+        "2": 52,
+        "3": 46
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_direct_v66_r1_zs_a9",
+      "label": "v6.6 Direct A10 R1 -> ZS A9 (dead-zone regression)",
+      "checkpoint": "a10_best_r1_soup_5031.pt",
+      "seedset_id": "probe-a9-s128-v1",
+      "seedset_sha256": "8e0348d01f19ea6ec53a0e8af099e7cd2c4c332afaa2b6c8e0de3445668f657b",
+      "seedset_frozen": false,
+      "ascension": 9,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.461,
+      "progress_ci95": [
+        0.4244,
+        0.4976
+      ],
+      "progress_median": 0.3548,
+      "floor_mean": 23.98,
+      "floor_median": 19.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 64,
+        "2": 54,
+        "3": 10
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v67_r2_probe_a8",
+      "label": "v6.7 A8 R2 -> probe-a8-s128",
+      "checkpoint": "a8_best_r2_1406.pt",
+      "seedset_id": "probe-a8-s128-v1",
+      "seedset_sha256": "f344e0a677ece3dc6b0fb0d37fc2cfe1fc3cbb66181223ac33a13ba62c4bae1d",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 22,
+      "win_rate": 0.171875,
+      "win_rate_ci95": [
+        0.11633,
+        0.246541
+      ],
+      "progress_mean": 0.6707,
+      "progress_ci95": [
+        0.6211,
+        0.7204
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 33.61,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 34,
+        "2": 42,
+        "3": 52
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v67_r2_probe_a9",
+      "label": "v6.7 A8 R2 -> probe-a9-s128",
+      "checkpoint": "a8_best_r2_1406.pt",
+      "seedset_id": "probe-a9-s128-v1",
+      "seedset_sha256": "8e0348d01f19ea6ec53a0e8af099e7cd2c4c332afaa2b6c8e0de3445668f657b",
+      "seedset_frozen": false,
+      "ascension": 9,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.4626,
+      "progress_ci95": [
+        0.4241,
+        0.501
+      ],
+      "progress_median": 0.3137,
+      "floor_mean": 24.04,
+      "floor_median": 17.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 68,
+        "2": 47,
+        "3": 13
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v67_r2_zs_a10",
+      "label": "v6.7 A8 R2 -> ZS A10 dev-128",
+      "checkpoint": "a8_best_r2_1406.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 0,
+      "win_rate": 0.0,
+      "win_rate_ci95": [
+        0.0,
+        0.029138
+      ],
+      "progress_mean": 0.5036,
+      "progress_ci95": [
+        0.4587,
+        0.5485
+      ],
+      "progress_median": 0.4792,
+      "floor_mean": 26.09,
+      "floor_median": 25.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 61,
+        "2": 45,
+        "3": 22
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v69_r1_zs_a10",
+      "label": "v6.9 A8 R1 (HpShaping=0.12) -> ZS A10 dev-128",
+      "checkpoint": "a8_v69r1_u2950.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.4643,
+      "progress_ci95": [
+        0.4209,
+        0.5077
+      ],
+      "progress_median": 0.3137,
+      "floor_mean": 24.17,
+      "floor_median": 17.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 67,
+        "2": 45,
+        "3": 16
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v70_r1_zs_a10",
+      "label": "v7.0 A8 R1 (2-ep PPO + boss3) -> ZS A10 dev-128",
+      "checkpoint": "a8_v70r1_u2885.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.5054,
+      "progress_ci95": [
+        0.461,
+        0.5498
+      ],
+      "progress_median": 0.4583,
+      "floor_mean": 26.16,
+      "floor_median": 24.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 57,
+        "2": 50,
+        "3": 21
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v81_r1_zs_a10",
+      "label": "v8.1 A8 R1 (Decoupled Macro-GRPO) -> ZS A10 dev-128",
+      "checkpoint": "a8_v81r1_1602.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 2,
+      "win_rate": 0.015625,
+      "win_rate_ci95": [
+        0.004295,
+        0.055182
+      ],
+      "progress_mean": 0.5265,
+      "progress_ci95": [
+        0.4814,
+        0.5715
+      ],
+      "progress_median": 0.4688,
+      "floor_mean": 27.2,
+      "floor_median": 24.5,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 56,
+        "2": 45,
+        "3": 27
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_champ_v82_unseen_a8",
+      "label": "v8.2 A8 Champ -> diag-unseen-a8-s128",
+      "checkpoint": "fool-a8-best-v82-u3650.pt",
+      "seedset_id": "diag-unseen-a8-s128-v1",
+      "seedset_sha256": "847acfa1ce093acaf8437bd53327eaec08a2499a8fed83c75680a1909e9d5299",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 21,
+      "win_rate": 0.164062,
+      "win_rate_ci95": [
+        0.109882,
+        0.23782
+      ],
+      "progress_mean": 0.7229,
+      "progress_ci95": [
+        0.6769,
+        0.7689
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 36.08,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 24,
+        "2": 41,
+        "3": 63
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_champ_v82_zs_a10",
+      "label": "v8.2 A8 Champ -> ZS A10 dev-128",
+      "checkpoint": "fool-a8-best-v82-u3650.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 1,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.00138,
+        0.042927
+      ],
+      "progress_mean": 0.5304,
+      "progress_ci95": [
+        0.4836,
+        0.5771
+      ],
+      "progress_median": 0.4688,
+      "floor_mean": 27.38,
+      "floor_median": 24.5,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 57,
+        "2": 41,
+        "3": 30
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v102_r1_unseen_a8",
+      "label": "v10.2 GCME R1 -> diag-unseen-a8-s128",
+      "checkpoint": "a8_v102r1_prog6735_w.pt",
+      "seedset_id": "diag-unseen-a8-s128-v1",
+      "seedset_sha256": "847acfa1ce093acaf8437bd53327eaec08a2499a8fed83c75680a1909e9d5299",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 14,
+      "win_rate": 0.109375,
+      "win_rate_ci95": [
+        0.066278,
+        0.175236
+      ],
+      "progress_mean": 0.6958,
+      "progress_ci95": [
+        0.6536,
+        0.7379
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 34.93,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 20,
+        "2": 57,
+        "3": 51
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v110_u3750_unseen_a8",
+      "label": "v11.0 Null-Space (no critic warmup) -> diag-unseen-a8-s128",
+      "checkpoint": "a8_v110_u3750_live_w.pt",
+      "seedset_id": "diag-unseen-a8-s128-v1",
+      "seedset_sha256": "847acfa1ce093acaf8437bd53327eaec08a2499a8fed83c75680a1909e9d5299",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 13,
+      "win_rate": 0.101562,
+      "win_rate_ci95": [
+        0.060318,
+        0.166026
+      ],
+      "progress_mean": 0.6583,
+      "progress_ci95": [
+        0.6134,
+        0.7031
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 33.16,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 30,
+        "2": 53,
+        "3": 45
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v111_u3750_unseen_a8",
+      "label": "v11.1 Critic Warmup + win=5.0 -> diag-unseen-a8-s128",
+      "checkpoint": "a8_v111_live_w.pt",
+      "seedset_id": "diag-unseen-a8-s128-v1",
+      "seedset_sha256": "847acfa1ce093acaf8437bd53327eaec08a2499a8fed83c75680a1909e9d5299",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 13,
+      "win_rate": 0.101562,
+      "win_rate_ci95": [
+        0.060318,
+        0.166026
+      ],
+      "progress_mean": 0.7037,
+      "progress_ci95": [
+        0.6575,
+        0.7499
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 35.25,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 27,
+        "2": 41,
+        "3": 60
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v113_u3750_unseen_a8",
+      "label": "v11.3 2x2 Winner (cwu=40, win=2.0, G=8) u3750 -> diag-unseen-a8-s128",
+      "checkpoint": "a8_v113_u3750_w.pt",
+      "seedset_id": "diag-unseen-a8-s128-v1",
+      "seedset_sha256": "847acfa1ce093acaf8437bd53327eaec08a2499a8fed83c75680a1909e9d5299",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 18,
+      "win_rate": 0.140625,
+      "win_rate_ci95": [
+        0.090839,
+        0.211354
+      ],
+      "progress_mean": 0.6934,
+      "progress_ci95": [
+        0.6483,
+        0.7384
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 34.75,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 24,
+        "2": 49,
+        "3": 55
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a8_v113_u4180_unseen_a8",
+      "label": "v11.3 Round 1 End (u4180) -> diag-unseen-a8-s128",
+      "checkpoint": "a8_v113_u4180_w.pt",
+      "seedset_id": "diag-unseen-a8-s128-v1",
+      "seedset_sha256": "847acfa1ce093acaf8437bd53327eaec08a2499a8fed83c75680a1909e9d5299",
+      "seedset_frozen": false,
+      "ascension": 8,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 15,
+      "win_rate": 0.117188,
+      "win_rate_ci95": [
+        0.072316,
+        0.184368
+      ],
+      "progress_mean": 0.7,
+      "progress_ci95": [
+        0.6534,
+        0.7467
+      ],
+      "progress_median": 0.6458,
+      "floor_mean": 35.06,
+      "floor_median": 33.0,
+      "floor_max": 48,
+      "act_reached": {
+        "1": 27,
+        "2": 43,
+        "3": 58
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_champ_v121_dev128",
+      "label": "v12.1 A10 Champ (u4450) -> fool-a10-dev-s128",
+      "checkpoint": "fool-a10-best-v121-u4450.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 2,
+      "win_rate": 0.015625,
+      "win_rate_ci95": [
+        0.004295,
+        0.055182
+      ],
+      "progress_mean": 0.5388,
+      "progress_ci95": [
+        0.4942,
+        0.5835
+      ],
+      "progress_median": 0.5208,
+      "floor_mean": 27.79,
+      "floor_median": 27.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 50,
+        "2": 50,
+        "3": 28
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_champ_v121_ab512",
+      "label": "v12.1 A10 Champ (u4450) -> fool-a10-ab-s512",
+      "checkpoint": "fool-a10-best-v121-u4450.pt",
+      "seedset_id": "fool-a10-ab-v1",
+      "seedset_sha256": "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 512,
+      "wins": 8,
+      "win_rate": 0.015625,
+      "win_rate_ci95": [
+        0.007938,
+        0.030526
+      ],
+      "progress_mean": 0.5255,
+      "progress_ci95": [
+        0.5034,
+        0.5477
+      ],
+      "progress_median": 0.4792,
+      "floor_mean": 27.15,
+      "floor_median": 25.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 218,
+        "2": 188,
+        "3": 106
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 512
+    },
+    {
+      "id": "a10_live_peak_v121_dev128",
+      "label": "v12.1 A10 Live Peak (u4500) -> fool-a10-dev-s128",
+      "checkpoint": "fool-a10-live-peak-v121-u4500.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 3,
+      "win_rate": 0.023438,
+      "win_rate_ci95": [
+        0.008002,
+        0.066645
+      ],
+      "progress_mean": 0.5624,
+      "progress_ci95": [
+        0.5166,
+        0.6081
+      ],
+      "progress_median": 0.5625,
+      "floor_mean": 28.92,
+      "floor_median": 29.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 49,
+        "2": 48,
+        "3": 31
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_latest_v121_dev128",
+      "label": "v12.1 A10 Latest (u4715) -> fool-a10-dev-s128",
+      "checkpoint": "a10_latest_w.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 2,
+      "win_rate": 0.015625,
+      "win_rate_ci95": [
+        0.004295,
+        0.055182
+      ],
+      "progress_mean": 0.54,
+      "progress_ci95": [
+        0.4979,
+        0.582
+      ],
+      "progress_median": 0.5417,
+      "floor_mean": 27.86,
+      "floor_median": 28.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 48,
+        "2": 55,
+        "3": 25
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_v130_u4530_dev128",
+      "label": "v13.0 CandSynergyBlock (u4530) -> fool-a10-dev-s128",
+      "checkpoint": "fool-a10-v130-syn-u4530.pt",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 3,
+      "win_rate": 0.023438,
+      "win_rate_ci95": [
+        0.008002,
+        0.066645
+      ],
+      "progress_mean": 0.5561,
+      "progress_ci95": [
+        0.5143,
+        0.5978
+      ],
+      "progress_median": 0.5833,
+      "floor_mean": 28.62,
+      "floor_median": 30.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 45,
+        "2": 56,
+        "3": 27
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_v130_u4530_ab512",
+      "label": "v13.0 CandSynergyBlock (u4530) -> fool-a10-ab-s512",
+      "checkpoint": "fool-a10-v130-syn-u4530.pt",
+      "seedset_id": "fool-a10-ab-v1",
+      "seedset_sha256": "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 512,
+      "wins": 4,
+      "win_rate": 0.007812,
+      "win_rate_ci95": [
+        0.003042,
+        0.019914
+      ],
+      "progress_mean": 0.5162,
+      "progress_ci95": [
+        0.4941,
+        0.5383
+      ],
+      "progress_median": 0.4792,
+      "floor_mean": 26.7,
+      "floor_median": 25.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 221,
+        "2": 194,
+        "3": 97
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 512
+    },
+    {
+      "id": "a10_v133_u4470_dev128",
+      "label": "v13.3 M5 Pro Zero-Sync (u4470) -> fool-a10-dev-s128",
+      "checkpoint": "v133_u4470_best",
+      "seedset_id": "fool-a10-dev-v1",
+      "seedset_sha256": "593b51d1b19c64ae469cebedc271632cc97a85f7a81bdfb486ca02cfc1ff69b7",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 128,
+      "wins": 3,
+      "win_rate": 0.023438,
+      "win_rate_ci95": [
+        0.008002,
+        0.066645
+      ],
+      "progress_mean": 0.5524,
+      "progress_ci95": [
+        0.507,
+        0.5978
+      ],
+      "progress_median": 0.5625,
+      "floor_mean": 28.44,
+      "floor_median": 29.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 50,
+        "2": 47,
+        "3": 31
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 128
+    },
+    {
+      "id": "a10_v133_best_ab512",
+      "label": "v13.3 M5 Pro 30m best (u4470) -> fool-a10-ab-s512",
+      "checkpoint": "v133_u4470_best",
+      "seedset_id": "fool-a10-ab-v1",
+      "seedset_sha256": "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 512,
+      "wins": 3,
+      "win_rate": 0.005859,
+      "win_rate_ci95": [
+        0.001995,
+        0.017084
+      ],
+      "progress_mean": 0.5198,
+      "progress_ci95": [
+        0.4982,
+        0.5413
+      ],
+      "progress_median": 0.4792,
+      "floor_mean": 26.88,
+      "floor_median": 25.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 220,
+        "2": 193,
+        "3": 99
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 512
+    },
+    {
+      "id": "a10_v133_ema_ab512",
+      "label": "v13.3 M5 Pro 30m EMA (u4482) -> fool-a10-ab-s512",
+      "checkpoint": "fool-a10-v133-syn-ema-u4482.pt",
+      "seedset_id": "fool-a10-ab-v1",
+      "seedset_sha256": "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 512,
+      "wins": 6,
+      "win_rate": 0.011719,
+      "win_rate_ci95": [
+        0.005381,
+        0.025329
+      ],
+      "progress_mean": 0.5133,
+      "progress_ci95": [
+        0.4918,
+        0.5348
+      ],
+      "progress_median": 0.4792,
+      "floor_mean": 26.56,
+      "floor_median": 25.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 229,
+        "2": 193,
+        "3": 90
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 512
+    },
+    {
+      "id": "a10_v133_last_ab512",
+      "label": "v13.3 M5 Pro 30m last (u4482) -> fool-a10-ab-s512",
+      "checkpoint": "v133_u4482_last",
+      "seedset_id": "fool-a10-ab-v1",
+      "seedset_sha256": "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 512,
+      "wins": 6,
+      "win_rate": 0.011719,
+      "win_rate_ci95": [
+        0.005381,
+        0.025329
+      ],
+      "progress_mean": 0.5123,
+      "progress_ci95": [
+        0.4908,
+        0.5337
+      ],
+      "progress_median": 0.4792,
+      "floor_mean": 26.51,
+      "floor_median": 25.0,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 230,
+        "2": 189,
+        "3": 93
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 512
+    },
+    {
+      "id": "a10_v133_soup25_ab512",
+      "label": "v13.3 M5 Pro 30m Soup a=0.25 -> fool-a10-ab-s512",
+      "checkpoint": "v133_soup_a25",
+      "seedset_id": "fool-a10-ab-v1",
+      "seedset_sha256": "01f880f98693407a77f08c8b34d79eaacd8bea61174e49eca81f4367681efd40",
+      "seedset_frozen": true,
+      "ascension": 10,
+      "eval_mode": "greedy-off",
+      "games": 512,
+      "wins": 6,
+      "win_rate": 0.011719,
+      "win_rate_ci95": [
+        0.005381,
+        0.025329
+      ],
+      "progress_mean": 0.5108,
+      "progress_ci95": [
+        0.4893,
+        0.5322
+      ],
+      "progress_median": 0.4688,
+      "floor_mean": 26.44,
+      "floor_median": 24.5,
+      "floor_max": 49,
+      "act_reached": {
+        "1": 231,
+        "2": 189,
+        "3": 92
+      },
+      "stuck": 0,
+      "capped": 0,
+      "illegal_per_game": 0.0,
+      "replayable": 512
+    }
+  ],
+  "apple_m5_pro_mlx_benchmarks": {
+    "hardware": "Apple M5 Pro (applegpu_g17s, 64.0 GB unified memory)",
+    "model": "18,068,944 params (large + all 7 inputs + CandSynergyBlock)",
+    "pytorch_mps_v130_512x512": {
+      "ppo_sps": 780,
+      "ppo_mc_sps": 650,
+      "dev128_eval_s": 63.5,
+      "rss_gb": 4.5
+    },
+    "pytorch_mps_v133_1024x1024": {
+      "critic_warmup_sps": 2552,
+      "ppo_sps": 1012,
+      "ppo_mc_sps": 900,
+      "dev128_eval_s": 52.2,
+      "rss_gb": 6.5
+    },
+    "apple_mlx_1024x1024_bf16_compile": {
+      "mlx_version": "0.32.5",
+      "critic_warmup_sps": 4457,
+      "ppo_sps": 2068,
+      "ppo_mc_ckl_sps": 1752,
+      "dev128_eval_fp32_s": 23.9,
+      "peak_rss_gb": 8.57,
+      "peak_metal_ppo_gb": 7.94,
+      "peak_metal_ppo_mc_ckl_gb": 10.21,
+      "cpu_fp32_max_logit_diff": 8.11e-06,
+      "cpu_fp32_max_value_diff": 1.79e-07,
+      "cpu_fp32_grad_norm_rel_diff": 2.67e-08,
+      "pytest_passed": "53/53"
+    }
+  }
+}
